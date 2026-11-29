@@ -171,7 +171,7 @@ describe('ProjectDialog', () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ path: '/x', accept_errors: true })
 
     // 書き出した後は, 場所などを変えるまで押せない. 領域の一式も確かめて書き出したと添える
-    expect(await screen.findByRole('button', { name: '書き出しました' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '書き出し済み' })).toBeDisabled()
     expect(screen.getByText(/inference\/ に推論の一式を作るので/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
@@ -739,7 +739,7 @@ describe('ProjectDialog', () => {
       })
       fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
       fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
-      await screen.findByRole('button', { name: '書き出しました' })
+      await screen.findByRole('button', { name: '書き出し済み' })
     }
 
     // 環境の登録名を答えていれば, その環境を使う
@@ -852,7 +852,7 @@ describe('ProjectDialog', () => {
       )
       fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), { target: { value: '/x' } })
       fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
-      await screen.findByRole('button', { name: '書き出しました' })
+      await screen.findByRole('button', { name: '書き出し済み' })
       return stage
     }
 
