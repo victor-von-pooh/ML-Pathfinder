@@ -148,14 +148,21 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
 })
 
 test('見本のボタンは, 狭い幅で名前が折れても文字が枠の中に収まる', async ({ page }) => {
-  await page.setViewportSize({ width: 420, height: 800 })
+  await page.setViewportSize({ width: 280, height: 800 })
   await page.goto('/api/auth?token=e2e-token')
   const buttons = page.getByRole('region', { name: '見本を開く' }).getByRole('button')
   await expect(buttons.first()).toBeVisible()
   const sizes = await buttons.evaluateAll((els) =>
-    els.map((el) => ({ box: el.getBoundingClientRect().height, text: el.scrollHeight })),
+    els.map((el) => ({
+      box: el.getBoundingClientRect().height,
+      text: el.scrollHeight,
+      line: Number.parseFloat(getComputedStyle(el).lineHeight),
+    })),
   )
   expect(sizes.length).toBeGreaterThan(0)
+  // 名前が本当に折れたボタンがある (高さが 1 行の倍以上. h-8 の 32px を超える = h-auto が効いている)
+  expect(sizes.some(({ box, line }) => box >= line * 2)).toBe(true)
+  expect(Math.max(...sizes.map(({ box }) => box))).toBeGreaterThan(32)
   // 枠の高さが中身の高さ以上 (はみ出さない)
   for (const { box, text } of sizes) expect(box).toBeGreaterThanOrEqual(text)
 })
