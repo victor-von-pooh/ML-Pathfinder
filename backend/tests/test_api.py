@@ -266,7 +266,9 @@ def test_create_answer_and_list(client: TestClient) -> None:
     assert client.delete(f"/api/problems/{view['id']}").status_code == 204
     gone = client.get(f"/api/problems/{view['id']}")
     assert gone.status_code == 404
-    assert gone.json()["detail"] == f"問題 {view['id']} が見つかりません"
+    assert gone.json()["detail"] == (
+        f"問題 {view['id']} が見つかりません. 問題の一覧から開き直してください"
+    )
     assert client.get("/api/problems/../x").status_code == 404
 
 
@@ -421,7 +423,9 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
     # 無い問題の設定は 404
     missing = client.get("/api/problems/0123456789ab/version")
     assert missing.status_code == 404
-    assert missing.json()["detail"] == "問題 0123456789ab が見つかりません"
+    assert missing.json()["detail"] == (
+        "問題 0123456789ab が見つかりません. 問題の一覧から開き直してください"
+    )
 
 
 def test_progress(client: TestClient, tmp_path: Path) -> None:
@@ -2528,7 +2532,8 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
     none = client.get("/api/browse", params={"path": str(tmp_path / "none")})
     assert none.status_code == 404
     assert none.json()["detail"] == (
-        f"ディレクトリ {(tmp_path / 'none').resolve()} が見つかりません"
+        f"ディレクトリ {(tmp_path / 'none').resolve()} が見つかりません. "
+        "場所を選び直してください"
     )
 
 

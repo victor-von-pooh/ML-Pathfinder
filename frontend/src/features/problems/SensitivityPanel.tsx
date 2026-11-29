@@ -37,7 +37,7 @@ function limitText(value: number | null | undefined): string {
 
 function actsText(value: boolean | null | undefined): string {
   if (value === null || value === undefined) return '—'
-  return value ? '選ぶ' : 'どれも選ばない'
+  return value ? '選ぶ' : '指定しない'
 }
 
 /** 今のやり方の損 (時刻の列があれば 30 日あたり) */

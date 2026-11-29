@@ -36,7 +36,7 @@ export function parseRanges(
     const texts = [low.trim(), high.trim()]
     if (!texts[0] && !texts[1]) continue
     const label = labels[field] ?? field
-    if (!texts[0] || !texts[1]) return `${label}の幅は, 下と上の両方を書いてください`
+    if (!texts[0] || !texts[1]) return `${label}の幅は下と上の両方を書いてください`
     const numbers = texts.map((text) => Number(text.replace(/,/g, '')))
     if (numbers.some((value) => !Number.isFinite(value))) return `${label}の幅は数で書いてください`
     const [lower = 0, upper = 0] = numbers

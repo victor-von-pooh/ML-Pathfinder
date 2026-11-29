@@ -173,7 +173,11 @@ def load_or_404(store: Store, problem_id: str) -> dict[str, Any]:
     try:
         problem = store.load(problem_id)
     except KeyError as error:
-        raise HTTPException(404, f"問題 {problem_id} が見つかりません") from error
+        raise HTTPException(
+            404,
+            f"問題 {problem_id} が見つかりません. "
+            "問題の一覧から開き直してください",
+        ) from error
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
 
@@ -249,7 +253,11 @@ def exists_or_404(store: Store, problem_id: str) -> None:
     try:
         store.place(problem_id)
     except KeyError as error:
-        raise HTTPException(404, f"問題 {problem_id} が見つかりません") from error
+        raise HTTPException(
+            404,
+            f"問題 {problem_id} が見つかりません. "
+            "問題の一覧から開き直してください",
+        ) from error
 
 
 def local_path(text: str) -> Path:
@@ -577,9 +585,17 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     try:
         problem, version, written = store.load_versioned(problem_id)
     except KeyError as error:
-        raise HTTPException(404, f"問題 {problem_id} が見つかりません") from error
+        raise HTTPException(
+            404,
+            f"問題 {problem_id} が見つかりません. "
+            "問題の一覧から開き直してください",
+        ) from error
     except FileNotFoundError as error:
-        raise HTTPException(404, f"問題 {problem_id} が見つかりません") from error
+        raise HTTPException(
+            404,
+            f"問題 {problem_id} が見つかりません. "
+            "問題の一覧から開き直してください",
+        ) from error
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
     view = {**problem_view(problem_id, problem), "version": version,
@@ -702,14 +718,18 @@ def browse(path: str = "~") -> dict[str, Any]:
     # 隠しファイルを除いて, ディレクトリを先に名前の順 (読めない子は除く)
     target = Path(path).expanduser().resolve()
     if not target.exists():
-        raise HTTPException(404, f"ディレクトリ {target} が見つかりません")
+        raise HTTPException(
+            404,
+            f"ディレクトリ {target} が見つかりません. "
+            "場所を選び直してください",
+        )
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はディレクトリではありません")
+        raise HTTPException(404, f"{target} はディレクトリではありません. 場所を選び直してください")
     try:
         children = [entry_of(c) for c in target.iterdir()
                     if not c.name.startswith(".")]
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません") from error
+        raise HTTPException(403, "読む権限がありません. 場所を選び直してください") from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]
@@ -1079,7 +1099,11 @@ def get_version(request: Request, problem_id: str) -> dict[str, Any]:
     try:
         version = {"version": store.version(problem_id)}
     except (KeyError, OSError) as error:
-        raise HTTPException(404, f"問題 {problem_id} が見つかりません") from error
+        raise HTTPException(
+            404,
+            f"問題 {problem_id} が見つかりません. "
+            "問題の一覧から開き直してください",
+        ) from error
 
     return version
 

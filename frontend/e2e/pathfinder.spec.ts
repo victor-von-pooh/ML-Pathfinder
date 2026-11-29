@@ -1617,7 +1617,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/^見積もりに使う列/)).toHaveText(/age\s*visits/)
   await expect(card.getByText(/^除く列/)).toHaveText(/used/)
   await expect(card.getByText(/分割は層別/)).toBeVisible()
-  await expect(card.getByText(/^効果は, 処置したとき/)).toContainText('確率の差')
+  await expect(card.getByText(/^効果は処置したとき/)).toContainText('確率の差')
   await expect(card.getByText(/見るか\) は 0\.3/)).toContainText('配る数の上限は 50')
   await expect(card.getByText(/Qini の曲線と/)).toContainText('上位 K 割の効果の差')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
@@ -2117,7 +2117,7 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
     .fill(`${process.cwd()}/e2e/.work/search-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  await expect(dialog.getByText(/検索の一式を作る/)).toBeVisible()
+  await expect(dialog.getByText(/検索の一式を作ります/)).toBeVisible()
 })
 
 // 既製の埋め込みの群分けの見本は, 推論にまとめ方を出し, 群分けの一式の骨組みを書き出す
@@ -2144,7 +2144,7 @@ test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出
     .fill(`${process.cwd()}/e2e/.work/ready-group-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  await expect(dialog.getByText(/写真ごとの群と群の要約を見る/)).toBeVisible()
+  await expect(dialog.getByText(/写真ごとの群と群の要約を見ます/)).toBeVisible()
 })
 
 // 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す

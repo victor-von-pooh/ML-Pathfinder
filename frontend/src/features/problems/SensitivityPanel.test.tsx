@@ -142,7 +142,7 @@ describe('SensitivityPanel', () => {
     // 入力の確かめの誤りは欄の下に出し, 誤りの項目の欄に結ぶ
     const low = screen.getByLabelText('回せる件数の下')
     expect(low).toHaveAttribute('aria-invalid', 'true')
-    expect(low).toHaveAccessibleDescription('回せる件数の幅は, 下と上の両方を書いてください')
+    expect(low).toHaveAccessibleDescription('回せる件数の幅は下と上の両方を書いてください')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
 

@@ -591,7 +591,7 @@ function PartHandoff({
             ) : (
               <>
                 <ModelExample problem={problem} />
-                <span>受け持ちと出力の形から選ぶ (出力の大きさは, 列の予測だけで渡します)</span>
+                <span>受け持ちと出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
               </>
             )}
           </dd>
@@ -736,7 +736,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             )}
             <span className="text-xs text-ink-2">
               {labeled
-                ? '評価は, 異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます (異常の割合が小さいと, 上位 K 件の適合率は低く出ます)'
+                ? '評価は異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます (異常の割合が小さいと, 上位 K 件の適合率は低く出ます)'
                 : '正解が無いので当たり具合は数えず, 評価は度合いの分布と上位 K 行の要約 (行の id, 度合い, 最も外れた列) で見ます'}
             </span>
           </dd>
@@ -778,7 +778,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             </span>
             <span>
               学習の後に, 異常の度合いの一式を実験の inference/ に作ります
-              {!distance && ' (仮のモデルでは作らない)'}
+              {!distance && ' (仮のモデルでは作りません)'}
             </span>
           </dd>
         </div>
@@ -886,7 +886,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           </dt>
           <dd className="flex flex-col gap-1">
             <span>
-              効果は, 処置したときの結果 − しないときの結果 (
+              効果は処置したときの結果 − しないときの結果 (
               {uplift.outcome_kind === null
                 ? '結果の種類はまだ答えていません'
                 : amount
@@ -947,13 +947,13 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             )}
             <span>
-              効果の高い順に, {budgetName}まで配ります (確率としきい値でなく, 数の上限で配る)
+              効果の高い順に, {budgetName}まで配ります (確率としきい値でなく, 数の上限で配ります)
             </span>
             <span>
               学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と行ごとの効果
               (uplift_effects.csv) を実験に残し, 効果の推論の一式を実験の inference/ に作ります (
               {sLearner && '処置の列を入力の終わりに足した 1 つの予測の一式. '}
-              仮のモデルでは作らない)
+              仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
               効果は無作為に配った記録からの見積もりです. 配った効果は,
@@ -1091,7 +1091,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             </span>
             <span>
               {candidates
-                ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は今の値段 × (1 + 割合)) は ${candidates.map(ratioText).join(', ')}`
+                ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は今の値段に 1 + 割合を掛けた値) は ${candidates.map(ratioText).join(', ')}`
                 : `${candidatesName} (今の値段に対する変える割合) はまだ決めていません`}
             </span>
             <span>
@@ -1101,10 +1101,10 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             </span>
             <span>
               利益は (値段 − 原価) × 予測した売れた数. 商品ごとに,
-              候補の中で利益が最も大きい値段を選ぶ
+              候補の中で利益が最も大きい値段を選びます
             </span>
             <span className="text-xs text-ink-2">
-              評価は, 記録の値段での売れた数の誤差, 弾力性 (値段を 1 % 上げたときに売れた数が何 %
+              評価は記録の値段での売れた数の誤差, 弾力性 (値段を 1 % 上げたときに売れた数が何 %
               変わるか. 負なら値上げで売れる数が減る),
               選んだ値段と今の値段での見込みの利益の比べで数えます
             </span>
@@ -1117,7 +1117,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             <span>
               入力の最後の列が値段で, 出力は売れた数の予測 units
               {model.outputs !== null && ` (大きさ ${model.outputs})`}.
-              値段の列を候補の値段に置き換えて, 候補ごとの売れた数を予測する
+              値段の列を候補の値段に置き換えて, 候補ごとの売れた数を予測します
             </span>
           </dd>
         </div>
@@ -1142,12 +1142,12 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             )}
             <span>
               商品ごとに, {maxName}を超えない候補の中で利益が最も大きい値段を選びます
-              (今の値段も候補なので, 見込みの利益は今の値段より小さくならない)
+              (今の値段も候補なので, 見込みの利益は今の値段より小さくなりません)
             </span>
             <span>
               学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json) と商品ごとの選んだ値段
               (price_choices.csv) を実験に残し, 値段の推論の一式を実験の inference/ に作ります
-              (仮のモデルでは作らない)
+              (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
               選ぶ値段は試しに値段を変えた記録からの見積もりです. 値段を変えた効き目は,
@@ -1271,7 +1271,9 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               除く列 <Names names={data.drop} />
             </span>
             {data.unlabeled === 'drop' && (
-              <span>先の期間の合計が分からない行 (記録の終わりの近く) は学習と評価に使わない</span>
+              <span>
+                先の期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
+              </span>
             )}
             {data.source ? (
               <span>
@@ -1290,7 +1292,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           <dd className="flex flex-col gap-1">
             <span>
               商品と発注を決める日ごとに, 先の {demand.horizon} 日の需要 (売れる数の合計)
-              を分位点で予測する
+              を分位点で予測します
             </span>
             <span>
               学ぶ分位点の水準は {demand.levels.map(levelText).join(', ')} (
@@ -1303,12 +1305,12 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
                 : `発注に使う水準 τ (${shortageName} / (${shortageName} + ${holdingName})) は, 損を決めると出ます`}
             </span>
             <span>
-              発注の数は, τ の分位点から在庫の数を引いた数の切り捨てと切り上げ (0 より下は 0)
+              発注の数は τ の分位点から在庫の数を引いた数の切り捨てと切り上げ (0 より下は 0)
               のうち見込みの損の小さい方 (同じなら少ない方) を, {maxName}で切ったもの. 2 つの損は,
               商品 1 つあたりの同じお金の単位で書く
             </span>
             <span className="text-xs text-ink-2">
-              評価は, 0.5 の分位点の誤差, 分位点の損失と, 実際の需要での発注の数の損
+              評価は 0.5 の分位点の誤差, 分位点の損失と, 実際の需要での発注の数の損
               (前の期間と同じ数を発注した損との比べ) で数えます
             </span>
           </dd>
@@ -1349,7 +1351,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             <span>
               学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
               と発注を決める日ごとの発注の数 (demand_orders.csv) を実験に残し,
-              需要の推論の一式を実験の inference/ に作ります (仮のモデルでは作らない)
+              需要の推論の一式を実験の inference/ に作ります (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
               発注の数は見積もりです. 品切れの日の売れた数は需要より少ないので,
@@ -1430,8 +1432,8 @@ export function HandoffCard({
             )}
             {data.min_lag !== null && data.min_lag !== undefined && (
               <span>
-                過去の値の列は {data.min_lag} 期前より古い値だけで作る
-                (決める時点で分からない値を使わない)
+                過去の値の列は {data.min_lag} 期前より古い値だけで作ります
+                (決める時点で分からない値は使いません)
               </span>
             )}
             {data.series_by.length > 0 && (
@@ -1498,7 +1500,7 @@ export function HandoffCard({
               </span>
             )}
             {inference.horizon !== null && inference.horizon !== undefined && (
-              <span>{inference.horizon} 期先まで予測する</span>
+              <span>{inference.horizon} 期先まで予測します</span>
             )}
             <GuardRow problem={problem} />
           </dd>

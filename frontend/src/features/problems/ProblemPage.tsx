@@ -424,7 +424,7 @@ export function ProblemPage() {
               icon={Trash2}
               aria-label="消す"
               disabled={remove.isPending}
-              onClick={() => window.confirm(`「${problem.name}」を消しますか?`) && remove.mutate()}
+              onClick={() => window.confirm(`「${problem.name}」を消しますか`) && remove.mutate()}
             />
           </div>
         }
@@ -433,7 +433,7 @@ export function ProblemPage() {
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           {problem.export_error
             ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
-            : '学習のプロジェクトは, 機械学習を使うと決めて骨組みを組める答えがそろうと書き出せます.'}
+            : '学習のプロジェクトは機械学習を使うと決めて骨組みを組める答えがそろうと書き出せます.'}
           {problem.ready && ' 後ろの段階に渡す値は「後ろの段階に渡す値」の欄で見られます.'}
         </p>
       )}
@@ -522,7 +522,7 @@ export function ProblemPage() {
                 ? '機械学習を使わないので, この節の問いはありません.'
                 : problem.uses_ml === null
                   ? '5 の「機械学習を使いますか」に答えると, この節の問いが出ます.'
-                  : 'この節の問いは, 前の節の答え (タスクなど) で要らなくなりました.'}
+                  : 'この節の問いは前の節の答え (タスクなど) で要らなくなりました.'}
             </p>
           )}
           {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}

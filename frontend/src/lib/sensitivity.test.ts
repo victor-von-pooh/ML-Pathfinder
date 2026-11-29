@@ -50,7 +50,7 @@ describe('sensitivity', () => {
       parseRanges({ cost: { low: '1,000', high: ' 6000 ' }, value: { low: '', high: '' } }, labels),
     ).toEqual({ cost: [1000, 6000] })
     expect(parseRanges({ cost: { low: '1', high: '' } }, labels)).toBe(
-      '行動の費用の幅は, 下と上の両方を書いてください',
+      '行動の費用の幅は下と上の両方を書いてください',
     )
     expect(parseRanges({ cost: { low: 'a', high: '2' } }, labels)).toBe(
       '行動の費用の幅は数で書いてください',
