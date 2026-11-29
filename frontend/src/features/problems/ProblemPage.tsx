@@ -433,7 +433,7 @@ export function ProblemPage() {
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           {problem.export_error
             ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
-            : '学習のプロジェクトは機械学習を使うと決めて骨組みを組める答えがそろうと書き出せます.'}
+            : '機械学習を使うと決めて骨組みを組める答えがそろうと, 学習のプロジェクトを書き出せます.'}
           {problem.ready && ' 後ろの段階に渡す値は「後ろの段階に渡す値」の欄で見られます.'}
         </p>
       )}

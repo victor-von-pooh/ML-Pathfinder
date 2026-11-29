@@ -229,7 +229,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               の最後に一覧を残します.{' '}
               {checked
                 ? '問題の確かめの直すところが残るので, 推論の段階に渡す値を作れず, 直すまで問題につなげません.'
-                : '入れたデータの確かめの直すところだけなので, 推論の段階に渡す値は作れますが, 同じ誤りのまま使われないように, 直すまで問題にはつなぎません.'}
+                : '入れたデータの確かめの直すところだけなので, 推論の段階に渡す値は作れますが, 同じ誤りのまま使われないように, 直すまで問題にはつながりません.'}
               {dropped &&
                 (type === 'uplift'
                   ? ' 損得と制約に直すところが残るので, 配る数の上限を付けずに (config の uplift.budget を空にして) 書き出します.'
@@ -311,7 +311,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   推論の段階で一式を登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'search' ? (
@@ -336,7 +336,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   推論の段階で一式を登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
                   件の問いの待ち時間を見ます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'ready' ? (
@@ -354,9 +354,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   推論の段階で一式を登録し, 画像を渡して種類の名前と確信の度合いを返します.
-                  当たり具合は比べる正解が無いので確かめ方で別に確かめます
+                  当たり具合は比べる正解が無いので, 別の確かめ方で見ます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'policy' ? (
@@ -380,7 +380,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   守りを当てたまま環境で動かした結果を evaluations/ に書きます.
                   実機での実行は道具の外です
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'generate' ? (
@@ -404,7 +404,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に件数と種で画像を作る推論の一式を作るので, 推論の段階で登録します
                   (仮のモデルでは作りません)
                   {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'table' ? (
@@ -430,7 +430,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に行の数と種で表を作る推論の一式を作るので, 推論の段階で登録します
                   (仮のモデルでは作りません)
                   {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'rank' ? (
@@ -458,7 +458,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   推論の段階の実験の一覧から登録して推論します. 作れない定義のときは, その理由を
                   train.log に書きます
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'group' ? (
@@ -483,10 +483,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   列をそのまま群に分けたものと比べます
                 </li>
                 <li>
-                  推論の一式は作らない. 実験に学習した重み, 行ごとの群の割り当て,
+                  推論の一式は作りません. 実験に学習した重み, 行ごとの群の割り当て,
                   列の符号化と群の中心が残り, その実験で新しい行を群に割り当てられます
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'anomaly' ? (
@@ -534,10 +534,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に書き, 行ごとの効果 (uplift_effects.csv) を実験に残します
                 </li>
                 <li>
-                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピの写しを実験に残し, 効果の推論の一式を実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の一式. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に配る数の上限まで配ります`}
+                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピの写しを実験に残し, 効果の推論の一式を実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の一式. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
                   . 配った効果は, 配る相手を無作為に分けて試して確かめます
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
                     '. 損得と制約に直すところが残ったので, 配る数の上限は空 (config の uplift.budget) のまま'}
                 </li>
@@ -569,7 +569,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   仮のモデルでは作りません). 選ぶ値段は見積もりで,
                   値段を変えた効き目は値段を試して確かめます
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
                     '. 損得と制約に直すところが残ったので, 値段の候補と変える幅の上限は空 (config の price) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
                 </li>
@@ -603,7 +603,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   仮のモデルでは作りません). 発注の数は見積もりで, 品切れの多い商品は需要を少なめに
                   見積もるので, 実際の損は発注の後の売れた数で確かめます
                   {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
                     '. 損得と制約に直すところが残ったので, 発注の判断の損と上限は空 (config の order) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
                 </li>
@@ -623,7 +623,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   定義を置いて学習すると, train.py が実験の中の inference/ に推論の一式を作るので,
                   推論の段階で登録して推論する (仮のモデルでは作りません)
                   {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : (
@@ -636,12 +636,12 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   学習・評価の段階の「学習の準備」で要るもの (config の requires) を入れ, train.py
                   を動かして学習します. 今のやり方をデータで書いていれば,
-                  検証用とテスト用で今のやり方と比べた評価も残る
+                  検証用とテスト用で今のやり方と比べた評価も残ります
                 </li>
                 <li>
                   実験の中の inference/ を推論の段階で登録して推論します
                   {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつなぎません'}
+                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
                     '. 損得と制約に直すところが残ったので, 一式に意思決定の既定値は付かない'}
                 </li>

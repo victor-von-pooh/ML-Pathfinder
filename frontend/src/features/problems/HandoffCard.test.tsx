@@ -699,7 +699,9 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の推論の一式を実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の一式. 仮のモデルでは作りません)',
     )
-    expect(screen.queryByText(/推論の一式は作りません|モデルは作りません/)).toBeNull()
+    expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
+    expect(screen.queryByText(/^推論の一式は作りません/)).toBeNull()
+    expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()
   })
 
@@ -812,7 +814,9 @@ describe('HandoffCard', () => {
     expect(screen.getByText('売れた数の欠けた行は落とす')).toBeInTheDocument()
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('商品ごとの記録の値段の中央値')
     expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent('-10 %, -5 %, 0 %, +5 %, +10 %')
-    expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent('今の値段に 1 + 割合を掛けた値')
+    expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent(
+      '候補の値段は「今の値段 × (1 + 割合)」',
+    )
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('守る指標')
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した売れた数')
@@ -850,7 +854,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^原価の列/)).toHaveTextContent('無し (原価を 0 とし, 売上で選ぶ)')
+    expect(screen.getByText(/^原価の列/)).toHaveTextContent('無し (原価を 0 とし, 売上で選びます)')
     expect(screen.getByText(/^商品の id の列/)).toHaveTextContent('無し (行ごとに値段を選ぶ)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
@@ -1013,7 +1017,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('無し (在庫を 0 として発注する)')
+    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('無し (在庫を 0 として発注します)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
     expect(screen.getByText(/^学ぶ分位点の水準は/)).toHaveTextContent('0.1, 0.333, 0.5, 0.9')
     expect(screen.getByText(/^発注に使う水準 τ/)).toHaveTextContent('は 0.333')

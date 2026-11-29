@@ -486,7 +486,7 @@ function ProjectRow({ problem }: { problem: Problem }) {
         )}
         <span className="text-xs text-ink-2">
           データの分析, モデルの作成・選定, 学習・評価の段階はこの場所を使います
-          (書き出し直すと記録を書き換える)
+          (書き出し直すと記録を書き換えます)
         </span>
       </dd>
     </div>
@@ -1029,16 +1029,16 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             {price.cost ? (
               <span className="flex flex-wrap items-center gap-1">
                 原価の列 <Code>{price.cost}</Code> (商品 1 つを仕入れるか作るのにかかる値段.
-                予測には使わない)
+                予測には使いません)
               </span>
             ) : (
               <span>
-                原価の列: <span className="text-ink-3">無し (原価を 0 とし, 売上で選ぶ)</span>
+                原価の列: <span className="text-ink-3">無し (原価を 0 とし, 売上で選びます)</span>
               </span>
             )}
             {price.product ? (
               <span className="flex flex-wrap items-center gap-1">
-                商品の id の列 <Code>{price.product}</Code> (値段を選ぶ単位. 予測には使わない)
+                商品の id の列 <Code>{price.product}</Code> (値段を選ぶ単位. 予測には使いません)
               </span>
             ) : (
               <span>
@@ -1047,7 +1047,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             )}
             {price.id ? (
               <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{price.id}</Code> (記録の 1 行を指す. 予測には使わない)
+                行の id の列 <Code>{price.id}</Code> (記録の 1 行を指す. 予測には使いません)
               </span>
             ) : (
               <span>
@@ -1091,7 +1091,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             </span>
             <span>
               {candidates
-                ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は今の値段に 1 + 割合を掛けた値) は ${candidates.map(ratioText).join(', ')}`
+                ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は「今の値段 × (1 + 割合)」) は ${candidates.map(ratioText).join(', ')}`
                 : `${candidatesName} (今の値段に対する変える割合) はまだ決めていません`}
             </span>
             <span>
@@ -1232,7 +1232,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           <dd className="flex flex-col gap-1">
             <span className="flex flex-wrap items-center gap-1">
               商品の id の列 <Code>{demand.product ?? ''}</Code> (発注の数を決める単位.
-              予測には使わない)
+              予測には使いません)
             </span>
             <span className="flex flex-wrap items-center gap-1">
               日付の列 <Code>{demand.date ?? ''}</Code> (日ごと. 曜日はデータの分析で列にする)
@@ -1244,16 +1244,16 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             {demand.stock ? (
               <span className="flex flex-wrap items-center gap-1">
                 在庫の数の列 <Code>{demand.stock}</Code> (その日の始めの在庫. 発注の数から引く.
-                予測には使わない)
+                予測には使いません)
               </span>
             ) : (
               <span>
-                在庫の数の列: <span className="text-ink-3">無し (在庫を 0 として発注する)</span>
+                在庫の数の列: <span className="text-ink-3">無し (在庫を 0 として発注します)</span>
               </span>
             )}
             {demand.id ? (
               <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{demand.id}</Code> (記録の 1 行を指す. 予測には使わない)
+                行の id の列 <Code>{demand.id}</Code> (記録の 1 行を指す. 予測には使いません)
               </span>
             ) : (
               <span>

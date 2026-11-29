@@ -398,7 +398,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
         onChange={(event) => setKind(event.target.value as Decision['type'] | '')}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">型を選ぶ (選ばずに保存すると答えを消す)</option>
+        <option value="">型を選ぶ (選ばずに保存すると答えが消えます)</option>
         {/* 手で書いた知らない型も出す (保存で黙って欄を消さないように) */}
         {kind && !types.some((type) => type.value === kind) && (
           <option value={kind}>{kind} (知らない型)</option>
@@ -626,7 +626,7 @@ function BaselineInput({
         onChange={(event) => setKind(event.target.value)}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">書かない (選ばずに保存すると答えが消えます)</option>
+        <option value="">指定しない (選ばずに保存すると答えが消えます)</option>
         {unavailable && (
           <option value={savedType} disabled={kind !== savedType}>
             {savedType} (使えません)
