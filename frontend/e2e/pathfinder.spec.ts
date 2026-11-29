@@ -125,7 +125,7 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
   await expect(crumbs.getByRole('link', { name: '問題の設定' })).toBeVisible()
   await expect(page.getByRole('region', { name: '後ろの段階に渡す値' })).toBeVisible()
 
-  // 開くと書き出すフォルダの欄に focus があり, Esc で閉じると押したボタンに戻る
+  // 開くと書き出すディレクトリの欄に focus があり, Esc で閉じると押したボタンに戻る
   const write = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await write.click()
   const dialog = page.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
@@ -2213,7 +2213,7 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
     .toBeLessThan(40)
 })
 
-// 書き出すフォルダの欄には既定の場所が入っている
+// 書き出すディレクトリの欄には既定の場所が入っている
 test('書き出す対話の欄に既定の場所と説明を出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: '総菜を作る量' }).click()

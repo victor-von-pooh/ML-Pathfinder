@@ -74,7 +74,7 @@ afterEach(() => {
 })
 
 describe('ProjectDialog', () => {
-  it('書き出すフォルダの既定の場所と, その意味の一文を出す', () => {
+  it('書き出すディレクトリの既定の場所と, その意味の一文を出す', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ProjectDialog problem={problemWith([])} onClose={() => undefined} />
@@ -108,7 +108,7 @@ describe('ProjectDialog', () => {
     expect(projectFolderName('  ')).toBe('problem')
   })
 
-  it('開くと書き出すフォルダの欄に focus を置き, 書き出す途中は閉じない', async () => {
+  it('開くと書き出すディレクトリの欄に focus を置き, 書き出す途中は閉じない', async () => {
     let finish: (response: Response) => void = () => undefined
     vi.stubGlobal(
       'fetch',
