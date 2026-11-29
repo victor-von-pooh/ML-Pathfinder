@@ -34,9 +34,14 @@ from ml_eda.synthetic import write_png
 
 for kind in ("circle", "square"):
     (work / "shapes" / kind).mkdir(parents=True)
+    yy, xx = np.mgrid[:16, :16]
+    if kind == "circle":
+        shape = (yy - 7.5) ** 2 + (xx - 7.5) ** 2 <= 36
+    else:
+        shape = (abs(yy - 7.5) <= 5) & (abs(xx - 7.5) <= 5)
     for index in range(4):
-        write_png(work / "shapes" / kind / f"{index}.png",
-                  np.full((8, 8), 40 + 60 * index, dtype=np.uint8))
+        image = np.where(shape, 120 + 40 * index, 20).astype(np.uint8)
+        write_png(work / "shapes" / kind / f"{index}.png", image)
 PY
 
 ML_PATHFINDER_HOME="$WORK/home" ML_PATHFINDER_TOKEN=e2e-token \

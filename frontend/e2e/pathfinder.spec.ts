@@ -2085,7 +2085,6 @@ test('図形の写真の仕分けの見本は, 画像のフォルダを入れて
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: '図形の写真の仕分け (学習する)' }).click()
   await expect(page.getByRole('heading', { name: '図形の写真の仕分け (学習する)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 5 の節で, 画像のフォルダを選んで入れる
   await page
@@ -2099,7 +2098,8 @@ test('図形の写真の仕分けの見本は, 画像のフォルダを入れて
   await picker.getByRole('button', { name: 'shapes', exact: true }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('8 行, ')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/8 行/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   const dir = await exportProject(page, 'shapes-project')
   expect(existsSync(`${dir}/train.py`)).toBe(true)
@@ -2114,6 +2114,8 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
     page.getByRole('heading', { name: 'クーポンを配る相手 (効果を見積もる)' }),
   ).toBeVisible()
   const list = page.getByRole('list', { name: '確かめ', exact: true })
+  await expect(list).toBeVisible()
+  await expect(list.getByRole('listitem').first()).toBeVisible()
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')
