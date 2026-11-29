@@ -85,7 +85,10 @@ function SectionList({
           ))}
         </select>
       </div>
-      <nav aria-label="問いの節" className="hidden xl:block">
+      <nav
+        aria-label="問いの節"
+        className="hidden xl:sticky xl:top-0 xl:block xl:max-h-[calc(100vh-8rem)] xl:overflow-auto"
+      >
         <ol className="flex flex-col gap-1">
           {problem.progress.sections.map((section) => {
             const empty = isEmpty(section.number)
@@ -488,7 +491,7 @@ export function ProblemPage() {
         </div>
       )}
       <RequiresCard requires={problem.requires} />
-      <div className="grid gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
         <SectionList problem={problem} current={section} onSelect={select} />
         <Card
           title={`${section}. ${title}`}

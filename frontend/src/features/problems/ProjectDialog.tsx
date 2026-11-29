@@ -4,6 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
+import { projectFolderName } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { PathField } from '../../components/PathPicker'
 import { Button, Dialog, ErrorBox } from '../../components/common'
@@ -34,6 +35,9 @@ const DEFAULT_NAMES = {
   group_ready: 'モデルの名前と群の数',
 } as const
 
+/** 書き出し先の既定の置き場 (ホームの下. 後ろの段階が問題の記録から読むので, 打ち直しは要らない) */
+const DEFAULT_PROJECTS_DIR = '~/ml-projects'
+
 /** 損得と制約 (action.decision) に直すところが残るか (残れば推論の一式に意思決定の既定値を付けない) */
 function decisionDropped(errors: Finding[]): boolean {
   return errors.some((f) => f.id === 'action.decision' || f.id.startsWith('action.decision.'))
@@ -61,7 +65,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   const sLearner = answerOf(problem, 'ml.parts.0.uplift.learner') === 's_learner'
   // 方策の環境の登録名 (次にすることの環境の手順の出し分け)
   const envId = answerOf(problem, 'ml.parts.0.env_id')?.trim() || null
-  const [path, setPath] = useState('')
+  const [path, setPath] = useState(
+    // 書き出し済みなら記録の場所 (書き直しで別の場所を作らない)
+    problem.project?.path ?? `${DEFAULT_PROJECTS_DIR}/${projectFolderName(problem.name)}`,
+  )
   // 開いたら書き出すディレクトリの欄に focus を置く (最初に打つ欄のため)
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -177,6 +184,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             write.reset()
           }}
           pickFiles={false}
+          hint="学習のスクリプトとデータセット, モデルの定義の置き場をここに作ります. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">

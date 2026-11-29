@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Finding, Problem, Question } from '../../api/types'
 import { StageContext, type StageValue } from '../../lib/stage'
+import { projectFolderName } from '../../lib/projectFolder'
 import { ProjectDialog } from './ProjectDialog'
 
 /** 正解の種類の問い (受け渡しの値が無くても答えから読む) */
@@ -73,6 +74,40 @@ afterEach(() => {
 })
 
 describe('ProjectDialog', () => {
+  it('書き出すディレクトリの既定の場所と, その意味の一文を出す', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectDialog problem={problemWith([])} onClose={() => undefined} />
+      </QueryClientProvider>,
+    )
+    const path = screen.getByLabelText(/書き出すディレクトリ/) as HTMLInputElement
+    expect(path.value).toMatch(/^~\/ml-projects\/[^/]+$/)
+    expect(
+      screen.getByText(/後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません/),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
+  })
+
+  it('書き出し済みの問題は記録の場所を既定にする', () => {
+    const problem = {
+      ...problemWith([]),
+      project: { path: '/data/out', dataset: null, model_spec: null },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectDialog problem={problem} onClose={() => undefined} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByLabelText(/書き出すディレクトリ/)).toHaveValue('/data/out')
+  })
+
+  it('フォルダ名は安全な文字だけにし, 長さを抑える', () => {
+    expect(projectFolderName('あ'.repeat(100))).toHaveLength(60)
+    expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')
+    expect(projectFolderName('../a/b')).toBe('a-b')
+    expect(projectFolderName('  ')).toBe('problem')
+  })
+
   it('開くと書き出すディレクトリの欄に focus を置き, 書き出す途中は閉じない', async () => {
     let finish: (response: Response) => void = () => undefined
     vi.stubGlobal(
