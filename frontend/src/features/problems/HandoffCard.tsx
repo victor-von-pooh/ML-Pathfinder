@@ -36,11 +36,17 @@ function Code({ children }: { children: string }) {
   )
 }
 
-/** 値が無いときの表示 (「-」. 理由は title) */
+/** 値が無いときの表示 (「-」. 理由は後ろに小さな字で添える) */
 function Absent({ reason }: { reason?: string }) {
   return (
-    <span className="text-ink-3" title={reason}>
+    <span className="text-ink-3">
       -
+      {reason && (
+        <>
+          {' '}
+          <span className="text-xs">({reason})</span>
+        </>
+      )}
     </span>
   )
 }

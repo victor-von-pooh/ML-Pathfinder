@@ -22,21 +22,21 @@ const POINTS = [3, 5, 7, 9]
 
 /** 決め方の値は小数 4 桁まで, 損は整数で */
 function ruleText(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) return '-'
   return value.toLocaleString('ja-JP', { maximumFractionDigits: 4 })
 }
 
 function lossText(value: number | undefined): string {
-  if (value === undefined) return '—'
+  if (value === undefined) return '-'
   return value.toLocaleString('ja-JP', { maximumFractionDigits: 0 })
 }
 
 function limitText(value: number | null | undefined): string {
-  return value === null || value === undefined ? '無し' : `${value.toLocaleString('ja-JP')} 件`
+  return value === null || value === undefined ? '上限なし' : `${value.toLocaleString('ja-JP')} 件`
 }
 
 function actsText(value: boolean | null | undefined): string {
-  if (value === null || value === undefined) return '—'
+  if (value === null || value === undefined) return '-'
   return value ? '選ぶ' : '-'
 }
 
@@ -101,7 +101,7 @@ function FieldTable({
                   </td>
                 )}
                 {withLoss && <td className="pr-4 tabular-nums">{lossText(lossOf(point))}</td>}
-                {withBest && <td>{point.best_label ?? point.best ?? '—'}</td>}
+                {withBest && <td>{point.best_label ?? point.best ?? '-'}</td>}
               </tr>
             ))}
           </tbody>
@@ -131,7 +131,10 @@ function SensitivityResult({ result }: { result: Sensitivity }) {
     <div role="group" className="flex flex-col gap-3" aria-label="値を変えたときの結論">
       <p className="text-xs">
         保存した値では, {result.rule}は {ruleText(result.base.rule)}
-        {result.base.limit !== undefined && `, 件数の上限は ${limitText(result.base.limit)}`}
+        {result.base.limit !== undefined &&
+          (result.base.limit === null
+            ? ', 件数の上限なし'
+            : `, 件数の上限は ${limitText(result.base.limit)}`)}
         {result.base.acts === false && ', どの対象も選ばない'}
         {result.data &&
           ` (今のやり方の損は ${result.data.rows.toLocaleString('ja-JP')} 行から求めた)`}
@@ -266,7 +269,7 @@ export function SensitivityPanel({
                     <tr key={field}>
                       <td className="pr-2 pb-1 text-xs">{label}</td>
                       <td className="pr-2 pb-1 text-xs tabular-nums text-ink-2">
-                        {decision[field] ?? '—'}
+                        {decision[field] ?? '-'}
                       </td>
                       <td className="pr-2 pb-1">
                         <input
