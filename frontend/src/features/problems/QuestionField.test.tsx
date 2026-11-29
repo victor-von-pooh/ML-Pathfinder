@@ -171,7 +171,9 @@ describe('QuestionField', () => {
         {...props}
       />,
     )
-    expect(screen.getByText('入れていません')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '手元のデータはどこにありますか' })).toHaveTextContent(
+      /^-$/,
+    )
     expect(screen.queryByRole('button', { name: 'データを外す' })).not.toBeInTheDocument()
     vi.unstubAllGlobals()
   })
@@ -260,6 +262,10 @@ describe('QuestionField', () => {
     const { rerender } = render(<QuestionField question={baseline} {...props} />)
     const select = screen.getByRole('combobox')
     expect(select).toHaveValue('lag')
+    // 選ばない選択肢は「-」で, 保存で答えが消える注意は見える文で欄につなぐ
+    expect(screen.getByRole('option', { name: '-' })).toHaveValue('')
+    expect(screen.getByText('「-」を選んで保存すると答えが消えます')).toBeVisible()
+    expect(select).toHaveAccessibleDescription(/答えが消えます/)
     // 期の数の欄の名前は ML-Quest の欄から. 変えると保存できる
     const box = screen.getByLabelText('期の数 k (1 以上の整数)')
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()

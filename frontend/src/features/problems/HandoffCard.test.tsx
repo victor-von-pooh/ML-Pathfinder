@@ -267,7 +267,7 @@ describe('HandoffCard', () => {
       '反応の強さの列 qty (0 より大きい行だけを反応とみなす)',
     )
     expect(screen.getByText(/^見せただけの印の列/)).toHaveTextContent(
-      '見せただけの印の列: 無し (選んだ反応だけで学ぶ)',
+      '見せただけの印の列: - (選んだ反応だけで学ぶ)',
     )
     expect(screen.queryByText(/^提示の列/)).not.toBeInTheDocument()
     expect(screen.getByText(/分割は時刻の順/)).toHaveTextContent('反応の時刻の列 ts の順')
@@ -282,7 +282,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^反応の強さの列/)).toHaveTextContent(
-      '反応の強さの列: 無し (全ての行を反応とみなす)',
+      '反応の強さの列: - (全ての行を反応とみなす)',
     )
 
     // 見せただけの印の列を答えると, 負の例と提示の決め方を出す
@@ -296,7 +296,7 @@ describe('HandoffCard', () => {
       '見せただけの印の列 shown_only (見せただけの品物を学習の負の例にし',
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
-      '提示の列: 無し (同じ利用者と時刻の行を 1 回の提示とみなす)',
+      '提示の列: - (同じ利用者と時刻の行を 1 回の提示とみなす)',
     )
     rerender(
       <HandoffCard
@@ -403,7 +403,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^行を見分ける列/)).toHaveTextContent(
-      '無し (群の割り当ての表には行の番号を書く)',
+      '- (群の割り当ての表には行の番号を書く)',
     )
     expect(screen.getByText(/群の安定性の数え方/)).toHaveTextContent('まだ答えていません')
 
@@ -524,8 +524,8 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^異常の正解の列/)).toHaveTextContent('無し (全ての行を正常と見なす)')
-    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
+    expect(screen.getByText(/^異常の正解の列/)).toHaveTextContent('- (全ての行を正常と見なす)')
+    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
     expect(screen.getByText(/度合いの決め方:/)).toHaveTextContent(
       '学習用の正常の行の中心からの距離',
     )
@@ -670,7 +670,7 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^結果の列/)).toHaveTextContent('(量)')
     expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('値の差')
-    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
+    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
 
     // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論の一式
     const learner = choice('ml.parts.0.uplift.learner', 's_learner', [
@@ -854,9 +854,9 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^原価の列/)).toHaveTextContent('無し (原価を 0 とし, 売上で選びます)')
-    expect(screen.getByText(/^商品の id の列/)).toHaveTextContent('無し (行ごとに値段を選ぶ)')
-    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
+    expect(screen.getByText(/^原価の列/)).toHaveTextContent('- (原価を 0 とし, 売上で選びます)')
+    expect(screen.getByText(/^商品の id の列/)).toHaveTextContent('- (行ごとに値段を選ぶ)')
+    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
   })
 
@@ -1017,8 +1017,8 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('無し (在庫を 0 として発注します)')
-    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
+    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('- (在庫を 0 として発注します)')
+    expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
     expect(screen.getByText(/^学ぶ分位点の水準は/)).toHaveTextContent('0.1, 0.333, 0.5, 0.9')
     expect(screen.getByText(/^発注に使う水準 τ/)).toHaveTextContent('は 0.333')
 
@@ -1316,7 +1316,7 @@ describe('HandoffCard', () => {
       },
     }
     render(<HandoffCard problem={problemWith(handoff, [])} />)
-    expect(screen.getByText('決めていません')).toBeInTheDocument()
+    expect(screen.getByText('(決めていません)')).toBeInTheDocument()
     expect(screen.getByText(/重みの版を固定していません/)).toBeInTheDocument()
   })
 

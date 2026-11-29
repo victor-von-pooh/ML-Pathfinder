@@ -1482,7 +1482,9 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^無い$/)
   await choose(page, '異常の度合いをどう出しますか', /^学習用の正常の行の中心からの距離/)
   await expect(page.getByText('異常の正解の列はどれですか', { exact: true })).toHaveCount(0)
-  await expect(card.getByText(/^異常の正解の列/)).toContainText('全ての行を正常と見なす')
+  await expect(card.getByText(/^異常の正解の列/)).toContainText(
+    '異常の正解の列: - (全ての行を正常と見なす)',
+  )
   await expect(card.getByText(/度合いの分布と上位 K 行の要約/)).toBeVisible()
   await expect(card.getByText(/モデルは作りません/)).toBeVisible()
   await expect(card.getByText(/監視する指標/)).toHaveCount(0)

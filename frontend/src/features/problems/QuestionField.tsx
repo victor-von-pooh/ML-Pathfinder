@@ -499,8 +499,14 @@ function SourceInput({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span id={`q-${question.id}`} tabIndex={-1} className="font-mono text-sm break-all">
-          {value || (broken ? '場所が誤っています (下の確かめ)' : '入れていません')}
+        <span
+          id={`q-${question.id}`}
+          role="group"
+          aria-labelledby={`t-${question.id}`}
+          tabIndex={-1}
+          className="font-mono text-sm break-all"
+        >
+          {value || (broken ? '場所が誤っています (下の確かめ)' : '-')}
         </span>
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
@@ -622,11 +628,11 @@ function BaselineInput({
         id={`q-${question.id}`}
         value={kind}
         aria-invalid={!!errorId || stuck}
-        aria-describedby={describedBy(errorId, stuck && stuckId)}
+        aria-describedby={describedBy(errorId, stuck && stuckId, `h-${question.id}`)}
         onChange={(event) => setKind(event.target.value)}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">指定しない (選ばずに保存すると答えが消えます)</option>
+        <option value="">-</option>
         {unavailable && (
           <option value={savedType} disabled={kind !== savedType}>
             {savedType} (使えません)
@@ -638,6 +644,9 @@ function BaselineInput({
           </option>
         ))}
       </select>
+      <p id={`h-${question.id}`} className="text-xs text-ink-3">
+        「-」を選んで保存すると答えが消えます
+      </p>
       {fields.map((field) =>
         field.key === 'column' ? (
           <label key={field.key} className="flex items-center gap-2 text-sm">
@@ -690,7 +699,7 @@ function BaselineInput({
       {stuck && (
         <FieldError id={stuckId}>
           保存した書き方 ({savedType}) は今の意思決定の型では使えません. 選び直すか,
-          「書かない」で保存して消してください
+          「-」を選んで保存して消してください
         </FieldError>
       )}
       <div className="flex gap-2">
