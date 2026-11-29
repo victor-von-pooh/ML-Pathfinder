@@ -147,6 +147,19 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('問題の設定')
 })
 
+test('見本のボタンは, 狭い幅で名前が折れても文字が枠の中に収まる', async ({ page }) => {
+  await page.setViewportSize({ width: 420, height: 800 })
+  await page.goto('/api/auth?token=e2e-token')
+  const buttons = page.getByRole('region', { name: '見本を開く' }).getByRole('button')
+  await expect(buttons.first()).toBeVisible()
+  const sizes = await buttons.evaluateAll((els) =>
+    els.map((el) => ({ box: el.getBoundingClientRect().height, text: el.scrollHeight })),
+  )
+  expect(sizes.length).toBeGreaterThan(0)
+  // 枠の高さが中身の高さ以上 (はみ出さない)
+  for (const { box, text } of sizes) expect(box).toBeGreaterThanOrEqual(text)
+})
+
 test('新しく作って課題に答え, 一覧に進み具合が出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByLabel(/問題の名前/).fill('試しの問題')

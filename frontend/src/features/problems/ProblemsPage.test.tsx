@@ -16,7 +16,13 @@ function renderEmpty(embedded: boolean) {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL) =>
-      Promise.resolve(Response.json(String(input).endsWith('/info') ? { examples: ['見本'] } : [])),
+      Promise.resolve(
+        Response.json(
+          String(input).endsWith('/info')
+            ? { examples: ['見本', '問い合わせの振り分け (機械学習を使わない)'] }
+            : [],
+        ),
+      ),
     ),
   )
   render(
@@ -51,5 +57,13 @@ describe('ProblemsPage の空の一覧', () => {
     renderEmpty(false)
     expect(await screen.findByText('まだ問題がありません')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: '5 つの段階の流れ' })).toBeNull()
+  })
+
+  it('見本のボタンは, 名前が折れても高さを中身に合わせ, 左に寄せる', async () => {
+    renderEmpty(true)
+    const button = await screen.findByRole('button', {
+      name: '問い合わせの振り分け (機械学習を使わない)',
+    })
+    expect(button).toHaveClass('h-auto', 'py-1.5', 'justify-start', 'text-left')
   })
 })

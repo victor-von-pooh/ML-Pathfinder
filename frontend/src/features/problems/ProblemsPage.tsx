@@ -143,7 +143,7 @@ export function ProblemsPage() {
                 <Button
                   key={example}
                   icon={Sparkles}
-                  className="justify-start"
+                  className="h-auto min-h-8 justify-start py-1.5 text-left"
                   disabled={create.isPending}
                   onClick={() => create.mutate({ example })}
                 >
