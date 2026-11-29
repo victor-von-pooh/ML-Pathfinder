@@ -2113,10 +2113,11 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
   await expect(
     page.getByRole('heading', { name: 'クーポンを配る相手 (効果を見積もる)' }),
   ).toBeVisible()
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
-  await expect(list).toBeVisible()
-  await expect(list.getByRole('listitem').first()).toBeVisible()
-  await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
+  // 確かめの欄が描かれ, 食い違いも足りない答えも無い
+  const checks = page.getByRole('region', { name: '確かめ' })
+  await expect(checks.getByRole('heading', { name: '確かめ (0)' })).toBeVisible()
+  await expect(checks).toContainText('食い違いや足りない答えはありません')
+  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')
 })
