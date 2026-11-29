@@ -2683,6 +2683,50 @@ def test_data_and_insight(
     }).status_code == 400
 
 
+def test_read_columns_from_attached(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    入れたデータから直に列を読み, 入っていなければ誤りになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 入っていれば, 場所を渡さずに入れたデータの列が入る (肯定)
+    pd.DataFrame({"a": [1], "b": [2]}).to_csv(tmp_path / "d.csv",
+                                              index=False)
+    view = client.post("/api/problems", json={"name": "直"}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data",
+                       json={"path": str(tmp_path / "d.csv")}).json()
+    client.put(f"{url}/answers",
+               json={"id": "information.columns", "value": ["x"]})
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 200
+    columns = next(q for q in read.json()["questions"]
+                   if q["id"] == "information.columns")
+    assert columns["value"] == ["a", "b"]
+
+    # 入っていなければ誤りで, 場所を渡せば今まで通り読める (否定)
+    client.delete(f"{url}/data")
+    none = client.post(f"{url}/columns", json={})
+    assert none.status_code == 400
+    assert "入っていません" in none.json()["detail"]
+    assert client.post("/api/problems/cccccccccccc/columns",
+                       json={}).status_code == 404
+    other = client.post(f"{url}/columns",
+                        json={"path": str(tmp_path / "d.csv")})
+    assert other.status_code == 200
+
+
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     """
     入れ直しで, 問題の設定と今の写しを壊さず, 古い写しを残さないことを

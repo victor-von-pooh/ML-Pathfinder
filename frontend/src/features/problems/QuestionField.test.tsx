@@ -1,5 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../api/types'
 import { QuestionField } from './QuestionField'
@@ -283,5 +284,70 @@ describe('QuestionField', () => {
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'column' } })
     expect(screen.getByLabelText('今のやり方の値の列')).toBeInTheDocument()
+  })
+
+  describe('使えるデータの列の読み込み', () => {
+    const COLUMNS: Question = {
+      ...OUTPUT,
+      id: 'information.columns',
+      kind: 'list',
+      title: '使えるデータの列は',
+      choices: [],
+      value: null,
+      answered: false,
+    }
+    /** ファイルを選ぶ窓の一覧は返らないまま待たせる */
+    const show = (dataAttached: boolean, onReadColumns: (path?: string) => void) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>(() => {})),
+      )
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <QuestionField
+            question={COLUMNS}
+            columns={[]}
+            findings={[]}
+            saving={false}
+            error={null}
+            onAnswer={vi.fn()}
+            onReadColumns={onReadColumns}
+            dataAttached={dataAttached}
+          />
+        </QueryClientProvider>,
+      )
+    }
+    beforeAll(() => {
+      // jsdom の dialog は showModal を持たない
+      HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute('open', '')
+      }
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('手元のデータが入っていれば, 窓を開かず入れたデータから直に読む', () => {
+      const onRead = vi.fn()
+      show(true, onRead)
+      fireEvent.click(screen.getByRole('button', { name: 'データのファイルから読む' }))
+      expect(onRead).toHaveBeenCalledWith()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('手元のデータが入っていても, 別のファイルから読む道が残る', () => {
+      const onRead = vi.fn()
+      show(true, onRead)
+      fireEvent.click(screen.getByRole('button', { name: '別のファイルから読む' }))
+      expect(screen.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeInTheDocument()
+      expect(onRead).not.toHaveBeenCalled()
+    })
+
+    it('手元のデータが入っていなければ, ファイルを選ぶ窓を開く', () => {
+      const onRead = vi.fn()
+      show(false, onRead)
+      expect(screen.queryByRole('button', { name: '別のファイルから読む' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'データのファイルから読む' }))
+      expect(screen.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeInTheDocument()
+      expect(onRead).not.toHaveBeenCalled()
+    })
   })
 })

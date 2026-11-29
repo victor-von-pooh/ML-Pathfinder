@@ -267,7 +267,7 @@ export function ProblemPage() {
   })
   const columns = useMutation({
     mutationKey: editing,
-    mutationFn: (path: string) => api.readColumns(id, path),
+    mutationFn: (path?: string) => api.readColumns(id, path),
     onSuccess: (view) => {
       store(view)
       setSaved('使えるデータの列は')
@@ -550,6 +550,7 @@ export function ProblemPage() {
                 onReadColumns={
                   question.id === 'information.columns' ? (path) => columns.mutate(path) : undefined
                 }
+                dataAttached={typeof source === 'string' && source !== ''}
               />
               {question.id === 'action.decision' && (
                 <SensitivityPanel

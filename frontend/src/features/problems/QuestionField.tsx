@@ -214,7 +214,8 @@ function ListInput({
   saving,
   errorId,
   onReadColumns,
-}: InputState & { onReadColumns?: (path: string) => void }) {
+  dataAttached,
+}: InputState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
   const saved = savedText(question.value)
   const [draft, setDraft] = useState(saved)
   const sent = useRef(saved)
@@ -241,9 +242,21 @@ function ListInput({
       />
       {onReadColumns && (
         <div>
-          <Button icon={FileSpreadsheet} disabled={saving} onClick={() => setPicking(true)}>
-            データのファイルから読む
-          </Button>
+          {/* 手元のデータが入っていれば, 入れたデータから直に読む. 別のファイルも選べる */}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              icon={FileSpreadsheet}
+              disabled={saving}
+              onClick={() => (dataAttached ? onReadColumns() : setPicking(true))}
+            >
+              データのファイルから読む
+            </Button>
+            {dataAttached && (
+              <Button disabled={saving} onClick={() => setPicking(true)}>
+                別のファイルから読む
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {picking && onReadColumns && (
@@ -769,6 +782,7 @@ export function QuestionField({
   error,
   onAnswer,
   onReadColumns,
+  dataAttached,
   suggestion,
   overview,
   onAttach,
@@ -780,7 +794,8 @@ export function QuestionField({
   saving: boolean
   error: string | null
   onAnswer: Answer
-  onReadColumns?: (path: string) => void
+  onReadColumns?: (path?: string) => void
+  dataAttached?: boolean
   suggestion?: Suggestion
   overview?: Insight['overview']
   onAttach?: (path: string) => void
@@ -804,7 +819,9 @@ export function QuestionField({
     input = <ColumnInput key={key} {...state} columns={columns} />
   else if (question.kind === 'column') input = <TextInput key={key} {...state} multiline={false} />
   else if (question.kind === 'columns' || question.kind === 'list')
-    input = <ListInput key={key} {...state} onReadColumns={onReadColumns} />
+    input = (
+      <ListInput key={key} {...state} onReadColumns={onReadColumns} dataAttached={dataAttached} />
+    )
   else if (question.kind === 'source')
     input = (
       <SourceInput

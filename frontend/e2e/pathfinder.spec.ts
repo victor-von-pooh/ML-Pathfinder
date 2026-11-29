@@ -287,6 +287,18 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(page.getByText('120 行, 4 列')).toBeVisible()
 
+  // 列を書き換えた後でも, 「データのファイルから読む」は窓を開かず入れたデータの列に戻す
+  await write(page, '使えるデータの列は', 'x')
+  const names = page.getByRole('textbox', { name: '使えるデータの列は', exact: true })
+  await page.getByRole('button', { name: 'データのファイルから読む' }).click()
+  await expect(names).toHaveValue('date\nshop\nsales\ncustomers')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  // 別のファイルを選ぶ道も残る
+  await page.getByRole('button', { name: '別のファイルから読む' }).click()
+  await expect(page.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
   // 目的の列の候補を押すと答えになり, 漏れの疑いが確かめに出る
   await page.getByRole('button', { name: 'sales', exact: true }).click()
   await expect(page.getByText('「目的の列は」を保存しました')).toBeVisible()
@@ -299,6 +311,23 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
       .getByRole('list', { name: '確かめ', exact: true })
       .getByText(/customers は目的の列とほぼ同じ動き/),
   ).toBeVisible({ timeout: 20_000 })
+})
+
+test('手元のデータが無いときは, 「データのファイルから読む」でファイルを選ぶ窓が開く', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('データ無し')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^5\b/ })
+    .click()
+  await choose(page, '機械学習を使いますか', 'はい')
+  await answerColumnPart(page)
+  await page.getByRole('button', { name: 'データのファイルから読む' }).click()
+  await expect(page.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '別のファイルから読む' })).toHaveCount(0)
 })
 
 test('今のやり方をデータで書くと, 損と指標の今の値の候補が出る', async ({ page }) => {
