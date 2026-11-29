@@ -500,7 +500,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
     expect(screen.getByText(/度合いの高い順に, 件数の上限まで/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('仮のモデルでは作らない')
+    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('仮のモデルでは作りません')
     // 列の予測の欄と守る指標は出さない
     expect(screen.queryByText(/目的の列/)).not.toBeInTheDocument()
     expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
@@ -631,7 +631,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^見積もりに使う列/)).toHaveTextContent(/age\s*visits/)
     expect(screen.getByText(/^除く列/)).toHaveTextContent('used')
     expect(screen.getByText('結果の欠けた行は落とす')).toBeInTheDocument()
-    expect(screen.getByText(/^効果は, 処置したとき/)).toHaveTextContent('確率の差')
+    expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('確率の差')
     expect(screen.getByText(/見るか\) は 0\.3/)).toHaveTextContent('配る数の上限は 500 (守る指標)')
     expect(screen.getByText(/顧客ごとの正解の効果は見えない/)).toHaveTextContent(
       'でたらめに配るよりどれだけ良いか), 上位 K 割の効果の差 (処置の群と対照の群の結果の平均の差)',
@@ -645,7 +645,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/効果の高い順に, 配る数の上限まで/)).toBeInTheDocument()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent('uplift_effects.csv')
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (仮のモデルでは作らない)',
+      '効果の推論の一式を実験の inference/ に作ります (仮のモデルでは作りません)',
     )
     expect(screen.getByText(/^効果の決め方は/)).toHaveTextContent('効果の決め方は T-learner')
     // 列の予測の欄と守る指標は出さない
@@ -669,7 +669,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^結果の列/)).toHaveTextContent('(量)')
-    expect(screen.getByText(/^効果は, 処置したとき/)).toHaveTextContent('値の差')
+    expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('値の差')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
 
     // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論の一式
@@ -697,9 +697,11 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^出力は結果の予測 outcome/)).toHaveTextContent('列の数 + 1')
     expect(screen.queryByText(/^出力は処置したとき/)).toBeNull()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の一式. 仮のモデルでは作らない)',
+      '効果の推論の一式を実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の一式. 仮のモデルでは作りません)',
     )
-    expect(screen.queryByText(/作りません/)).toBeNull()
+    expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
+    expect(screen.queryByText(/^推論の一式は作りません/)).toBeNull()
+    expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()
   })
 
@@ -812,7 +814,9 @@ describe('HandoffCard', () => {
     expect(screen.getByText('売れた数の欠けた行は落とす')).toBeInTheDocument()
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('商品ごとの記録の値段の中央値')
     expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent('-10 %, -5 %, 0 %, +5 %, +10 %')
-    expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent('今の値段 × (1 + 割合)')
+    expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent(
+      '候補の値段は「今の値段 × (1 + 割合)」',
+    )
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('守る指標')
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した売れた数')
@@ -850,7 +854,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^原価の列/)).toHaveTextContent('無し (原価を 0 とし, 売上で選ぶ)')
+    expect(screen.getByText(/^原価の列/)).toHaveTextContent('無し (原価を 0 とし, 売上で選びます)')
     expect(screen.getByText(/^商品の id の列/)).toHaveTextContent('無し (行ごとに値段を選ぶ)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
@@ -968,13 +972,13 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^発注に使う水準 τ/)).toHaveTextContent(
       '発注に使う水準 τ (1 つ足りないときの損 / (1 つ足りないときの損 + 1 つ余ったときの損)) は 0.75',
     )
-    expect(screen.getByText(/^発注の数は, τ の分位点/)).toHaveTextContent(
+    expect(screen.getByText(/^発注の数は τ の分位点/)).toHaveTextContent(
       '商品 1 つあたりの同じお金の単位',
     )
-    expect(screen.getByText(/^発注の数は, τ の分位点/)).toHaveTextContent(
+    expect(screen.getByText(/^発注の数は τ の分位点/)).toHaveTextContent(
       '切り捨てと切り上げ (0 より下は 0) のうち見込みの損の小さい方',
     )
-    expect(screen.getByText(/^評価は, 0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
+    expect(screen.getByText(/^評価は 0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_demand')
     expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4. 学ぶ水準の数)')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/loss')
@@ -1013,7 +1017,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('無し (在庫を 0 として発注する)')
+    expect(screen.getByText(/^在庫の数の列/)).toHaveTextContent('無し (在庫を 0 として発注します)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('無し (行の位置で指す)')
     expect(screen.getByText(/^学ぶ分位点の水準は/)).toHaveTextContent('0.1, 0.333, 0.5, 0.9')
     expect(screen.getByText(/^発注に使う水準 τ/)).toHaveTextContent('は 0.333')

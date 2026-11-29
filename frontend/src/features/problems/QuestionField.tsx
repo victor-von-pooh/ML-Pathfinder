@@ -398,7 +398,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
         onChange={(event) => setKind(event.target.value as Decision['type'] | '')}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">型を選ぶ (選ばずに保存すると答えを消す)</option>
+        <option value="">型を選ぶ (選ばずに保存すると答えが消えます)</option>
         {/* 手で書いた知らない型も出す (保存で黙って欄を消さないように) */}
         {kind && !types.some((type) => type.value === kind) && (
           <option value={kind}>{kind} (知らない型)</option>
@@ -513,7 +513,7 @@ function SourceInput({
             disabled={saving}
             onClick={() =>
               window.confirm(
-                'データを外しますか? (置き場の写しを消します. 元のデータのファイルは変わりません)',
+                'データを外しますか (置き場の写しを消します. 元のデータのファイルは変わりません)',
               ) && onDetach()
             }
           >
@@ -626,7 +626,7 @@ function BaselineInput({
         onChange={(event) => setKind(event.target.value)}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">書かない (選ばずに保存すると答えを消す)</option>
+        <option value="">指定しない (選ばずに保存すると答えが消えます)</option>
         {unavailable && (
           <option value={savedType} disabled={kind !== savedType}>
             {savedType} (使えません)
@@ -689,7 +689,7 @@ function BaselineInput({
       )}
       {stuck && (
         <FieldError id={stuckId}>
-          保存した書き方 ({savedType}) は, 今の意思決定の型では使えません. 選び直すか,
+          保存した書き方 ({savedType}) は今の意思決定の型では使えません. 選び直すか,
           「書かない」で保存して消してください
         </FieldError>
       )}
