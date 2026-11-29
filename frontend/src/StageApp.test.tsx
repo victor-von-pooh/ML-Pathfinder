@@ -42,6 +42,7 @@ function problemOf(id: string, name: string): Problem {
     exportable: false,
     export_error: null,
     skeleton_type: null,
+    data_table: false,
     open_errors: [],
     finished: false,
     file_version: 2,

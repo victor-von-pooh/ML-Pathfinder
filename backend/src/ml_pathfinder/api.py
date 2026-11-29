@@ -482,6 +482,7 @@ def problem_view(
         "exportable": export_error is None,
         "export_error": export_error,
         "skeleton_type": ml_quest.skeleton_type(problem),
+        "data_table": data_table_of(problem),
         "open_errors": remaining,
         "project": project_of(problem),
         "finished": uses is False and not any(
@@ -490,6 +491,32 @@ def problem_view(
     }
 
     return view
+
+
+def data_table_of(problem: dict[str, Any]) -> bool:
+    """
+    入れたデータが, 列を読める表のファイルかを返す関数
+
+    版 2 のデータセットや画像のフォルダ (ディレクトリ) は列を読めない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    table: bool
+        表のファイルが入っていれば True
+    """
+    # 場所が文字列で, 実在するファイルのとき
+    source = ml_quest.get_value(problem, "data.source")
+    if not isinstance(source, str) or not source:
+        return False
+    try:
+        return Path(source).is_file()
+    except OSError:
+        return False
 
 
 def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
@@ -1163,7 +1190,7 @@ def read_columns(
             )
         if not isinstance(source, str) or not source:
             raise HTTPException(400, "手元のデータが入っていません")
-        path = Path(source)
+        path = local_path(source)
     else:
         exists_or_404(store, problem_id)
         path = local_path(body.path)

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../api/types'
 import { QuestionField } from './QuestionField'
@@ -317,18 +317,23 @@ describe('QuestionField', () => {
         </QueryClientProvider>,
       )
     }
+    const original = HTMLDialogElement.prototype.showModal
     beforeAll(() => {
       // jsdom の dialog は showModal を持たない
       HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
         this.setAttribute('open', '')
       }
     })
+    afterAll(() => {
+      HTMLDialogElement.prototype.showModal = original
+    })
     afterEach(() => vi.unstubAllGlobals())
 
     it('手元のデータが入っていれば, 窓を開かず入れたデータから直に読む', () => {
       const onRead = vi.fn()
       show(true, onRead)
-      fireEvent.click(screen.getByRole('button', { name: 'データのファイルから読む' }))
+      expect(screen.queryByRole('button', { name: 'データのファイルから読む' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '入れたデータから読む' }))
       expect(onRead).toHaveBeenCalledWith()
       expect(screen.queryByRole('dialog')).toBeNull()
     })
@@ -336,7 +341,9 @@ describe('QuestionField', () => {
     it('手元のデータが入っていても, 別のファイルから読む道が残る', () => {
       const onRead = vi.fn()
       show(true, onRead)
-      fireEvent.click(screen.getByRole('button', { name: '別のファイルから読む' }))
+      const other = screen.getByRole('button', { name: '別のファイルから読む' })
+      expect(other).toHaveAccessibleDescription(/別の表のファイル/)
+      fireEvent.click(other)
       expect(screen.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeInTheDocument()
       expect(onRead).not.toHaveBeenCalled()
     })
@@ -345,6 +352,7 @@ describe('QuestionField', () => {
       const onRead = vi.fn()
       show(false, onRead)
       expect(screen.queryByRole('button', { name: '別のファイルから読む' })).toBeNull()
+      expect(screen.queryByRole('button', { name: '入れたデータから読む' })).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'データのファイルから読む' }))
       expect(screen.getByRole('dialog', { name: 'データのファイルを選ぶ' })).toBeInTheDocument()
       expect(onRead).not.toHaveBeenCalled()

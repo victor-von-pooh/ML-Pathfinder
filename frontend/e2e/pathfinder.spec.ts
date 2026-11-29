@@ -290,7 +290,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   // 列を書き換えた後でも, 「データのファイルから読む」は窓を開かず入れたデータの列に戻す
   await write(page, '使えるデータの列は', 'x')
   const names = page.getByRole('textbox', { name: '使えるデータの列は', exact: true })
-  await page.getByRole('button', { name: 'データのファイルから読む' }).click()
+  await page.getByRole('button', { name: '入れたデータから読む' }).click()
   await expect(names).toHaveValue('date\nshop\nsales\ncustomers')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // 別のファイルを選ぶ道も残る

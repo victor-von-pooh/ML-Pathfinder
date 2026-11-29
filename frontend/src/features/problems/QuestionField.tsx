@@ -249,12 +249,21 @@ function ListInput({
               disabled={saving}
               onClick={() => (dataAttached ? onReadColumns() : setPicking(true))}
             >
-              データのファイルから読む
+              {dataAttached ? '入れたデータから読む' : 'データのファイルから読む'}
             </Button>
             {dataAttached && (
-              <Button disabled={saving} onClick={() => setPicking(true)}>
-                別のファイルから読む
-              </Button>
+              <>
+                <Button
+                  disabled={saving}
+                  aria-describedby={`other-${question.id}`}
+                  onClick={() => setPicking(true)}
+                >
+                  別のファイルから読む
+                </Button>
+                <span id={`other-${question.id}`} className="sr-only">
+                  入れたデータとは別の表のファイルを選び, 1 行目から列を読みます
+                </span>
+              </>
             )}
           </div>
         </div>
