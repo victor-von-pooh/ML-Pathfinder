@@ -361,7 +361,7 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
           保存
         </Button>
         <span role="status" className="self-center text-xs text-warning-text">
-          {dirty ? '保存していません' : ''}
+          {dirty ? '未保存' : ''}
         </span>
       </div>
     </div>
@@ -468,7 +468,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
         >
           保存
         </Button>
-        {dirty && <span className="self-center text-xs text-warning-text">保存していません</span>}
+        {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
       </div>
     </div>
   )
@@ -702,7 +702,7 @@ function BaselineInput({
         >
           保存
         </Button>
-        {dirty && <span className="self-center text-xs text-warning-text">保存していません</span>}
+        {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
       </div>
     </div>
   )

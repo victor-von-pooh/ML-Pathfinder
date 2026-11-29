@@ -675,7 +675,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             {write.isPending
               ? '書き出しています…'
               : write.isSuccess
-                ? '書き出しました'
+                ? '書き出し済み'
                 : accepted
                   ? '直すところが残ったまま書き出す'
                   : '書き出す'}

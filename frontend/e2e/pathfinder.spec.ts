@@ -1753,7 +1753,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
   // 保存した並びはカンマで区切って出て, 書きかけの印は消える
   await expect(page.getByLabel(/^値段の候補 \(/)).toHaveValue('-0.1, -0.05, 0, 0.05, 0.1')
-  await expect(page.getByText('保存していません')).toHaveCount(0)
+  await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
   // 8 の節で売れた数の平均絶対誤差を答える (評価の上位の割合は問わない)
@@ -1927,7 +1927,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await page.getByLabel(/^発注の数の上限 \(/).fill('60')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
-  await expect(page.getByText('保存していません')).toHaveCount(0)
+  await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
   // 8 の節で分位点の損失を答える
