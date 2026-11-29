@@ -38,14 +38,14 @@ async function exportProject(page: Page, name: string, texts: string[] = []): Pr
 /** 5 の節の頭で, 表の列を予測すると答える (目的の列やタスクの問いが出る) */
 async function answerColumnPart(page: Page) {
   await choose(page, '機械学習は何を受け持ちますか', /^予測する/)
-  await choose(page, '正解 (出力) の種類は', /^表の列/)
+  await choose(page, '正解 (出力) の種類は何ですか', /^表の列/)
 }
 
 // 作業用の置き場で, 見本を開き, 答えを変えて確かめが変わり, 骨組みを書き出す
 test('見本を開いて答えを変え, 学習のプロジェクトを書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
 
   // タスクを分類に変えると, 量を決める行動と食い違う
@@ -82,8 +82,8 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
 
 test('直すところが残ると, 一覧を確かめてから書き出し, README に一覧が残る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
 
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる
   await write(page, '誰の課題ですか', '')
@@ -118,9 +118,9 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
   // 段階の画面の範囲 (殻の R9) は 1 つ
   await expect(page.locator('[data-stage-root]')).toHaveCount(1)
 
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   // 見本の写しの名前は, 一覧に同じ名前があれば番号が付く
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^総菜の作る量/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^総菜を作る量/)
   const crumbs = page.getByRole('navigation', { name: 'パンくず' })
   await expect(crumbs.getByRole('link', { name: '問題の設定' })).toBeVisible()
   await expect(page.getByRole('region', { name: '後ろの段階に渡す値' })).toBeVisible()
@@ -202,17 +202,19 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
   // 6 の問いは, 受け持ちが表の列の予測のときだけ出る
   await answerColumnPart(page)
   await page.getByRole('button', { name: /^6\./ }).first().click()
-  const known = page.getByRole('textbox', { name: '予測の時点で分かっている列は' })
+  const known = page.getByRole('textbox', { name: '予測の時点で分かっている列はどれですか' })
   await known.fill('promo\nweather')
   await known.blur()
-  await expect(page.getByText('「予測の時点で分かっている列は」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText('「予測の時点で分かっている列はどれですか」を保存しました'),
+  ).toBeVisible()
   await expect(known).toHaveValue('promo\nweather')
 })
 
 test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄になる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const view = await (await page.request.get(`/api/problems/${id}`)).json()
   const texts = (
@@ -308,8 +310,8 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   await expect(page.getByText('120 行, 4 列')).toBeVisible()
 
   // 列を書き換えた後でも, 「データのファイルから読む」は窓を開かず入れたデータの列に戻す
-  await write(page, '使えるデータの列は', 'x')
-  const names = page.getByRole('textbox', { name: '使えるデータの列は', exact: true })
+  await write(page, '使えるデータの列はどれですか', 'x')
+  const names = page.getByRole('textbox', { name: '使えるデータの列はどれですか', exact: true })
   await page.getByRole('button', { name: '入れたデータから読む' }).click()
   await expect(names).toHaveValue('date\nshop\nsales\ncustomers')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -321,7 +323,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
 
   // 目的の列の候補を押すと答えになり, 漏れの疑いが確かめに出る
   await page.getByRole('button', { name: 'sales', exact: true }).click()
-  await expect(page.getByText('「目的の列は」を保存しました')).toBeVisible()
+  await expect(page.getByText('「目的の列はどれですか」を保存しました')).toBeVisible()
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^6\b/ })
@@ -365,7 +367,7 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
   writeFileSync(file, rows.join('\n') + '\n')
 
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -377,11 +379,11 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
 
   // 7 の節で「1 日前と同じ」と書くと, 曜日の差の分の損が出る
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await page.getByLabel('今のやり方をデータで書くと').selectOption('lag')
+  await page.getByLabel('今のやり方をデータでどう書きますか').selectOption('lag')
   // 期の数の欄の名前は ML-Quest の問いの欄から
   await page.getByLabel(/期の数 k/).fill('1')
   await page.getByRole('button', { name: '保存' }).last().click()
-  await expect(page.getByText(/今のやり方の損は, 39 日で/).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/今のやり方の損は 39 日で/).first()).toBeVisible({ timeout: 20_000 })
 
   // 2 の節の指標の今の値に, データからの候補が出る
   await nav.getByRole('button', { name: /^2\b/ }).click()
@@ -400,7 +402,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   writeFileSync(file, rows.join('\n') + '\n')
 
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -410,10 +412,10 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(page.getByText('40 行, 7 列')).toBeVisible()
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await page.getByLabel('今のやり方をデータで書くと').selectOption('lag')
+  await page.getByLabel('今のやり方をデータでどう書きますか').selectOption('lag')
   await page.getByLabel(/期の数 k/).fill('1')
   await page.getByRole('button', { name: '保存' }).last().click()
-  await expect(page.getByText(/今のやり方の損は, 39 日で/).first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/今のやり方の損は 39 日で/).first()).toBeVisible({ timeout: 20_000 })
 
   // 開くと幅の欄が出る (今ある量と量の刻みは結論を変えないので出さない)
   await page.getByRole('button', { name: '値を決める手伝い' }).click()
@@ -435,7 +437,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await page.getByLabel('1 単位余ったときの損の上').fill('100')
   await page.getByRole('button', { name: '求める' }).click()
   await expect(page.getByRole('alert')).toContainText(
-    '余ったときの損 (over_cost) の幅は, 下を上以下にしてください',
+    '余ったときの損 (over_cost) の幅は下を上以下にしてください',
   )
 })
 
@@ -490,7 +492,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
 
 test('守る指標の名前を書くと, 向きと守る線の問いが出て, 筋道に出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   await page.getByRole('button', { name: /解けたと言える/ }).click()
   await expect(page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' })).toHaveCount(
     0,
@@ -503,7 +505,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' }).fill('5')
   await page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' }).blur()
   await page
-    .getByRole('radiogroup', { name: /守る指標は, 小さいほど良いですか/ })
+    .getByRole('radiogroup', { name: /守る指標は小さいほど良いですか/ })
     .getByLabel('小さいほど良い')
     .check()
   await expect(page.getByText(/守る指標: 品切れした品と日の割合 \(5 を超えない\)/)).toBeVisible()
@@ -511,7 +513,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
 
 test('予測を後段の仕組みに渡すと, 後段が求めるものの問いが出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   await page.getByRole('button', { name: /機械学習の受け持ち/ }).click()
   const downstream = page.getByRole('textbox', { name: '後段は何で, 出力に何を求めますか' })
   await expect(downstream).toHaveCount(0)
@@ -581,19 +583,19 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   const task = page.getByRole('radiogroup', { name: 'どの種類の問題ですか' })
   await expect(task).toHaveCount(0)
   await choose(page, '機械学習は何を受け持ちますか', /^予測する/)
-  await choose(page, '1 件の単位は', /^まとまり/)
-  await choose(page, '出力の形は', /^3D の形/)
-  const processName = page.getByRole('textbox', { name: '正解を作る今の処理の名前は' })
+  await choose(page, '1 件の単位は何ですか', /^まとまり/)
+  await choose(page, '出力の形は何ですか', /^3D の形/)
+  const processName = page.getByRole('textbox', { name: '正解を作る今の処理の名前は何ですか' })
   await expect(processName).toHaveCount(0)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^今の処理の出力/)
-  await write(page, '正解を作る今の処理の名前は', '今の計算')
-  await write(page, 'その処理の設定は', '既定の設定')
+  await write(page, '正解を作る今の処理の名前は何ですか', '今の計算')
+  await write(page, 'その処理の設定は何ですか', '既定の設定')
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
-  await choose(page, '正解 (出力) の種類は', /^点群/)
+  await choose(page, '正解 (出力) の種類は何ですか', /^点群/)
   await expect(task).toHaveCount(0)
   await write(page, '何を出させますか', '形の点群')
   await write(page, '1 件は何ですか', '1 回の撮影')
-  await write(page, '機械学習を使わない比べる相手は', '今の計算')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '今の計算')
 
   // 8 の節の指標の候補は, 受け持ちと正解の種類に合うもの
   await page
@@ -637,7 +639,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(picker).toHaveCount(0)
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
-  const checks = page.getByRole('list', { name: '手元のデータは の確かめ' })
+  const checks = page.getByRole('list', { name: '手元のデータはどこにありますか の確かめ' })
   await expect(checks).toContainText('ML-EDA の版 2 のデータセット', { timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
@@ -662,16 +664,16 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
 
 test('最良を選ぶ指標をその他にすると, 名前と向きを問い, 監視する指標に渡す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   await page.getByRole('button', { name: /学習で見る指標/ }).click()
-  const name = page.getByRole('textbox', { name: 'その指標の名前は' })
+  const name = page.getByRole('textbox', { name: 'その指標の名前は何ですか' })
   await expect(name).toHaveCount(0)
   await choose(page, '最も良いモデルを何で選びますか', /^その他/)
   await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
-    'その指標の名前は',
+    'その指標の名前は何ですか',
   )
-  await write(page, 'その指標の名前は', 'wape')
-  await choose(page, 'その指標は, 小さいほど良いですか, 大きいほど良いですか', '小さいほど良い')
+  await write(page, 'その指標の名前は何ですか', 'wape')
+  await choose(page, 'その指標は小さいほど良いですか, 大きいほど良いですか', '小さいほど良い')
   await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
 
   // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
@@ -723,8 +725,8 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   const prepare = page.locator('section').filter({
     has: page.getByRole('heading', { name: /学習・評価の段階の準備/ }),
   })
@@ -736,15 +738,15 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('button', { name: /^5\b/ })
     .click()
   await choose(page, '機械学習は何を受け持ちますか', /^効果を見積もる/)
-  await choose(page, '機械学習が, 続けて自分で行動を選びますか (方策)', 'はい')
-  await choose(page, '行動の結果のデータは, どう集めますか', /^シミュレータで試して集める/)
+  await choose(page, '機械学習が続けて自分で行動を選びますか (方策)', 'はい')
+  await choose(page, '行動の結果のデータはどう集めますか', /^シミュレータで試して集める/)
   await expect(prepare).toContainText('強化学習')
   await choose(page, 'どのシミュレータを使いますか', /^MuJoCo/)
   await expect(prepare.getByRole('listitem')).toHaveCount(2)
   await expect(prepare).toContainText('MuJoCo (物理のシミュレータ)')
   await expect(prepare).toContainText('このまま続けられます')
   // 環境の登録名は任意. 画面で答えて保存する (MuJoCo の環境もここで名前を答える)
-  await write(page, 'Gymnasium の環境の登録名は (あれば)', 'Hopper-v5')
+  await write(page, 'Gymnasium の環境の登録名は何ですか (あれば)', 'Hopper-v5')
   // 準備のカードは何も止めない (問いに答え続けられる)
   await expect(page.getByRole('button', { name: '次の節' })).toBeEnabled()
 
@@ -781,7 +783,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await choose(page, '外れたときは, どうしますか', /^元の制御/)
   // 安全の違反の信号と承認する人は名前で答えるので 1 行の欄
   const signal = page.getByRole('textbox', {
-    name: '安全の違反を知らせる信号の名前は',
+    name: '安全の違反を知らせる信号の名前は何ですか',
     exact: true,
   })
   expect(await signal.evaluate((node) => node.tagName)).toBe('INPUT')
@@ -856,7 +858,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
     .click()
-  await write(page, 'Gymnasium の環境の登録名は (あれば)', '')
+  await write(page, 'Gymnasium の環境の登録名は何ですか (あれば)', '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
   await expect(card).toContainText('骨組みには自作の環境の雛形 (env.py) を書き出す')
 
@@ -865,9 +867,11 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^7\b/ })
     .click()
-  await card.getByRole('button', { name: '5 の「Gymnasium の環境の登録名は (あれば)」' }).click()
+  await card
+    .getByRole('button', { name: '5 の「Gymnasium の環境の登録名は何ですか (あれば)」' })
+    .click()
   const envBox = page.getByRole('textbox', {
-    name: 'Gymnasium の環境の登録名は (あれば)',
+    name: 'Gymnasium の環境の登録名は何ですか (あれば)',
     exact: true,
   })
   await expect(envBox).toBeFocused()
@@ -879,15 +883,15 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   expect(readFileSync(`${own}/env.py`, 'utf8')).toContain('class ProjectEnv')
 
   // 集め方を今ある記録にすると, カードと環境の登録名の問いは消える
-  await choose(page, '行動の結果のデータは, どう集めますか', /^今ある記録から/)
+  await choose(page, '行動の結果のデータはどう集めますか', /^今ある記録から/)
   await expect(prepare).toHaveCount(0)
   await expect(
-    page.getByRole('textbox', { name: 'Gymnasium の環境の登録名は (あれば)', exact: true }),
+    page.getByRole('textbox', { name: 'Gymnasium の環境の登録名は何ですか (あれば)', exact: true }),
   ).toHaveCount(0)
   await expect(card).not.toContainText('方策を学ぶ環境')
 
   // 方策でないと答えると報酬は選択肢から外れ, 選んである報酬は合わないと出る
-  await choose(page, '機械学習が, 続けて自分で行動を選びますか (方策)', 'いいえ')
+  await choose(page, '機械学習が続けて自分で行動を選びますか (方策)', 'いいえ')
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^8\b/ })
@@ -902,8 +906,8 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
 
   // 受け持ちと正解の種類, 出力の形, 指標を API で答える (条件の無い画像の生成)
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
@@ -995,14 +999,14 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^作る/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^表 \(合成のデータ\)/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^表 \(合成のデータ\)/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^自分自身/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
-  await choose(page, '正解 (出力) の種類は', /^表 \(合成のデータ\)/)
+  await choose(page, '正解 (出力) の種類は何ですか', /^表 \(合成のデータ\)/)
   await write(page, '何を出させますか', '顧客の表に似た行')
   await write(page, '1 件は何ですか', '顧客の 1 行')
-  await write(page, '機械学習を使わない比べる相手は', '手で作る')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '手で作る')
 
   // 手元のデータに表を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1115,15 +1119,15 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^並べる/)
-  await choose(page, '1 件の単位は', /^要求と候補の組/)
-  await choose(page, '出力の形は', /^順位/)
+  await choose(page, '1 件の単位は何ですか', /^要求と候補の組/)
+  await choose(page, '出力の形は何ですか', /^順位/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^行動の結果/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
   await write(page, '何を出させますか', '会員ごとに勧める品')
   await write(page, '1 件は何ですか', '会員ごとの品の並び')
-  await write(page, '機械学習を使わない比べる相手は', '人気順')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '人気順')
   // 列の予測の問いは出ない
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータに反応の表を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1136,10 +1140,10 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
 
   // 列の問い 4 つは入れた表の列から選び, 件数は数で書く
   for (const [title, column] of [
-    ['利用者の列は', 'member'],
-    ['品物の列は', 'item_id'],
-    ['反応の時刻の列は', 'ts'],
-    ['反応の強さの列は (あれば)', 'qty'],
+    ['利用者の列はどれですか', 'member'],
+    ['品物の列はどれですか', 'item_id'],
+    ['反応の時刻の列はどれですか', 'ts'],
+    ['反応の強さの列はどれですか (あれば)', 'qty'],
   ]) {
     await page.getByLabel(title, { exact: true }).selectOption(column)
     await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
@@ -1242,15 +1246,15 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^まとめる/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^群/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^群/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^無い$/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
   await write(page, '何を出させますか', '顧客の群')
   await write(page, '1 件は何ですか', '顧客ごとの 1 行')
-  await write(page, '機械学習を使わない比べる相手は', '使う額で 3 段に分ける')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '使う額で 3 段に分ける')
   // 列の予測の問いは出ない
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータに顧客の表を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1262,16 +1266,20 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(page.getByText('240 行, 4 列')).toBeVisible({ timeout: 20_000 })
 
   // 群を作る列は入れた表の列から選び, 行を見分ける列, 群の数, 数え方を答える
-  const columns = page.getByRole('group', { name: '群を作るのに使う列は', exact: true })
+  const columns = page.getByRole('group', { name: '群を作るのに使う列はどれですか', exact: true })
   for (const column of ['spend', 'visits', 'region']) {
     // 答えは保存した値から描くので, 押した後に保存を待つ
     await columns.getByLabel(column, { exact: true }).click()
     await expect(columns.getByLabel(column, { exact: true })).toBeChecked()
   }
-  await page.getByLabel('行を見分ける列は (あれば)', { exact: true }).selectOption('customer')
-  await expect(page.getByText('「行を見分ける列は (あれば)」を保存しました')).toBeVisible()
+  await page
+    .getByLabel('行を見分ける列はどれですか (あれば)', { exact: true })
+    .selectOption('customer')
+  await expect(
+    page.getByText('「行を見分ける列はどれですか (あれば)」を保存しました'),
+  ).toBeVisible()
   await write(page, 'いくつの群に分けますか', '3')
-  await choose(page, '群の安定性は, どう作り直して数えますか', /^標本を変えて作り直す/)
+  await choose(page, '群の安定性はどう作り直して数えますか', /^標本を変えて作り直す/)
 
   // 8 の節で群のまとまりを選ぶ
   await nav.getByRole('button', { name: /^8\b/ }).click()
@@ -1382,16 +1390,16 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^予測する/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^値$/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^値$/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^少し/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
-  await choose(page, '正解 (出力) の種類は', /^異常か正常か/)
+  await choose(page, '正解 (出力) の種類は何ですか', /^異常か正常か/)
   await write(page, '何を出させますか', '機械の異常の度合い')
   await write(page, '1 件は何ですか', '1 回の計測')
-  await write(page, '機械学習を使わない比べる相手は', '決まった値を超えたら点検する')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '決まった値を超えたら点検する')
   // 列の予測の問いは出ない
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータにセンサの表を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1403,21 +1411,26 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(page.getByText('200 行, 4 列')).toBeVisible({ timeout: 20_000 })
 
   // 正解の列, 行の id の列, 度合いに使う列, 度合いの決め方を答える
-  await page.getByLabel('異常の正解の列は', { exact: true }).selectOption('is_anomaly')
-  await expect(page.getByText('「異常の正解の列は」を保存しました')).toBeVisible()
-  await page.getByLabel('行の id の列は (あれば)', { exact: true }).selectOption('reading_id')
-  await expect(page.getByText('「行の id の列は (あれば)」を保存しました')).toBeVisible()
-  const columns = page.getByRole('group', { name: '異常の度合いを出すのに使う列は', exact: true })
+  await page.getByLabel('異常の正解の列はどれですか', { exact: true }).selectOption('is_anomaly')
+  await expect(page.getByText('「異常の正解の列はどれですか」を保存しました')).toBeVisible()
+  await page
+    .getByLabel('行の id の列はどれですか (あれば)', { exact: true })
+    .selectOption('reading_id')
+  await expect(page.getByText('「行の id の列はどれですか (あれば)」を保存しました')).toBeVisible()
+  const columns = page.getByRole('group', {
+    name: '異常の度合いを出すのに使う列はどれですか',
+    exact: true,
+  })
   for (const column of ['temp', 'vibration']) {
     await columns.getByLabel(column, { exact: true }).click()
     await expect(columns.getByLabel(column, { exact: true })).toBeChecked()
   }
-  await choose(page, '異常の度合いを, どう出しますか', /^正常の行だけで学ぶ自己符号化器/)
+  await choose(page, '異常の度合いをどう出しますか', /^正常の行だけで学ぶ自己符号化器/)
 
   // 7 の節で人が確かめる件数の上限を答え, 損得の問いは出ない
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await write(page, '人が 1 回に確かめられる件数の上限は (守る指標)', '5')
-  await expect(page.getByText('行動の損得と制約は', { exact: true })).toHaveCount(0)
+  await write(page, '人が 1 回に確かめられる件数の上限はいくつですか (守る指標)', '5')
+  await expect(page.getByText('行動の損得と制約は何ですか', { exact: true })).toHaveCount(0)
 
   // 8 の節で PR-AUC (度合いの順の異常の当たり) を選ぶ
   await nav.getByRole('button', { name: /^8\b/ }).click()
@@ -1467,8 +1480,8 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   // 正解が無く距離にすると, 正解の列と指標の問いが消え, 分布と上位の行の要約で見る
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^無い$/)
-  await choose(page, '異常の度合いを, どう出しますか', /^学習用の正常の行の中心からの距離/)
-  await expect(page.getByText('異常の正解の列は', { exact: true })).toHaveCount(0)
+  await choose(page, '異常の度合いをどう出しますか', /^学習用の正常の行の中心からの距離/)
+  await expect(page.getByText('異常の正解の列はどれですか', { exact: true })).toHaveCount(0)
   await expect(card.getByText(/^異常の正解の列/)).toContainText('全ての行を正常と見なす')
   await expect(card.getByText(/度合いの分布と上位 K 行の要約/)).toBeVisible()
   await expect(card.getByText(/モデルは作りません/)).toBeVisible()
@@ -1531,17 +1544,17 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^効果を見積もる/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^行動ごとの差/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^行動ごとの差/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^介入の記録/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
   await write(page, '何を出させますか', 'クーポンで買う確率がどれだけ上がるか')
   await write(page, '1 件は何ですか', '顧客ごとの 1 行')
-  await choose(page, '機械学習が, 続けて自分で行動を選びますか (方策)', 'いいえ')
-  await choose(page, '行動の結果のデータは, どう集めますか', /^今ある記録から/)
-  await write(page, '機械学習を使わない比べる相手は', '全員に配る')
+  await choose(page, '機械学習が続けて自分で行動を選びますか (方策)', 'いいえ')
+  await choose(page, '行動の結果のデータはどう集めますか', /^今ある記録から/)
+  await write(page, '機械学習を使わない比べる相手は何ですか', '全員に配る')
   // 列の予測の問いは出ない
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータにクーポンの記録を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1553,14 +1566,19 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(page.getByText('240 行, 6 列')).toBeVisible({ timeout: 20_000 })
 
   // 処置の列, 結果の列と種類, 行の id の列, 見積もりに使う列を答える
-  await page.getByLabel('処置の列は', { exact: true }).selectOption('coupon')
-  await expect(page.getByText('「処置の列は」を保存しました')).toBeVisible()
-  await page.getByLabel('結果の列は', { exact: true }).selectOption('purchased')
-  await expect(page.getByText('「結果の列は」を保存しました')).toBeVisible()
-  await choose(page, '結果は, 起きたかですか, 量ですか', /^起きたか/)
-  await page.getByLabel('行の id の列は (あれば)', { exact: true }).selectOption('customer_id')
-  await expect(page.getByText('「行の id の列は (あれば)」を保存しました')).toBeVisible()
-  const columns = page.getByRole('group', { name: '効果の見積もりに使う列は', exact: true })
+  await page.getByLabel('処置の列はどれですか', { exact: true }).selectOption('coupon')
+  await expect(page.getByText('「処置の列はどれですか」を保存しました')).toBeVisible()
+  await page.getByLabel('結果の列はどれですか', { exact: true }).selectOption('purchased')
+  await expect(page.getByText('「結果の列はどれですか」を保存しました')).toBeVisible()
+  await choose(page, '結果は起きたかですか, 量ですか', /^起きたか/)
+  await page
+    .getByLabel('行の id の列はどれですか (あれば)', { exact: true })
+    .selectOption('customer_id')
+  await expect(page.getByText('「行の id の列はどれですか (あれば)」を保存しました')).toBeVisible()
+  const columns = page.getByRole('group', {
+    name: '効果の見積もりに使う列はどれですか',
+    exact: true,
+  })
   for (const column of ['age', 'visits']) {
     await columns.getByLabel(column, { exact: true }).click()
     await expect(columns.getByLabel(column, { exact: true })).toBeChecked()
@@ -1568,10 +1586,10 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
 
   // 7 の節で, 効果の上位から配る判断と配る数の上限を答える (値を決める手伝いは出ない)
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await page.getByLabel('行動の損得と制約は', { exact: true }).selectOption('treat')
+  await page.getByLabel('行動の損得と制約は何ですか', { exact: true }).selectOption('treat')
   await page.getByLabel('配る数の上限 (守る指標. 1 以上の整数)', { exact: true }).fill('50')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は」を保存しました')).toBeVisible()
+  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
   // 8 の節で Qini の係数と, 評価の上位の割合 K を答える
@@ -1582,7 +1600,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
     'その指標が良くなると, 課題の指標はどう良くなりますか',
     '効果の順が当たるほど, 配る費用が売上になる',
   )
-  await write(page, '評価で見る上位の割合 K は (0 より大きく 1 以下)', '0.3')
+  await write(page, '評価で見る上位の割合 K はいくつですか (0 より大きく 1 以下)', '0.3')
 
   // 確かめに直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確かめ', exact: true })
@@ -1681,19 +1699,19 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^効果を見積もる/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^行動ごとの差/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^行動ごとの差/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^介入の記録/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
   await write(page, '何を出させますか', '値段ごとの売れた数')
   await write(page, '1 件は何ですか', '商品と日ごとの 1 行')
-  await choose(page, '機械学習が, 続けて自分で行動を選びますか (方策)', 'いいえ')
-  await choose(page, '行動の結果のデータは, どう集めますか', /^今ある記録から/)
-  await choose(page, '記録で変えたのは, 配ったかですか, 値段ですか', /^値段/)
-  await write(page, '機械学習を使わない比べる相手は', '今の値段のまま')
+  await choose(page, '機械学習が続けて自分で行動を選びますか (方策)', 'いいえ')
+  await choose(page, '行動の結果のデータはどう集めますか', /^今ある記録から/)
+  await choose(page, '記録で変えたのは配ったかですか, 値段ですか', /^値段/)
+  await write(page, '機械学習を使わない比べる相手は何ですか', '今の値段のまま')
   // 効果の見積もりと列の予測の問いは出ない
-  await expect(page.getByText('処置の列は', { exact: true })).toHaveCount(0)
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('処置の列はどれですか', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータに売れ行きの記録を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1706,17 +1724,17 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
 
   // 値段, 売れた数, 原価, 商品の id, 行の id の列と, 予測に使う列を答える
   for (const [title, column] of [
-    ['値段の列は', 'price'],
-    ['売れた数の列は', 'units'],
-    ['原価の列は (あれば)', 'unit_cost'],
-    ['商品の id の列は (あれば)', 'product_id'],
-    ['行の id の列は (あれば)', 'record_id'],
+    ['値段の列はどれですか', 'price'],
+    ['売れた数の列はどれですか', 'units'],
+    ['原価の列はどれですか (あれば)', 'unit_cost'],
+    ['商品の id の列はどれですか (あれば)', 'product_id'],
+    ['行の id の列はどれですか (あれば)', 'record_id'],
   ]) {
     await page.getByLabel(title, { exact: true }).selectOption(column)
     await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
   }
   const columns = page.getByRole('group', {
-    name: '売れ行きの予測に使う列は (値段の列の他)',
+    name: '売れ行きの予測に使う列はどれですか (値段の列の他)',
     exact: true,
   })
   for (const column of ['category', 'weekday']) {
@@ -1726,13 +1744,13 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
 
   // 7 の節で, 利益が最も大きい値段を選ぶ判断と, 値段の候補 (カンマで区切る) と上限を答える
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await page.getByLabel('行動の損得と制約は', { exact: true }).selectOption('price')
+  await page.getByLabel('行動の損得と制約は何ですか', { exact: true }).selectOption('price')
   await page.getByLabel(/^値段の候補 \(/).fill('-0.1, -0.05, 0, 0.05, 0.1')
   await page.getByLabel(/^値段を変える幅の上限 \(/).fill('0.1')
   // 欄の下の, 割合の小数で書く案内
   await expect(page.getByText('割合は小数で書く (0.1 は 10 %)')).toBeVisible()
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は」を保存しました')).toBeVisible()
+  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
   // 保存した並びはカンマで区切って出て, 書きかけの印は消える
   await expect(page.getByLabel(/^値段の候補 \(/)).toHaveValue('-0.1, -0.05, 0, 0.05, 0.1')
   await expect(page.getByText('保存していません')).toHaveCount(0)
@@ -1850,16 +1868,16 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, '機械学習を使いますか', 'はい')
   await choose(page, '機械学習は何を受け持ちますか', /^予測する/)
-  await choose(page, '1 件の単位は', /^行/)
-  await choose(page, '出力の形は', /^分布/)
+  await choose(page, '1 件の単位は何ですか', /^行/)
+  await choose(page, '出力の形は何ですか', /^分布/)
   await choose(page, '正解は誰が, いつ, どう確定させますか (正解の出どころ)', /^データの列/)
   await choose(page, 'どう作りますか (作り方)', /^一から学習/)
-  await choose(page, '正解 (出力) の種類は', /^先の期間の需要/)
+  await choose(page, '正解 (出力) の種類は何ですか', /^先の期間の需要/)
   await write(page, '何を出させますか', '先の 7 日の売れる数')
   await write(page, '1 件は何ですか', '商品と発注を決める日ごとの 1 行')
-  await write(page, '機械学習を使わない比べる相手は', '前の 7 日と同じ数を発注する')
+  await write(page, '機械学習を使わない比べる相手は何ですか', '前の 7 日と同じ数を発注する')
   // 列の予測の問いは出ない
-  await expect(page.getByText('目的の列は', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('目的の列はどれですか', { exact: true })).toHaveCount(0)
 
   // 手元のデータに日ごとの売れた数の記録を選んで入れる
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -1872,17 +1890,17 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
 
   // 商品の id, 日付, 売れた数, 在庫の数, 行の id の列と, 商品の特徴の列を答える
   for (const [title, column] of [
-    ['商品の id の列は', 'product_id'],
-    ['日付の列は', 'date'],
-    ['日ごとの売れた数の列は', 'units'],
-    ['在庫の数の列は (あれば)', 'stock'],
-    ['行の id の列は (あれば)', 'record_id'],
+    ['商品の id の列はどれですか', 'product_id'],
+    ['日付の列はどれですか', 'date'],
+    ['日ごとの売れた数の列はどれですか', 'units'],
+    ['在庫の数の列はどれですか (あれば)', 'stock'],
+    ['行の id の列はどれですか (あれば)', 'record_id'],
   ]) {
     await page.getByLabel(title, { exact: true }).selectOption(column)
     await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
   }
   const columns = page.getByRole('group', {
-    name: '需要の予測に使う商品の特徴の列は (あれば)',
+    name: '需要の予測に使う商品の特徴の列はどれですか (あれば)',
     exact: true,
   })
   await columns.getByLabel('category', { exact: true }).click()
@@ -1891,7 +1909,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
 
   // 学ぶ水準は数の並びをカンマで区切って書く. 末尾のカンマは ML-Quest の誤りが欄の下に出て,
   // 書いた文は残る. 直すと保存し, 保存した並びもカンマで区切って出す
-  const title = '学ぶ分位点の水準は'
+  const title = '学ぶ分位点の水準は何ですか'
   const levels = page.getByRole('textbox', { name: title, exact: true })
   await expect(levels).toHaveAttribute('placeholder', '数をカンマで区切って並べる')
   await levels.fill('0.1,0.9,')
@@ -1903,12 +1921,12 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
 
   // 7 の節で, 損の比で発注の数を決める判断と, 2 つの損と上限を答える
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await page.getByLabel('行動の損得と制約は', { exact: true }).selectOption('order')
+  await page.getByLabel('行動の損得と制約は何ですか', { exact: true }).selectOption('order')
   await page.getByLabel(/^1 つ足りないときの損 \(/).fill('3')
   await page.getByLabel(/^1 つ余ったときの損 \(/).fill('1')
   await page.getByLabel(/^発注の数の上限 \(/).fill('60')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は」を保存しました')).toBeVisible()
+  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
   await expect(page.getByText('保存していません')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
@@ -1974,7 +1992,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   await expect(page.getByRole('heading', { name: '解約の引き止め' })).toBeVisible()
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  const title = '守る指標は, たどり直しで数えられる量のどれに当たりますか'
+  const title = '守る指標はたどり直しで数えられる量のどれに当たりますか'
   const group = page.getByRole('radiogroup', { name: title, exact: true })
   // 選ぶ意思決定の量だけ (量を決める型の量は出ない)
   await expect(group.getByLabel('選んだ件数', { exact: true })).toBeVisible()
@@ -2132,8 +2150,8 @@ test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出
 // 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
 test('図形の写真の仕分けの見本は, 画像のフォルダを入れて書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '図形の写真の仕分け (学習する)' }).click()
-  await expect(page.getByRole('heading', { name: '図形の写真の仕分け (学習する)' })).toBeVisible()
+  await page.getByRole('button', { name: '図形の写真の仕分け (自前の学習)' }).click()
+  await expect(page.getByRole('heading', { name: '図形の写真の仕分け (自前の学習)' })).toBeVisible()
 
   // 5 の節で, 画像のフォルダを選んで入れる
   await page
@@ -2158,9 +2176,9 @@ test('図形の写真の仕分けの見本は, 画像のフォルダを入れて
 // 効果を見積もる見本は, 問いに全て答えた状態で開き, 直すところが無く書き出せる
 test('クーポンを配る相手の見本は, 全て答えた状態で開き, 書き出せる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: 'クーポンを配る相手 (効果を見積もる)' }).click()
+  await page.getByRole('button', { name: 'クーポンを配る相手 (効果の見積もり)' }).click()
   await expect(
-    page.getByRole('heading', { name: 'クーポンを配る相手 (効果を見積もる)' }),
+    page.getByRole('heading', { name: 'クーポンを配る相手 (効果の見積もり)' }),
   ).toBeVisible()
   // 確かめの欄が描かれ, 食い違いも足りない答えも無い
   const checks = page.getByRole('region', { name: '確かめ' })
@@ -2174,8 +2192,8 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
 // 節の問いの欄は, 右の欄が長くても中身の高さで終わる (下に空の余白を作らない)
 test('問題の画面の節の問いの欄は中身の下に余白を作らない', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
-  await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
+  await expect(page.getByRole('heading', { name: '総菜を作る量' })).toBeVisible()
   const card = page.getByRole('region', { name: '節の問い' })
   await expect(card).toBeVisible()
   // 右の欄が節の問いより長い (余白が出る条件) ことを先に確かめる
@@ -2198,7 +2216,7 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
 // 書き出すディレクトリの欄には既定の場所が入っている
 test('書き出す対話の欄に既定の場所と説明を出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '総菜の作る量' }).click()
+  await page.getByRole('button', { name: '総菜を作る量' }).click()
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('書き出すディレクトリ (無ければ作る)')).toHaveValue(

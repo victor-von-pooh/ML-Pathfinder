@@ -61,7 +61,7 @@ const INFO: Info = {
 const ITEMS: ProblemItem[] = [
   {
     id: 'aaaaaaaaaaaa',
-    name: '総菜の作る量',
+    name: '総菜を作る量',
     updated_at: null,
     uses_ml: null,
     progress: { answered: 0, required: 0, sections: [] },
@@ -86,14 +86,14 @@ function stubApi(status: { answers?: number; remove?: number } = {}) {
     }
     if (/\/answers$/.test(path)) {
       if (status.answers) return new Response(null, { status: status.answers })
-      return Response.json(problemOf('aaaaaaaaaaaa', '総菜の作る量'))
+      return Response.json(problemOf('aaaaaaaaaaaa', '総菜を作る量'))
     }
     if (method === 'DELETE') return new Response(null, { status: status.remove ?? 204 })
     const match = /^\/problems\/(\w+)(\/version)?$/.exec(path)
     if (match?.[2]) return Response.json({ version: 'v1' })
     if (match) {
       const id = match[1] ?? ''
-      return Response.json(problemOf(id, id === 'aaaaaaaaaaaa' ? '総菜の作る量' : '新しい課題'))
+      return Response.json(problemOf(id, id === 'aaaaaaaaaaaa' ? '総菜を作る量' : '新しい課題'))
     }
     return new Response(null, { status: 404 })
   })
@@ -135,7 +135,7 @@ describe('StageApp', () => {
   it('API を全て apiBase の下に呼び, project が null なら一覧を出す', async () => {
     const fetchMock = stubApi()
     renderStage()
-    expect(await screen.findByRole('link', { name: '総菜の作る量' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: '総菜を作る量' })).toHaveAttribute(
       'href',
       '/problem/problems/aaaaaaaaaaaa',
     )
@@ -147,7 +147,7 @@ describe('StageApp', () => {
   it('project を渡すと, 一覧を経ずにその問題の設定を開き, 同じ値なら知らせない', async () => {
     stubApi()
     const { onProjectChange } = renderStage({ project: 'aaaaaaaaaaaa' })
-    expect(await screen.findByRole('heading', { name: '総菜の作る量' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '総菜を作る量' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/problem/problems/aaaaaaaaaaaa')
     expect(onProjectChange).not.toHaveBeenCalled()
   })
@@ -157,7 +157,7 @@ describe('StageApp', () => {
     const { rerender, onProjectChange, onProjectsChange } = renderStage({
       project: 'aaaaaaaaaaaa',
     })
-    await screen.findByRole('heading', { name: '総菜の作る量' })
+    await screen.findByRole('heading', { name: '総菜を作る量' })
     rerender(
       <StageApp
         basename="/problem"
@@ -190,7 +190,7 @@ describe('StageApp', () => {
   it('殻が project を替えても履歴を増やさない', async () => {
     stubApi()
     const { rerender, onProjectChange, onProjectsChange } = renderStage({ project: 'aaaaaaaaaaaa' })
-    await screen.findByRole('heading', { name: '総菜の作る量' })
+    await screen.findByRole('heading', { name: '総菜を作る量' })
     const before = window.history.length
     rerender(
       <StageApp
@@ -250,14 +250,14 @@ describe('StageApp', () => {
   it('一覧から開くと, 開いた問題の設定を知らせる', async () => {
     stubApi()
     const { onProjectChange } = renderStage()
-    fireEvent.click(await screen.findByRole('link', { name: '総菜の作る量' }))
+    fireEvent.click(await screen.findByRole('link', { name: '総菜を作る量' }))
     await waitFor(() => expect(onProjectChange).toHaveBeenCalledWith('aaaaaaaaaaaa'))
   })
 
   it('embedded ではアプリの名前と明暗の切り替えを出さず, 一覧への移動は出す', async () => {
     stubApi()
     renderStage()
-    await screen.findByRole('link', { name: '総菜の作る量' })
+    await screen.findByRole('link', { name: '総菜を作る量' })
     expect(screen.queryByText('ML-Pathfinder')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /表示にする/ })).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: '問題の設定' }).length).toBeGreaterThan(0)
@@ -291,7 +291,7 @@ describe('StageApp', () => {
         embedded={false}
       />,
     )
-    expect(await screen.findByRole('heading', { name: '総菜の作る量' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '総菜を作る量' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/problems/aaaaaaaaaaaa')
     expect(screen.getAllByText('ML-Pathfinder').length).toBeGreaterThan(0)
     fireEvent.click(screen.getAllByRole('button', { name: '暗い表示にする' })[0]!)

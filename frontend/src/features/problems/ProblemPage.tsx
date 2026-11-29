@@ -30,7 +30,7 @@ function withPeriod(text: string): string {
 
 /**
  * 確かめの場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確かめは,
- * それを直す欄の 5 の「手元のデータは」(data.source) の問い
+ * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い
  */
 function findingQuestion(problem: Problem, id: string) {
   const target = id === 'data' || id === 'data.origin' ? 'data.source' : id
@@ -257,7 +257,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view)
       client.removeQueries({ queryKey: ['insight', id] })
-      setSaved('手元のデータは')
+      setSaved('手元のデータはどこにありますか')
     },
   })
   const attach = useMutation({
@@ -265,7 +265,7 @@ export function ProblemPage() {
     mutationFn: (path: string) => api.attachData(id, path),
     onSuccess: (view) => {
       store(view)
-      setSaved('手元のデータは')
+      setSaved('手元のデータはどこにありますか')
     },
   })
   const columns = useMutation({
@@ -273,7 +273,7 @@ export function ProblemPage() {
     mutationFn: (path?: string) => api.readColumns(id, path),
     onSuccess: (view) => {
       store(view)
-      setSaved('使えるデータの列は')
+      setSaved('使えるデータの列はどれですか')
     },
   })
   const rename = useMutation({

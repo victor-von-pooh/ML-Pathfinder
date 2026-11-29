@@ -858,8 +858,8 @@ export function QuestionField({
       <p className="mb-2 text-xs text-ink-2">{question.help}</p>
       {usesColumns && !columns.length && (
         <p className="mb-2 text-xs text-ink-3">
-          {question.kind === 'columns' ? '1 行に 1 つ書けます. ' : ''}5 の「使えるデータの列は」
-          に答えると, 列から選べます.
+          {question.kind === 'columns' ? '1 行に 1 つ書けます. ' : ''}5
+          の「使えるデータの列はどれですか」 に答えると, 列から選べます.
         </p>
       )}
       {input}

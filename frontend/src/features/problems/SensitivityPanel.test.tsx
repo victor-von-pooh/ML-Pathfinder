@@ -130,7 +130,7 @@ describe('SensitivityPanel', () => {
   it('幅の書き損じは送らず, サーバーの誤りの文は画面の誤りに出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json(
-        { detail: '回せる件数の上限 (capacity) の幅は, 下を上以下にしてください' },
+        { detail: '回せる件数の上限 (capacity) の幅は下を上以下にしてください' },
         { status: 400 },
       ),
     )
@@ -150,7 +150,7 @@ describe('SensitivityPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '求める' }))
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '回せる件数の上限 (capacity) の幅は, 下を上以下にしてください',
+        '回せる件数の上限 (capacity) の幅は下を上以下にしてください',
       ),
     )
   })

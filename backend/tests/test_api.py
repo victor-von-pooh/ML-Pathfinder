@@ -372,16 +372,16 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     """
     # 8 つを同時に作ると, 名前は全て違う
     store = Store(tmp_path / "problems")
-    problem = ml_quest.example_problem("総菜の作る量")
+    problem = ml_quest.example_problem("総菜を作る量")
     with ThreadPoolExecutor(max_workers=8) as pool:
         ids = list(pool.map(lambda _: store.create(problem, numbered=True),
                             range(8)))
     names = sorted(store.load(problem_id)["name"] for problem_id in ids)
     assert names == sorted(
-        ["総菜の作る量"] + [f"総菜の作る量 ({n})" for n in range(2, 9)]
+        ["総菜を作る量"] + [f"総菜を作る量 ({n})" for n in range(2, 9)]
     )
     # 渡した問題の設定は変えない
-    assert problem["name"] == "総菜の作る量"
+    assert problem["name"] == "総菜を作る量"
 
 
 def test_version(client: TestClient, tmp_path: Path) -> None:
@@ -582,7 +582,7 @@ def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
     """
     # 既製の書き出し -> 学習する答え, 学習の書き出し -> 既製の答え
     cases = [("写真の仕分け (既製のモデル)", "scratch", "bundle.yaml"),
-             ("総菜の作る量", "pretrained", "train.yaml")]
+             ("総菜を作る量", "pretrained", "train.yaml")]
     for index, (example, method, name) in enumerate(cases):
         problem_id = client.post("/api/problems",
                                  json={"example": example}).json()["id"]
@@ -952,7 +952,7 @@ def test_view_unreadable_data(
     None
     """
     # 場所が数の問題の設定を取り込む
-    problem = ml_quest.example_problem("総菜の作る量")
+    problem = ml_quest.example_problem("総菜を作る量")
     problem["data"] = {"source": 123, "loader": "csv"}
     path = tmp_path / "broken.yaml"
     path.write_text(yaml.safe_dump(problem, allow_unicode=True),
@@ -987,7 +987,7 @@ def test_view_unreadable_data(
     # が例外になる. 中のディレクトリの権限は OS ごとに違うので置き換えで)
     folder = tmp_path / "images"
     folder.mkdir()
-    problem = ml_quest.example_problem("総菜の作る量")
+    problem = ml_quest.example_problem("総菜を作る量")
     problem["data"] = {"source": str(folder), "loader": "csv"}
     path.write_text(yaml.safe_dump(problem, allow_unicode=True),
                     encoding="utf-8")
@@ -1040,7 +1040,7 @@ def test_insight_key_directory(tmp_path: Path) -> None:
     folder = tmp_path / "images" / "circle"
     folder.mkdir(parents=True)
     (folder / "a.png").write_bytes(b"a")
-    problem = ml_quest.example_problem("総菜の作る量")
+    problem = ml_quest.example_problem("総菜を作る量")
     problem["data"] = {"source": str(tmp_path / "images"),
                        "loader": "image_folder"}
     before = api.insight_key("p", problem)
@@ -1300,7 +1300,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題から受け持ちを作るで表に答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜の作る量"}).json()
+                       json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "table"), ("target.source", "self"),
@@ -1382,7 +1382,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題から受け持ちを並べるで答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜の作る量"}).json()
+                       json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "rank"), ("unit", "query"),
                        ("output", "ranking"), ("target.source", "feedback"),
@@ -1507,7 +1507,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題に守る指標を書くと, 予測するでは守る指標の問いが出る
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜の作る量"}).json()
+                       json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
     view = client.put(f"{url}/answers", json={"id": "issue.guard.name",
                                              "value": "品切れの割合"}).json()
@@ -2944,7 +2944,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
 
     # 量を決める見本に, データと今のやり方 (前の週の同じ曜日) を入れる
     view = client.post("/api/problems",
-                       json={"example": "総菜の作る量"}).json()
+                       json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
     days = pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d")
     pd.DataFrame({
@@ -2980,7 +2980,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     flipped = client.post(f"{url}/sensitivity",
                           json={"ranges": {"under_cost": [300, 100]}})
     assert flipped.json()["detail"] == (
-        "足りないときの損 (under_cost) の幅は, 下を上以下にしてください"
+        "足りないときの損 (under_cost) の幅は下を上以下にしてください"
     )
     for points in (1, 22):
         few = client.post(f"{url}/sensitivity", json={
