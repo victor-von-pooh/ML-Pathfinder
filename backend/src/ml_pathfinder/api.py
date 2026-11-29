@@ -739,7 +739,7 @@ def entry_of(child: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     entry: Optional[dict[str, Any]]
-        名前, 場所, ディレクトリか, 大きさ, ML-Found のプロジェクトか,
+        名前, 場所, ディレクトリか, 大きさ, 学習のプロジェクトか (骨組みの書き出しの印のファイルがあるか),
         ML-EDA のデータセット (dataset.yaml を持つディレクトリ) か
         (読めなければ None)
     """
