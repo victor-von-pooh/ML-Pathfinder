@@ -80,7 +80,7 @@ describe('ProjectDialog', () => {
         <ProjectDialog problem={problemWith([])} onClose={() => undefined} />
       </QueryClientProvider>,
     )
-    const path = screen.getByLabelText(/書き出すディレクトリ/) as HTMLInputElement
+    const path = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
     expect(path.value).toMatch(/^~\/ml-projects\/[^/]+$/)
     expect(
       screen.getByText(/後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません/),
@@ -98,7 +98,7 @@ describe('ProjectDialog', () => {
         <ProjectDialog problem={problem} onClose={() => undefined} />
       </QueryClientProvider>,
     )
-    expect(screen.getByLabelText(/書き出すディレクトリ/)).toHaveValue('/data/out')
+    expect(screen.getByLabelText(/書き出すフォルダ/)).toHaveValue('/data/out')
   })
 
   it('フォルダ名は安全な文字だけにし, 長さを抑える', () => {
@@ -122,7 +122,7 @@ describe('ProjectDialog', () => {
       </QueryClientProvider>,
     )
     const dialog = screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
-    const path = screen.getByLabelText(/書き出すディレクトリ/)
+    const path = screen.getByLabelText(/書き出すフォルダ/)
     expect(path).toHaveFocus()
 
     // 書き出す途中は閉じるのボタンを押せず, Esc でも閉じない
@@ -157,7 +157,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
 
     // 確かめるまで押せない
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     const submit = screen.getByRole('button', { name: '書き出す' })
@@ -203,7 +203,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -233,7 +233,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -270,7 +270,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/品物の列と受け持ちから/)).toBeInTheDocument()
     expect(screen.getByText(/反応の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -318,7 +318,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/受け持ちと群の数から/)).toBeInTheDocument()
     expect(screen.getByText(/群を作る表とモデルの定義を置いて学習します/)).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -354,7 +354,7 @@ describe('ProjectDialog', () => {
     })
     expect(screen.getByText(/受け持ちと度合いの決め方から/)).toBeInTheDocument()
     expect(screen.getByText(/異常の検知の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
@@ -383,7 +383,7 @@ describe('ProjectDialog', () => {
       ],
     })
     expect(screen.getByText(/度合いを数えます \(学習はしません\)/)).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
@@ -420,7 +420,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/介入の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/配る数の上限を付けずに/)).toBeInTheDocument()
     expect(screen.queryByText(/意思決定の既定値を付けずに/)).toBeNull()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -456,7 +456,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, learner, OWNER],
     })
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
@@ -520,7 +520,7 @@ describe('ProjectDialog', () => {
       '空のままでは学習の前に止まります',
     )
     expect(screen.queryByText(/配る数の上限を付けずに/)).toBeNull()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -587,7 +587,7 @@ describe('ProjectDialog', () => {
       '空のままでは学習の前に止まります',
     )
     expect(screen.queryByText(/推論の一式は意思決定の既定値を付けずに/)).toBeNull()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -636,7 +636,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
     expect(screen.queryByText(/train\.py/)).toBeNull()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), { target: { value: '/x' } })
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
     expect(await screen.findByText(/検索の一式を作ります/)).toBeInTheDocument()
     expect(screen.getByText(/種類を評価の正解に使う/)).toBeInTheDocument()
@@ -662,7 +662,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/既製のモデルの推論の一式を作る骨組み/)).toBeNull()
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), { target: { value: '/x' } })
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
     expect(await screen.findByText(/群の安定性と群の要約を/)).toBeInTheDocument()
     expect(screen.getByText(/写真ごとの群と群の要約を見ます/)).toBeInTheDocument()
@@ -686,7 +686,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
     expect(screen.queryByText(/train\.py/)).toBeNull()
 
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), { target: { value: '/x' } })
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
     expect(await screen.findByText(/bundle\.py を動かします/)).toBeInTheDocument()
     expect(screen.getByText(/ready\.sha256/)).toBeInTheDocument()
@@ -734,7 +734,7 @@ describe('ProjectDialog', () => {
       { level: 'error', id: 'action.decision.value', message: '数を答えてください' },
     ])
     const write = async () => {
-      fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
         target: { value: '/x' },
       })
       fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -800,7 +800,7 @@ describe('ProjectDialog', () => {
     })
     const note = screen.getByText(/渡す値は作れますが/)
     expect(note).toHaveTextContent('既定値を付けずに作ります')
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
@@ -817,7 +817,7 @@ describe('ProjectDialog', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderDialog(problemWith([]))
     expect(screen.queryByRole('checkbox', { name: /それでも書き出す/ })).toBeNull()
-    fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
@@ -850,7 +850,7 @@ describe('ProjectDialog', () => {
           </StageContext.Provider>
         </QueryClientProvider>,
       )
-      fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), { target: { value: '/x' } })
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
       fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
       await screen.findByRole('button', { name: '書き出し済み' })
       return stage

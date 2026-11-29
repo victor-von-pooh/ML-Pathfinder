@@ -57,7 +57,7 @@ export function PathPicker({
             () =>
               pickFiles
                 ? setPicked(value)
-                : setMissing(`${value} はディレクトリではないか, 開けません`),
+                : setMissing(`${value} はフォルダではないか, 開けません`),
           )
         }}
       >
@@ -97,14 +97,14 @@ export function PathPicker({
         <span className="truncate font-mono">{listing.data?.path}</span>
         {pickDirs && listing.data && (
           <Button variant="ghost" className="ml-auto" onClick={() => setPicked(listing.data.path)}>
-            このディレクトリを選ぶ
+            このフォルダを選ぶ
           </Button>
         )}
       </div>
       {listing.isPending && <Spinner />}
       {listing.error && <ErrorBox error={listing.error} />}
       <ul
-        aria-label="ディレクトリの中身"
+        aria-label="フォルダの中身"
         className="mb-4 max-h-72 overflow-auto rounded-lg border border-line"
       >
         {listing.data?.entries.map((entry) => {
@@ -158,7 +158,7 @@ export function PathPicker({
           </li>
         )}
         {listing.data?.entries.length === 0 && (
-          <li className="px-3 py-2 text-sm text-ink-3">空のディレクトリです.</li>
+          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです.</li>
         )}
       </ul>
       <div className="flex items-center gap-2">

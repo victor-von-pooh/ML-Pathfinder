@@ -177,7 +177,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
         <PathField
           inputRef={pathInput}
           id="project-path"
-          label="書き出すディレクトリ (無ければ作る)"
+          label="書き出すフォルダ (無ければ作る)"
           value={path}
           onChange={(value) => {
             setPath(value)
@@ -295,7 +295,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
             {type === 'group_ready' ? (
               <ol className="list-decimal pl-5 text-xs">
-                <li>群に分ける写真のディレクトリを config の data.photos の場所に置きます</li>
+                <li>群に分ける写真のフォルダを config の data.photos の場所に置きます</li>
                 <li>
                   一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
                   (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
@@ -317,7 +317,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'search' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  索引にする写真のディレクトリを config の data.photos の場所に置きます. 写真が
+                  索引にする写真のフォルダを config の data.photos の場所に置きます. 写真が
                   &lt;種類&gt;/&lt;写真&gt; の形なら, 種類を評価の正解に使う (無ければ評価は無く,
                   並んだ写真と近さを見て確かめます)
                 </li>
@@ -386,9 +386,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'generate' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  データの分析の段階で画像のディレクトリを読み,
+                  データの分析の段階で画像のフォルダを読み,
                   目的の列の無いレシピで検証用の分割を作って outputs/dataset に書き出します
-                  (画像のディレクトリを入れていれば data/ に写してあります)
+                  (画像のフォルダを入れていれば data/ に写してあります)
                 </li>
                 <li>
                   モデルの作成・選定の段階で組んだ定義 (入力は雑音を加えた画像と時刻,
