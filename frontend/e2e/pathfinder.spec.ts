@@ -2079,3 +2079,42 @@ test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
   await expect(dialog.getByText(/写真ごとの群と群の要約を見る/)).toBeVisible()
 })
+
+// 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
+test('図形の写真の仕分けの見本は, 画像のフォルダを入れて書き出す', async ({ page }) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByRole('button', { name: '図形の写真の仕分け (学習する)' }).click()
+  await expect(page.getByRole('heading', { name: '図形の写真の仕分け (学習する)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
+
+  // 5 の節で, 画像のフォルダを選んで入れる
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^5\b/ })
+    .click()
+  await page.getByRole('button', { name: 'データを入れる' }).click()
+  const picker = page.getByRole('dialog')
+  await picker.getByLabel('パス').fill(`${process.cwd()}/e2e/.work`)
+  await picker.getByRole('button', { name: '移動' }).click()
+  await picker.getByRole('button', { name: 'shapes', exact: true }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(page.getByText('8 行, ')).toBeVisible({ timeout: 20_000 })
+
+  const dir = await exportProject(page, 'shapes-project')
+  expect(existsSync(`${dir}/train.py`)).toBe(true)
+  expect(existsSync(`${dir}/data`)).toBe(true)
+})
+
+// 効果を見積もる見本は, 問いに全て答えた状態で開き, 直すところが無く書き出せる
+test('クーポンを配る相手の見本は, 全て答えた状態で開き, 書き出せる', async ({ page }) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByRole('button', { name: 'クーポンを配る相手 (効果を見積もる)' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'クーポンを配る相手 (効果を見積もる)' }),
+  ).toBeVisible()
+  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
+  await exportProject(page, 'uplift-sample-project')
+})
