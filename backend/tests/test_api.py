@@ -503,6 +503,102 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                       params={"problem": problem_id}).status_code == 422
 
 
+def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
+    """
+    学習が要らない既製のモデルの問題でも, 書き出すと done, 答えを替えると
+    stale になり, 書き出したディレクトリが一覧でプロジェクトの印を持つ
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本の全ての既製のモデルの問題 (学習の要らない問題) で確かめる
+    examples = [name for name in ml_quest.EXAMPLES
+                if not ml_quest.stage_needs(
+                    ml_quest.example_problem(name))["train"]["needed"]
+                and ml_quest.project_error(
+                    ml_quest.example_problem(name)) is None]
+    assert sorted(examples) == sorted([
+        "写真の仕分け (既製のモデル)",
+        "商品の写真の群分け (既製の埋め込み)",
+        "似た商品の写真を探す (既製の埋め込み)",
+    ])
+    for index, example in enumerate(examples):
+        problem_id = client.post("/api/problems",
+                                 json={"example": example}).json()["id"]
+        url = f"/api/problems/{problem_id}"
+
+        def progress(identifier: str = problem_id) -> dict[str, Any]:
+            response = client.get("/api/progress",
+                                  params={"problem": identifier})
+            assert response.status_code == 200
+            return dict(response.json())
+
+        assert progress()["state"] == "none"
+        target = tmp_path / f"project{index}"
+        assert client.post(f"{url}/project",
+                           json={"path": str(target)}).status_code == 200
+        assert not (target / "configs" / "default" / "train.yaml").exists()
+        assert (target / "configs" / "default" / "bundle.yaml").is_file()
+        done = progress()
+        assert done["state"] == "done" and "分かりません" not in done["summary"]
+        listing = client.get("/api/browse",
+                             params={"path": str(tmp_path)}).json()
+        marks = {item["name"]: item["project"] for item in listing["entries"]}
+        assert marks[target.name] is True
+        changed = client.put(f"{url}/answers",
+                             json={"id": "issue.pain", "value": "別の悩み"})
+        assert changed.status_code == 200
+        assert progress()["state"] == "stale"
+
+        # 印のファイルが無ければ none
+        (target / "configs" / "default" / "bundle.yaml").unlink()
+        assert progress()["state"] == "none"
+
+
+def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
+    """
+    書き出した後に問題の種類 (既製のモデルか学習するか) を替えると, none
+    でなく stale になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 既製の書き出し -> 学習する答え, 学習の書き出し -> 既製の答え
+    cases = [("写真の仕分け (既製のモデル)", "scratch", "bundle.yaml"),
+             ("総菜の作る量", "pretrained", "train.yaml")]
+    for index, (example, method, name) in enumerate(cases):
+        problem_id = client.post("/api/problems",
+                                 json={"example": example}).json()["id"]
+        url = f"/api/problems/{problem_id}"
+        target = tmp_path / f"kind{index}"
+        assert client.post(f"{url}/project",
+                           json={"path": str(target)}).status_code == 200
+        assert (target / "configs" / "default" / name).is_file()
+        changed = client.put(f"{url}/answers", json={
+            "id": f"{ml_quest.PART}.method", "value": method})
+        assert changed.status_code == 200
+        result = client.get("/api/progress",
+                            params={"problem": problem_id}).json()
+        assert result["state"] == "stale"
+
+
 def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     """
     GET /progress が使えない写しと壊れた記録で止まらず, 古いと出さずに

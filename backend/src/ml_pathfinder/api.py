@@ -692,6 +692,41 @@ def browse(path: str = "~") -> dict[str, Any]:
     return listing
 
 
+# 骨組みの書き出しが必ず書く, 学習のプロジェクトの印のファイル
+# (学習する問題は train.yaml, 既製のモデルをそのまま使う問題は bundle.yaml)
+PROJECT_FILES = ("configs/default/train.yaml",
+                 "configs/default/bundle.yaml")
+
+
+def is_project(path: Path) -> bool:
+    """
+    ディレクトリが骨組みの書き出した学習のプロジェクトかを返す関数
+
+    問題の答えを替えると書き出す種類が変わるので, 今の答えでなく, 印の
+    ファイルのどれかがあるかで決める (答えが変わった分は写しの比べが
+    古いと知らせる)
+
+    Parameters
+    ----------
+    path: Path
+        ディレクトリ
+
+    Returns
+    ----------
+    exists: bool
+        印のファイルのどれかがあるか
+
+    Raises
+    ----------
+    OSError
+        調べられない場合
+    """
+    # 1 つでもあれば書き出し済み
+    exists = any((path / name).is_file() for name in PROJECT_FILES)
+
+    return exists
+
+
 def entry_of(child: Path) -> Optional[dict[str, Any]]:
     """
     ディレクトリの中の 1 つを, 一覧の 1 件にする関数
@@ -704,7 +739,7 @@ def entry_of(child: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     entry: Optional[dict[str, Any]]
-        名前, 場所, ディレクトリか, 大きさ, ML-Found のプロジェクトか,
+        名前, 場所, ディレクトリか, 大きさ, 学習のプロジェクトか (骨組みの書き出しの印のファイルがあるか),
         ML-EDA のデータセット (dataset.yaml を持つディレクトリ) か
         (読めなければ None)
     """
@@ -714,9 +749,7 @@ def entry_of(child: Path) -> Optional[dict[str, Any]]:
         entry: Optional[dict[str, Any]] = {
             "name": child.name, "path": str(child), "is_dir": is_dir,
             "size": None if is_dir else child.stat().st_size,
-            "project": is_dir and (
-                child / "configs" / "default" / "train.yaml"
-            ).is_file(),
+            "project": is_dir and is_project(child),
             "dataset": is_dir and (child / "dataset.yaml").is_file(),
         }
     except OSError:
@@ -889,9 +922,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     """
     殻の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
-    書き出した学習のプロジェクトの有無と, 書き出した後に答えが変わったか
-    から決める. 問題の設定の段階は全ての問題で要り, 前提の物が無く, 長く
-    動く処理も無いので skip, blocked, running は返さない
+    書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
+    答えが変わったかから決める. 問題の設定の段階は全ての問題で要り, 前提の
+    物が無く, 長く動く処理も無いので skip, blocked, running は返さない
 
     Parameters
     ----------
@@ -925,8 +958,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
                 "summary": ("書き出した場所の記録が壊れているので, 書き出し"
                             "直してください")}
     try:
-        exists = (Path(path) / "configs" / "default"
-                  / "train.yaml").is_file()
+        exists = is_project(Path(path))
     except OSError as error:
         LOGGER.warning("学習のプロジェクトを調べられません", exc_info=error)
         return {"state": "done", "back": None, "summary": UNKNOWN}
