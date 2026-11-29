@@ -43,6 +43,7 @@ function problemWith(errors: Finding[]): Problem {
     exportable: true,
     export_error: null,
     skeleton_type: 'items',
+    data_table: false,
     open_errors: errors,
     finished: false,
     file_version: 2,
@@ -161,6 +162,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'generate',
+      data_table: false,
       questions: [{ ...KIND, value: 'image' }, role, OWNER],
     })
     expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
@@ -190,6 +192,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'table',
+      data_table: false,
       questions: [{ ...KIND, value: 'table' }, role, OWNER],
     })
     expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
@@ -226,6 +229,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'rank',
+      data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.getByText(/品物の列と受け持ちから/)).toBeInTheDocument()
@@ -254,6 +258,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'search',
+      data_table: false,
       questions: [{ ...KIND, applies: false }, role, method],
     })
     expect(screen.queryByText(/品物の列と受け持ちから/)).toBeNull()
@@ -272,6 +277,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'group',
+      data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.getByText(/受け持ちと群の数から/)).toBeInTheDocument()
@@ -308,6 +314,7 @@ describe('ProjectDialog', () => {
     const { unmount } = renderDialog({
       ...problem,
       skeleton_type: 'anomaly',
+      data_table: false,
       questions: [kind, role, method, source, score, OWNER],
     })
     expect(screen.getByText(/受け持ちと度合いの決め方から/)).toBeInTheDocument()
@@ -330,6 +337,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'anomaly',
+      data_table: false,
       questions: [
         kind,
         role,
@@ -370,6 +378,7 @@ describe('ProjectDialog', () => {
     const { unmount } = renderDialog({
       ...problem,
       skeleton_type: 'uplift',
+      data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, OWNER],
     })
     expect(screen.getByText(/結果の列と受け持ちから/)).toBeInTheDocument()
@@ -409,6 +418,7 @@ describe('ProjectDialog', () => {
     const second = renderDialog({
       ...problemWith([]),
       skeleton_type: 'uplift',
+      data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, learner, OWNER],
     })
     fireEvent.change(screen.getByLabelText(/書き出すディレクトリ/), {
@@ -431,6 +441,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'policy',
+      data_table: false,
       questions: [
         { ...KIND, value: null },
         role,
@@ -465,6 +476,7 @@ describe('ProjectDialog', () => {
     const { unmount } = renderDialog({
       ...problem,
       skeleton_type: 'price',
+      data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, varied, OWNER],
     })
     expect(screen.getByText(/売れた数の列と受け持ちから/)).toBeInTheDocument()
@@ -503,6 +515,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'uplift',
+      data_table: false,
       questions: [
         { ...KIND, value: null },
         role,
@@ -530,6 +543,7 @@ describe('ProjectDialog', () => {
     const { unmount } = renderDialog({
       ...problem,
       skeleton_type: 'demand',
+      data_table: false,
       questions: [{ ...KIND, value: 'demand' }, role, method, OWNER],
     })
     expect(screen.getByText(/日ごとの売れた数の列と受け持ちから/)).toBeInTheDocument()
@@ -561,6 +575,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'ready',
+      data_table: false,
       questions: [{ ...KIND, value: 'demand' }, role, { ...method, value: 'pretrained' }, OWNER],
     })
     expect(screen.queryByText(/需要の記録の表/)).toBeNull()
@@ -577,6 +592,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'search',
+      data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.getByText(/似た写真を探す推論の一式を作る骨組み/)).toBeInTheDocument()
@@ -602,6 +618,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'group_ready',
+      data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.queryByText(/受け持ちと群の数から/)).toBeNull()
@@ -626,6 +643,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'ready',
+      data_table: false,
       questions: [{ ...KIND, value: 'image' }, role, method, OWNER],
     })
     expect(screen.getByText(/学習はしません/)).toBeInTheDocument()
@@ -653,6 +671,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'unknown' as Problem['skeleton_type'],
+      data_table: false,
     })
     expect(screen.getByText(/目的の列とタスクから/)).toBeInTheDocument()
   })
@@ -692,6 +711,7 @@ describe('ProjectDialog', () => {
     const { unmount } = renderDialog({
       ...problem,
       skeleton_type: 'policy',
+      data_table: false,
       questions: [role, autonomous, env('CartPole-v1'), OWNER],
     })
     expect(screen.getByText(/環境の登録名か env から/)).toBeInTheDocument()
@@ -720,6 +740,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'policy',
+      data_table: false,
       questions: [role, autonomous, env(null), OWNER],
     })
     await write()
@@ -737,6 +758,7 @@ describe('ProjectDialog', () => {
     renderDialog({
       ...problem,
       skeleton_type: 'column',
+      data_table: false,
       questions: [{ ...KIND, value: 'column' }, OWNER],
       handoff: {} as Problem['handoff'],
       ready: true,

@@ -72,6 +72,11 @@ class PathRequest(BaseModel):
     path: str = Field(min_length=1)
 
 
+class ColumnsRequest(BaseModel):
+    # 無ければ入れたデータの場所から読む
+    path: Optional[str] = Field(default=None, min_length=1)
+
+
 class SensitivityRequest(BaseModel):
     # 形の確かめは ML-Quest に任せる (誤りの文を画面に出すため. 整数の幅
     # を整数のまま渡すため)
@@ -477,6 +482,7 @@ def problem_view(
         "exportable": export_error is None,
         "export_error": export_error,
         "skeleton_type": ml_quest.skeleton_type(problem),
+        "data_table": data_table_of(problem),
         "open_errors": remaining,
         "project": project_of(problem),
         "finished": uses is False and not any(
@@ -485,6 +491,32 @@ def problem_view(
     }
 
     return view
+
+
+def data_table_of(problem: dict[str, Any]) -> bool:
+    """
+    入れたデータが, 列を読める表のファイルかを返す関数
+
+    版 2 のデータセットや画像のフォルダ (ディレクトリ) は列を読めない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    table: bool
+        表のファイルが入っていれば True
+    """
+    # 場所が文字列で, 実在するファイルのとき
+    source = ml_quest.get_value(problem, "data.source")
+    if not isinstance(source, str) or not source:
+        return False
+    try:
+        return Path(source).is_file()
+    except OSError:
+        return False
 
 
 def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
@@ -1128,10 +1160,12 @@ def rename_problem(
 
 @router.post("/problems/{problem_id}/columns")
 def read_columns(
-    request: Request, problem_id: str, body: PathRequest
+    request: Request, problem_id: str, body: ColumnsRequest
 ) -> dict[str, Any]:
     """
     データのファイルから列の名前を読み, 使えるデータの列に答える関数
+
+    場所が無ければ, 手元のデータとして入れたファイルから読む
 
     Parameters
     ----------
@@ -1139,8 +1173,8 @@ def read_columns(
         リクエスト
     problem_id: str
         識別子
-    body: PathRequest
-        データのファイルの場所
+    body: ColumnsRequest
+        データのファイルの場所 (無ければ入れたデータ)
 
     Returns
     ----------
@@ -1149,9 +1183,19 @@ def read_columns(
     """
     # 問題の設定があってから, 先頭の行だけの読み込み
     store = get_store(request)
-    exists_or_404(store, problem_id)
+    if body.path is None:
+        with EDIT_LOCK:
+            source = ml_quest.get_value(
+                load_or_404(store, problem_id), "data.source"
+            )
+        if not isinstance(source, str) or not source:
+            raise HTTPException(400, "手元のデータが入っていません")
+        path = local_path(source)
+    else:
+        exists_or_404(store, problem_id)
+        path = local_path(body.path)
     try:
-        columns = ml_quest.read_columns(local_path(body.path))
+        columns = ml_quest.read_columns(path)
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:

@@ -72,8 +72,9 @@ export function createApi(base: string) {
     detachData: (id: string) =>
       request<Problem>(`${base}/problems/${id}/data`, { method: 'DELETE' }),
     insight: (id: string) => request<Insight>(`${base}/problems/${id}/insight`),
-    readColumns: (id: string, path: string) =>
-      request<Problem>(`${base}/problems/${id}/columns`, json('POST', { path })),
+    // 場所が無ければ入れたデータから読む
+    readColumns: (id: string, path?: string) =>
+      request<Problem>(`${base}/problems/${id}/columns`, json('POST', path ? { path } : {})),
     sensitivity: (id: string, ranges: Record<string, [number, number]>, points: number) =>
       request<Sensitivity>(`${base}/problems/${id}/sensitivity`, json('POST', { ranges, points })),
     writeProject: (

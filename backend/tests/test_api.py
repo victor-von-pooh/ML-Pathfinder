@@ -2683,6 +2683,71 @@ def test_data_and_insight(
     }).status_code == 400
 
 
+def test_read_columns_from_attached(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    入れたデータから直に列を読み, 入っていなければ誤りになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 入っていれば, 場所を渡さずに入れたデータの列が入る (肯定)
+    pd.DataFrame({"a": [1], "b": [2]}).to_csv(tmp_path / "d.csv",
+                                              index=False)
+    view = client.post("/api/problems", json={"name": "直"}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data",
+                       json={"path": str(tmp_path / "d.csv")}).json()
+    client.put(f"{url}/answers",
+               json={"id": "information.columns", "value": ["x"]})
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 200
+    assert view["data_table"] is True
+    columns = next(q for q in read.json()["questions"]
+                   if q["id"] == "information.columns")
+    assert columns["value"] == ["a", "b"]
+
+    # 写しのファイルが消えていれば 400 で, 表の印も外れる
+    copied = Path(next(q for q in view["questions"]
+                       if q["id"] == "data.source")["value"])
+    copied.rename(copied.with_name("moved.csv"))
+    gone = client.post(f"{url}/columns", json={})
+    assert gone.status_code == 400
+    assert client.get(url).json()["data_table"] is False
+    copied.with_name("moved.csv").rename(copied)
+
+    # ディレクトリ (画像のフォルダ) は表ではない
+    folder = tmp_path / "images" / "a"
+    folder.mkdir(parents=True)
+    (folder / "0.png").write_bytes(b"x")
+    attached = client.post(f"{url}/data",
+                           json={"path": str(tmp_path / "images")})
+    assert attached.status_code == 200, attached.text
+    assert attached.json()["data_table"] is False
+    assert client.post(f"{url}/columns", json={}).status_code == 400
+
+    # 入っていなければ誤りで, 場所を渡せば今まで通り読める (否定)
+    detached = client.delete(f"{url}/data").json()
+    assert detached["data_table"] is False
+    none = client.post(f"{url}/columns", json={})
+    assert none.status_code == 400
+    assert "入っていません" in none.json()["detail"]
+    assert client.post("/api/problems/cccccccccccc/columns",
+                       json={}).status_code == 404
+    other = client.post(f"{url}/columns",
+                        json={"path": str(tmp_path / "d.csv")})
+    assert other.status_code == 200
+
+
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     """
     入れ直しで, 問題の設定と今の写しを壊さず, 古い写しを残さないことを

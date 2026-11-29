@@ -429,6 +429,8 @@ export interface Problem {
    * 書き出す対話の説明の文の出し分けだけに使う
    */
   skeleton_type: SkeletonType | null
+  /** 入れたデータが列を読める表のファイルか (ディレクトリのデータセットは false) */
+  data_table: boolean
   /**
    * 書き出すときに残っている直すところ (ML-Quest の open_errors. 問題の設定の確かめと入れた
    * データの確かめの error. 書き出せないときは空). 残っていれば「それでも書き出す」の確かめが要る
