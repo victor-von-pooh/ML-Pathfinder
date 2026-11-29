@@ -171,7 +171,7 @@ describe('QuestionField', () => {
         {...props}
       />,
     )
-    expect(screen.getByText('入れていません')).toBeInTheDocument()
+    expect(screen.getByText('-')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'データを外す' })).not.toBeInTheDocument()
     vi.unstubAllGlobals()
   })

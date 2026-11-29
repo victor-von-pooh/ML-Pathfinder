@@ -36,9 +36,18 @@ function Code({ children }: { children: string }) {
   )
 }
 
+/** 値が無いときの表示 (「-」. 理由は title) */
+function Absent({ reason }: { reason?: string }) {
+  return (
+    <span className="text-ink-3" title={reason}>
+      -
+    </span>
+  )
+}
+
 /** 名前の並び */
 function Names({ names }: { names: string[] }) {
-  if (!names.length) return <span className="text-ink-3">なし</span>
+  if (!names.length) return <Absent />
   return (
     <span className="flex flex-wrap gap-1">
       {names.map((name) => (
@@ -162,7 +171,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
         {rows.map(([name, value]) => (
           <span key={name} className="flex flex-wrap items-center gap-1">
             {name}
-            {value ? <Code>{value}</Code> : <span className="text-ink-3">決めていません</span>}
+            {value ? <Code>{value}</Code> : <Absent reason="決めていません" />}
           </span>
         ))}
         {!ready.sha256 && (
@@ -344,7 +353,7 @@ function RankRow({ problem }: { problem: Problem }) {
             </span>
           ) : absent[name] ? (
             <span key={name}>
-              {name}: <span className="text-ink-3">無し ({absent[name]})</span>
+              {name}: <Absent reason={absent[name]} />
             </span>
           ) : null,
         )}
@@ -386,13 +395,10 @@ function GroupRow({ problem }: { problem: Problem }) {
           </span>
         ) : (
           <span>
-            行を見分ける列:{' '}
-            <span className="text-ink-3">無し (群の割り当ての表には行の番号を書く)</span>
+            行を見分ける列: <Absent reason="群の割り当ての表には行の番号を書く" />
           </span>
         )}
-        <span>
-          群の安定性の数え方: {stability ?? <span className="text-ink-3">まだ答えていません</span>}
-        </span>
+        <span>群の安定性の数え方: {stability ?? <Absent reason="まだ答えていません" />}</span>
         <span className="text-xs text-ink-2">
           {
             '評価は群の安定性 (作り直した群と元の群の一致) と群の要約 (群ごとの行の数, 割合と列の平均か最も多い値) で見ます. '
@@ -556,7 +562,7 @@ function PartHandoff({
                 写したこのファイルを同じ読み方で開く)
               </span>
             ) : (
-              <span className="text-ink-3">データは入れていません</span>
+              <Absent reason="データは入れていません" />
             )}
             {data.split && (
               <span>
@@ -682,7 +688,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
               </span>
             ) : (
               <span>
-                異常の正解の列: <span className="text-ink-3">無し (全ての行を正常と見なす)</span>
+                異常の正解の列: <Absent reason="全ての行を正常と見なす" />
               </span>
             )}
             {anomaly.id ? (
@@ -692,7 +698,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
               </span>
             ) : (
               <span>
-                行の id の列: <span className="text-ink-3">無し (行の位置で指す)</span>
+                行の id の列: <Absent reason="行の位置で指す" />
               </span>
             )}
             {data.split && (
@@ -710,7 +716,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
                 写したこのファイルを同じ読み方で開く)
               </span>
             ) : (
-              <span className="text-ink-3">データは入れていません</span>
+              <Absent reason="データは入れていません" />
             )}
           </dd>
         </div>
@@ -720,8 +726,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           </dt>
           <dd className="flex flex-col gap-1">
             <span>
-              度合いの決め方: {score ?? <span className="text-ink-3">まだ答えていません</span>}{' '}
-              (大きいほど異常)
+              度合いの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
             </span>
             <span>
               {anomaly.capacity !== null
@@ -854,7 +859,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             ) : (
               <span>
-                行の id の列: <span className="text-ink-3">無し (行の位置で指す)</span>
+                行の id の列: <Absent reason="行の位置で指す" />
               </span>
             )}
             {data.split && (
@@ -876,7 +881,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
                 写したこのファイルを同じ読み方で開く)
               </span>
             ) : (
-              <span className="text-ink-3">データは入れていません</span>
+              <Absent reason="データは入れていません" />
             )}
           </dd>
         </div>
@@ -943,7 +948,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             ) : (
               <span>
-                意思決定: <span className="text-ink-3">まだ決めていません</span>
+                意思決定: <Absent reason="まだ決めていません" />
               </span>
             )}
             <span>
@@ -1033,7 +1038,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               </span>
             ) : (
               <span>
-                原価の列: <span className="text-ink-3">無し (原価を 0 とし, 売上で選びます)</span>
+                原価の列: <Absent reason="原価を 0 とし, 売上で選びます" />
               </span>
             )}
             {price.product ? (
@@ -1042,7 +1047,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               </span>
             ) : (
               <span>
-                商品の id の列: <span className="text-ink-3">無し (行ごとに値段を選ぶ)</span>
+                商品の id の列: <Absent reason="行ごとに値段を選ぶ" />
               </span>
             )}
             {price.id ? (
@@ -1051,7 +1056,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               </span>
             ) : (
               <span>
-                行の id の列: <span className="text-ink-3">無し (行の位置で指す)</span>
+                行の id の列: <Absent reason="行の位置で指す" />
               </span>
             )}
             {data.split && (
@@ -1074,7 +1079,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
                 写したこのファイルを同じ読み方で開く)
               </span>
             ) : (
-              <span className="text-ink-3">データは入れていません</span>
+              <Absent reason="データは入れていません" />
             )}
           </dd>
         </div>
@@ -1137,7 +1142,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               </span>
             ) : (
               <span>
-                意思決定: <span className="text-ink-3">まだ決めていません</span>
+                意思決定: <Absent reason="まだ決めていません" />
               </span>
             )}
             <span>
@@ -1248,7 +1253,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             ) : (
               <span>
-                在庫の数の列: <span className="text-ink-3">無し (在庫を 0 として発注します)</span>
+                在庫の数の列: <Absent reason="在庫を 0 として発注します" />
               </span>
             )}
             {demand.id ? (
@@ -1257,7 +1262,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             ) : (
               <span>
-                行の id の列: <span className="text-ink-3">無し (行の位置で指す)</span>
+                行の id の列: <Absent reason="行の位置で指す" />
               </span>
             )}
             {data.split && (
@@ -1281,7 +1286,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
                 写したこのファイルを同じ読み方で開く)
               </span>
             ) : (
-              <span className="text-ink-3">データは入れていません</span>
+              <Absent reason="データは入れていません" />
             )}
           </dd>
         </div>
@@ -1341,7 +1346,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               </span>
             ) : (
               <span>
-                意思決定: <span className="text-ink-3">まだ決めていません</span>
+                意思決定: <Absent reason="まだ決めていません" />
               </span>
             )}
             <span>

@@ -500,7 +500,7 @@ function SourceInput({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span id={`q-${question.id}`} tabIndex={-1} className="font-mono text-sm break-all">
-          {value || (broken ? '場所が誤っています (下の確かめ)' : '入れていません')}
+          {value || (broken ? '場所が誤っています (下の確かめ)' : '-')}
         </span>
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
@@ -623,10 +623,13 @@ function BaselineInput({
         value={kind}
         aria-invalid={!!errorId || stuck}
         aria-describedby={describedBy(errorId, stuck && stuckId)}
+        title="-を選んで保存すると答えが消えます"
         onChange={(event) => setKind(event.target.value)}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">指定しない (選ばずに保存すると答えが消えます)</option>
+        <option value="" title="選ばずに保存すると答えが消えます">
+          -
+        </option>
         {unavailable && (
           <option value={savedType} disabled={kind !== savedType}>
             {savedType} (使えません)

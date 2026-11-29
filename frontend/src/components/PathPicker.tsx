@@ -163,7 +163,7 @@ export function PathPicker({
       </ul>
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate font-mono text-sm" aria-live="polite">
-          {picked ?? '選んでいません'}
+          {picked ?? '-'}
         </span>
         <Button variant="primary" disabled={!picked} onClick={() => picked && onPick(picked)}>
           選ぶ
