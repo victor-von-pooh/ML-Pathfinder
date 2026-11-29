@@ -503,6 +503,61 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                       params={"problem": problem_id}).status_code == 422
 
 
+def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
+    """
+    学習が要らない既製のモデルの問題でも, 書き出すと done, 答えを替えると
+    stale になり, 書き出したディレクトリが一覧でプロジェクトの印を持つ
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本の全ての既製のモデルの問題 (学習の要らない問題) で確かめる
+    examples = [name for name in ml_quest.EXAMPLES
+                if not ml_quest.stage_needs(
+                    ml_quest.example_problem(name))["train"]["needed"]
+                and ml_quest.project_error(
+                    ml_quest.example_problem(name)) is None]
+    assert examples
+    for index, example in enumerate(examples):
+        problem_id = client.post("/api/problems",
+                                 json={"example": example}).json()["id"]
+        url = f"/api/problems/{problem_id}"
+
+        def progress(identifier: str = problem_id) -> dict[str, Any]:
+            response = client.get("/api/progress",
+                                  params={"problem": identifier})
+            assert response.status_code == 200
+            return dict(response.json())
+
+        assert progress()["state"] == "none"
+        target = tmp_path / f"project{index}"
+        assert client.post(f"{url}/project",
+                           json={"path": str(target)}).status_code == 200
+        assert not (target / "configs" / "default" / "train.yaml").exists()
+        done = progress()
+        assert done["state"] == "done" and "分かりません" not in done["summary"]
+        listing = client.get("/api/browse",
+                             params={"path": str(tmp_path)}).json()
+        marks = {item["name"]: item["project"] for item in listing["entries"]}
+        assert marks[target.name] is True
+        client.put(f"{url}/answers",
+                   json={"id": "issue.pain", "value": "別の悩み"})
+        assert progress()["state"] == "stale"
+
+        # 印のファイルが無ければ none
+        (target / "configs" / "default" / "bundle.yaml").unlink()
+        assert progress()["state"] == "none"
+
+
 def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     """
     GET /progress が使えない写しと壊れた記録で止まらず, 古いと出さずに
