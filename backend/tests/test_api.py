@@ -2532,7 +2532,7 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
     none = client.get("/api/browse", params={"path": str(tmp_path / "none")})
     assert none.status_code == 404
     assert none.json()["detail"] == (
-        f"ディレクトリ {(tmp_path / 'none').resolve()} が見つかりません. "
+        f"フォルダ {(tmp_path / 'none').resolve()} が見つかりません. "
         "場所を選び直してください"
     )
 
