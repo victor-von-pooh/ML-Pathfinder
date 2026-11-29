@@ -32,7 +32,7 @@ function Status({ item }: { item: ProblemItem }) {
 export function ProblemsPage() {
   const api = useApi()
   const navigate = useNavigate()
-  const { onProjectsChange, onProgressChange } = useStage()
+  const { embedded, onProjectsChange, onProgressChange } = useStage()
   // 作るか取り込んだら, 殻に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す)
   const opened = (view: Problem) => {
     onProjectsChange()
@@ -57,14 +57,31 @@ export function ProblemsPage() {
         title="問題の設定"
         subtitle="課題から始めて, どの部分を機械学習に任せると課題が解けるかを決める"
       />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card title="問題の一覧" padded={false}>
           {items.isPending && <Spinner />}
           {items.error && <ErrorBox error={items.error} live={false} />}
           {items.data?.length === 0 && (
             <div className="p-4">
               <EmptyState icon={Compass} title="まだ問題がありません" level={3}>
-                右の欄で名前を書いて作るか, 見本を開いてください.
+                {embedded ? (
+                  <div className="flex flex-col gap-2 text-left">
+                    <p>
+                      まず右の「見本を開く」から試してください. 見本のデータは make samples
+                      で作れます.
+                    </p>
+                    <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
+                      <li>問題の設定: 見本を開き, 手元のデータを入れて書き出す</li>
+                      <li>データの分析</li>
+                      <li>モデルの作成・選定</li>
+                      <li>学習・評価</li>
+                      <li>推論</li>
+                    </ol>
+                    <p>自分の課題なら, 右の欄で名前を書いて作ります.</p>
+                  </div>
+                ) : (
+                  '右の欄で名前を書いて作るか, 見本を開いてください.'
+                )}
               </EmptyState>
             </div>
           )}
