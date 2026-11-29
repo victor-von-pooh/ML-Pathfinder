@@ -24,7 +24,7 @@ async function exportProject(page: Page, name: string, texts: string[] = []): Pr
   const dir = `${process.cwd()}/e2e/.work/${name}`
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('書き出すディレクトリ (無ければ作る)').fill(dir)
+  await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(dir)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   for (const text of texts) await expect(dialog.getByRole('status')).toContainText(text)
@@ -62,7 +62,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   await dialog
-    .getByLabel('書き出すディレクトリ (無ければ作る)')
+    .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
@@ -98,7 +98,7 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
     '誰の課題ですか',
   )
   const target = `${process.cwd()}/e2e/.work/open-errors-project`
-  await dialog.getByLabel('書き出すディレクトリ (無ければ作る)').fill(target)
+  await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(target)
   await expect(dialog.getByRole('button', { name: '書き出す', exact: true })).toBeDisabled()
   await dialog.getByRole('checkbox', { name: /それでも書き出す/ }).focus()
   await page.keyboard.press('Space')
@@ -125,11 +125,11 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
   await expect(crumbs.getByRole('link', { name: '問題の設定' })).toBeVisible()
   await expect(page.getByRole('region', { name: '後ろの段階に渡す値' })).toBeVisible()
 
-  // 開くと書き出すディレクトリの欄に focus があり, Esc で閉じると押したボタンに戻る
+  // 開くと書き出すフォルダの欄に focus があり, Esc で閉じると押したボタンに戻る
   const write = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await write.click()
   const dialog = page.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
-  await expect(dialog.getByLabel('書き出すディレクトリ (無ければ作る)')).toBeFocused()
+  await expect(dialog.getByLabel('書き出すフォルダ (無ければ作る)')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(write).toBeFocused()
@@ -648,7 +648,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   const target = `${process.cwd()}/e2e/.work/cloud-project`
-  await dialog.getByLabel('書き出すディレクトリ (無ければ作る)').fill(target)
+  await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(target)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   await expect(dialog.getByRole('status')).toContainText('model.spec')
@@ -937,7 +937,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('正解の種類と受け持ちから')
   await dialog
-    .getByLabel('書き出すディレクトリ (無ければ作る)')
+    .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/generate`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   const status = dialog.getByRole('status')
@@ -2086,7 +2086,7 @@ test('既製のモデルの見本は, 学習の欄を出さず, 推論の一式�
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   await dialog
-    .getByLabel('書き出すディレクトリ (無ければ作る)')
+    .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/ready-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
@@ -2113,7 +2113,7 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/似た写真を探す推論の一式を作る骨組み/)).toBeVisible()
   await dialog
-    .getByLabel('書き出すディレクトリ (無ければ作る)')
+    .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/search-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
@@ -2140,7 +2140,7 @@ test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/既製のモデルの埋め込みで写真を群に分け/)).toBeVisible()
   await dialog
-    .getByLabel('書き出すディレクトリ (無ければ作る)')
+    .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/ready-group-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
@@ -2213,13 +2213,13 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
     .toBeLessThan(40)
 })
 
-// 書き出すディレクトリの欄には既定の場所が入っている
+// 書き出すフォルダの欄には既定の場所が入っている
 test('書き出す対話の欄に既定の場所と説明を出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: '総菜を作る量' }).click()
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByLabel('書き出すディレクトリ (無ければ作る)')).toHaveValue(
+  await expect(dialog.getByLabel('書き出すフォルダ (無ければ作る)')).toHaveValue(
     /^~\/ml-projects\/.+/,
   )
   await expect(dialog.getByText('打ち直す必要はありません')).toBeVisible()

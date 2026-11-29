@@ -131,7 +131,7 @@ def user_error(error: Exception) -> HTTPException:
     elif isinstance(error, PermissionError):
         message = f"{name} を読み書きする権限がありません"
     elif isinstance(error, IsADirectoryError):
-        message = f"{name} はディレクトリです"
+        message = f"{name} はフォルダです"
     elif isinstance(error, UnicodeDecodeError):
         message = "文字コードを読めません (UTF-8 で保存してください)"
     elif isinstance(error, ImportError):
@@ -720,11 +720,11 @@ def browse(path: str = "~") -> dict[str, Any]:
     if not target.exists():
         raise HTTPException(
             404,
-            f"ディレクトリ {target} が見つかりません. "
+            f"フォルダ {target} が見つかりません. "
             "場所を選び直してください",
         )
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はディレクトリではありません. 場所を選び直してください")
+        raise HTTPException(404, f"{target} はフォルダではありません. 場所を選び直してください")
     try:
         children = [entry_of(c) for c in target.iterdir()
                     if not c.name.startswith(".")]
