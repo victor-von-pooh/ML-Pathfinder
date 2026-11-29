@@ -43,7 +43,7 @@ describe('ProblemsPage の空の一覧', () => {
     renderEmpty(true)
     const flow = await screen.findByRole('list', { name: '5 つの段階の流れ' })
     expect(flow.querySelectorAll('li')).toHaveLength(5)
-    expect(screen.getByText(/まず右の「見本を開く」から試してください/)).toBeInTheDocument()
+    expect(screen.getByText(/まず「見本を開く」から試してください/)).toBeInTheDocument()
     expect(screen.getByText(/make samples/)).toBeInTheDocument()
   })
 
