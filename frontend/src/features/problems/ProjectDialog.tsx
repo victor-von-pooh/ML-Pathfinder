@@ -65,7 +65,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   const sLearner = answerOf(problem, 'ml.parts.0.uplift.learner') === 's_learner'
   // 方策の環境の登録名 (次にすることの環境の手順の出し分け)
   const envId = answerOf(problem, 'ml.parts.0.env_id')?.trim() || null
-  const [path, setPath] = useState(`${DEFAULT_PROJECTS_DIR}/${projectFolderName(problem.name)}`)
+  const [path, setPath] = useState(
+    // 書き出し済みなら記録の場所 (書き直しで別の場所を作らない)
+    problem.project?.path ?? `${DEFAULT_PROJECTS_DIR}/${projectFolderName(problem.name)}`,
+  )
   // 開いたら書き出すディレクトリの欄に focus を置く (最初に打つ欄のため)
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -181,7 +184,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             write.reset()
           }}
           pickFiles={false}
-          hint="学習のスクリプトとデータセット, モデルの定義の置き場がここに作られます. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
+          hint="学習のスクリプトとデータセット, モデルの定義の置き場をここに作ります. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">

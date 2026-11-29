@@ -4,5 +4,6 @@ export function projectFolderName(name: string): string {
     .normalize('NFKC')
     .replace(/[^\p{L}\p{N}_-]+/gu, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
-  return safe || 'problem'
+  // 長い名前でも path が長くなりすぎないように
+  return safe.slice(0, 60).replace(/-+$/, '') || 'problem'
 }

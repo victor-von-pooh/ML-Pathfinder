@@ -88,7 +88,21 @@ describe('ProjectDialog', () => {
     expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
   })
 
-  it('フォルダ名は安全な文字だけにする', () => {
+  it('書き出し済みの問題は記録の場所を既定にする', () => {
+    const problem = {
+      ...problemWith([]),
+      project: { path: '/data/out', dataset: null, model_spec: null },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectDialog problem={problem} onClose={() => undefined} />
+      </QueryClientProvider>,
+    )
+    expect(screen.getByLabelText(/書き出すディレクトリ/)).toHaveValue('/data/out')
+  })
+
+  it('フォルダ名は安全な文字だけにし, 長さを抑える', () => {
+    expect(projectFolderName('あ'.repeat(100))).toHaveLength(60)
     expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')
     expect(projectFolderName('../a/b')).toBe('a-b')
     expect(projectFolderName('  ')).toBe('problem')

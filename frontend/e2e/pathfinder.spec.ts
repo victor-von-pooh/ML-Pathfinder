@@ -2158,12 +2158,21 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
   await expect(page.getByRole('heading', { name: '総菜の作る量' })).toBeVisible()
   const card = page.getByRole('region', { name: '節の問い' })
   await expect(card).toBeVisible()
-  const gap = await card.evaluate((el) => {
-    const last = el.lastElementChild as Element
-    return el.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom
+  // 右の欄が節の問いより長い (余白が出る条件) ことを先に確かめる
+  const taller = await card.evaluate((el) => {
+    const right = el.parentElement?.lastElementChild as Element
+    return right.getBoundingClientRect().height > el.getBoundingClientRect().height
   })
+  expect(taller).toBe(true)
   // 枠の余白だけ (中身の下に右の欄の高さまでの空きがない)
-  expect(gap).toBeLessThan(40)
+  await expect
+    .poll(() =>
+      card.evaluate((el) => {
+        const last = el.lastElementChild as Element
+        return el.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom
+      }),
+    )
+    .toBeLessThan(40)
 })
 
 // 書き出すディレクトリの欄には既定の場所が入っている

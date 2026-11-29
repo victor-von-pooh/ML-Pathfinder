@@ -85,7 +85,10 @@ function SectionList({
           ))}
         </select>
       </div>
-      <nav aria-label="問いの節" className="hidden xl:sticky xl:top-0 xl:block">
+      <nav
+        aria-label="問いの節"
+        className="hidden xl:sticky xl:top-0 xl:block xl:max-h-[calc(100vh-8rem)] xl:overflow-auto"
+      >
         <ol className="flex flex-col gap-1">
           {problem.progress.sections.map((section) => {
             const empty = isEmpty(section.number)
