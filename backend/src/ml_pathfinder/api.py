@@ -738,7 +738,7 @@ def browse(path: str = "~") -> dict[str, Any]:
                     if not c.name.startswith(".")]
     except PermissionError as error:
         raise HTTPException(403, "読む権限がありません. 読める場所を選び直すか, "
-            "その場所の権限を確かめてください") from error
+            "その場所の権限を確認してください") from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]

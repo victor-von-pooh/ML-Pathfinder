@@ -754,7 +754,7 @@ describe('ProjectDialog', () => {
       'model.py, 登録名が無ければ自作の環境の env.py',
     )
     expect(screen.getByText(/を上書きする/)).toHaveTextContent(
-      'train.py, model.py, env.py, 入れたデータのコピーの data/)',
+      'train.py, model.py, env.py, 入れたデータをコピーした data/)',
     )
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
     await write()

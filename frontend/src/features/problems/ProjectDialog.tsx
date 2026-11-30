@@ -214,7 +214,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
           {type === 'ready' || type === 'search' || type === 'group_ready'
             ? 'bundle.py'
             : 'train.py'}
-          {type === 'policy' ? ', model.py, env.py' : ''}, 入れたデータのコピーの data/)
+          {type === 'policy' ? ', model.py, env.py' : ''}, 入れたデータをコピーした data/)
           を上書きする
         </label>
         {errors.length > 0 && !write.data && (
@@ -311,7 +311,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で作った一式を登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
+                  作った一式を推論の段階で登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
                   {write.variables?.accept &&
                     '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
@@ -335,7 +335,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で作った一式を登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
+                  作った一式を推論の段階で登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
                   件の問いの待ち時間を見ます
                   {write.variables?.accept &&
                     '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -355,7 +355,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で作った一式を登録し, 画像を渡して種類の名前と確信の度合いを返します.
+                  作った一式を推論の段階で登録し, 画像を渡して種類の名前と確信の度合いを返します.
                   当たり具合は比べる正解が無いので, 別の方法で確かめます
                   {write.variables?.accept &&
                     '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -603,7 +603,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   と前処理のレシピのコピーを実験に残し, 需要の推論の一式を実験の inference/
                   に作ります (config の data.source の元の表があれば,
                   一式の発注の数を実験と比べます. 仮のモデルでは作りません). 発注の数は見積もりで,
-                  品切れの多い商品は需要を少なめに 見積もるので,
+                  品切れの多い商品は需要を少なめに見積もるので,
                   実際の損は発注の後の売れた数で確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
