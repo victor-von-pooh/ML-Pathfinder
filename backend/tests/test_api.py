@@ -468,7 +468,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                        json={"path": str(target)}).status_code == 200
     done = progress()
     assert done["state"] == "done" and done["back"] is None
-    assert "分かりません" not in done["summary"]
+    assert done["summary"] == "学習のプロジェクトを書き出し済みです"
     client.put(f"{url}/name", json={"name": "別の名前"})
     assert progress()["state"] == "done"
 
@@ -492,6 +492,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     copy_path.unlink()
     lost = progress()
     assert lost["state"] == "done" and "分かりません" in lost["summary"]
+    assert lost["summary"].startswith("学習のプロジェクトを書き出し済みです")
 
     # 記録の場所の学習のプロジェクトが無ければ none で書き出し直す文
     (target / "configs" / "default" / "train.yaml").unlink()

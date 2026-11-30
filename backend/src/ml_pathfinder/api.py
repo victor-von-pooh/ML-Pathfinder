@@ -1173,7 +1173,7 @@ def next_step(
 
 
 # 写しが使えず, 問題の答えが変わったか分からないときの文
-UNKNOWN = ("学習のプロジェクトを書き出しています (問題の答えが変わったかは, "
+UNKNOWN = ("学習のプロジェクトを書き出し済みです (問題の答えが変わったかは, "
            "写しが使えず分かりません)")
 
 
@@ -1219,7 +1219,7 @@ def copy_state(
     except (*READ_ERRORS, KeyError, TypeError, AttributeError, RuntimeError):
         return unknown
     if same:
-        return "done", "学習のプロジェクトを書き出しています"
+        return "done", "学習のプロジェクトを書き出し済みです"
 
     return "stale", ("学習のプロジェクトを書き出した後に問題の答えが"
                      "変わりました")

@@ -93,7 +93,12 @@ export function ProblemsPage() {
                         : '見本のデータは make samples で作れます.'}
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
-                      <li>問題の設定: 見本を開き, 手元のデータを入れて書き出す</li>
+                      <li>
+                        問題の設定:{' '}
+                        {prepareSampleData
+                          ? '見本を開き, 学習のプロジェクトを書き出す'
+                          : '見本を開き, 手元のデータを入れて書き出す'}
+                      </li>
                       <li>データの分析</li>
                       <li>モデルの作成・選定</li>
                       <li>学習・評価</li>
