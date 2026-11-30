@@ -1970,8 +1970,8 @@ def local_screen(request: Request) -> bool:
         手元から来ていれば True
     """
     # 接続の相手のアドレス (中継のヘッダーは見ない)
-    local = (request.client is not None
-             and request.client.host in finder.LOCAL_HOSTS)
+    local = request.client is not None and finder.is_local(
+        request.client.host)
 
     return local
 
@@ -2047,20 +2047,29 @@ def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
 
 
 @router.delete("/finder")
-def finder_stop() -> dict[str, Any]:
+def finder_stop(request: Request) -> dict[str, Any]:
     """
     開いている Finder の対話を閉じる関数 (待っている POST は path が None)
 
     Parameters
     ----------
-    None
+    request: Request
+        リクエスト
 
     Returns
     ----------
     result: dict[str, Any]
         stopped (閉じた対話があれば True)
+
+    Raises
+    ----------
+    HTTPException
+        手元の画面からでない場合は 501
     """
-    # 開いていなければ何もしない
+    # 手元の画面からでなければ断る. 開いていなければ何もしない
+    if not local_screen(request):
+        raise HTTPException(501, ("Finder の対話はこの環境では使えません. "
+                                  "一覧かパスで選んでください"))
     result = {"stopped": finder.stop()}
 
     return result

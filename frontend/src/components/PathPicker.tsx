@@ -170,6 +170,8 @@ export function PathPicker({
             // 結果は呼び出しの callback で使う (対話を外した後は呼ばれない)
             choose.mutate(kind, {
               onSuccess: (result) => {
+                // 選び終えたので, この後に閉じても Finder を止めに行かない
+                waitingNow.current = false
                 if (result.path) onPick(result.path)
               },
             })

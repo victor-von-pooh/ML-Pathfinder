@@ -802,6 +802,80 @@ def test_finder(
     assert refused.status_code == 403 and len(calls) == count
 
 
+def test_finder_local_hosts(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    手元の確かめがループバックのアドレス (IPv4-mapped も) だけを手元とし,
+    手元でない相手には DELETE も断ることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        手元でない利用者
+    monkeypatch: pytest.MonkeyPatch
+        使えるかの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # アドレスの形ごと
+    for host in ("127.0.0.1", "127.0.0.2", "::1", "::ffff:127.0.0.1"):
+        assert finder.is_local(host), host
+    for host in ("10.0.0.1", "::ffff:10.0.0.1", "fe80::1", "testclient",
+                 "", None):
+        assert not finder.is_local(host), host
+
+    # IPv4-mapped の手元からは使え, 手元でなければ DELETE も 501
+    monkeypatch.setattr(finder, "available", lambda: True)
+    app = create_app(data_dir=tmp_path / "home", token=TOKEN,
+                     allowed_hosts=["testserver"])
+    mapped = TestClient(app, headers={"x-pathfinder-token": TOKEN},
+                        client=("::ffff:127.0.0.1", 50000))
+    assert mapped.get("/api/finder").json() == {"available": True}
+    assert mapped.delete("/api/finder").json() == {"stopped": False}
+    assert client.delete("/api/finder").status_code == 501
+
+
+def test_finder_stop_while_starting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    子プロセスを始めてから覚えるまでの間に来た止める知らせでも, 開いた
+    直後に止めて None を返すことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        osascript の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 始めている途中 (鍵の中) に別のスレッドが止めに来る
+    stops: list[bool] = []
+    made: list[FakeProcess] = []
+    stopper: list[threading.Thread] = []
+
+    def fake(lines: list[str]) -> FakeProcess:
+        process = FakeProcess(0, "/x\n", "", wait=True)
+        made.append(process)
+        thread = threading.Thread(target=lambda: stops.append(finder.stop()))
+        thread.start()
+        stopper.append(thread)
+        # 止める側が鍵を待つ所まで進む時間
+        threading.Event().wait(0.05)
+        return process
+
+    monkeypatch.setattr(finder, "start_script", fake)
+    assert finder.choose("file") is None
+    stopper[0].join(5)
+    assert stops == [True] and made[0].returncode == -9
+    assert not finder.CURRENT and not finder.STOPPED
+
+
 def test_finder_stopped_on_shutdown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

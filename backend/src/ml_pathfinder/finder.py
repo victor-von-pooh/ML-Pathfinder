@@ -1,4 +1,5 @@
 import atexit
+import ipaddress
 import logging
 import shutil
 import subprocess
@@ -21,8 +22,6 @@ COMMANDS = {
 # 開けなかったときに画面に出す文 (osascript の文はログだけに残す)
 FAILED = "Finder の対話を開けません. 一覧かパスで選んでください"
 
-# Finder の対話の手元の画面だけの相手 (127.0.0.1 と ::1)
-LOCAL_HOSTS = ("127.0.0.1", "::1")
 
 # 開けなかった理由を残す記録
 LOGGER = logging.getLogger(__name__)
@@ -44,15 +43,47 @@ class Process(Protocol):
     def kill(self) -> None: ...
 
 
-# 今開いている対話の子プロセスと, その出し入れの鍵 (止めるため)
+# 今開いている対話の子プロセスと, その出し入れの鍵 (止めるため). 子プロセス
+# を始めるのも鍵の中 (始めて覚えるまでの間の止める知らせを落とさないため)
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
+
+# 止める知らせを受けた子プロセス (始めた直後でも止める)
+STOPPED: list[Process] = []
 
 
 class FinderTimeout(Exception):
     """
     時間内に選ばれず, 対話を閉じたときの例外
     """
+
+
+def is_local(host: Optional[str]) -> bool:
+    """
+    接続の相手が手元 (ループバック) かを返す関数
+
+    Parameters
+    ----------
+    host: Optional[str]
+        接続の相手のアドレス
+
+    Returns
+    ----------
+    local: bool
+        ループバックのアドレス (IPv4-mapped の ::ffff:127.0.0.1 も) なら
+        True. アドレスでない名前は False
+    """
+    # IPv4-mapped の IPv6 は IPv4 に戻してから見る
+    try:
+        address = ipaddress.ip_address(host or "")
+    except ValueError:
+        return False
+    if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+        local = address.ipv4_mapped.is_loopback
+    else:
+        local = address.is_loopback
+
+    return local
 
 
 def available() -> bool:
@@ -118,6 +149,7 @@ def stop() -> bool:
         running = [p for p in CURRENT if p.poll() is None]
         for process in running:
             process.kill()
+            STOPPED.append(process)
     stopped = bool(running)
 
     return stopped
@@ -150,8 +182,8 @@ def choose(kind: str) -> Optional[str]:
     command, prompt = COMMANDS[kind]
     lines = ["activate",
              f'POSIX path of ({command} with prompt "{prompt}")']
-    process = start_script(lines)
     with CURRENT_LOCK:
+        process = start_script(lines)
         CURRENT.append(process)
     try:
         stdout, stderr = process.communicate(timeout=TIMEOUT)
@@ -162,9 +194,13 @@ def choose(kind: str) -> Optional[str]:
     finally:
         with CURRENT_LOCK:
             CURRENT.remove(process)
+            stopped = process in STOPPED
+            if stopped:
+                STOPPED.remove(process)
     code = process.returncode
-    # 止めた (シグナルで終わった) か, 選ばずに閉じたら None
-    if code is not None and code < 0:
+    # 止めた (止める知らせを受けたかシグナルで終わった) か, 選ばずに閉じたら
+    # None
+    if stopped or (code is not None and code < 0):
         return None
     if code != 0:
         if CANCELED in stderr:

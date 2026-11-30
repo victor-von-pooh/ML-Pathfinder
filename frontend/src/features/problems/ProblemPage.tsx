@@ -31,15 +31,24 @@ function sampleDataError(state: unknown): string | null {
   return typeof state.sampleDataError === 'string' ? state.sampleDataError : null
 }
 
-/** 移る先の問いが見えていれば, 見える所に出して入力へ移す (移したら印を外す) */
-function focusJumpTo(jumping: { current: string | null }) {
-  const id = jumping.current
-  if (id === null) return
-  const field = document.getElementById(`field-${id}`)
-  if (!field || field.closest('[hidden]')) return
+/** 確かめから移る先 (問いと, その問いの節) */
+interface Jump {
+  id: string
+  section: number
+}
+
+/**
+ * 移る先の節を描いた 1 回だけ試し, 問いが見えていれば見える所に出して入力へ移す. 見つからなくても
+ * 印は外す (後でその問いが現れたときに focus を奪わないため)
+ */
+function focusJumpTo(jumping: { current: Jump | null }, section: number) {
+  const target = jumping.current
+  if (target === null || target.section !== section) return
   jumping.current = null
+  const field = document.getElementById(`field-${target.id}`)
+  if (!field || field.closest('[hidden]')) return
   field.scrollIntoView({ block: 'center' })
-  ;(document.getElementById(`q-${id}`) ?? field).focus()
+  ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
 
 /** 確かめの重さの見た目 */
@@ -370,11 +379,10 @@ export function ProblemPage() {
     enabled: source !== undefined && source !== null && source !== '',
   })
   // 確かめから移る先の問い (節を出し直した後に入力へ移す)
-  const jumping = useRef<string | null>(null)
-  const focusJump = () => focusJumpTo(jumping)
+  const jumping = useRef<Jump | null>(null)
   useEffect(() => {
-    focusJump()
-  })
+    focusJumpTo(jumping, section)
+  }, [section])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文と誤りを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -445,8 +453,8 @@ export function ProblemPage() {
     if (!target) return
     // 節を出し直した後に (引数の移動は描き直しが後になるので, 描いた後の effect で), その問いを
     // 見える所に出して入力へ
-    jumping.current = questionId
-    if (target.section === section) focusJump()
+    jumping.current = { id: questionId, section: target.section }
+    if (target.section === section) focusJumpTo(jumping, section)
     else select(target.section)
   }
   const closeRename = () => {
