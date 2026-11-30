@@ -52,12 +52,20 @@ describe('ProblemsPage の空の一覧', () => {
     expect(flow.querySelectorAll('li')).toHaveLength(5)
     expect(screen.getByText(/まず「見本を開く」から試してください/)).toBeInTheDocument()
     expect(screen.getByText(/make samples/)).toBeInTheDocument()
+    expect(flow.querySelector('li')).toHaveTextContent(
+      '問題の設定: 見本を開き, 手元のデータを入れて書き出す',
+    )
   })
 
   it('殻が見本のデータを用意するなら, make samples の代わりにデータも入ると出す', async () => {
     renderEmpty(true, () => Promise.resolve(null))
     expect(await screen.findByText(/見本を開くとデータも入ります/)).toBeInTheDocument()
     expect(screen.queryByText(/make samples/)).toBeNull()
+    // データは見本と共に入るので, 最初の段階は書き出すだけ
+    const flow = screen.getByRole('list', { name: '5 つの段階の流れ' })
+    expect(flow.querySelector('li')).toHaveTextContent(
+      '問題の設定: 見本を開き, 学習のプロジェクトを書き出す',
+    )
   })
 
   it('単独では段階の流れを出さない', async () => {
