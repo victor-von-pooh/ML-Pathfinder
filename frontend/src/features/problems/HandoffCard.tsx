@@ -183,7 +183,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
         {!ready.sha256 && (
           <span className="text-xs text-ink-2">
             hash (重みのファイルの指紋) を決めていないので, 重みの版を固定していません.
-            一式を作ると求めた hash が出るので, 問題に書くと次から固定できます
+            推論の一式を作ると求めた hash が出るので, 問題に書くと次から固定できます
           </span>
         )}
         {readyGroup && (
@@ -267,7 +267,7 @@ function PolicyRow({ problem }: { problem: Problem }) {
           {policy.approver
             ? `人 (${policy.approver}) が決めます.`
             : '人が決めます (決める人はまだ答えていません).'}
-          道具は方策を作り, 確かめ, 守りと一緒に書き出すところまでで, 実機で動かすのは道具の外です.
+          道具は方策を作り, 確認し, 守りと一緒に書き出すところまでで, 実機で動かすのは道具の外です.
         </span>
       </dd>
     </div>
@@ -331,16 +331,16 @@ function RankRow({ problem }: { problem: Problem }) {
     ['反応の時刻の列', rank.time, '古い反応で学び, 新しい反応で確かめる'],
     ['反応の強さの列', rank.reaction, '0 より大きい行だけを反応とみなす'],
     [
-      '見せただけの印の列',
+      '見せただけの目印の列',
       rank.shown,
       '見せただけの品物を学習の負の例にし, 1 回の提示の中で選んだ品物を上に並べられたかも確かめる',
     ],
     ['提示の列', rank.presentation, '同じ利用者と提示の行を 1 回の提示とみなす'],
   ]
-  // 答えていない列の言葉 (提示の列は見せただけの印の列があるときだけ)
+  // 答えていない列の言葉 (提示の列は見せただけの目印の列があるときだけ)
   const absent: Record<string, string | undefined> = {
     反応の強さの列: '全ての行を反応とみなす',
-    見せただけの印の列: '選んだ反応だけで学ぶ',
+    見せただけの目印の列: '選んだ反応だけで学ぶ',
     提示の列: rank.shown ? '同じ利用者と時刻の行を 1 回の提示とみなす' : undefined,
   }
   return (
@@ -473,7 +473,7 @@ function RequiresRow({ problem }: { problem: Problem }) {
 }
 
 /**
- * 書き出した学習のプロジェクト. データの分析の書き出し先, モデルの定義の置き場, 学習の
+ * 書き出した学習のプロジェクト. データの分析の書き出し先, モデルの定義の保存場所, 学習の
  * プロジェクトは, 後ろの段階がこの記録から写さずに使う
  */
 function ProjectRow({ problem }: { problem: Problem }) {
@@ -493,7 +493,7 @@ function ProjectRow({ problem }: { problem: Problem }) {
         )}
         {project.model_spec && (
           <span>
-            モデルの定義の置き場 <Code>{project.model_spec}</Code>
+            モデルの定義の保存場所 <Code>{project.model_spec}</Code>
           </span>
         )}
         <span className="text-xs text-ink-2">
@@ -565,7 +565,7 @@ function PartHandoff({
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
               <Absent reason="データは入れていません" />
@@ -719,7 +719,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
               <Absent reason="データは入れていません" />
@@ -784,7 +784,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
               </span>
             )}
             <span>
-              度合いの高い順に, 件数の上限まで人の確かめに回します (確率としきい値でなく,
+              度合いの高い順に, 件数の上限まで人の確認に回します (確率としきい値でなく,
               件数の上限で回す)
             </span>
             <span>
@@ -884,7 +884,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
               <Absent reason="データは入れていません" />
@@ -1082,7 +1082,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
               <Absent reason="データは入れていません" />
@@ -1289,7 +1289,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
               <Absent reason="データは入れていません" />
@@ -1461,7 +1461,7 @@ export function HandoffCard({
             {data.source && (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
-                写したこのファイルを同じ読み方で開く)
+                コピーしたこのファイルを同じ読み方で開く)
               </span>
             )}
           </dd>

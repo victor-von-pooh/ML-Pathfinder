@@ -506,7 +506,7 @@ function SourceInput({
           tabIndex={-1}
           className="font-mono text-sm break-all"
         >
-          {value || (broken ? '場所が誤っています (下の確かめ)' : '-')}
+          {value || (broken ? '場所が誤っています (下の確認)' : '-')}
         </span>
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
@@ -519,7 +519,7 @@ function SourceInput({
             disabled={saving}
             onClick={() =>
               window.confirm(
-                'データを外しますか (置き場の写しを消します. 元のデータのファイルは変わりません)',
+                'データを外しますか (保存先のコピーを消します. 元のデータのファイルは変わりません)',
               ) && onDetach()
             }
           >
@@ -543,7 +543,7 @@ function SourceInput({
       {picking && onAttach && (
         <PathPicker
           title="手元のデータを選ぶ"
-          description="表のファイルか, 画像のフォルダ (フォルダの行を選んで「選ぶ」), データの分析の段階が書き出したデータセットのフォルダ (dataset.yaml を持つもの. 画像の領域や点群の予測に使う) を選べます. データの分析の段階と同じ読み方で読み, 問題の設定の置き場に写します."
+          description="表のファイルか, 画像のフォルダ (フォルダの行を選んで「選ぶ」), データの分析の段階が書き出したデータセットのフォルダ (dataset.yaml を持つもの. 画像の領域や点群の予測に使う) を選べます. データの分析の段階と同じ読み方で読み, 問題の設定の保存先にコピーします."
           onClose={() => setPicking(false)}
           onPick={(path) => {
             setPicking(false)
@@ -887,7 +887,7 @@ export function QuestionField({
         </div>
       )}
       {findings.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1 text-xs" aria-label={`${question.title} の確かめ`}>
+        <ul className="mt-2 flex flex-col gap-1 text-xs" aria-label={`${question.title} の確認`}>
           {findings.map((finding) => (
             <li key={finding.message} className={LEVEL_STYLE[finding.level]}>
               {LEVEL_NAMES[finding.level]}: {finding.message}

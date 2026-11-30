@@ -163,7 +163,7 @@ export function ProblemsPage() {
           </Card>
           <Card title="見本を開く">
             <p className="mb-3 text-xs text-ink-2">
-              架空の課題で答えを埋めた見本. 開くと写しが一覧に入る (元の見本は変わらない).
+              架空の課題で答えを埋めた見本. 開くとコピーが一覧に入る (元の見本は変わらない).
               同じ名前が一覧にあれば「名前 (2)」のように番号を付ける.
             </p>
             <div className="flex flex-col gap-2">
@@ -194,7 +194,7 @@ export function ProblemsPage() {
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">
-              書き出した problem.yaml (かそれを持つフォルダ) を写して取り込む.
+              書き出した problem.yaml (かそれを持つフォルダ) をコピーして取り込む.
             </p>
             <Button icon={FileInput} onClick={() => setImporting(true)}>
               problem.yaml を選ぶ

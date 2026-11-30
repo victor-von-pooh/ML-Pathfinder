@@ -140,7 +140,7 @@ function SensitivityResult({ result }: { result: Sensitivity }) {
           ` (今のやり方の損は ${result.data.rows.toLocaleString('ja-JP')} 行から求めた)`}
       </p>
       {result.notes.length > 0 && (
-        <ul aria-label="知らせ" className="flex list-disc flex-col gap-1 pl-5 text-xs text-ink-2">
+        <ul aria-label="お知らせ" className="flex list-disc flex-col gap-1 pl-5 text-xs text-ink-2">
           {result.notes.map((note) => (
             <li key={note}>{note}</li>
           ))}

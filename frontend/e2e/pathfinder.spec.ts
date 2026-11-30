@@ -51,7 +51,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   // タスクを分類に変えると, 量を決める行動と食い違う
   await page.getByRole('button', { name: /機械学習の受け持ち/ }).click()
   await page.getByRole('radio', { name: /分類/ }).check()
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '量を決めるには',
   )
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
@@ -275,7 +275,7 @@ test('確かめから問いへ移ると, その入力に移る', async ({ page }
   await page.getByLabel(/問題の名前/).fill('移る')
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await page
-    .getByRole('list', { name: '確かめ' })
+    .getByRole('list', { name: '確認' })
     .getByRole('button', { name: /解けたと言える指標 の問いへ/ })
     .first()
     .click()
@@ -331,7 +331,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
     .click()
   await expect(
     page
-      .getByRole('list', { name: '確かめ', exact: true })
+      .getByRole('list', { name: '確認', exact: true })
       .getByText(/customers は目的の列とほぼ同じ動き/),
   ).toBeVisible({ timeout: 20_000 })
 })
@@ -432,7 +432,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await expect(sections.first()).toContainText('決め手')
   await expect(sections.first()).toContainText('今のやり方の損 (30 日あたり)')
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
-  await expect(page.getByRole('list', { name: '知らせ' })).toContainText('予測')
+  await expect(page.getByRole('list', { name: 'お知らせ' })).toContainText('予測')
 
   // 幅の誤りは, ML-Quest の文を画面の誤りに出す
   await page.getByLabel('1 単位余ったときの損の上').fill('100')
@@ -480,15 +480,15 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   await page.getByLabel(/効果の渡し方/).selectOption('uplift')
   await page.getByLabel(/^効果 \(/).fill('-0.1')
   await page.getByRole('button', { name: '保存' }).first().click()
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '向き (effect_goal',
   )
   await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
   await page.getByRole('button', { name: '保存' }).first().click()
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).not.toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).not.toContainText(
     'effect_goal',
   )
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText('無作為')
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('無作為')
 })
 
 test('守る指標の名前を書くと, 向きと守る線の問いが出て, 筋道に出る', async ({ page }) => {
@@ -502,7 +502,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await name.fill('品切れした品と日の割合')
   await name.blur()
   await expect(page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' })).toBeVisible()
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText('守る線')
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('守る線')
   await page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' }).fill('5')
   await page.getByRole('textbox', { name: 'どこまでなら許せますか (守る線)' }).blur()
   await page
@@ -520,7 +520,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
   await expect(downstream).toHaveCount(0)
   await page.getByRole('radio', { name: /後段の仕組みに渡す/ }).check()
   await expect(downstream).toBeVisible()
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '後段が求める形と精度',
   )
   await downstream.fill('発注の仕組み. 品ごとの個数')
@@ -640,7 +640,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(picker).toHaveCount(0)
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
-  const checks = page.getByRole('list', { name: '手元のデータはどこにありますか の確かめ' })
+  const checks = page.getByRole('list', { name: '手元のデータはどこにありますか の確認' })
   await expect(checks).toContainText('ML-EDA の版 2 のデータセット', { timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
@@ -670,7 +670,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   const name = page.getByRole('textbox', { name: 'その指標の名前は何ですか' })
   await expect(name).toHaveCount(0)
   await choose(page, '最も良いモデルを何で選びますか', /^その他/)
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     'その指標の名前は何ですか',
   )
   await write(page, 'その指標の名前は何ですか', 'wape')
@@ -898,7 +898,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('button', { name: /^8\b/ })
     .click()
   await expect(metric.getByLabel(/^評価のエピソードの報酬の和の平均/)).toHaveCount(0)
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     /報酬の和の平均.*合いません/,
   )
 })
@@ -1035,7 +1035,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
 
   // 確かめに直すところ (食い違い) が無い
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await expect(page.locator('#export-reason')).toHaveCount(0)
@@ -1161,7 +1161,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   )
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -1299,7 +1299,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(page.getByText(/たどり直しで数えられる量/)).toHaveCount(0)
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -1443,7 +1443,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   )
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -1606,7 +1606,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await write(page, '評価で見る上位の割合 K はいくつですか (0 より大きく 1 以下)', '0.3')
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -1770,7 +1770,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(page.getByText(/評価で見る上位の割合 K/)).toHaveCount(0)
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -1943,7 +1943,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   )
 
   // 確かめに直すところが無く, 書き出せる
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
@@ -2033,7 +2033,7 @@ test('データの場所が文字でないファイルは, 確かめに形の誤
   }
   const errors = await errorsOf('data.source')
   expect(errors.map((finding) => finding.level)).toEqual(['error'])
-  const list = page.getByRole('list', { name: '確かめ', exact: true })
+  const list = page.getByRole('list', { name: '確認', exact: true })
   const item = list.getByRole('listitem').filter({ hasText: errors[0].message })
   await expect(item).toHaveCount(1)
 
@@ -2184,10 +2184,10 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
     page.getByRole('heading', { name: 'クーポンを配る相手 (効果の見積もり)' }),
   ).toBeVisible()
   // 確かめの欄が描かれ, 食い違いも足りない答えも無い
-  const checks = page.getByRole('region', { name: '確かめ' })
-  await expect(checks.getByRole('heading', { name: '確かめ (0)' })).toBeVisible()
+  const checks = page.getByRole('region', { name: '確認' })
+  await expect(checks.getByRole('heading', { name: '確認 (0)' })).toBeVisible()
   await expect(checks).toContainText('食い違いや足りない答えはありません')
-  await expect(page.getByRole('list', { name: '確かめ', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')
 })

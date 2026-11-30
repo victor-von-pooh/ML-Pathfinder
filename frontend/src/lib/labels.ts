@@ -4,5 +4,5 @@ import type { Finding } from '../api/types'
 export const LEVEL_NAMES: Record<Finding['level'], string> = {
   error: '直す',
   warning: '見直す',
-  info: '知らせ',
+  info: 'お知らせ',
 }
