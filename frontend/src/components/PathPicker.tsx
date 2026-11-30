@@ -1,15 +1,75 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowUp, Database, File, Folder, Home, Package } from 'lucide-react'
+import { ArrowUp, Database, File, Folder, FolderSearch, Home, Package } from 'lucide-react'
 import { useRef, useState, type Ref } from 'react'
 
 import { useApi } from '../api/client'
+import type { FinderKind } from '../api/types'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
+/** Finder の対話のボタンの文 (ファイルとディレクトリのどちらも選べるときは種類を添える) */
+function finderLabel(kind: FinderKind, both: boolean): string {
+  if (!both) return 'Finder で選ぶ'
+  return kind === 'file' ? 'Finder で選ぶ (ファイル)' : 'Finder で選ぶ (フォルダ)'
+}
+
+/**
+ * macOS の Finder の対話で選ぶボタン (使えるときだけ出す). 選んだ場所はそのまま onPick に渡し,
+ * 選ばずに閉じたら何もしない
+ */
+function FinderButtons({
+  pickDirs,
+  pickFiles,
+  onPick,
+}: {
+  pickDirs: boolean
+  pickFiles: boolean
+  onPick: (path: string) => void
+}) {
+  const api = useApi()
+  // 使えるかは起動の間は変わらないので 1 度だけ聞く (聞けなければ出さない)
+  const info = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
+  const choose = useMutation({
+    mutationFn: api.chooseInFinder,
+    onSuccess: (result) => {
+      if (result.path) onPick(result.path)
+    },
+  })
+  const kinds: FinderKind[] = [
+    ...(pickFiles ? ['file' as const] : []),
+    ...(pickDirs ? ['folder' as const] : []),
+  ]
+  if (!info.data?.available || kinds.length === 0) return null
+  return (
+    <div className="mb-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {kinds.map((kind) => (
+          <Button
+            key={kind}
+            icon={FolderSearch}
+            disabled={choose.isPending}
+            onClick={() => choose.mutate(kind)}
+          >
+            {finderLabel(kind, kinds.length > 1)}
+          </Button>
+        ))}
+        <span role="status" className="text-xs text-ink-3">
+          {choose.isPending ? 'Finder の対話で選んでいます…' : ''}
+        </span>
+      </div>
+      {choose.error && (
+        <div className="mt-2">
+          <ErrorBox error={choose.error} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * 手元のファイルかディレクトリを選ぶ対話 (ML-Found のプロジェクトと, ML-EDA のデータセットの
- * ディレクトリには印)
+ * ディレクトリには印). macOS では Finder の対話でも選べる
  */
 export function PathPicker({
   title,
@@ -76,6 +136,7 @@ export function PathPicker({
         />
         <Button type="submit">移動</Button>
       </form>
+      <FinderButtons pickDirs={pickDirs} pickFiles={pickFiles} onPick={onPick} />
       {/* 開けなかった場所 (API の誤り) はパスの欄に結ぶ */}
       {missing && (
         <div className="mb-2">

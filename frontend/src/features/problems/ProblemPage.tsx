@@ -2,7 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import clsx from 'clsx'
 import { CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
@@ -15,6 +15,21 @@ import { ProjectDialog } from './ProjectDialog'
 import { QuestionField } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
+
+/** 節の数 (ML-Quest の SECTIONS) */
+const SECTION_COUNT = 10
+
+/** 検索の引数 section の節 (無いか範囲の外なら null) */
+function askedSection(text: string | null): number | null {
+  const number = Number(text)
+  return text && Number.isInteger(number) && number >= 1 && number <= SECTION_COUNT ? number : null
+}
+
+/** 見本を開いたときに, 見本のデータを入れられなかった理由 (一覧の画面が移動の state で渡す) */
+function sampleDataError(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('sampleDataError' in state)) return null
+  return typeof state.sampleDataError === 'string' ? state.sampleDataError : null
+}
 
 /** 確かめの重さの見た目 */
 const LEVEL_STYLE: Record<Finding['level'], string> = {
@@ -222,7 +237,16 @@ export function ProblemPage() {
   // 今の問題の設定の形の版 (ファイルが古い版なら知らせるため. ML-Quest の版)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const formatVersion = info.data?.format_version
-  const [section, setSection] = useState(1)
+  // 開く節は検索の引数 section (殻の「次の 1 手」の行き先). 開いた後に替われば, その節に移す
+  const [params] = useSearchParams()
+  const asked = askedSection(params.get('section'))
+  const [section, setSection] = useState(asked ?? 1)
+  const [seenAsked, setSeenAsked] = useState(asked)
+  if (asked !== seenAsked) {
+    setSeenAsked(asked)
+    if (asked !== null) setSection(asked)
+  }
+  const sampleError = sampleDataError(useLocation().state)
   const [exporting, setExporting] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
@@ -490,6 +514,15 @@ export function ProblemPage() {
           の「機械学習を使いますか」を変えると続けられます).
         </div>
       )}
+      {/* 見本のデータを入れられなかった理由 (後でデータを入れれば消す) */}
+      {sampleError && !(typeof source === 'string' && source !== '') && (
+        <div className="mb-4">
+          <ErrorBox
+            live={false}
+            error={`見本のデータを入れられませんでした: ${withPeriod(sampleError)} 5 の「手元のデータはどこにありますか」で入れられます.`}
+          />
+        </div>
+      )}
       <RequiresCard requires={problem.requires} />
       <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
         <SectionList problem={problem} current={section} onSelect={select} />
@@ -502,7 +535,7 @@ export function ProblemPage() {
               <Button disabled={section <= 1} onClick={() => select(section - 1)}>
                 前の節
               </Button>
-              <Button disabled={section >= 10} onClick={() => select(section + 1)}>
+              <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
                 次の節
               </Button>
             </div>

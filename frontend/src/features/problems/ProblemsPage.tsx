@@ -32,12 +32,16 @@ function Status({ item }: { item: ProblemItem }) {
 export function ProblemsPage() {
   const api = useApi()
   const navigate = useNavigate()
-  const { embedded, onProjectsChange, onProgressChange } = useStage()
-  // 作るか取り込んだら, 殻に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す)
-  const opened = (view: Problem) => {
+  const { embedded, onProjectsChange, onProgressChange, prepareSampleData } = useStage()
+  // 作るか取り込んだら, 殻に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す).
+  // 見本のデータを入れられなかった理由は, 問題の設定の画面に移動の state で渡す
+  const opened = (view: Problem, sampleDataError?: string) => {
     onProjectsChange()
     onProgressChange()
-    void navigate(`/problems/${view.id}`)
+    void navigate(
+      `/problems/${view.id}`,
+      sampleDataError ? { state: { sampleDataError } } : undefined,
+    )
   }
   const items = useQuery({ queryKey: ['problems'], queryFn: api.problems })
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
@@ -45,11 +49,27 @@ export function ProblemsPage() {
   const [importing, setImporting] = useState(false)
   const create = useMutation({
     mutationFn: api.create,
-    onSuccess: opened,
+    onSuccess: (view) => opened(view),
+  })
+  // 見本を開く. 殻が見本のデータを用意する関数を渡していれば, 作った後に呼び, 返った場所を
+  // 手元のデータとして入れる (失敗しても作った問題は開き, 理由を出す)
+  const openExample = useMutation({
+    mutationFn: async (example: string) => {
+      const view = await api.create({ example })
+      if (!prepareSampleData) return { view }
+      try {
+        const path = await prepareSampleData(example)
+        if (path === null) return { view }
+        return { view: await api.attachData(view.id, path) }
+      } catch (error) {
+        return { view, error: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    onSuccess: ({ view, error }) => opened(view, error),
   })
   const importProblem = useMutation({
     mutationFn: api.importProblem,
-    onSuccess: opened,
+    onSuccess: (view) => opened(view),
   })
   return (
     <>
@@ -67,7 +87,10 @@ export function ProblemsPage() {
                 {embedded ? (
                   <div className="flex flex-col gap-2 text-left">
                     <p>
-                      まず「見本を開く」から試してください. 見本のデータは make samples で作れます.
+                      まず「見本を開く」から試してください.{' '}
+                      {prepareSampleData
+                        ? '見本を開くとデータも入ります.'
+                        : '見本のデータは make samples で作れます.'}
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>問題の設定: 見本を開き, 手元のデータを入れて書き出す</li>
@@ -144,13 +167,17 @@ export function ProblemsPage() {
                   key={example}
                   icon={Sparkles}
                   className="h-auto min-h-8 justify-start py-1.5 text-left"
-                  disabled={create.isPending}
-                  onClick={() => create.mutate({ example })}
+                  disabled={create.isPending || openExample.isPending}
+                  onClick={() => openExample.mutate(example)}
                 >
                   {example}
                 </Button>
               ))}
             </div>
+            <p role="status" className="mt-2 text-xs text-ink-3">
+              {openExample.isPending && prepareSampleData ? '見本のデータを用意しています…' : ''}
+            </p>
+            {openExample.error && <ErrorBox error={openExample.error} />}
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">

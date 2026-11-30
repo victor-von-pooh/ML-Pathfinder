@@ -7,7 +7,7 @@ import uuid
 from collections import Counter, OrderedDict
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import ml_quest
 import yaml
@@ -16,6 +16,7 @@ from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
 from pydantic import BaseModel, Field
 
+from ml_pathfinder import finder
 from ml_pathfinder.store import ID_PATTERN, READ_ERRORS, Store
 
 # 頭なしの router (頭は mount する側が決める)
@@ -31,6 +32,9 @@ MAX_NAME = 80
 INSIGHT_CACHE_SIZE = 16
 INSIGHTS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 INSIGHT_LOCK = threading.Lock()
+
+# Finder の対話を 1 つずつにする鍵
+FINDER_LOCK = threading.Lock()
 
 # 問題の設定ごとの, データを写している途中の数 (古い写しの片付けは 0 の
 # ときだけ. 途中の写しを消さないように)
@@ -82,6 +86,10 @@ class SensitivityRequest(BaseModel):
     # を整数のまま渡すため)
     ranges: Any = None
     points: Any = 5
+
+
+class FinderRequest(BaseModel):
+    kind: Literal["file", "folder"]
 
 
 class ProjectRequest(BaseModel):
@@ -990,38 +998,139 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (none, done, stale), summary (短い文), back (常に None.
-        比べる物が自分の段階の答えで, 戻る先が無いため)
+        比べる物が自分の段階の答えで, 戻る先が無いため), next (次の 1 手.
+        することが無ければ None)
 
     Raises
     ----------
     HTTPException
         問題が置き場に無いか識別子の形が違えば 404, 壊れたファイルは 422
     """
-    # 記録が無い, 壊れている, 記録の場所に学習のプロジェクトが無い場合は
-    # none
+    # 状態は変えずに次の 1 手を添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    state, summary = progress_state(store, problem, current)
+    recorded = project_of(current) is not None
+    progress = {"state": state, "summary": summary, "back": None,
+                "next": next_step(problem, current, state, recorded)}
+
+    return progress
+
+
+def progress_state(
+    store: Store, problem_id: str, current: dict[str, Any]
+) -> tuple[str, str]:
+    """
+    問題の設定の段階の状態と短い文を決める関数
+
+    Parameters
+    ----------
+    store: Store
+        置き場
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定
+
+    Returns
+    ----------
+    result: tuple[str, str]
+        状態 (none, done, stale) と短い文
+    """
+    # 記録が無い, 壊れている, 記録の場所に学習のプロジェクトが無い場合は
+    # none
     record = project_of(current)
     path = record["path"] if record is not None else None
     if path is None:
-        return {"state": "none", "back": None,
-                "summary": "学習のプロジェクトをまだ書き出していません"}
+        return "none", "学習のプロジェクトをまだ書き出していません"
     if not path or not Path(path).is_absolute():
-        return {"state": "none", "back": None,
-                "summary": ("書き出した場所の記録が壊れているので, 書き出し"
-                            "直してください")}
+        return "none", ("書き出した場所の記録が壊れているので, 書き出し"
+                        "直してください")
     try:
         exists = is_project(Path(path))
     except OSError as error:
         LOGGER.warning("学習のプロジェクトを調べられません", exc_info=error)
-        return {"state": "done", "back": None, "summary": UNKNOWN}
+        return "done", UNKNOWN
     if not exists:
-        return {"state": "none", "back": None,
-                "summary": ("記録した場所に学習のプロジェクトが無いので, "
-                            "書き出し直してください")}
-    state, summary = copy_state(store, problem, current, Path(path))
+        return "none", ("記録した場所に学習のプロジェクトが無いので, "
+                        "書き出し直してください")
+    result = copy_state(store, problem_id, current, Path(path))
 
-    return {"state": state, "summary": summary, "back": None}
+    return result
+
+
+def next_step(
+    problem_id: str, current: dict[str, Any], state: str, recorded: bool
+) -> Optional[dict[str, Any]]:
+    """
+    殻の「次の 1 手」(label, detail, path) を決める関数
+
+    問いの並びのまま進める (1 から 4 の節はデータ無しで答える順のまま).
+    答え残し, データ, 書き出しの順に見る
+
+    Parameters
+    ----------
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定
+    state: str
+        進みの状態 (none, done, stale)
+    recorded: bool
+        書き出しの記録があるか (壊れた記録も含む)
+
+    Returns
+    ----------
+    step: Optional[dict[str, Any]]
+        label, detail, path (段階の頭からの行き先). することが無ければ
+        None
+    """
+    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
+    base = f"/problems/{problem_id}"
+    items = ml_quest.questions(current)
+    left = next((item for item in items if item["applies"]
+                 and item["required"] and not item["answered"]), None)
+    data = next((item for item in items if item["id"] == "data.source"
+                 and item["applies"] and not item["answered"]), None)
+
+    def answer_step(item: dict[str, Any]) -> dict[str, Any]:
+        number = item["section"]
+        title = ml_quest.SECTIONS[number]
+        return {"label": "問いに答える",
+                "detail": f"「{number}. {title}」に答えていない問いがあります",
+                "path": f"{base}?section={number}"}
+
+    if left is not None and (data is None
+                             or left["section"] < data["section"]):
+        return answer_step(left)
+    if data is not None:
+        detail = ("課題は答え済み. 足りないのはデータだけです"
+                  if left is None
+                  else "データを入れると, 残りの問いの答えの候補が出ます")
+        return {"label": "データを選ぶ", "detail": detail,
+                "path": f"{base}?section={data['section']}"}
+    if left is not None:
+        return answer_step(left)
+    if ml_quest.get_value(current, "ml.use") is False:
+        return None
+    if ml_quest.project_error(current) is not None:
+        return {"label": "直すところを直す",
+                "detail": "確かめの直すところを直すと書き出せます",
+                "path": base}
+    if state == "none":
+        if recorded:
+            return {"label": "書き出し直す",
+                    "detail": "記録した場所に学習のプロジェクトがありません",
+                    "path": base}
+        return {"label": "学習のプロジェクトを書き出す",
+                "detail": "答えがそろったので, 骨組みを書き出せます",
+                "path": base}
+    if state == "stale":
+        return {"label": "書き出し直す",
+                "detail": "書き出した後に問題の答えが変わりました",
+                "path": base}
+
+    return None
 
 
 # 写しが使えず, 問題の答えが変わったか分からないときの文
@@ -1805,6 +1914,69 @@ def download_problem(request: Request, problem_id: str) -> Response:
     )
 
     return response
+
+
+@router.get("/finder")
+def finder_info() -> dict[str, Any]:
+    """
+    Finder の対話を使えるかを返す関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    info: dict[str, Any]
+        available (macOS で osascript があれば True)
+    """
+    # 画面は使えるときだけボタンを出す
+    info = {"available": finder.available()}
+
+    return info
+
+
+@router.post("/finder")
+def finder_choose(body: FinderRequest) -> dict[str, Any]:
+    """
+    Finder の対話を開き, 選ばれた場所を返す関数
+
+    Parameters
+    ----------
+    body: FinderRequest
+        選ぶ種類 (file か folder)
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        path (選ばれた場所. 選ばずに閉じたら None)
+
+    Raises
+    ----------
+    HTTPException
+        使えない場合は 501, 別の対話が開いていれば 409, 時間内に選ばれ
+        なければ 504, 開けなければ 400
+    """
+    # 対話は 1 つずつ (待たずに断る)
+    if not finder.available():
+        raise HTTPException(501, ("Finder の対話はこの環境では使えません. "
+                                  "一覧かパスで選んでください"))
+    if not FINDER_LOCK.acquire(blocking=False):
+        raise HTTPException(409, ("Finder の対話がもう開いています. 先に"
+                                  "そちらで選ぶか閉じてください"))
+    try:
+        path = finder.choose(body.kind)
+    except finder.FinderTimeout as error:
+        raise HTTPException(
+            504, "時間内に選ばれなかったので, Finder の対話を閉じました"
+        ) from error
+    except (ValueError, OSError) as error:
+        raise user_error(error) from error
+    finally:
+        FINDER_LOCK.release()
+    result = {"path": path}
+
+    return result
 
 
 @router.delete("/problems/{problem_id}", status_code=204)

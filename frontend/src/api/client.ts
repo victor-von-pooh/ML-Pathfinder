@@ -3,6 +3,9 @@ import { createContext, useContext } from 'react'
 import { errorText } from '../components/common-utils'
 
 import type {
+  FinderInfo,
+  FinderKind,
+  FinderResult,
   Info,
   Insight,
   Listing,
@@ -56,6 +59,10 @@ export function createApi(base: string) {
   return {
     info: () => request<Info>(`${base}/info`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
+    finder: () => request<FinderInfo>(`${base}/finder`),
+    // Finder の対話を開く (選ぶか閉じるまで返らない)
+    chooseInFinder: (kind: FinderKind) =>
+      request<FinderResult>(`${base}/finder`, json('POST', { kind })),
     problems: () => request<ProblemItem[]>(`${base}/problems`),
     problem: (id: string) => request<Problem>(`${base}/problems/${id}`),
     problemVersion: (id: string) => request<{ version: string }>(`${base}/problems/${id}/version`),
