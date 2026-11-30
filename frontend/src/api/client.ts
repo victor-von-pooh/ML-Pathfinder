@@ -63,6 +63,8 @@ export function createApi(base: string) {
     // Finder の対話を開く (選ぶか閉じるまで返らない)
     chooseInFinder: (kind: FinderKind) =>
       request<FinderResult>(`${base}/finder`, json('POST', { kind })),
+    // 開いている Finder の対話を閉じる (待っている chooseInFinder は null を返す)
+    stopFinder: () => request<{ stopped: boolean }>(`${base}/finder`, { method: 'DELETE' }),
     problems: () => request<ProblemItem[]>(`${base}/problems`),
     problem: (id: string) => request<Problem>(`${base}/problems/${id}`),
     problemVersion: (id: string) => request<{ version: string }>(`${base}/problems/${id}/version`),

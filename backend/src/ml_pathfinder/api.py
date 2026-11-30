@@ -1010,11 +1010,45 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     store = get_store(request)
     current = load_or_404(store, problem)
     state, summary = progress_state(store, problem, current)
-    recorded = project_of(current) is not None
+    record = project_of(current)
+    recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
                 "next": next_step(problem, current, state, recorded)}
 
     return progress
+
+
+def error_path(
+    base: str, current: dict[str, Any], items: list[dict[str, Any]]
+) -> str:
+    """
+    最初の直すところ (確かめの error) の問いの節への行き先を返す関数
+
+    Parameters
+    ----------
+    base: str
+        問題の画面の行き先
+    current: dict[str, Any]
+        今の問題の設定
+    items: list[dict[str, Any]]
+        問いの並び
+
+    Returns
+    ----------
+    path: str
+        節の引数付きの行き先 (問いに結べなければ base)
+    """
+    # 手元のデータの項目と元の場所の確かめは, 手元のデータの問いで直す
+    sections = {item["id"]: item["section"] for item in items}
+    for finding in ml_quest.check(current):
+        if finding["level"] != "error":
+            continue
+        target = ("data.source" if finding["id"] in ("data", "data.origin")
+                  else finding["id"])
+        if target in sections:
+            return f"{base}?section={sections[target]}"
+
+    return base
 
 
 def progress_state(
@@ -1060,7 +1094,8 @@ def progress_state(
 
 
 def next_step(
-    problem_id: str, current: dict[str, Any], state: str, recorded: bool
+    problem_id: str, current: dict[str, Any], state: str,
+    recorded: Optional[str]
 ) -> Optional[dict[str, Any]]:
     """
     殻の「次の 1 手」(label, detail, path) を決める関数
@@ -1076,8 +1111,9 @@ def next_step(
         今の問題の設定
     state: str
         進みの状態 (none, done, stale)
-    recorded: bool
-        書き出しの記録があるか (壊れた記録も含む)
+    recorded: Optional[str]
+        書き出しの記録の場所 (記録が無いか場所が文字でなければ None.
+        progress_state の文と合わせるため)
 
     Returns
     ----------
@@ -1116,11 +1152,14 @@ def next_step(
     if ml_quest.project_error(current) is not None:
         return {"label": "直すところを直す",
                 "detail": "確かめの直すところを直すと書き出せます",
-                "path": base}
+                "path": error_path(base, current, items)}
     if state == "none":
-        if recorded:
+        if recorded is not None:
+            broken = not recorded or not Path(recorded).is_absolute()
             return {"label": "書き出し直す",
-                    "detail": "記録した場所に学習のプロジェクトがありません",
+                    "detail": ("書き出した場所の記録が壊れています"
+                               if broken else
+                               "記録した場所に学習のプロジェクトがありません"),
                     "path": base}
         return {"label": "学習のプロジェクトを書き出す",
                 "detail": "答えがそろったので, 骨組みを書き出せます",
@@ -1916,49 +1955,74 @@ def download_problem(request: Request, problem_id: str) -> Response:
     return response
 
 
+def local_screen(request: Request) -> bool:
+    """
+    要求が手元の画面 (127.0.0.1 か ::1) から来たかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    local: bool
+        手元から来ていれば True
+    """
+    # 接続の相手のアドレス (中継のヘッダーは見ない)
+    local = (request.client is not None
+             and request.client.host in finder.LOCAL_HOSTS)
+
+    return local
+
+
 @router.get("/finder")
-def finder_info() -> dict[str, Any]:
+def finder_info(request: Request) -> dict[str, Any]:
     """
     Finder の対話を使えるかを返す関数
 
     Parameters
     ----------
-    None
+    request: Request
+        リクエスト
 
     Returns
     ----------
     info: dict[str, Any]
-        available (macOS で osascript があれば True)
+        available (macOS で osascript があり, 手元の画面からの要求なら
+        True)
     """
     # 画面は使えるときだけボタンを出す
-    info = {"available": finder.available()}
+    info = {"available": finder.available() and local_screen(request)}
 
     return info
 
 
 @router.post("/finder")
-def finder_choose(body: FinderRequest) -> dict[str, Any]:
+def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
     """
     Finder の対話を開き, 選ばれた場所を返す関数
 
     Parameters
     ----------
+    request: Request
+        リクエスト
     body: FinderRequest
         選ぶ種類 (file か folder)
 
     Returns
     ----------
     result: dict[str, Any]
-        path (選ばれた場所. 選ばずに閉じたら None)
+        path (選ばれた場所. 選ばずに閉じたか止めたら None)
 
     Raises
     ----------
     HTTPException
-        使えない場合は 501, 別の対話が開いていれば 409, 時間内に選ばれ
-        なければ 504, 開けなければ 400
+        使えない場合と手元の画面からでない場合は 501, 別の対話が開いて
+        いれば 409, 時間内に選ばれなければ 504, 開けなければ 400
     """
     # 対話は 1 つずつ (待たずに断る)
-    if not finder.available():
+    if not finder.available() or not local_screen(request):
         raise HTTPException(501, ("Finder の対話はこの環境では使えません. "
                                   "一覧かパスで選んでください"))
     if not FINDER_LOCK.acquire(blocking=False):
@@ -1970,11 +2034,34 @@ def finder_choose(body: FinderRequest) -> dict[str, Any]:
         raise HTTPException(
             504, "時間内に選ばれなかったので, Finder の対話を閉じました"
         ) from error
-    except (ValueError, OSError) as error:
+    except OSError as error:
+        LOGGER.warning("Finder の対話を開けません", exc_info=error)
+        raise HTTPException(400, finder.FAILED) from error
+    except ValueError as error:
         raise user_error(error) from error
     finally:
         FINDER_LOCK.release()
     result = {"path": path}
+
+    return result
+
+
+@router.delete("/finder")
+def finder_stop() -> dict[str, Any]:
+    """
+    開いている Finder の対話を閉じる関数 (待っている POST は path が None)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        stopped (閉じた対話があれば True)
+    """
+    # 開いていなければ何もしない
+    result = {"stopped": finder.stop()}
 
     return result
 

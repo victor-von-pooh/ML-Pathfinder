@@ -1,12 +1,13 @@
 import os
 import subprocess
 import sys
+import threading
 import types
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_eda
 import ml_quest
@@ -580,7 +581,17 @@ def test_progress_next(
     assert ready["next"]["path"] == f"/problems/{problem_id}"
     with monkeypatch.context() as patch:
         patch.setattr(ml_quest, "project_error", lambda problem: "組めない")
-        assert progress(problem_id)["next"]["label"] == "直すところを直す"
+        fix = progress(problem_id)["next"]
+        assert fix["label"] == "直すところを直す"
+        assert fix["path"] == f"/problems/{problem_id}"
+        # 最初の直すところの問いの節へ (手元のデータの確かめは 5 の節)
+        patch.setattr(ml_quest, "check", lambda problem: [
+            {"level": "warning", "id": "issue.pain", "message": "注意"},
+            {"level": "error", "id": "data", "message": "誤り"},
+            {"level": "error", "id": "issue.pain", "message": "誤り"},
+        ])
+        assert progress(problem_id)["next"]["path"] == (
+            f"/problems/{problem_id}?section=5")
 
     # 書き出すと次の 1 手は無く, 答えを変えると書き出し直す
     target = tmp_path / "project"
@@ -607,6 +618,22 @@ def test_progress_next(
     assert gone["state"] == "none"
     assert gone["next"]["label"] == "書き出し直す"
 
+    # 記録の場所が壊れていれば, summary と合う文で書き出し直す. 場所が
+    # 文字でない記録は, 書き出していないと同じ
+    place = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
+    saved = yaml.safe_load(place.read_text())
+    for value, label, words in [
+        ("", "書き出し直す", "壊れています"),
+        ("relative/place", "書き出し直す", "壊れています"),
+        (5, "学習のプロジェクトを書き出す", "書き出せます"),
+    ]:
+        saved["project"]["path"] = value
+        place.write_text(yaml.safe_dump(saved, allow_unicode=True))
+        broken = progress(problem_id)
+        assert broken["state"] == "none"
+        assert broken["next"]["label"] == label
+        assert words in broken["next"]["detail"]
+
     # 新しい問題は 1 の節の問いへ. 機械学習を使わないで終えた問題は無し
     fresh = client.post("/api/problems", json={"name": "新しい"}).json()
     fresh_next = progress(fresh["id"])["next"]
@@ -618,20 +645,82 @@ def test_progress_next(
     assert progress(plain["id"])["next"] is None
 
 
+class FakeProcess:
+    """
+    osascript の代わりの子プロセス (止めるまで待つこともできる)
+    """
+
+    def __init__(self, code: int = 0, out: str = "", err: str = "",
+                 wait: bool = False, timeout: bool = False) -> None:
+        self.returncode: Optional[int] = None
+        self.result = (code, out, err)
+        self.timeout = timeout
+        self.killed = threading.Event()
+        if not wait:
+            self.killed.set()
+
+    def communicate(
+        self, *, timeout: Optional[float] = None
+    ) -> tuple[str, str]:
+        if self.timeout and timeout is not None:
+            self.timeout = False
+            raise subprocess.TimeoutExpired("osascript", timeout)
+        self.killed.wait(5)
+        if self.returncode is None:
+            self.returncode = self.result[0]
+        return self.result[1], self.result[2]
+
+    def poll(self) -> Optional[int]:
+        return self.returncode
+
+    def kill(self) -> None:
+        self.returncode = -9
+        self.killed.set()
+
+
+@pytest.fixture
+def local_client(tmp_path: Path) -> TestClient:
+    """
+    手元の画面 (127.0.0.1) から呼ぶ利用者を作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークン付きの, 127.0.0.1 からの利用者
+    """
+    # 接続の相手を 127.0.0.1 にする
+    app = create_app(data_dir=tmp_path / "home", token=TOKEN,
+                     allowed_hosts=["testserver"])
+    client = TestClient(app, headers={"x-pathfinder-token": TOKEN},
+                        client=("127.0.0.1", 50000))
+
+    return client
+
+
 def test_finder(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, local_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """
-    Finder の対話の経路が, 使えるか, 選んだ場所, 選ばずに閉じた, 失敗,
-    時間切れ, 開いている途中, 別の Origin を扱うことを確かめる関数
-    (osascript は差し替える)
+    Finder の対話の経路が, 使えるか, 手元の画面だけか, 選んだ場所, 選ばず
+    に閉じた, 失敗, 時間切れ, 開いている途中, 別の Origin を扱うことを
+    確かめる関数 (osascript は差し替える)
 
     Parameters
     ----------
     client: TestClient
-        利用者
+        手元でない利用者
+    local_client: TestClient
+        手元の画面の利用者
     monkeypatch: pytest.MonkeyPatch
         使えるかと osascript の差し替え
+    caplog: pytest.LogCaptureFixture
+        開けなかった理由の記録
 
     Returns
     ----------
@@ -639,61 +728,106 @@ def test_finder(
     """
     # 使えない環境では available が偽で, 開くと 501
     monkeypatch.setattr(finder, "available", lambda: False)
+    assert local_client.get("/api/finder").json() == {"available": False}
+    assert local_client.post("/api/finder",
+                             json={"kind": "file"}).status_code == 501
+
+    # 使える環境でも, 手元の画面からでなければ使えない
+    monkeypatch.setattr(finder, "available", lambda: True)
     assert client.get("/api/finder").json() == {"available": False}
     assert client.post("/api/finder",
                        json={"kind": "file"}).status_code == 501
+    assert local_client.get("/api/finder").json() == {"available": True}
 
-    # 使える環境. 種類ごとの命令で開き, フォルダの末尾の / は外す
-    monkeypatch.setattr(finder, "available", lambda: True)
-    assert client.get("/api/finder").json() == {"available": True}
+    # 種類ごとの命令で開き, 改行とフォルダの末尾の / だけを外す
     calls: list[list[str]] = []
-    outcome: dict[str, Any] = {"code": 0, "out": "/Users/someone/data/\n",
-                               "err": ""}
+    made: list[FakeProcess] = []
+    plan: dict[str, Any] = {"out": "/Users/someone/data/\n"}
 
-    def fake(lines: list[str], timeout: float) -> Any:
+    def fake(lines: list[str]) -> FakeProcess:
         calls.append(lines)
-        if outcome.get("timeout"):
-            raise subprocess.TimeoutExpired("osascript", timeout)
-        return subprocess.CompletedProcess(
-            ["osascript"], outcome["code"], outcome["out"], outcome["err"]
-        )
+        process = FakeProcess(
+            plan.get("code", 0), plan.get("out", ""), plan.get("err", ""),
+            wait=plan.get("wait", False), timeout=plan.get("timeout", False))
+        made.append(process)
+        return process
 
-    monkeypatch.setattr(finder, "run_script", fake)
-    folder = client.post("/api/finder", json={"kind": "folder"})
-    assert folder.status_code == 200
+    monkeypatch.setattr(finder, "start_script", fake)
+    folder = local_client.post("/api/finder", json={"kind": "folder"})
     assert folder.json() == {"path": "/Users/someone/data"}
     assert calls[-1][0] == "activate" and "choose folder" in calls[-1][1]
-    outcome["out"] = "/Users/someone/a.csv\n"
-    assert client.post("/api/finder", json={"kind": "file"}).json() == {
-        "path": "/Users/someone/a.csv"}
+    plan["out"] = "/Users/someone/a.csv \n"
+    assert local_client.post("/api/finder", json={"kind": "file"}).json() == {
+        "path": "/Users/someone/a.csv "}
     assert "choose file" in calls[-1][1]
 
-    # 選ばずに閉じたら null, 他の失敗は 400, 時間切れは 504
-    outcome.update(code=1, out="",
-                   err="execution error: User canceled. (-128)")
-    assert client.post("/api/finder", json={"kind": "file"}).json() == {
+    # 選ばずに閉じたら null, 他の失敗は 400 (osascript の文はログだけ),
+    # 時間切れは子プロセスを止めて 504
+    plan.update(code=1, out="", err="execution error: User canceled. (-128)")
+    assert local_client.post("/api/finder", json={"kind": "file"}).json() == {
         "path": None}
-    outcome["err"] = "execution error: 何か (-1700)"
-    failed = client.post("/api/finder", json={"kind": "file"})
+    plan["err"] = "execution error: 内部の文 (-1700)"
+    failed = local_client.post("/api/finder", json={"kind": "file"})
     assert failed.status_code == 400
-    assert "Finder の対話を開けません" in failed.json()["detail"]
-    outcome["timeout"] = True
-    assert client.post("/api/finder",
-                       json={"kind": "file"}).status_code == 504
+    assert failed.json()["detail"] == finder.FAILED
+    assert "内部の文" in caplog.text
+    plan["timeout"] = True
+    assert local_client.post("/api/finder",
+                             json={"kind": "file"}).status_code == 504
+    assert made[-1].returncode == -9 and not finder.CURRENT
 
-    # 知らない種類は 422, 開いている途中は 409 (鍵は放したまま)
-    assert client.post("/api/finder",
-                       json={"kind": "app"}).status_code == 422
-    with api.FINDER_LOCK:
-        assert client.post("/api/finder",
-                           json={"kind": "file"}).status_code == 409
-    assert not api.FINDER_LOCK.locked()
+    # 開いている対話は DELETE で止め, 待っている POST は null を返す.
+    # 開いている途中の 2 つ目は 409
+    plan.update(timeout=False, code=0, out="/x\n", wait=True)
+    with ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(local_client.post, "/api/finder",
+                              json={"kind": "file"})
+        for _ in range(500):
+            if finder.CURRENT:
+                break
+            threading.Event().wait(0.01)
+        assert finder.CURRENT
+        assert local_client.post("/api/finder",
+                                 json={"kind": "file"}).status_code == 409
+        assert local_client.delete("/api/finder").json() == {"stopped": True}
+        assert waiting.result(5).json() == {"path": None}
+    assert local_client.delete("/api/finder").json() == {"stopped": False}
 
-    # 別の Origin からは開けない (トークンと Origin の確かめの内側)
+    # 知らない種類は 422. 別の Origin からは開けない
+    assert local_client.post("/api/finder",
+                             json={"kind": "app"}).status_code == 422
     count = len(calls)
-    refused = client.post("/api/finder", json={"kind": "file"},
-                          headers={"origin": "http://evil.example"})
+    refused = local_client.post("/api/finder", json={"kind": "file"},
+                                headers={"origin": "http://evil.example"})
     assert refused.status_code == 403 and len(calls) == count
+
+
+def test_finder_stopped_on_shutdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    単独の起動のサーバーが終わるときに, 開いたままの対話を止めることを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        止める関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # lifespan の終わりで 1 回呼ぶ
+    stops: list[bool] = []
+    monkeypatch.setattr(finder, "stop", lambda: stops.append(True) or True)
+    app = create_app(data_dir=tmp_path, token=TOKEN,
+                     allowed_hosts=["testserver"])
+    with TestClient(app):
+        assert stops == []
+    assert stops == [True]
 
 
 def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:

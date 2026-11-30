@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowUp, Database, File, Folder, FolderSearch, Home, Package } from 'lucide-react'
-import { useRef, useState, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
 
 import { useApi } from '../api/client'
 import type { FinderKind } from '../api/types'
@@ -15,32 +15,22 @@ function finderLabel(kind: FinderKind, both: boolean): string {
 }
 
 /**
- * macOS の Finder の対話で選ぶボタン (使えるときだけ出す). 選んだ場所はそのまま onPick に渡し,
- * 選ばずに閉じたら何もしない
+ * macOS の Finder の対話で選ぶボタン (使えるときだけ出す). 待っている間はボタンを押せなくし
+ * (focus は残す), 「やめる」で対話を閉じる
  */
 function FinderButtons({
-  pickDirs,
-  pickFiles,
-  onPick,
+  kinds,
+  waiting,
+  error,
+  onChoose,
+  onStop,
 }: {
-  pickDirs: boolean
-  pickFiles: boolean
-  onPick: (path: string) => void
+  kinds: FinderKind[]
+  waiting: boolean
+  error: unknown
+  onChoose: (kind: FinderKind) => void
+  onStop: () => void
 }) {
-  const api = useApi()
-  // 使えるかは起動の間は変わらないので 1 度だけ聞く (聞けなければ出さない)
-  const info = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
-  const choose = useMutation({
-    mutationFn: api.chooseInFinder,
-    onSuccess: (result) => {
-      if (result.path) onPick(result.path)
-    },
-  })
-  const kinds: FinderKind[] = [
-    ...(pickFiles ? ['file' as const] : []),
-    ...(pickDirs ? ['folder' as const] : []),
-  ]
-  if (!info.data?.available || kinds.length === 0) return null
   return (
     <div className="mb-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -48,19 +38,28 @@ function FinderButtons({
           <Button
             key={kind}
             icon={FolderSearch}
-            disabled={choose.isPending}
-            onClick={() => choose.mutate(kind)}
+            aria-disabled={waiting}
+            className={clsx(waiting && 'cursor-not-allowed opacity-50')}
+            onClick={() => {
+              if (waiting) return
+              onChoose(kind)
+            }}
           >
             {finderLabel(kind, kinds.length > 1)}
           </Button>
         ))}
+        {waiting && (
+          <Button variant="ghost" onClick={onStop}>
+            やめる
+          </Button>
+        )}
         <span role="status" className="text-xs text-ink-3">
-          {choose.isPending ? 'Finder の対話で選んでいます…' : ''}
+          {waiting ? 'Finder の対話が開いています. 選ぶか閉じてください' : ''}
         </span>
       </div>
-      {choose.error && (
+      {error !== null && error !== undefined && (
         <div className="mt-2">
-          <ErrorBox error={choose.error} />
+          <ErrorBox error={error} />
         </div>
       )}
     </div>
@@ -101,6 +100,26 @@ export function PathPicker({
   const [missing, setMissing] = useState('')
   // 開いたらパスを打つ欄に focus を置く (打って移るのが最初の操作のため)
   const pathInput = useRef<HTMLInputElement>(null)
+  // Finder の対話 (使えるかは起動の間は変わらないので 1 度だけ聞く. 聞けなければ出さない)
+  const finder = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
+  const choose = useMutation({ mutationFn: api.chooseInFinder })
+  const stopFinder = useMutation({ mutationFn: api.stopFinder })
+  const kinds: FinderKind[] = [
+    ...(pickFiles ? ['file' as const] : []),
+    ...(pickDirs ? ['folder' as const] : []),
+  ]
+  const waiting = choose.isPending
+  // 待っている間に対話を閉じたら, Finder の対話も閉じる (外した後は結果を使わない)
+  const waitingNow = useRef(false)
+  useLayoutEffect(() => {
+    waitingNow.current = waiting
+  }, [waiting])
+  useEffect(
+    () => () => {
+      if (waitingNow.current) void api.stopFinder().catch(() => undefined)
+    },
+    [api],
+  )
   return (
     <Dialog title={title} onClose={onClose} initialFocus={pathInput}>
       {description && <p className="mb-3 text-xs text-ink-2">{description}</p>}
@@ -136,12 +155,27 @@ export function PathPicker({
         />
         <Button type="submit">移動</Button>
       </form>
-      <FinderButtons pickDirs={pickDirs} pickFiles={pickFiles} onPick={onPick} />
       {/* 開けなかった場所 (API の誤り) はパスの欄に結ぶ */}
       {missing && (
         <div className="mb-2">
           <ErrorBox id="picker-missing" live={false} error={missing} />
         </div>
+      )}
+      {finder.data?.available && kinds.length > 0 && (
+        <FinderButtons
+          kinds={kinds}
+          waiting={waiting}
+          error={choose.error ?? stopFinder.error}
+          onChoose={(kind) =>
+            // 結果は呼び出しの callback で使う (対話を外した後は呼ばれない)
+            choose.mutate(kind, {
+              onSuccess: (result) => {
+                if (result.path) onPick(result.path)
+              },
+            })
+          }
+          onStop={() => stopFinder.mutate()}
+        />
       )}
       <div className="mb-2 flex items-center gap-2 text-xs text-ink-3">
         <Button
@@ -231,7 +265,11 @@ export function PathPicker({
             </>
           )}
         </span>
-        <Button variant="primary" disabled={!picked} onClick={() => picked && onPick(picked)}>
+        <Button
+          variant="primary"
+          disabled={!picked || waiting}
+          onClick={() => picked && onPick(picked)}
+        >
           選ぶ
         </Button>
       </div>

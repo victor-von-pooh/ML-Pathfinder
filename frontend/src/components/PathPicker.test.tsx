@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { PathPicker } from './PathPicker'
@@ -16,62 +16,138 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const LISTING = { path: '/home/u', parent: '/home', home: '/home/u', entries: [], truncated: false }
+const LISTING = {
+  path: '/home/u',
+  parent: '/home',
+  home: '/home/u',
+  entries: [{ name: 'a.csv', path: '/home/u/a.csv', is_dir: false, size: 1 }],
+  truncated: false,
+}
 
-/** 一覧と Finder の API を答える (available は使えるか, chosen は対話で選んだ場所) */
-function stubFinder(available: boolean, chosen: string | null) {
-  const posts: unknown[] = []
+/**
+ * 一覧と Finder の API を答える (available は使えるか, answer は POST の応答). 送った POST の
+ * 中身と DELETE の数を返す
+ */
+function stubFinder(available: boolean, answer: () => Promise<Response>) {
+  const sent = { posts: [] as unknown[], deletes: 0 }
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.endsWith('/finder') && init?.method === 'POST') {
-        posts.push(JSON.parse(String(init.body)))
-        return Promise.resolve(Response.json({ path: chosen }))
+        sent.posts.push(JSON.parse(String(init.body)))
+        return answer()
+      }
+      if (url.endsWith('/finder') && init?.method === 'DELETE') {
+        sent.deletes += 1
+        return Promise.resolve(Response.json({ stopped: true }))
       }
       if (url.endsWith('/finder')) return Promise.resolve(Response.json({ available }))
       return Promise.resolve(Response.json(LISTING))
     }),
   )
-  return posts
+  return sent
+}
+
+/** 選んだ場所を返す POST の応答 */
+const chosen = (path: string | null) => () => Promise.resolve(Response.json({ path }))
+
+/** 返すまで待たせる POST の応答 (finish で返す) */
+function held() {
+  let finish: (path: string | null) => void = () => undefined
+  const answer = () =>
+    new Promise<Response>((resolve) => {
+      finish = (path) => resolve(Response.json({ path }))
+    })
+  return { answer, finish: (path: string | null) => finish(path) }
 }
 
 function renderPicker(props: { pickDirs?: boolean; pickFiles?: boolean } = {}) {
   const onPick = vi.fn()
-  render(
+  const view = render(
     <QueryClientProvider client={new QueryClient()}>
       <PathPicker title="手元のデータを選ぶ" onClose={() => undefined} onPick={onPick} {...props} />
     </QueryClientProvider>,
   )
-  return onPick
+  return { onPick, ...view }
 }
 
 describe('PathPicker の Finder で選ぶ', () => {
   it('使えるときは種類ごとのボタンを出し, 選んだ場所をそのまま使う', async () => {
-    const posts = stubFinder(true, '/Users/u/data.csv')
-    const onPick = renderPicker()
+    const sent = stubFinder(true, chosen('/Users/u/data.csv'))
+    const { onPick } = renderPicker()
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('/Users/u/data.csv'))
-    expect(posts).toEqual([{ kind: 'file' }])
+    expect(sent.posts).toEqual([{ kind: 'file' }])
     expect(screen.getByRole('button', { name: 'Finder で選ぶ (フォルダ)' })).toBeInTheDocument()
   })
 
   it('1 つの種類だけを選べる対話では「Finder で選ぶ」の 1 つにする', async () => {
-    const posts = stubFinder(true, '/Users/u/project')
-    const onPick = renderPicker({ pickFiles: false })
+    const sent = stubFinder(true, chosen('/Users/u/project'))
+    const { onPick } = renderPicker({ pickFiles: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('/Users/u/project'))
-    expect(posts).toEqual([{ kind: 'folder' }])
+    expect(sent.posts).toEqual([{ kind: 'folder' }])
+  })
+
+  it('待っている間は文と「やめる」を出し, ボタンは focus を残して押せず, 一覧の「選ぶ」も止める', async () => {
+    const pending = held()
+    const sent = stubFinder(true, pending.answer)
+    const { onPick } = renderPicker({ pickDirs: false })
+    const button = await screen.findByRole('button', { name: 'Finder で選ぶ' })
+    button.focus()
+    fireEvent.click(button)
+    expect(
+      await screen.findByText('Finder の対話が開いています. 選ぶか閉じてください'),
+    ).toBeInTheDocument()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
+    expect(document.activeElement).toBe(button)
+    fireEvent.click(button)
+    expect(sent.posts).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /a\.csv/ }))
+    expect(screen.getByRole('button', { name: '選ぶ' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+    await waitFor(() => expect(sent.deletes).toBe(1))
+    await act(async () => pending.finish(null))
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'false'))
+    expect(onPick).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '選ぶ' })).toBeEnabled()
+  })
+
+  it('待っている間に対話を閉じると Finder も閉じ, 後で返った場所は使わない', async () => {
+    const pending = held()
+    const sent = stubFinder(true, pending.answer)
+    const { onPick, unmount } = renderPicker({ pickDirs: false })
+    fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
+    await screen.findByText('Finder の対話が開いています. 選ぶか閉じてください')
+    unmount()
+    expect(sent.deletes).toBe(1)
+    await act(async () => pending.finish('/Users/u/late.csv'))
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [409, 'Finder の対話がもう開いています'],
+    [504, '時間内に選ばれなかったので, Finder の対話を閉じました'],
+    [400, 'Finder の対話を開けません. 一覧かパスで選んでください'],
+  ])('%i の誤りは文をそのまま出す', async (status, detail) => {
+    stubFinder(true, () => Promise.resolve(Response.json({ detail }, { status })))
+    const { onPick } = renderPicker({ pickDirs: false })
+    fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(onPick).not.toHaveBeenCalled()
   })
 
   it('選ばずに閉じたら何もせず, 使えないときはボタンを出さない', async () => {
-    stubFinder(true, null)
-    const onPick = renderPicker({ pickDirs: false })
-    fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Finder で選ぶ' })).toBeEnabled())
+    stubFinder(true, chosen(null))
+    const { onPick } = renderPicker({ pickDirs: false })
+    const button = await screen.findByRole('button', { name: 'Finder で選ぶ' })
+    fireEvent.click(button)
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'false'))
     expect(onPick).not.toHaveBeenCalled()
     cleanup()
-    stubFinder(false, null)
+    stubFinder(false, chosen(null))
     renderPicker()
     expect(await screen.findByRole('list', { name: 'フォルダの中身' })).toBeInTheDocument()
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/finder', expect.anything()))

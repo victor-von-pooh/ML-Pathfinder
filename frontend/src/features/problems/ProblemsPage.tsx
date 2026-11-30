@@ -52,7 +52,8 @@ export function ProblemsPage() {
     onSuccess: (view) => opened(view),
   })
   // 見本を開く. 殻が見本のデータを用意する関数を渡していれば, 作った後に呼び, 返った場所を
-  // 手元のデータとして入れる (失敗しても作った問題は開き, 理由を出す)
+  // 手元のデータとして入れる (失敗しても作った問題は開き, 理由を出す). 開くのは呼び出しの
+  // callback (別の画面に移った後は開かない)
   const openExample = useMutation({
     mutationFn: async (example: string) => {
       const view = await api.create({ example })
@@ -65,7 +66,6 @@ export function ProblemsPage() {
         return { view, error: error instanceof Error ? error.message : String(error) }
       }
     },
-    onSuccess: ({ view, error }) => opened(view, error),
   })
   const importProblem = useMutation({
     mutationFn: api.importProblem,
@@ -149,7 +149,7 @@ export function ProblemsPage() {
                 type="submit"
                 variant="primary"
                 icon={Plus}
-                disabled={!name.trim() || create.isPending}
+                disabled={!name.trim() || create.isPending || openExample.isPending}
               >
                 作る
               </Button>
@@ -168,7 +168,11 @@ export function ProblemsPage() {
                   icon={Sparkles}
                   className="h-auto min-h-8 justify-start py-1.5 text-left"
                   disabled={create.isPending || openExample.isPending}
-                  onClick={() => openExample.mutate(example)}
+                  onClick={() =>
+                    openExample.mutate(example, {
+                      onSuccess: ({ view, error }) => opened(view, error),
+                    })
+                  }
                 >
                   {example}
                 </Button>
@@ -177,7 +181,11 @@ export function ProblemsPage() {
             <p role="status" className="mt-2 text-xs text-ink-3">
               {openExample.isPending && prepareSampleData ? '見本のデータを用意しています…' : ''}
             </p>
-            {openExample.error && <ErrorBox error={openExample.error} />}
+            {openExample.error && (
+              <div className="mt-2">
+                <ErrorBox error={openExample.error} />
+              </div>
+            )}
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">

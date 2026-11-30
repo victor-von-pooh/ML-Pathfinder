@@ -71,6 +71,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await expect(dialog.getByRole('status')).toContainText('この場所を問題に記録しました')
   await expect(dialog.getByRole('status')).toContainText('検証用とテスト用で今のやり方と比べた評価')
   await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
   await expect(page.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
   await expect(
     page.getByText(`${process.cwd()}/e2e/.work/project/outputs/dataset`, { exact: true }),

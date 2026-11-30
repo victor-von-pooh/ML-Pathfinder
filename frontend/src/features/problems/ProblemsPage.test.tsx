@@ -146,6 +146,24 @@ describe('ProblemsPage の見本を開く', () => {
     ])
   })
 
+  it('用意する間は文を出し, 見本と「作る」のボタンを止める', async () => {
+    stubExampleApi()
+    let finish: (path: string | null) => void = () => undefined
+    renderOpening(
+      () =>
+        new Promise<string | null>((resolve) => {
+          finish = resolve
+        }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '見本' }))
+    expect(await screen.findByText('見本のデータを用意しています…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '見本' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(/問題の名前/), { target: { value: '新しい' } })
+    expect(screen.getByRole('button', { name: '作る' })).toBeDisabled()
+    finish(null)
+    expect(await screen.findByTestId('opened')).toHaveTextContent('/problems/abcabcabcabc')
+  })
+
   it('関数が null を返すか無ければ, データを入れずに開く', async () => {
     for (const prepare of [() => Promise.resolve(null), undefined]) {
       const calls = stubExampleApi()

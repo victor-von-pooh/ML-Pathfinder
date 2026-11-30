@@ -1,7 +1,10 @@
+import atexit
+import logging
 import shutil
 import subprocess
 import sys
-from typing import Optional
+import threading
+from typing import Optional, Protocol
 
 # 対話を開いたまま放っておかれたときに閉じるまでの秒
 TIMEOUT = 300.0
@@ -14,6 +17,36 @@ COMMANDS = {
     "file": ("choose file", "ファイルを選んでください"),
     "folder": ("choose folder", "フォルダを選んでください"),
 }
+
+# 開けなかったときに画面に出す文 (osascript の文はログだけに残す)
+FAILED = "Finder の対話を開けません. 一覧かパスで選んでください"
+
+# Finder の対話の手元の画面だけの相手 (127.0.0.1 と ::1)
+LOCAL_HOSTS = ("127.0.0.1", "::1")
+
+# 開けなかった理由を残す記録
+LOGGER = logging.getLogger(__name__)
+
+
+class Process(Protocol):
+    """
+    対話を開いた子プロセス (subprocess.Popen の使う分だけ)
+    """
+
+    returncode: Optional[int]
+
+    def communicate(
+        self, *, timeout: Optional[float] = None
+    ) -> tuple[str, str]: ...
+
+    def poll(self) -> Optional[int]: ...
+
+    def kill(self) -> None: ...
+
+
+# 今開いている対話の子プロセスと, その出し入れの鍵 (止めるため)
+CURRENT: list[Process] = []
+CURRENT_LOCK = threading.Lock()
 
 
 class FinderTimeout(Exception):
@@ -41,32 +74,53 @@ def available() -> bool:
     return usable
 
 
-def run_script(
-    lines: list[str], timeout: float
-) -> subprocess.CompletedProcess[str]:
+def start_script(lines: list[str]) -> Process:
     """
-    AppleScript の行を osascript で走らせる関数 (テストで差し替える)
+    AppleScript の行を osascript で走らせ始める関数 (テストで差し替える)
 
     Parameters
     ----------
     lines: list[str]
         AppleScript の行
-    timeout: float
-        待つ秒 (過ぎれば子プロセスを止めて subprocess.TimeoutExpired)
 
     Returns
     ----------
-    result: subprocess.CompletedProcess[str]
-        終わりの番号と, 標準出力と標準エラー
+    process: Process
+        走っている子プロセス (標準出力と標準エラーは UTF-8 の文字)
     """
     # 行ごとに -e で渡す (文字列をシェルに通さない)
     command = ["osascript"]
     for line in lines:
         command += ["-e", line]
-    result = subprocess.run(command, capture_output=True, text=True,
-                            timeout=timeout, check=False)
+    process: Process = subprocess.Popen(
+        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8"
+    )
 
-    return result
+    return process
+
+
+def stop() -> bool:
+    """
+    開いている Finder の対話の子プロセスを止める関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    stopped: bool
+        止めた対話があれば True
+    """
+    # 止めた対話は, 待っている choose が閉じたとして None を返す
+    with CURRENT_LOCK:
+        running = [p for p in CURRENT if p.poll() is None]
+        for process in running:
+            process.kill()
+    stopped = bool(running)
+
+    return stopped
 
 
 def choose(kind: str) -> Optional[str]:
@@ -81,12 +135,12 @@ def choose(kind: str) -> Optional[str]:
     Returns
     ----------
     path: Optional[str]
-        選ばれた場所 (絶対パス. 選ばずに閉じたら None)
+        選ばれた場所 (絶対パス. 選ばずに閉じたか止めたら None)
 
     Raises
     ----------
     ValueError
-        知らない種類と, 対話を開けなかった場合 (理由の文)
+        知らない種類と, 対話を開けなかった場合 (画面に出す文)
     FinderTimeout
         時間内に選ばれなかった場合
     """
@@ -96,18 +150,37 @@ def choose(kind: str) -> Optional[str]:
     command, prompt = COMMANDS[kind]
     lines = ["activate",
              f'POSIX path of ({command} with prompt "{prompt}")']
+    process = start_script(lines)
+    with CURRENT_LOCK:
+        CURRENT.append(process)
     try:
-        result = run_script(lines, TIMEOUT)
+        stdout, stderr = process.communicate(timeout=TIMEOUT)
     except subprocess.TimeoutExpired as error:
+        process.kill()
+        process.communicate()
         raise FinderTimeout from error
-    if result.returncode != 0:
-        if CANCELED in result.stderr:
+    finally:
+        with CURRENT_LOCK:
+            CURRENT.remove(process)
+    code = process.returncode
+    # 止めた (シグナルで終わった) か, 選ばずに閉じたら None
+    if code is not None and code < 0:
+        return None
+    if code != 0:
+        if CANCELED in stderr:
             return None
-        reason = result.stderr.strip() or f"終わりの番号 {result.returncode}"
-        raise ValueError(f"Finder の対話を開けません ({reason})")
-    path = result.stdout.strip()
-    # フォルダの場所の末尾の / は外す (打った場所と同じ形に)
+        LOGGER.warning("Finder の対話を開けません (%s): %s", code,
+                       stderr.strip())
+        raise ValueError(FAILED)
+    # 改行だけを外す (場所の末尾の空白は場所の一部). フォルダの末尾の /
+    # は外す (打った場所と同じ形に)
+    path = stdout.rstrip("\n")
     if len(path) > 1:
         path = path.rstrip("/")
 
     return path or None
+
+
+# サーバーが終わるときに開いたままの対話を閉じる (殻に mount したときは
+# このアプリの lifespan が走らないため, プロセスの終わりでも止める)
+atexit.register(stop)
