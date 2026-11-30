@@ -1796,7 +1796,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
 
-    # 5 の節に列の問い 5 つ (提示の列は見せただけの印の列を答えるまで出な
+    # 5 の節に列の問い 5 つ (提示の列は表示だけのフラグの列を答えるまで出な
     # い) と数の問いが ML-Quest の並びのまま出て, 列の予測の問いは出ない.
     # 答えるまでは書き出せない
     view = client.get(url).json()

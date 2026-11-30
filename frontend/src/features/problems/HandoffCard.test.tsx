@@ -266,8 +266,8 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^反応の強さの列/)).toHaveTextContent(
       '反応の強さの列 qty (0 より大きい行だけを反応とみなす)',
     )
-    expect(screen.getByText(/^見せただけの印の列/)).toHaveTextContent(
-      '見せただけの印の列: - (選んだ反応だけで学ぶ)',
+    expect(screen.getByText(/^表示だけのフラグの列/)).toHaveTextContent(
+      '表示だけのフラグの列: - (選んだ反応だけで学ぶ)',
     )
     expect(screen.queryByText(/^提示の列/)).not.toBeInTheDocument()
     expect(screen.getByText(/分割は時刻の順/)).toHaveTextContent('反応の時刻の列 ts の順')
@@ -285,15 +285,15 @@ describe('HandoffCard', () => {
       '反応の強さの列: - (全ての行を反応とみなす)',
     )
 
-    // 見せただけの印の列を答えると, 負の例と提示の決め方を出す
+    // 表示だけのフラグの列を答えると, 負の例と提示の決め方を出す
     rerender(
       <HandoffCard
         problem={problemWith({ ...rank, rank: { ...rank.rank!, shown: 'shown_only' } }, questions)}
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^見せただけの印の列/)).toHaveTextContent(
-      '見せただけの印の列 shown_only (見せただけの品物を学習の負の例にし',
+    expect(screen.getByText(/^表示だけのフラグの列/)).toHaveTextContent(
+      '表示だけのフラグの列 shown_only (表示だけの品物を学習の負の例にし',
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
       '提示の列: - (同じ利用者と時刻の行を 1 回の提示とみなす)',
@@ -474,7 +474,7 @@ describe('HandoffCard', () => {
       ]),
       choice('ml.parts.0.target.source', 'few', [
         ['none', '無い'],
-        ['few', '少し (確かめの組だけ)'],
+        ['few', '少し (確認の組だけ)'],
       ]),
       score,
       // ML-Quest は異常の検知で振り分けを選択肢に出さない (列の予測の型に絞る)
