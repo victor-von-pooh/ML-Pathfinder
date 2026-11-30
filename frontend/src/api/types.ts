@@ -19,6 +19,19 @@ export interface Listing {
   truncated: boolean
 }
 
+/** Finder の対話で選ぶ種類 */
+export type FinderKind = 'file' | 'folder'
+
+/** Finder の対話を使えるか (macOS で osascript があるとき) */
+export interface FinderInfo {
+  available: boolean
+}
+
+/** Finder の対話で選んだ場所 (選ばずに閉じたら null) */
+export interface FinderResult {
+  path: string | null
+}
+
 /** 問いの種類 */
 export type QuestionKind =
   | 'text'

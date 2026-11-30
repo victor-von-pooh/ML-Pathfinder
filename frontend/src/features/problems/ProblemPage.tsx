@@ -2,7 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/
 import clsx from 'clsx'
 import { CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
@@ -15,6 +15,41 @@ import { ProjectDialog } from './ProjectDialog'
 import { QuestionField } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
+
+/** 節の数 (ML-Quest の SECTIONS) */
+const SECTION_COUNT = 10
+
+/** 検索の引数 section の節 (無いか範囲の外なら null) */
+function askedSection(text: string | null): number | null {
+  const number = Number(text)
+  return text && Number.isInteger(number) && number >= 1 && number <= SECTION_COUNT ? number : null
+}
+
+/** 見本を開いたときに, 見本のデータを入れられなかった理由 (一覧の画面が移動の state で渡す) */
+function sampleDataError(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('sampleDataError' in state)) return null
+  return typeof state.sampleDataError === 'string' ? state.sampleDataError : null
+}
+
+/** 確かめから移る先 (問いと, その問いの節) */
+interface Jump {
+  id: string
+  section: number
+}
+
+/**
+ * 移る先の節を描いた 1 回だけ試し, 問いが見えていれば見える所に出して入力へ移す. 見つからなくても
+ * 印は外す (後でその問いが現れたときに focus を奪わないため)
+ */
+function focusJumpTo(jumping: { current: Jump | null }, section: number) {
+  const target = jumping.current
+  if (target === null || target.section !== section) return
+  jumping.current = null
+  const field = document.getElementById(`field-${target.id}`)
+  if (!field || field.closest('[hidden]')) return
+  field.scrollIntoView({ block: 'center' })
+  ;(document.getElementById(`q-${target.id}`) ?? field).focus()
+}
 
 /** 確かめの重さの見た目 */
 const LEVEL_STYLE: Record<Finding['level'], string> = {
@@ -222,7 +257,19 @@ export function ProblemPage() {
   // 今の問題の設定の形の版 (ファイルが古い版なら知らせるため. ML-Quest の版)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const formatVersion = info.data?.format_version
-  const [section, setSection] = useState(1)
+  // 今開いている節は検索の引数 section だけで持つ (殻の「次の 1 手」の行き先. 無いか範囲の外は 1)
+  const [params, setParams] = useSearchParams()
+  const section = askedSection(params.get('section')) ?? 1
+  // 見本のデータを入れられなかった理由は 1 度だけ写し, 移動の state は消す (読み直しで出し直さない)
+  const location = useLocation()
+  const [sampleError, setSampleError] = useState(() => sampleDataError(location.state))
+  useEffect(() => {
+    if (sampleDataError(location.state) === null) return
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    )
+  }, [location, navigate])
   const [exporting, setExporting] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
@@ -331,6 +378,31 @@ export function ProblemPage() {
     queryFn: () => api.insight(id),
     enabled: source !== undefined && source !== null && source !== '',
   })
+  // 確かめから移る先の問い (節を出し直した後に入力へ移す)
+  const jumping = useRef<Jump | null>(null)
+  useEffect(() => {
+    focusJumpTo(jumping, section)
+  }, [section])
+  // 節が替わったら (選んだか, 引数で移ったか), 保存の文と誤りを片付ける
+  const [shownSection, setShownSection] = useState(section)
+  if (shownSection !== section) {
+    setShownSection(section)
+    setSaved('')
+    setReloaded(false)
+  }
+  const { reset: resetAnswer } = answer
+  const { reset: resetColumns } = columns
+  const { reset: resetAttach } = attach
+  const { reset: resetDetach } = detach
+  useEffect(() => {
+    resetAnswer()
+    resetColumns()
+    resetAttach()
+    resetDetach()
+  }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
+  // データが入れば, 見本のデータを入れられなかった理由は消す
+  const attached = typeof source === 'string' && source !== ''
+  if (sampleError !== null && attached) setSampleError(null)
   // 読み込み中も見出しを置く (名前が分かるまでは識別子)
   if (query.isPending)
     return (
@@ -365,25 +437,25 @@ export function ProblemPage() {
   // 保存中と誤りは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
   const failedId = answer.isError ? answer.variables?.question : undefined
+  // 節は引数を置き換えて移す (履歴は増やさない. 殻の検索の引数は残す). 片付けは下の effect
   const select = (number: number) => {
-    setSection(number)
-    setSaved('')
-    setReloaded(false)
-    answer.reset()
-    columns.reset()
-    attach.reset()
-    detach.reset()
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('section', String(number))
+        return next
+      },
+      { replace: true },
+    )
   }
   const jump = (questionId: string) => {
     const target = problem.questions.find((q) => q.id === questionId)
     if (!target) return
-    select(target.section)
-    // 節を出し直した後に, その問いを見える所に出して入力へ
-    window.setTimeout(() => {
-      const field = document.getElementById(`field-${questionId}`)
-      field?.scrollIntoView({ block: 'center' })
-      ;(document.getElementById(`q-${questionId}`) ?? field)?.focus()
-    }, 0)
+    // 節を出し直した後に (引数の移動は描き直しが後になるので, 描いた後の effect で), その問いを
+    // 見える所に出して入力へ
+    jumping.current = { id: questionId, section: target.section }
+    if (target.section === section) focusJumpTo(jumping, section)
+    else select(target.section)
   }
   const closeRename = () => {
     setRenaming(null)
@@ -490,6 +562,14 @@ export function ProblemPage() {
           の「機械学習を使いますか」を変えると続けられます).
         </div>
       )}
+      {/* 見本のデータを入れられなかった理由 (後でデータを入れれば消す) */}
+      {sampleError !== null && (
+        <div className="mb-4">
+          <ErrorBox
+            error={`見本のデータを入れられませんでした: ${withPeriod(sampleError)} 5 の「手元のデータはどこにありますか」で入れられます.`}
+          />
+        </div>
+      )}
       <RequiresCard requires={problem.requires} />
       <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
         <SectionList problem={problem} current={section} onSelect={select} />
@@ -502,7 +582,7 @@ export function ProblemPage() {
               <Button disabled={section <= 1} onClick={() => select(section - 1)}>
                 前の節
               </Button>
-              <Button disabled={section >= 10} onClick={() => select(section + 1)}>
+              <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
                 次の節
               </Button>
             </div>
@@ -553,7 +633,7 @@ export function ProblemPage() {
                 onReadColumns={
                   question.id === 'information.columns' ? (path) => columns.mutate(path) : undefined
                 }
-                dataAttached={typeof source === 'string' && source !== ''}
+                dataAttached={attached}
               />
               {question.id === 'action.decision' && (
                 <SensitivityPanel

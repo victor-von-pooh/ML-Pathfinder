@@ -1,7 +1,8 @@
 import hashlib
 import os
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
+from ml_pathfinder import finder
 from ml_pathfinder.api import router
 from ml_pathfinder.settings import get_data_dir
 from ml_pathfinder.store import Store
@@ -317,6 +319,27 @@ def authenticate(request: Request, token: str = "") -> Response:
     return response
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """
+    単独の起動の始まりと終わりの処理 (終わりに開いたままの Finder の対話を
+    閉じる)
+
+    Parameters
+    ----------
+    app: FastAPI
+        アプリ
+
+    Returns
+    ----------
+    iterator: AsyncIterator[None]
+        起動の間
+    """
+    # 殻に mount したときは走らないので, finder はプロセスの終わりでも止める
+    yield
+    finder.stop()
+
+
 def create_api(
     data_dir: Optional[Path] = None, *, problems_dir: Optional[Path] = None
 ) -> FastAPI:
@@ -410,7 +433,7 @@ def create_app(
     # 確かめと画面の配信を持つ外側のアプリ (仕様の画面は閉じる)
     app = FastAPI(
         title=TITLE, version=VERSION, docs_url=None, redoc_url=None,
-        openapi_url=None
+        openapi_url=None, lifespan=lifespan
     )
 
     # トークンの無い呼び出し, 他のサイトからの書き込み,
