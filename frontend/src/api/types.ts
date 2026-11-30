@@ -159,7 +159,7 @@ export interface Rank {
   time: string | null
   /** 反応の強さの列 (答えていなければ null. 全ての行を反応とみなす) */
   reaction: string | null
-  /** 見せただけの印の列 (答えていなければ null. 選んだ反応だけで学ぶ) */
+  /** 表示だけのフラグの列 (答えていなければ null. 選んだ反応だけで学ぶ) */
   shown: string | null
   /** 提示の列 (答えていなければ null. 同じ利用者と時刻の行を 1 回の提示とみなす) */
   presentation: string | null
