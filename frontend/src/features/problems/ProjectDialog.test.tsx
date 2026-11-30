@@ -364,7 +364,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/tabular_autoencoder/)).toBeInTheDocument()
     expect(screen.getByText(/上位 K 件の適合率と PR-AUC/)).toBeInTheDocument()
     expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('仮のモデルでは作りません')
-    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('件数の上限まで人の確かめ')
+    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('件数の上限まで人の確認')
     expect(screen.queryByText(/右の「データの分析」の値/)).toBeNull()
     unmount()
 
@@ -754,7 +754,7 @@ describe('ProjectDialog', () => {
       'model.py, 登録名が無ければ自作の環境の env.py',
     )
     expect(screen.getByText(/を上書きする/)).toHaveTextContent(
-      'train.py, model.py, env.py, 入れたデータの写しの data/)',
+      'train.py, model.py, env.py, 入れたデータをコピーした data/)',
     )
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
     await write()

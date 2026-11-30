@@ -112,11 +112,9 @@ await openSample(page, '総菜を作る量')
 await shot(page, 'problem')
 await section(page, 5)
 await page.getByRole('radio', { name: /分類/ }).check()
-await expect(page.getByRole('list', { name: '確かめ', exact: true })).toContainText(
-  '量を決めるには',
-)
+await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('量を決めるには')
 await page
-  .getByRole('list', { name: '確かめ', exact: true })
+  .getByRole('list', { name: '確認', exact: true })
   .evaluate((list) => list.scrollIntoView({ block: 'center' }))
 await shot(page, 'conflict')
 await page.getByRole('radio', { name: /時系列の予測/ }).check()
@@ -185,7 +183,7 @@ await write(page, '1 件は何ですか', '1 回の撮影')
 await write(page, '機械学習を使わない比べる相手は何ですか', '今の計算')
 await pick(page, /^clouds\s*データセット$/)
 await expect(
-  page.getByRole('list', { name: '手元のデータはどこにありますか の確かめ' }),
+  page.getByRole('list', { name: '手元のデータはどこにありますか の確認' }),
 ).toContainText('ML-EDA の版 2 のデータセット', { timeout: 20_000 })
 await section(page, 8)
 await choose(page, '最も良いモデルを何で選びますか', /Chamfer/)

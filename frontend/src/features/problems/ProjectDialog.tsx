@@ -78,7 +78,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   const signature = errors.map((f) => `${f.id}\u0000${f.message}`).join('\u0001')
   const [confirmed, setConfirmed] = useState<string | null>(null)
   const accepted = errors.length > 0 && confirmed === signature
-  // 問題の確かめの直すところが残ると推論の段階に渡す値を作れない (入れたデータの確かめ
+  // 問題の確認で出た直すところが残ると推論の段階に渡す値を作れない (入れたデータの確かめ
   // だけなら作れるが, 直すまでつながない). ML-Quest の README の書き分けと同じ
   const checked = problem.handoff === null
   // ファイルの組, 画像と表の生成, 並べる, まとめる, 方策の一式は意思決定を持たないので, 損得と制約の
@@ -131,24 +131,25 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
         {type === 'group_ready' ? (
           <>
             既製のモデルの埋め込みで写真を群に分け, 推論の一式を作る骨組み (config の bundle.yaml,
-            bundle.py, README, problem.yaml の写し) を書き出します. 学習はしません. 書き出した
-            README の「次にすること」の順に, 写真を置いて群と一式を作り, 登録します.
+            bundle.py, README, problem.yaml のコピー) を書き出します. 学習はしません. 書き出した
+            README の「次にすること」の順に, 写真を置いて群と推論の一式を作り, 登録します.
           </>
         ) : type === 'search' ? (
           <>
             既製のモデルの埋め込みで写真の索引を作り, 似た写真を探す推論の一式を作る骨組み (config
-            の bundle.yaml, bundle.py, README, problem.yaml の写し) を書き出します. 学習はしません.
-            書き出した README の「次にすること」の順に, 写真を置いて索引と一式を作り, 登録します.
+            の bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します.
+            学習はしません. 書き出した README の「次にすること」の順に,
+            写真を置いて索引と推論の一式を作り, 登録します.
           </>
         ) : type === 'ready' ? (
           <>
             既製のモデルの推論の一式を作る骨組み (config の bundle.yaml, bundle.py, README,
-            problem.yaml の写し) を書き出します. 学習はしません. 書き出した README
+            problem.yaml のコピー) を書き出します. 学習はしません. 書き出した README
             の「次にすること」の順に, 推論の一式を作って登録します.
           </>
         ) : (
           <>
-            学習のプロジェクトの骨組み (config, train.py, README, problem.yaml の写し
+            学習のプロジェクトの骨組み (config, train.py, README, problem.yaml のコピー
             {type === 'policy'
               ? ', 方策のモデルの model.py, 登録名が無ければ自作の環境の env.py'
               : ''}
@@ -184,7 +185,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             write.reset()
           }}
           pickFiles={false}
-          hint="学習のスクリプトとデータセット, モデルの定義の置き場をここに作ります. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
+          hint="学習のスクリプトとデータセット, モデルの定義の保存場所をここに作ります. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -213,7 +214,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
           {type === 'ready' || type === 'search' || type === 'group_ready'
             ? 'bundle.py'
             : 'train.py'}
-          {type === 'policy' ? ', model.py, env.py' : ''}, 入れたデータの写しの data/) を上書きする
+          {type === 'policy' ? ', model.py, env.py' : ''}, 入れたデータをコピーした data/)
+          を上書きする
         </label>
         {errors.length > 0 && !write.data && (
           <section
@@ -228,8 +230,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               直してから書き出すことを勧めます. 残ったまま書き出すと, 書き出した README.md
               の最後に一覧を残します.{' '}
               {checked
-                ? '問題の確かめの直すところが残るので, 推論の段階に渡す値を作れず, 直すまで問題につなげません.'
-                : '入れたデータの確かめの直すところだけなので, 推論の段階に渡す値は作れますが, 同じ誤りのまま使われないように, 直すまで問題にはつながりません.'}
+                ? '問題の確認で出た直すところが残るので, 推論の段階に渡す値を作れず, 直すまで問題につなげません.'
+                : '入れたデータの確認で出た直すところだけなので, 推論の段階に渡す値は作れますが, 同じ誤りのまま使われないように, 直すまで問題にはつながりません.'}
               {dropped &&
                 (type === 'uplift'
                   ? ' 損得と制約に直すところが残るので, 配る数の上限を付けずに (config の uplift.budget を空にして) 書き出します.'
@@ -260,7 +262,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   write.reset()
                 }}
               />
-              それでも書き出す (一覧を確かめた)
+              それでも書き出す (一覧を確認した)
             </label>
           </section>
         )}
@@ -297,11 +299,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>群に分ける写真のフォルダを config の data.photos の場所に置きます</li>
                 <li>
-                  一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
+                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
                   (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
                   学習・評価の段階は通らずに bundle.py を動かします. 写真を既製のモデルで埋め込み,
                   k-means で群に分けて群の安定性と群の要約を outputs/groups に残し,
-                  outputs/inference に既製の埋め込みの群分けの一式を作る (重みは一式に写さず,
+                  outputs/inference に既製の埋め込みの群分けの一式を作る (重みは一式にコピーせず,
                   使うときに出どころから読みます)
                 </li>
                 <li>
@@ -309,9 +311,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で一式を登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
+                  作った一式を推論の段階で登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'search' ? (
@@ -322,41 +324,41 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   並んだ写真と近さを見て確かめます)
                 </li>
                 <li>
-                  一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
+                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
                   (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
                   学習・評価の段階は通らずに bundle.py を動かします. 写真を既製のモデルで埋め込み,
                   索引と検証用の問いに分けて Recall@K と NDCG@K を数え, outputs/inference
-                  に検索の一式を作ります (重みは一式に写さず, 使うときに出どころから読みます)
+                  に検索の一式を作ります (重みは一式にコピーせず, 使うときに出どころから読みます)
                 </li>
                 <li>
                   hash を決めていなければ, 作るときに求めた hash が出るので, config の ready.sha256
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で一式を登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
+                  作った一式を推論の段階で登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
                   件の問いの待ち時間を見ます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'ready' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
+                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
                   (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
                   学習・評価の段階は通らずに bundle.py を動かします. config
                   (configs/default/bundle.yaml) の ready の値で, outputs/inference
-                  に推論の一式を作ります (重みは一式に写さず, 使うときに出どころから読みます)
+                  に推論の一式を作ります (重みは一式にコピーせず, 使うときに出どころから読みます)
                 </li>
                 <li>
                   hash を決めていなければ, 作るときに求めた hash が出るので, config の ready.sha256
                   と問題に書くと次から固定できます
                 </li>
                 <li>
-                  推論の段階で一式を登録し, 画像を渡して種類の名前と確信の度合いを返します.
-                  当たり具合は比べる正解が無いので, 別の確かめ方で見ます
+                  作った一式を推論の段階で登録し, 画像を渡して種類の名前と確信の度合いを返します.
+                  当たり具合は比べる正解が無いので, 別の方法で確かめます
                   {write.variables?.accept &&
-                    '. 一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'policy' ? (
@@ -388,7 +390,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   データの分析の段階で画像のフォルダを読み,
                   目的の列の無いレシピで検証用の分割を作って outputs/dataset に書き出します
-                  (画像のフォルダを入れていれば data/ に写してあります)
+                  (画像のフォルダを入れていれば data/ にコピーしてあります)
                 </li>
                 <li>
                   モデルの作成・選定の段階で組んだ定義 (入力は雑音を加えた画像と時刻,
@@ -413,7 +415,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   データの分析の段階で表を読み, 目的の列の無いレシピで検証用の分割を作って
                   outputs/dataset に書き出します. 書き出した列を全て作るので, ID
                   のような列と作らない列は落とし, 欠損は埋めるか行を落とします (表を入れていれば
-                  data/ に写してあります)
+                  data/ にコピーしてあります)
                 </li>
                 <li>
                   モデルの作成・選定の段階で表の行を作るモデルを組み, models/model.yaml に保存する.
@@ -437,7 +439,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   反応の表 (1 行が 1 つの反応. 利用者, 品物, 時刻の列)
-                  を学習の設定のデータの場所に置く (表を入れていれば data/ に写してあり,
+                  を学習の設定のデータの場所に置く (表を入れていれば data/ にコピーしてあり,
                   そのまま読みます)
                 </li>
                 <li>
@@ -465,7 +467,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   群を作る表 (1 行が 1 つの対象. 顧客など) を学習の設定のデータの場所に置きます
-                  (表を入れていれば data/ に写してあり, そのまま読みます). 読むのは群を作る列と
+                  (表を入れていれば data/ にコピーしてあり, そのまま読みます). 読むのは群を作る列と
                   行を見分ける列だけ
                 </li>
                 <li>
@@ -493,7 +495,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠けた値と種類の列は前処理で無くします (表を入れていれば data/ に写してあります)'
+                    'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠けた値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -510,16 +512,16 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   学習の後に, 異常の度合いの一式を実験の inference/ に作ります
                   {!distance && ' (仮のモデルでは作りません)'}. 推論の 1 回で,
-                  度合いの高い順に人が確かめる件数の上限まで人の確かめに回します
+                  度合いの高い順に人が確かめる件数の上限まで人の確認に回します
                   {write.variables?.accept &&
-                    '. 一式は推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 一式に問題の値 (件数の上限など) はつながりません'}
+                    '. 異常の度合いの一式は推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 一式に問題の値 (件数の上限など) はつながりません'}
                 </li>
               </ol>
             ) : type === 'uplift' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置の群と対照の群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で群の釣り合いと配った後に決まる列を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ に写してあります)'
+                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置の群と対照の群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で群の釣り合いと配った後に決まる列を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -534,7 +536,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に書き, 行ごとの効果 (uplift_effects.csv) を実験に残します
                 </li>
                 <li>
-                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピの写しを実験に残し, 効果の推論の一式を実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の一式. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
+                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し, 効果の推論の一式を実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の一式. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
                   . 配った効果は, 配る相手を無作為に分けて試して確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -546,7 +548,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ に写してあります)'
+                    'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -564,9 +566,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json)
-                  と前処理のレシピの写しを実験に残し, 値段の推論の一式を実験の inference/ に作ります
-                  (config の data.source の元の表があれば, 一式の選んだ値段を実験と比べます.
-                  仮のモデルでは作りません). 選ぶ値段は見積もりで,
+                  と前処理のレシピのコピーを実験に残し, 値段の推論の一式を実験の inference/
+                  に作ります (config の data.source の元の表があれば,
+                  一式の選んだ値段を実験と比べます. 仮のモデルでは作りません). 選ぶ値段は見積もりで,
                   値段を変えた効き目は値段を試して確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -578,7 +580,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は先の期間の売れた数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の売れた数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 抜けの日と在庫が 0 の日を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ に写してあります)'
+                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は先の期間の売れた数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の売れた数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 抜けの日と在庫が 0 の日を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -598,10 +600,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
-                  と前処理のレシピの写しを実験に残し, 需要の推論の一式を実験の inference/ に作ります
-                  (config の data.source の元の表があれば, 一式の発注の数を実験と比べます.
-                  仮のモデルでは作りません). 発注の数は見積もりで, 品切れの多い商品は需要を少なめに
-                  見積もるので, 実際の損は発注の後の売れた数で確かめます
+                  と前処理のレシピのコピーを実験に残し, 需要の推論の一式を実験の inference/
+                  に作ります (config の data.source の元の表があれば,
+                  一式の発注の数を実験と比べます. 仮のモデルでは作りません). 発注の数は見積もりで,
+                  品切れの多い商品は需要を少なめに見積もるので,
+                  実際の損は発注の後の売れた数で確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
@@ -611,8 +614,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'items' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  データセットを入れていれば data/ の写しを読みます. 入れていなければ, README.md の
-                  ML-EDA の書き出しの関数でデータセットを outputs/dataset に書き出します
+                  データセットを入れていれば data/ のコピーを読みます. 入れていなければ, README.md
+                  の ML-EDA の書き出しの関数でデータセットを outputs/dataset に書き出します
                 </li>
                 <li>
                   モデルの作成・選定の段階で組んだ定義を models/model.yaml (config の model.spec
@@ -643,7 +646,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   {write.variables?.accept &&
                     '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 一式に意思決定の既定値は付かない'}
+                    '. 損得と制約に直すところが残ったので, 推論の一式に意思決定の既定値は付かない'}
                 </li>
               </ol>
             )}

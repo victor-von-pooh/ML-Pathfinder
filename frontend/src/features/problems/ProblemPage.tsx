@@ -200,11 +200,11 @@ function FindingsCard({
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない「確かめ」にする
-    <Card title={`確かめ (${findings.length})`} name="確かめ">
+    <Card title={`確認 (${findings.length})`} name="確認">
       {findings.length === 0 ? (
         <p className="text-sm text-good-text">食い違いや足りない答えはありません.</p>
       ) : (
-        <ul aria-label="確かめ" className="flex flex-col gap-2">
+        <ul aria-label="確認" className="flex flex-col gap-2">
           {findings.map((finding) => {
             const target = findingQuestion(problem, finding.id)
             return (
@@ -511,7 +511,7 @@ export function ProblemPage() {
       )}
       {problem.exportable && problem.open_errors.length > 0 && (
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
-          直すところが {problem.open_errors.length} 件残っています. 書き出すときに一覧を確かめ,
+          直すところが {problem.open_errors.length} 件残っています. 書き出すときに一覧を確認し,
           それでも書き出すかを選べます.
         </p>
       )}
@@ -649,7 +649,7 @@ export function ProblemPage() {
           </p>
           <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
             {reloaded
-              ? '問題のファイルが他 (データの分析の段階の書き戻しなど) で変わったので, 読み直しました'
+              ? '問題のファイルが他 (データの分析の段階の書き戻しなど) で変わったので, 読み込み直しました'
               : ''}
           </p>
         </Card>

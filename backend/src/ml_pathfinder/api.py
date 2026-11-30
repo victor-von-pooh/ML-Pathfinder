@@ -52,7 +52,7 @@ FOUND: dict[str, Optional[Callable[..., list[dict[str, Any]]]]] = {}
 
 # ML-Found が入っていない場合の入れ方の補足
 FEATURE_NOTE = (
-    "入れ方と足りないかの確かめは, 学習・評価の段階が使う ML-Found の登録簿が"
+    "入れ方と足りないかの確認は, 学習・評価の段階が使う ML-Found の登録簿が"
     "持つ. 学習の環境で ML-Found の describe_requirements を呼ぶと, 入れ方の"
     "コマンドか公式の手順が分かる"
 )
@@ -738,7 +738,7 @@ def browse(path: str = "~") -> dict[str, Any]:
                     if not c.name.startswith(".")]
     except PermissionError as error:
         raise HTTPException(403, "読む権限がありません. 読める場所を選び直すか, "
-            "その場所の権限を確かめてください") from error
+            "その場所の権限を確認してください") from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]
@@ -1151,7 +1151,7 @@ def next_step(
         return None
     if ml_quest.project_error(current) is not None:
         return {"label": "直すところを直す",
-                "detail": "確かめの直すところを直すと書き出せます",
+                "detail": "確認で出た直すところを直すと書き出せます",
                 "path": error_path(base, current, items)}
     if state == "none":
         if recorded is not None:
@@ -1174,7 +1174,7 @@ def next_step(
 
 # 写しが使えず, 問題の答えが変わったか分からないときの文
 UNKNOWN = ("学習のプロジェクトを書き出し済みです (問題の答えが変わったかは, "
-           "写しが使えず分かりません)")
+           "コピーが使えず分かりません)")
 
 
 def copy_state(
@@ -1915,7 +1915,7 @@ def refuse_open_errors(
     if errors:
         raise HTTPException(409, {
             "message": (f"直すところが {len(errors)} 件残っています. 直して"
-                        "から書き出すか, 残ったまま書き出すかを確かめて"
+                        "から書き出すか, 残ったまま書き出すかを確認して"
                         "ください"),
             "open_errors": errors,
         })
