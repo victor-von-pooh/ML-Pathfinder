@@ -83,7 +83,7 @@ describe('ProjectDialog', () => {
     const path = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
     expect(path.value).toMatch(/^~\/ml-projects\/[^/]+$/)
     expect(
-      screen.getByText(/後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません/),
+      screen.getByText(/後続の段階はこの場所を問題の記録から読むので, 入力し直す必要はありません/),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
   })
@@ -172,7 +172,7 @@ describe('ProjectDialog', () => {
 
     // 書き出した後は, 場所などを変えるまで押せない. 領域の一式も確かめて書き出したと添える
     expect(await screen.findByRole('button', { name: '書き出し済み' })).toBeDisabled()
-    expect(screen.getByText(/inference\/ に推論の一式を作るので/)).toHaveTextContent(
+    expect(screen.getByText(/inference\/ に推論パッケージを作るので/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
   })
@@ -208,7 +208,7 @@ describe('ProjectDialog', () => {
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
-    expect(await screen.findByText(/目的の列の無いレシピ/)).toBeInTheDocument()
+    expect(await screen.findByText(/目的変数の無いレシピ/)).toBeInTheDocument()
     expect(screen.getByText(/件数と種で画像を作る/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
@@ -278,7 +278,7 @@ describe('ProjectDialog', () => {
     expect(await screen.findByText(/反応の表 \(1 行が 1 つの反応/)).toBeInTheDocument()
     expect(screen.getByText(/two_tower_retrieval/)).toBeInTheDocument()
     expect(screen.getByText(/Recall@K と NDCG/)).toHaveTextContent('人気順と比べます')
-    expect(screen.getByText(/推論に使う一式を実験の inference\/ に作る/)).toHaveTextContent(
+    expect(screen.getByText(/推論パッケージを実験の inference\/ に作る/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
     // 列の予測の手順と, 他の型の inference/ の登録は出さない
@@ -315,18 +315,22 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.getByText(/受け持ちと群の数から/)).toBeInTheDocument()
-    expect(screen.getByText(/群を作る表とモデルの定義を置いて学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/受け持ちとグループの数から/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/グループ分けする表とモデルの定義を置いて学習します/),
+    ).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
-    expect(await screen.findByText(/群を作る表 \(1 行が 1 つの対象/)).toBeInTheDocument()
+    expect(await screen.findByText(/グループ分けする表 \(1 行が 1 つの対象/)).toBeInTheDocument()
     expect(screen.getByText(/contrastive_encoder/)).toBeInTheDocument()
-    expect(screen.getByText(/群のまとまり \(大きいほど良い\)/)).toHaveTextContent('群の要約')
-    expect(screen.getByText(/推論の一式は作りません/)).toHaveTextContent(
+    expect(screen.getByText(/グループのまとまり \(大きいほど良い\)/)).toHaveTextContent(
+      'グループの要約',
+    )
+    expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
     // 列の予測の手順と, 他の型の inference/ の登録は出さない
@@ -363,8 +367,12 @@ describe('ProjectDialog', () => {
     )
     expect(screen.getByText(/tabular_autoencoder/)).toBeInTheDocument()
     expect(screen.getByText(/上位 K 件の適合率と PR-AUC/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('仮のモデルでは作りません')
-    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('件数の上限まで人の確認')
+    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+      '仮のモデルでは作りません',
+    )
+    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+      '件数の上限まで人の確認',
+    )
     expect(screen.queryByText(/右の「データの分析」の値/)).toBeNull()
     unmount()
 
@@ -387,10 +395,10 @@ describe('ProjectDialog', () => {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
-    expect(await screen.findByText(/モデルの定義は要りません/)).toBeInTheDocument()
+    expect(await screen.findByText(/モデルの定義は必要ありません/)).toBeInTheDocument()
     expect(screen.getByText(/度合いの分布と上位 K 行の要約/)).toBeInTheDocument()
     expect(screen.queryByText(/tabular_autoencoder/)).toBeNull()
-    expect(screen.getByText(/異常の度合いの一式/)).not.toHaveTextContent('仮のモデル')
+    expect(screen.getByText(/異常の度合いの推論パッケージ/)).not.toHaveTextContent('仮のモデル')
   })
 
   it('効果の見積もりは, 介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
@@ -438,7 +446,7 @@ describe('ProjectDialog', () => {
       '効果の高い順に上限の数まで',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '配る数の上限は空 (config の uplift.budget) のまま',
@@ -465,7 +473,7 @@ describe('ProjectDialog', () => {
     )
     expect(screen.getByText(/tabular_uplift_s/)).toHaveTextContent('列の数 + 1')
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の一式. 仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. 仮のモデルでは作りません)',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '配る相手を無作為に分けて試して確かめます',
@@ -487,7 +495,7 @@ describe('ProjectDialog', () => {
       ],
     })
     expect(screen.queryByText(/介入の記録の表/)).toBeNull()
-    expect(screen.getByText(/環境と守りを整えて方策を学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toBeInTheDocument()
   })
 
   it('値段を変える判断は, 値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
@@ -540,7 +548,7 @@ describe('ProjectDialog', () => {
       '値段の候補と変える幅の上限は空 (config の price) のまま',
     )
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent(
-      '値段の推論の一式を実験の inference/ に作ります',
+      '値段の推論パッケージを実験の inference/ に作ります',
     )
     expect(screen.queryByText(/まだ作らない/)).toBeNull()
     expect(screen.queryByText(/uplift_estimator/)).toBeNull()
@@ -586,7 +594,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/発注の判断の損と上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
     )
-    expect(screen.queryByText(/推論の一式は意思決定の既定値を付けずに/)).toBeNull()
+    expect(screen.queryByText(/推論パッケージは意思決定の既定値を付けずに/)).toBeNull()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
@@ -598,12 +606,12 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/tabular_demand/)).toHaveTextContent('分位点 quantiles')
     expect(screen.getByText(/demand_orders\.csv/)).toHaveTextContent('前の期間と同じ数の発注の損')
     expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent(
-      '需要の推論の一式を実験の inference/ に作ります',
+      '需要の推論パッケージを実験の inference/ に作ります',
     )
     expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent(
       '発注の判断の損と上限は空 (config の order) のまま',
     )
-    expect(screen.queryByText(/目的の列/)).toBeNull()
+    expect(screen.queryByText(/目的変数/)).toBeNull()
     unmount()
 
     // 既製のモデルをそのまま使うと, 時間をまたぐ量の判断の説明にしない
@@ -614,7 +622,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, value: 'demand' }, role, { ...method, value: 'pretrained' }, OWNER],
     })
     expect(screen.queryByText(/需要の記録の表/)).toBeNull()
-    expect(screen.getByText(/既製のモデルの推論の一式を作る骨組み/)).toBeInTheDocument()
+    expect(screen.getByText(/既製のモデルの推論パッケージを作る骨組み/)).toBeInTheDocument()
   })
 
   it('似た写真を探すは, 索引と一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
@@ -630,7 +638,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.getByText(/似た写真を探す推論の一式を作る骨組み/)).toBeInTheDocument()
+    expect(screen.getByText(/似た写真を探す推論パッケージを作る骨組み/)).toBeInTheDocument()
     expect(screen.getByText(/学習はしません/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの名前と返す件数から/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
@@ -638,7 +646,7 @@ describe('ProjectDialog', () => {
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
-    expect(await screen.findByText(/検索の一式を作ります/)).toBeInTheDocument()
+    expect(await screen.findByText(/検索の推論パッケージを作ります/)).toBeInTheDocument()
     expect(screen.getByText(/種類を評価の正解に使う/)).toBeInTheDocument()
     expect(screen.getByText(/1\s*件の問いの待ち時間/)).toBeInTheDocument()
   })
@@ -656,16 +664,16 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.queryByText(/受け持ちと群の数から/)).toBeNull()
-    expect(screen.getByText(/既製のモデルの埋め込みで写真を群に分け/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの名前と群の数から/)).toBeInTheDocument()
-    expect(screen.queryByText(/既製のモデルの推論の一式を作る骨組み/)).toBeNull()
+    expect(screen.queryByText(/受け持ちとグループの数から/)).toBeNull()
+    expect(screen.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeInTheDocument()
+    expect(screen.getByText(/モデルの名前とグループの数から/)).toBeInTheDocument()
+    expect(screen.queryByText(/既製のモデルの推論パッケージを作る骨組み/)).toBeNull()
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
-    expect(await screen.findByText(/群の安定性と群の要約を/)).toBeInTheDocument()
-    expect(screen.getByText(/写真ごとの群と群の要約を見ます/)).toBeInTheDocument()
+    expect(await screen.findByText(/グループの安定性とグループの要約を/)).toBeInTheDocument()
+    expect(screen.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeInTheDocument()
   })
 
   it('既製のモデルは, 一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
@@ -708,7 +716,7 @@ describe('ProjectDialog', () => {
       skeleton_type: 'unknown' as Problem['skeleton_type'],
       data_table: false,
     })
-    expect(screen.getByText(/目的の列とタスクから/)).toBeInTheDocument()
+    expect(screen.getByText(/目的変数とタスクから/)).toBeInTheDocument()
   })
 
   it('方策は, 環境と守りと学習の次にすることを出し, 損得と制約の注意を出さない', async () => {
@@ -750,7 +758,7 @@ describe('ProjectDialog', () => {
       questions: [role, autonomous, env('CartPole-v1'), OWNER],
     })
     expect(screen.getByText(/環境の登録名か env から/)).toBeInTheDocument()
-    expect(screen.getByText(/環境と守りを整えて方策を学習します/)).toHaveTextContent(
+    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toHaveTextContent(
       'model.py, 登録名が無ければ自作の環境の env.py',
     )
     expect(screen.getByText(/を上書きする/)).toHaveTextContent(
@@ -762,10 +770,10 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/config の guards に/)).toBeInTheDocument()
     // 方策の骨組みはデータセットとモデルの定義の置き場を持たない (空の場所を出さない)
     expect(screen.getByText(/この場所を問題に記録しました/)).toHaveTextContent(
-      'この場所を問題に記録しました (後ろの段階は',
+      'この場所を問題に記録しました (後続の段階は',
     )
     expect(screen.queryByText(/データセットは/)).toBeNull()
-    expect(screen.getByText(/policy\/ に守りと一緒に/)).toHaveTextContent(
+    expect(screen.getByText(/policy\/ に安全上の制約と一緒に/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
     )
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
@@ -807,7 +815,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
     const next = await screen.findByText(/inference\/ を推論の段階で登録して推論します/)
     expect(next).toHaveTextContent('README.md の最後の一覧を直すまで問題にはつながりません')
-    expect(next).toHaveTextContent('一式に意思決定の既定値は付かない')
+    expect(next).toHaveTextContent('推論パッケージに意思決定の既定値は付かない')
   })
 
   it('直すところが無ければ確かめを出さず, accept_errors を送らない', async () => {

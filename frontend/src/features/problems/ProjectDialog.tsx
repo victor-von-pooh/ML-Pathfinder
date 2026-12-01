@@ -17,12 +17,12 @@ function answerOf(problem: Problem, id: string): string | null {
 
 /** 実験の名前を省略したときの元 (ML-Quest の experiment_name と同じ) */
 const DEFAULT_NAMES = {
-  column: '目的の列とタスク',
+  column: '目的変数とタスク',
   items: '正解の種類と受け持ち',
   generate: '正解の種類と受け持ち',
   table: '正解の種類と受け持ち',
   rank: '品物の列と受け持ち',
-  group: '受け持ちと群の数',
+  group: '受け持ちとグループの数',
   anomaly: '受け持ちと度合いの決め方',
   uplift: '結果の列と受け持ち',
   price: '売れた数の列と受け持ち',
@@ -32,7 +32,7 @@ const DEFAULT_NAMES = {
   // 一式の名前は, 省略するとモデルと重みの名前から
   ready: 'モデルと重みの名前',
   search: 'モデルの名前と返す件数',
-  group_ready: 'モデルの名前と群の数',
+  group_ready: 'モデルの名前とグループの数',
 } as const
 
 /** 書き出し先の既定の置き場 (ホームの下. 後ろの段階が問題の記録から読むので, 打ち直しは要らない) */
@@ -130,22 +130,23 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
       <p className="mb-3 text-xs text-ink-2">
         {type === 'group_ready' ? (
           <>
-            既製のモデルの埋め込みで写真を群に分け, 推論の一式を作る骨組み (config の bundle.yaml,
-            bundle.py, README, problem.yaml のコピー) を書き出します. 学習はしません. 書き出した
-            README の「次にすること」の順に, 写真を置いて群と推論の一式を作り, 登録します.
+            既製のモデルの埋め込みで写真をグループに分け, 推論パッケージを作る骨組み (config の
+            bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します. 学習はしません.
+            書き出した README の「次にすること」の順に, 写真を置いてグループと推論パッケージを作り,
+            登録します.
           </>
         ) : type === 'search' ? (
           <>
-            既製のモデルの埋め込みで写真の索引を作り, 似た写真を探す推論の一式を作る骨組み (config
-            の bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します.
+            既製のモデルの埋め込みで写真の索引を作り, 似た写真を探す推論パッケージを作る骨組み
+            (config の bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します.
             学習はしません. 書き出した README の「次にすること」の順に,
-            写真を置いて索引と推論の一式を作り, 登録します.
+            写真を置いて索引と推論パッケージを作り, 登録します.
           </>
         ) : type === 'ready' ? (
           <>
-            既製のモデルの推論の一式を作る骨組み (config の bundle.yaml, bundle.py, README,
+            既製のモデルの推論パッケージを作る骨組み (config の bundle.yaml, bundle.py, README,
             problem.yaml のコピー) を書き出します. 学習はしません. 書き出した README
-            の「次にすること」の順に, 推論の一式を作って登録します.
+            の「次にすること」の順に, 推論パッケージを作って登録します.
           </>
         ) : (
           <>
@@ -155,11 +156,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               : ''}
             ) を書き出します. 書き出した README の「次にすること」の順に,{' '}
             {type === 'policy'
-              ? '環境と守りを整えて方策を学習します.'
+              ? '環境と安全上の制約を整えて方策を学習します.'
               : type === 'rank'
                 ? '反応の表とモデルの定義を置いて学習します.'
                 : type === 'group'
-                  ? '群を作る表とモデルの定義を置いて学習します.'
+                  ? 'グループ分けする表とモデルの定義を置いて学習します.'
                   : type === 'anomaly' && distance
                     ? '異常の検知の表を置いて度合いを数えます (学習はしません).'
                     : type === 'anomaly'
@@ -185,7 +186,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             write.reset()
           }}
           pickFiles={false}
-          hint="学習のスクリプトとデータセット, モデルの定義の保存場所をここに作ります. 後の段階はこの場所を問題の記録から読むので, 打ち直す必要はありません"
+          hint="学習のスクリプトとデータセット, モデルの定義の保存場所をここに作ります. 後続の段階はこの場所を問題の記録から読むので, 入力し直す必要はありません"
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -239,7 +240,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                     ? ' 損得と制約に直すところが残るので, 値段の候補と変える幅の上限を付けずに (config の price.candidates と price.max_change を空にして) 書き出します. 空のままでは学習の前に止まります.'
                     : type === 'demand'
                       ? ' 損得と制約に直すところが残るので, 発注の判断の損と上限を付けずに (config の order を空にして) 書き出します. 空のままでは学習の前に止まります.'
-                      : ' 損得と制約に直すところが残るので, 推論の一式は意思決定の既定値を付けずに作ります.')}
+                      : ' 損得と制約に直すところが残るので, 推論パッケージは意思決定の既定値を付けずに作ります.')}
             </p>
             <ul aria-label="残っている直すところ" className="mb-2 list-disc pl-5 text-xs">
               {errors.map((finding) => {
@@ -292,28 +293,30 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に置きます
                 </>
               )}{' '}
-              (後ろの段階はこの記録から場所を読みます)
+              (後続の段階はこの記録から場所を読みます)
             </p>
             <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
             {type === 'group_ready' ? (
               <ol className="list-decimal pl-5 text-xs">
-                <li>群に分ける写真のフォルダを config の data.photos の場所に置きます</li>
+                <li>グループに分ける写真のフォルダを config の data.photos の場所に置きます</li>
                 <li>
-                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
-                  (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
-                  学習・評価の段階は通らずに bundle.py を動かします. 写真を既製のモデルで埋め込み,
-                  k-means で群に分けて群の安定性と群の要約を outputs/groups に残し,
-                  outputs/inference に既製の埋め込みの群分けの一式を作る (重みは一式にコピーせず,
-                  使うときに出どころから読みます)
+                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
+                  写真を既製のモデルで埋め込み, k-means
+                  でグループに分けてグループの安定性とグループの要約を outputs/groups に残し,
+                  outputs/inference に既製の埋め込みのグループ分けの推論パッケージを作る
+                  (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
                 </li>
                 <li>
-                  hash を決めていなければ, 作るときに求めた hash が出るので, config の ready.sha256
-                  と問題に書くと次から固定できます
+                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
                 </li>
                 <li>
-                  作った一式を推論の段階で登録し, 写真を渡して, 写真ごとの群と群の要約を見ます
+                  作った推論パッケージを推論の段階で登録し, 写真を渡して,
+                  写真ごとのグループとグループの要約を見ます
                   {write.variables?.accept &&
-                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'search' ? (
@@ -324,41 +327,44 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   並んだ写真と近さを見て確かめます)
                 </li>
                 <li>
-                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
-                  (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
-                  学習・評価の段階は通らずに bundle.py を動かします. 写真を既製のモデルで埋め込み,
-                  索引と検証用の問いに分けて Recall@K と NDCG@K を数え, outputs/inference
-                  に検索の一式を作ります (重みは一式にコピーせず, 使うときに出どころから読みます)
+                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
+                  写真を既製のモデルで埋め込み, 索引と検証用の問いに分けて Recall@K と NDCG@K
+                  を数え, outputs/inference に検索の推論パッケージを作ります
+                  (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
                 </li>
                 <li>
-                  hash を決めていなければ, 作るときに求めた hash が出るので, config の ready.sha256
-                  と問題に書くと次から固定できます
+                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
                 </li>
                 <li>
-                  作った一式を推論の段階で登録し, 問いの写真を渡して, 見た目の近い順の写真と 1
-                  件の問いの待ち時間を見ます
+                  作った推論パッケージを推論の段階で登録し, 問いの写真を渡して,
+                  見た目の近い順の写真と 1 件の問いの待ち時間を見ます
                   {write.variables?.accept &&
-                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'ready' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  推論の一式を作る環境に ML-Inference と, torchvision の重みを読む ML-ModelControl
-                  (ml-modelcontrol[torchvision]) を入れ, データの分析, モデルの作成・選定,
-                  学習・評価の段階は通らずに bundle.py を動かします. config
+                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします. config
                   (configs/default/bundle.yaml) の ready の値で, outputs/inference
-                  に推論の一式を作ります (重みは一式にコピーせず, 使うときに出どころから読みます)
+                  に推論パッケージを作ります (重みは推論パッケージにコピーせず,
+                  使うときに出どころから読みます)
                 </li>
                 <li>
-                  hash を決めていなければ, 作るときに求めた hash が出るので, config の ready.sha256
-                  と問題に書くと次から固定できます
+                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
                 </li>
                 <li>
-                  作った一式を推論の段階で登録し, 画像を渡して種類の名前と確信の度合いを返します.
-                  当たり具合は比べる正解が無いので, 別の方法で確かめます
+                  作った推論パッケージを推論の段階で登録し,
+                  画像を渡して種類の名前と信頼度を返します. 当たり具合は比べる正解が無いので,
+                  別の方法で確かめます
                   {write.variables?.accept &&
-                    '. 推論の一式は作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
               </ol>
             ) : type === 'policy' ? (
@@ -369,7 +375,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                     : '環境の登録名を答えていないので, 自作の環境の雛形 env.py (ProjectEnv) を実際の環境 (自作のシミュレータ, 実機とのつなぎ) に書き換えます. 登録した環境なら config の env.id に名前を書きます'}
                 </li>
                 <li>
-                  守り: config の guards に, 問題の守り (行動の上限と止める条件の文)
+                  安全上の制約: config の guards に, 問題の安全上の制約 (行動の上限と止める条件の文)
                   を観測と行動の空間に合わせた数で書きます.
                   範囲と方策を使ってよいかは決める人が決めます
                 </li>
@@ -378,8 +384,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   PolicyNet)
                 </li>
                 <li>
-                  学習の後に, 実験の中の policy/ に守りと一緒に方策の一式を書き出し,
-                  守りを当てたまま環境で動かした結果を evaluations/ に書きます.
+                  学習の後に, 実験の中の policy/
+                  に安全上の制約と一緒に方策の推論パッケージを書き出し,
+                  安全上の制約をかけたまま環境で動かした結果を evaluations/ に書きます.
                   実機での実行は道具の外です
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -389,7 +396,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   データの分析の段階で画像のフォルダを読み,
-                  目的の列の無いレシピで検証用の分割を作って outputs/dataset に書き出します
+                  目的変数の無いレシピで検証用の分割を作って outputs/dataset に書き出します
                   (画像のフォルダを入れていれば data/ にコピーしてあります)
                 </li>
                 <li>
@@ -403,7 +410,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   定義を置いて学習すると, train.py が実験の中の inference/
-                  に件数と種で画像を作る推論の一式を作るので, 推論の段階で登録します
+                  に件数と種で画像を作る推論パッケージを作るので, 推論の段階で登録します
                   (仮のモデルでは作りません)
                   {write.variables?.accept &&
                     '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -412,7 +419,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'table' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  データの分析の段階で表を読み, 目的の列の無いレシピで検証用の分割を作って
+                  データの分析の段階で表を読み, 目的変数の無いレシピで検証用の分割を作って
                   outputs/dataset に書き出します. 書き出した列を全て作るので, ID
                   のような列と作らない列は落とし, 欠損は埋めるか行を落とします (表を入れていれば
                   data/ にコピーしてあります)
@@ -429,7 +436,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   定義を置いて学習すると, train.py が実験の中の inference/
-                  に行の数と種で表を作る推論の一式を作るので, 推論の段階で登録します
+                  に行の数と種で表を作る推論パッケージを作るので, 推論の段階で登録します
                   (仮のモデルでは作りません)
                   {write.variables?.accept &&
                     '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -456,7 +463,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   人気順と比べます
                 </li>
                 <li>
-                  学習の後に, 推論に使う一式を実験の inference/ に作るので,
+                  学習の後に, 推論パッケージを実験の inference/ に作るので,
                   推論の段階の実験の一覧から登録して推論します. 作れない定義のときは, その理由を
                   train.log に書きます
                   {write.variables?.accept &&
@@ -466,27 +473,28 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'group' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  群を作る表 (1 行が 1 つの対象. 顧客など) を学習の設定のデータの場所に置きます
-                  (表を入れていれば data/ にコピーしてあり, そのまま読みます). 読むのは群を作る列と
-                  行を見分ける列だけ
+                  グループ分けする表 (1 行が 1 つの対象. 顧客など)
+                  を学習の設定のデータの場所に置きます (表を入れていれば data/ にコピーしてあり,
+                  そのまま読みます). 読むのはグループ分けに使う列と 行を見分ける列だけ
                 </li>
                 <li>
                   モデルの作成・選定の段階で行の特徴から埋め込みを作るモデルを組み,
                   models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
                   contrastive_encoder を,
                   {
-                    '符号化した行の幅に合わせて使えます (幅は学習の記録 train.log の初めの行に出ます). '
+                    'エンコード後の列数に合わせて使えます (幅は学習の記録 train.log の初めの行に出ます). '
                   }
                   定義が無いうちは仮のモデルで学習します
                 </li>
                 <li>
-                  学習・評価の段階で train.py を動かし, 群のまとまり (大きいほど良い)
-                  で最も良いモデルを選びます. 学習の後に群の安定性と群の要約を evaluations/ に書き,
-                  列をそのまま群に分けたものと比べます
+                  学習・評価の段階で train.py を動かし, グループのまとまり (大きいほど良い)
+                  で最も良いモデルを選びます. 学習の後にグループの安定性とグループの要約を
+                  evaluations/ に書き, 列をそのままグループに分けたものと比べます
                 </li>
                 <li>
-                  推論の一式は作りません. 実験に学習した重み, 行ごとの群の割り当て,
-                  列の符号化と群の中心が残り, その実験で新しい行を群に割り当てられます
+                  推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
+                  列のエンコードとグループの中心が残り,
+                  その実験で新しい行をグループに割り当てられます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
@@ -500,7 +508,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   {distance
-                    ? 'モデルの定義は要りません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
+                    ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
                     : 'モデルの作成・選定の段階で行を縮めて戻す自己符号化器を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_autoencoder を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
                 </li>
                 <li>
@@ -510,18 +518,18 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                     : '正解が無いので, 度合いの分布と上位 K 行の要約 (行の id, 度合い, 最も外れた列) を evaluations/ に書きます'}
                 </li>
                 <li>
-                  学習の後に, 異常の度合いの一式を実験の inference/ に作ります
+                  学習の後に, 異常の度合いの推論パッケージを実験の inference/ に作ります
                   {!distance && ' (仮のモデルでは作りません)'}. 推論の 1 回で,
                   度合いの高い順に人が確かめる件数の上限まで人の確認に回します
                   {write.variables?.accept &&
-                    '. 異常の度合いの一式は推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 一式に問題の値 (件数の上限など) はつながりません'}
+                    '. 異常の度合いの推論パッケージは推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 推論パッケージに問題の値 (件数の上限など) はつながりません'}
                 </li>
               </ol>
             ) : type === 'uplift' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置の群と対照の群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で群の釣り合いと配った後に決まる列を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift でグループの釣り合いと配った後に決まる列を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -532,11 +540,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   学習・評価の段階で train.py を動かします. 検証用とテスト用の分割で, Qini の係数
                   (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか) と上位 K
-                  割の効果の差 (処置の群と対照の群の結果の平均の差) と Qini の曲線を evaluations/
+                  割の効果の差 (処置群と対照群の結果の平均の差) と Qini の曲線を evaluations/
                   に書き, 行ごとの効果 (uplift_effects.csv) を実験に残します
                 </li>
                 <li>
-                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し, 効果の推論の一式を実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の一式. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
+                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し, 効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
                   . 配った効果は, 配る相手を無作為に分けて試して確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -566,10 +574,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json)
-                  と前処理のレシピのコピーを実験に残し, 値段の推論の一式を実験の inference/
+                  と前処理のレシピのコピーを実験に残し, 値段の推論パッケージを実験の inference/
                   に作ります (config の data.source の元の表があれば,
-                  一式の選んだ値段を実験と比べます. 仮のモデルでは作りません). 選ぶ値段は見積もりで,
-                  値段を変えた効き目は値段を試して確かめます
+                  推論パッケージが選んだ値段を実験と比べます. 仮のモデルでは作りません).
+                  選ぶ値段は見積もりで, 値段を変えた効き目は値段を試して確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
@@ -580,7 +588,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は先の期間の売れた数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の売れた数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 抜けの日と在庫が 0 の日を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は先の期間の売れた数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の売れた数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -600,10 +608,10 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>
                   学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
-                  と前処理のレシピのコピーを実験に残し, 需要の推論の一式を実験の inference/
+                  と前処理のレシピのコピーを実験に残し, 需要の推論パッケージを実験の inference/
                   に作ります (config の data.source の元の表があれば,
-                  一式の発注の数を実験と比べます. 仮のモデルでは作りません). 発注の数は見積もりで,
-                  品切れの多い商品は需要を少なめに見積もるので,
+                  推論パッケージが出す発注の数を実験と比べます. 仮のモデルでは作りません).
+                  発注の数は見積もりで, 品切れの多い商品は需要を少なめに見積もるので,
                   実際の損は発注の後の売れた数で確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
@@ -623,8 +631,9 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>学習・評価の段階で train.py を動かして学習します</li>
                 <li>
-                  定義を置いて学習すると, train.py が実験の中の inference/ に推論の一式を作るので,
-                  推論の段階で登録して推論する (仮のモデルでは作りません)
+                  定義を置いて学習すると, train.py が実験の中の inference/
+                  に推論パッケージを作るので, 推論の段階で登録して推論する
+                  (仮のモデルでは作りません)
                   {write.variables?.accept &&
                     '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>
@@ -637,7 +646,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 </li>
                 <li>モデルの作成・選定の段階でモデルを組み, models/model.yaml に置きます</li>
                 <li>
-                  学習・評価の段階の「学習の準備」で要るもの (config の requires) を入れ, train.py
+                  学習・評価の段階の「学習の準備」で必要なもの (config の requires) を入れ, train.py
                   を動かして学習します. 今のやり方をデータで書いていれば,
                   検証用とテスト用で今のやり方と比べた評価も残ります
                 </li>
@@ -646,7 +655,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   {write.variables?.accept &&
                     '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 推論の一式に意思決定の既定値は付かない'}
+                    '. 損得と制約に直すところが残ったので, 推論パッケージに意思決定の既定値は付かない'}
                 </li>
               </ol>
             )}

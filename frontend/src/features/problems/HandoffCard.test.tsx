@@ -175,7 +175,7 @@ describe('HandoffCard', () => {
       '監視する指標 valid/column_distance (作った表と本物の表の列ごとの分布の近さ)',
     )
     expect(screen.getByText(/監視の向き/)).toHaveTextContent('監視の向き min (小さいほど良い)')
-    expect(screen.getByText(/画像と表の生成とまとめるは分割を,/)).toBeInTheDocument()
+    expect(screen.getByText(/画像と表の生成とクラスタリングは分割を,/)).toBeInTheDocument()
   })
 
   it('指標の説明は今の答えに合う選択肢から引き, 合わなければ添えない', () => {
@@ -272,7 +272,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/^提示の列/)).not.toBeInTheDocument()
     expect(screen.getByText(/分割は時刻の順/)).toHaveTextContent('反応の時刻の列 ts の順')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('two_tower_retrieval')
-    expect(screen.getByText(/推論に使う一式を実験の inference\/ に作ります/)).toBeInTheDocument()
+    expect(screen.getByText(/推論パッケージを実験の inference\/ に作ります/)).toBeInTheDocument()
 
     // 反応の強さの列を答えなければ, 全ての行を反応とみなすことを出す
     rerender(
@@ -315,7 +315,7 @@ describe('HandoffCard', () => {
     rerender(<HandoffCard problem={problemWith(POINT_CLOUD, [])} splits={SPLITS} />)
     expect(screen.queryByText(/並べ方/)).not.toBeInTheDocument()
     expect(
-      screen.queryByText(/推論に使う一式を実験の inference\/ に作ります/),
+      screen.queryByText(/推論パッケージを実験の inference\/ に作ります/),
     ).not.toBeInTheDocument()
   })
 
@@ -373,22 +373,24 @@ describe('HandoffCard', () => {
       <HandoffCard problem={problemWith(group, questions)} splits={SPLITS} />,
     )
     expect(screen.getByText('受け持ち: まとめる')).toBeInTheDocument()
-    expect(screen.getByText(/3 つの群に分ける/)).toHaveTextContent('群の数')
-    expect(screen.getByText(/^群を作る列/)).toHaveTextContent(/群を作る列\s*spendvisitsregion/)
+    expect(screen.getByText(/3 つのグループに分ける/)).toHaveTextContent('グループの数')
+    expect(screen.getByText(/^グループ分けに使う列/)).toHaveTextContent(
+      /グループ分けに使う列\s*spendvisitsregion/,
+    )
     expect(screen.getByText(/^行を見分ける列/)).toHaveTextContent(
-      '行を見分ける列 customer (群の割り当ての表に書く. 群を作るのには使わない)',
+      '行を見分ける列 customer (グループの割り当ての表に書く. グループ分けには使わない)',
     )
-    expect(screen.getByText(/群の安定性の数え方/)).toHaveTextContent(
-      '群の安定性の数え方: 標本を変えて作り直す (行の 8 割を引き直す)',
+    expect(screen.getByText(/グループの安定性の測り方/)).toHaveTextContent(
+      'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
     )
-    expect(screen.getByText(/^評価は群の安定性/)).toHaveTextContent('群の要約')
+    expect(screen.getByText(/^評価はグループの安定性/)).toHaveTextContent('グループの要約')
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
       '監視する指標 valid/silhouette (群のまとまり)',
     )
-    expect(screen.getByText(/推論の一式は作りません/)).toHaveTextContent('群の中心')
-    expect(screen.getByText(/守る指標を問いません/)).toBeInTheDocument()
+    expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent('グループの中心')
+    expect(screen.getByText(/ガードレール指標を問いません/)).toBeInTheDocument()
     // 数え方の値の名前は出さない
     expect(screen.queryByText(/\bsample\b/)).not.toBeInTheDocument()
 
@@ -403,14 +405,14 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^行を見分ける列/)).toHaveTextContent(
-      '- (群の割り当ての表には行の番号を書く)',
+      '- (グループの割り当ての表には行の番号を書く)',
     )
-    expect(screen.getByText(/群の安定性の数え方/)).toHaveTextContent('まだ答えていません')
+    expect(screen.getByText(/グループの安定性の測り方/)).toHaveTextContent('まだ答えていません')
 
     // まとめるでなければまとめ方を出さない
     rerender(<HandoffCard problem={problemWith(POINT_CLOUD, [])} splits={SPLITS} />)
-    expect(screen.queryByText(/まとめ方/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/守る指標を問いません/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/グループ分け/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標を問いません/)).not.toBeInTheDocument()
   })
 
   it('異常の検知は, 度合いの決め方の言葉, 件数の上限と K, 正解の有る無しの評価と振り分けを出す', () => {
@@ -500,10 +502,12 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
     expect(screen.getByText(/度合いの高い順に, 件数の上限まで/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの一式/)).toHaveTextContent('仮のモデルでは作りません')
+    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+      '仮のモデルでは作りません',
+    )
     // 列の予測の欄と守る指標は出さない
-    expect(screen.queryByText(/目的の列/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/目的変数/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
     // 値の名前は出さない
     expect(screen.queryByText(/\bautoencoder\b/)).not.toBeInTheDocument()
 
@@ -533,7 +537,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/学習の繰り返しはありません/)).toBeInTheDocument()
     expect(screen.getByText(/モデルは作りません/)).toBeInTheDocument()
     expect(screen.queryByText(/監視する指標/)).not.toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの一式/)).not.toHaveTextContent('仮のモデル')
+    expect(screen.getByText(/異常の度合いの推論パッケージ/)).not.toHaveTextContent('仮のモデル')
   })
 
   it('効果の見積もりは, 処置と結果の列, 効果の意味, K と配る数の上限, 群の差の評価と配る判断を出す', () => {
@@ -627,14 +631,16 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^処置の列/)).toHaveTextContent('無作為に配った記録を前提にする')
     expect(screen.getByText(/^結果の列/)).toHaveTextContent('結果の列 purchased (起きたか)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('customer_id')
-    expect(screen.getByText(/分割は層別/)).toHaveTextContent('対照の群 (配らなかった行) が入る')
+    expect(screen.getByText(/分割は層別/)).toHaveTextContent('対照群 (配らなかった行) が入る')
     expect(screen.getByText(/^見積もりに使う列/)).toHaveTextContent(/age\s*visits/)
     expect(screen.getByText(/^除く列/)).toHaveTextContent('used')
     expect(screen.getByText('結果の欠けた行は落とす')).toBeInTheDocument()
     expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('確率の差')
-    expect(screen.getByText(/見るか\) は 0\.3/)).toHaveTextContent('配る数の上限は 500 (守る指標)')
+    expect(screen.getByText(/見るか\) は 0\.3/)).toHaveTextContent(
+      '配る数の上限は 500 (ガードレール指標)',
+    )
     expect(screen.getByText(/顧客ごとの正解の効果は見えない/)).toHaveTextContent(
-      'でたらめに配るよりどれだけ良いか), 上位 K 割の効果の差 (処置の群と対照の群の結果の平均の差)',
+      'でたらめに配るよりどれだけ良いか), 上位 K 割の効果の差 (処置群と対照群の結果の平均の差)',
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift')
     expect(screen.getByText(/^出力は処置したとき/)).toHaveTextContent('それぞれの大きさ 1')
@@ -645,12 +651,12 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/効果の高い順に, 配る数の上限まで/)).toBeInTheDocument()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent('uplift_effects.csv')
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)',
     )
     expect(screen.getByText(/^効果の決め方は/)).toHaveTextContent('効果の決め方は T-learner')
     // 列の予測の欄と守る指標は出さない
-    expect(screen.queryByText(/目的の列/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/目的変数/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
     // 値の名前は出さない
     expect(screen.queryByText(/\bbinary\b/)).not.toBeInTheDocument()
 
@@ -697,10 +703,10 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^出力は結果の予測 outcome/)).toHaveTextContent('列の数 + 1')
     expect(screen.queryByText(/^出力は処置したとき/)).toBeNull()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論の一式を実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の一式. 仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. 仮のモデルでは作りません)',
     )
     expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
-    expect(screen.queryByText(/^推論の一式は作りません/)).toBeNull()
+    expect(screen.queryByText(/^推論パッケージは作りません/)).toBeNull()
     expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()
   })
@@ -817,7 +823,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^値段の候補 \(/)).toHaveTextContent(
       '候補の値段は「今の値段 × (1 + 割合)」',
     )
-    expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('守る指標')
+    expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('ガードレール指標')
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した売れた数')
     expect(screen.getByText(/弾力性 \(値段を 1 %/)).toHaveTextContent('見込みの利益の比べ')
@@ -831,14 +837,14 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^商品ごとに, 値段を変える幅の上限を超えない/)).toBeInTheDocument()
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('price_choices.csv')
-    expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段の推論の一式')
+    expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段の推論パッケージ')
     // 意思決定の行も小数でなく %
     expect(screen.getByText(/^意思決定:/)).not.toHaveTextContent('0.05')
     expect(screen.getByText(/値段を試して確かめます/)).toBeInTheDocument()
     // 列の予測と効果の見積もりの欄と守る指標は出さない
-    expect(screen.queryByText(/目的の列/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/目的変数/)).not.toBeInTheDocument()
     expect(screen.queryByText(/^処置の列/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
 
     // 原価, 商品と行の id が無ければ, 売上で選び, 行ごとに選び, 今の値段は行の値段
     rerender(
@@ -986,13 +992,13 @@ describe('HandoffCard', () => {
       '意思決定: 損の比で発注の数を決める1 つ足りないときの損: 31 つ余ったときの損: 1発注の数の上限: 60水準 τ: 0.75',
     )
     expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent('demand_orders.csv')
-    expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent('需要の推論の一式')
+    expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent('需要の推論パッケージ')
     expect(screen.getByText(/^発注の数は見積もりです/)).toHaveTextContent(
       '欠品で抑えられた過去の売れた数から学ぶと需要を少なめに見積もります',
     )
     // 列の予測の欄と守る指標は出さない
-    expect(screen.queryByText(/目的の列/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/目的変数/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
 
     // 在庫と行の id が無く, 損の比が 1/3 なら, 在庫を 0 とし, τ を短く出す
     rerender(
@@ -1071,8 +1077,8 @@ describe('HandoffCard', () => {
       section: 7,
     }
     const { rerender } = render(<HandoffCard problem={problemWith(column, [counted])} />)
-    expect(screen.getByText(/守る指標:/)).toHaveTextContent(
-      '守る指標: 品切れの割合 (小さいほど良い). 守る線は 0.05 (割合. 0 から 1)',
+    expect(screen.getByText(/ガードレール指標:/)).toHaveTextContent(
+      'ガードレール指標: 品切れの割合 (小さいほど良い). しきい値は 0.05 (割合. 0 から 1)',
     )
     expect(screen.getByText(/たどり直しで数える量/)).toHaveTextContent(
       'たどり直しで数える量: 足りなかった行の割合',
@@ -1095,7 +1101,7 @@ describe('HandoffCard', () => {
         problem={problemWith({ ...column, inference: { ...column.inference, guard: null } }, [])}
       />,
     )
-    expect(screen.queryByText(/守る指標:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
   })
 
   it('モデルの作成・選定の雛形の名前を見出しと出し, 無ければ理由を言葉で出す', () => {
@@ -1252,7 +1258,7 @@ describe('HandoffCard', () => {
     render(<HandoffCard problem={problemWith(handoff, questions)} />)
     expect(screen.getByText(/意思決定: 近い順に上位 K 件を返す/)).toBeInTheDocument()
     expect(screen.getByText('返す件数: 5')).toBeInTheDocument()
-    expect(screen.getByText('待ち時間の上限: 200 ms (守る指標)')).toBeInTheDocument()
+    expect(screen.getByText('待ち時間の上限: 200 ms (ガードレール指標)')).toBeInTheDocument()
     expect(screen.getByText(/種類を評価の正解に使い/)).toBeInTheDocument()
     expect(screen.queryByText(/学習 \(ML-Found/)).not.toBeInTheDocument()
   })
@@ -1292,7 +1298,7 @@ describe('HandoffCard', () => {
     )
     expect(
       screen.getByText(
-        /写真を既製のモデルの埋め込みで 4 つの群に分ける \(群の安定性: 種を変えて作り直す\)/,
+        /写真を既製のモデルの埋め込みで 4 つのグループに分ける \(グループの安定性: 種を変えて作り直す\)/,
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('resnet18')).toBeInTheDocument()
@@ -1414,7 +1420,7 @@ describe('HandoffCard', () => {
 
   it('方策でなければ守りを出さない', () => {
     render(<HandoffCard problem={problemWith(POINT_CLOUD, [])} />)
-    expect(screen.queryByText(/方策の守り/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/方策の安全上の制約/)).not.toBeInTheDocument()
     expect(screen.queryByText(/学習のプロジェクト/)).not.toBeInTheDocument()
   })
 
@@ -1426,7 +1432,7 @@ describe('HandoffCard', () => {
     render(<HandoffCard problem={problem} />)
     expect(screen.getByText('/work/p')).toBeInTheDocument()
     expect(screen.getByText('/work/p/data/clouds')).toBeInTheDocument()
-    expect(screen.queryByText(/モデルの定義の置き場/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/モデルの定義の保存場所/)).not.toBeInTheDocument()
   })
   it('相手をまとめる列の役目を, 分割の名前でなく grouped で出す', () => {
     const questions = [choice('ml.parts.0.task', 'classification', [['classification', '分類']])]

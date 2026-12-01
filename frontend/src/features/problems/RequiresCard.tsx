@@ -29,7 +29,7 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
       {item.description && <p className="text-xs text-ink-2">{item.description}</p>}
       {install?.kind === 'pip' && install.command && (
         <div className="flex flex-col gap-1">
-          <p className="text-xs">次の一手: 学習の環境で入れる</p>
+          <p className="text-xs">次にすること: 学習の環境で入れる</p>
           <Command>{install.command}</Command>
           {install.extra_command && (
             <>
@@ -40,11 +40,11 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
         </div>
       )}
       {(!install || install.kind === null || (install.kind === 'pip' && !install.command)) && (
-        <p className="text-xs">次の一手: 学習を始める前に, 学習の環境に入れる</p>
+        <p className="text-xs">次にすること: 学習を始める前に, 学習の環境に入れる</p>
       )}
       {install?.kind === 'guide' && (
         <p className="text-xs">
-          次の一手: pip では入らないので, 公式の手順に従って学習の環境に入れる
+          次にすること: pip では入らないので, 公式の手順に従って学習の環境に入れる
         </p>
       )}
       {url && (
@@ -77,7 +77,7 @@ export function RequiresCard({ requires }: { requires: FeatureRequirement[] }) {
       title={
         <span className="flex items-center gap-1.5">
           <Wrench className="size-4" aria-hidden />
-          学習・評価の段階の準備: この問題には次の機能が要ります
+          学習・評価の段階の準備: この問題には次の機能が必要です
         </span>
       }
     >

@@ -16,7 +16,7 @@ function Status({ item }: { item: ProblemItem }) {
     return (
       <span className="inline-flex items-center gap-1 text-good-text">
         <CheckCircle2 size={14} aria-hidden />
-        後ろの段階に渡せる
+        後続の段階に渡せる
       </span>
     )
   if (item.finished) return <span className="text-ink-2">機械学習を使わないで終えた</span>
