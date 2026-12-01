@@ -1085,8 +1085,8 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/ガードレール指標:/)).toHaveTextContent(
       'ガードレール指標: 品切れの割合 (小さいほど良い). しきい値は 0.05 (割合. 0 から 1)',
     )
-    expect(screen.getByText(/たどり直しで数える量/)).toHaveTextContent(
-      'たどり直しで数える量: 足りなかった行の割合',
+    expect(screen.getByText(/バックテストで数える量/)).toHaveTextContent(
+      'バックテストで数える量: 足りなかった行の割合',
     )
     expect(screen.queryByText(/shortage_rate/)).not.toBeInTheDocument()
 
@@ -1096,11 +1096,11 @@ describe('HandoffCard', () => {
       inference: { ...column.inference, guard: { ...column.inference.guard!, counted: null } },
     }
     rerender(<HandoffCard problem={problemWith(none, [{ ...counted, value: 'none' }])} />)
-    expect(screen.getByText(/たどり直しで数える量/)).toHaveTextContent('課題の場で数える')
+    expect(screen.getByText(/バックテストで数える量/)).toHaveTextContent('課題の場で数える')
 
     // 答えていなければ数える量の行を出さない. 守る指標が無ければ守る指標も出さない
     rerender(<HandoffCard problem={problemWith(none, [{ ...counted, value: null }])} />)
-    expect(screen.queryByText(/たどり直しで数える量/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/バックテストで数える量/)).not.toBeInTheDocument()
     rerender(
       <HandoffCard
         problem={problemWith({ ...column, inference: { ...column.inference, guard: null } }, [])}
