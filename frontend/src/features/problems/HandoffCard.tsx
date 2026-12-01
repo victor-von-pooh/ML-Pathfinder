@@ -216,9 +216,9 @@ function ReadyRow({ problem }: { problem: Problem }) {
               )}
             </span>
             <span className="text-xs text-ink-2">
-              写真を既製のモデルの埋め込みにし, 問いの写真に余弦の近さで近い写真を, 登録した写真
-              (索引) から上位 {String(decision.k)} 件返します. 写真が &lt;種類&gt;/&lt;写真&gt;
-              の形なら種類を評価の正解に使い (Recall@K と NDCG@K),
+              写真を既製のモデルの埋め込みにし, クエリの写真にコサイン類似度で近い写真を,
+              登録した写真 (索引) から上位 {String(decision.k)} 件返します. 写真が
+              &lt;種類&gt;/&lt;写真&gt; の形なら種類を評価の正解に使い (Recall@K と NDCG@K),
               そうでなければ評価は近さと見本だけです
             </span>
           </>
@@ -451,9 +451,9 @@ function GuardRow({ problem }: { problem: Problem }) {
         {guard.line !== null && `. しきい値は ${guard.line}${guard.unit ? ` (${guard.unit})` : ''}`}
       </span>
       {counted ? (
-        <span>たどり直しで数える量: {counted}</span>
+        <span>バックテストで数える量: {counted}</span>
       ) : (
-        none && <span>たどり直しで数える量: {none}</span>
+        none && <span>バックテストで数える量: {none}</span>
       )}
     </span>
   )
@@ -538,7 +538,7 @@ function PartHandoff({
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -682,7 +682,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
           <dd className="flex flex-col gap-1">
             <span>役割: {partLabel(problem, 'role', handoff.part.role)}</span>
             <span>正解の種類: {partLabel(problem, 'target.kind', handoff.part.target_kind)}</span>
@@ -843,7 +843,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -1023,7 +1023,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -1234,7 +1234,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -1507,7 +1507,7 @@ export function HandoffCard({
                       (key === 'positive'
                         ? '当たりのクラス'
                         : key === 'current'
-                          ? '今のやり方の列 (たどり直しで比べる)'
+                          ? '今のやり方の列 (バックテストで比べる)'
                           : key)
                     }: ${
                       fields

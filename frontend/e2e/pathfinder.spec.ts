@@ -2006,8 +2006,8 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card.getByText(/たどり直しで数える量/)).toHaveText(
-    'たどり直しで数える量: 選んだ件数',
+  await expect(card.getByText(/バックテストで数える量/)).toHaveText(
+    'バックテストで数える量: 選んだ件数',
   )
 })
 
