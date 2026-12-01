@@ -1,5 +1,6 @@
 import type { Choice, Decision, Problem } from '../../api/types'
 import { Card } from '../../components/common'
+import { shortPath } from '../../lib/format'
 
 /** 受け持ちの問いの識別子の頭 (ML-Quest の版 2. 受け持ちは今は 1 つ) */
 const PART = 'ml.parts.0'
@@ -27,13 +28,21 @@ function partLabel(problem: Problem, key: string, value: string | null): string 
 }
 
 /** 1 行の値 (コードの形) */
-function Code({ children }: { children: string }) {
+function Code({ children, title }: { children: string; title?: string }) {
   // 長い値 (データの場所など) は欄の中で折り返す
   return (
-    <code className="rounded bg-surface-2 px-1 font-mono text-xs [overflow-wrap:anywhere]">
+    <code
+      title={title}
+      className="rounded bg-surface-2 px-1 font-mono text-xs [overflow-wrap:anywhere]"
+    >
       {children}
     </code>
   )
+}
+
+/** 場所はホームの下を ~ にした短い形で出し, 全体のパスは title で見せる */
+function PathCode({ path }: { path: string }) {
+  return <Code title={path}>{shortPath(path)}</Code>
 }
 
 /** 値が無いときの表示 (「-」. 理由は後ろに小さな字で添える) */
@@ -489,16 +498,16 @@ function ProjectRow({ problem }: { problem: Problem }) {
       <dt className="mb-1 text-xs font-medium text-ink-2">学習のプロジェクト (書き出した場所)</dt>
       <dd className="flex flex-col gap-1">
         <span>
-          場所 <Code>{project.path}</Code>
+          場所 <PathCode path={project.path} />
         </span>
         {project.dataset && (
           <span>
-            データセットの書き出し先 <Code>{project.dataset}</Code>
+            データセットの書き出し先 <PathCode path={project.dataset} />
           </span>
         )}
         {project.model_spec && (
           <span>
-            モデルの定義の保存場所 <Code>{project.model_spec}</Code>
+            モデルの定義の保存場所 <PathCode path={project.model_spec} />
           </span>
         )}
         <span className="text-xs text-ink-2">
@@ -569,7 +578,7 @@ function PartHandoff({
           <dd className="flex flex-col gap-1">
             {data.source ? (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
@@ -724,7 +733,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             </span>
             {data.source ? (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
@@ -890,7 +899,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
@@ -1088,7 +1097,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
@@ -1295,7 +1304,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             )}
             {data.source ? (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             ) : (
@@ -1467,7 +1476,7 @@ export function HandoffCard({
             </span>
             {data.source && (
               <span>
-                データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
+                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
                 コピーしたこのファイルを同じ読み方で開く)
               </span>
             )}

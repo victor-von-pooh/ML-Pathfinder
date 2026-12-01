@@ -1451,6 +1451,19 @@ describe('HandoffCard', () => {
     expect(screen.getByText('/work/p/data/clouds')).toBeInTheDocument()
     expect(screen.queryByText(/モデルの定義の保存場所/)).not.toBeInTheDocument()
   })
+
+  it('ホームの下の場所は ~ から出し, 全体のパスを title に置く', () => {
+    const problem = {
+      ...problemWith(POINT_CLOUD, []),
+      project: { path: '/Users/alice/ml-projects/p', dataset: null, model_spec: null },
+    }
+    render(<HandoffCard problem={problem} />)
+    expect(screen.getByText('~/ml-projects/p')).toHaveAttribute(
+      'title',
+      '/Users/alice/ml-projects/p',
+    )
+  })
+
   it('相手をまとめる列の役目を, 分割の名前でなく grouped で出す', () => {
     const questions = [choice('ml.parts.0.task', 'classification', [['classification', '分類']])]
     const column = (split: string, group: string | null): Problem =>

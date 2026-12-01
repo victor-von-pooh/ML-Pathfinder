@@ -546,7 +546,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {
-                      'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で処置群と対照群のバランスと, 配った後に決まる列を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                      'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, 処置群と対照群のバランスと, 配った後に決まる列を describe_uplift で確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                     }
                   </li>
                   <li>
@@ -573,7 +573,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {
-                      'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                      'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, 商品ごとの試した値段と, 値段と他の列の偏りを describe_price で確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                     }
                   </li>
                   <li>
@@ -605,7 +605,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {
-                      'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の販売数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                      'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の販売数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. 商品ごとの記録の日数, 欠損の日, 在庫が 0 の日を describe_demand で確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                     }
                   </li>
                   <li>
@@ -640,7 +640,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     データセットを入れていれば data/ のコピーを読みます. 入れていなければ, README.md
-                    の ML-EDA の書き出しの関数でデータセットを outputs/dataset に書き出します
+                    にあるデータセットの書き出しの関数で, outputs/dataset に書き出します
                   </li>
                   <li>
                     モデルの作成・選定の段階で組んだ定義を models/model.yaml (config の model.spec
