@@ -188,7 +188,7 @@ await expect(
 await section(page, 8)
 await choose(page, '最も良いモデルを何で選びますか', /Chamfer/)
 await page
-  .getByRole('heading', { name: '後ろの段階に渡す値' })
+  .getByRole('heading', { name: '後続の段階に渡す値' })
   .evaluate((heading) => heading.scrollIntoView({ block: 'start' }))
 await shot(page, 'point_cloud')
 

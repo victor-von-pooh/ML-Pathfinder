@@ -122,7 +122,7 @@ function ModelExample({ problem }: { problem: Problem }) {
       モデルの作成・選定の雛形:{' '}
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
-          ? '受け持ちに合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)'
+          ? '役割に合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)'
           : '一から学習しないので, 合う雛形はありません'}
       </span>
     </span>
@@ -183,25 +183,26 @@ function ReadyRow({ problem }: { problem: Problem }) {
         {!ready.sha256 && (
           <span className="text-xs text-ink-2">
             hash (重みのファイルの指紋) を決めていないので, 重みの版を固定していません.
-            推論の一式を作ると求めた hash が出るので, 問題に書くと次から固定できます
+            推論パッケージを作ると, 計算した hash が出ます. その値を問題に書くと, 次から固定できます
           </span>
         )}
         {readyGroup && (
           <>
             <span>
-              まとめ方:{' '}
+              グループ分け:{' '}
               {groupK?.applies &&
               Number.isFinite(Number(groupK.value)) &&
               groupK.value !== null &&
               groupK.value !== ''
-                ? `写真を既製のモデルの埋め込みで ${Number(groupK.value)} つの群に分ける`
-                : '群の数はまだ答えていません'}
-              {stabilityLabel && ` (群の安定性: ${stabilityLabel})`}
+                ? `写真を既製のモデルの埋め込みで ${Number(groupK.value)} つのグループに分ける`
+                : 'グループの数はまだ答えていません'}
+              {stabilityLabel && ` (グループの安定性: ${stabilityLabel})`}
             </span>
             <span className="text-xs text-ink-2">
-              写真を既製のモデルの埋め込みにし, k-means で群に分けて, 群の安定性と群の要約
-              (写真の幅と高さ) を残してから推論の一式を作ります.
-              写真を縮めた画素をそのまま分けた群と比べます
+              写真を既製のモデルの埋め込みにし, k-means でグループに分けて,
+              グループの安定性とグループの要約 (写真の幅と高さ)
+              を残してから推論パッケージを作ります.
+              写真を縮めた画素をそのまま分けたグループと比べます
             </span>
           </>
         )}
@@ -211,7 +212,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
               意思決定: {searchLabel}
               <Code>{`返す件数: ${String(decision.k)}`}</Code>
               {typeof limit === 'number' && (
-                <Code>{`待ち時間の上限: ${String(limit)} ms (守る指標)`}</Code>
+                <Code>{`待ち時間の上限: ${String(limit)} ms (ガードレール指標)`}</Code>
               )}
             </span>
             <span className="text-xs text-ink-2">
@@ -253,7 +254,7 @@ function PolicyRow({ problem }: { problem: Problem }) {
   ]
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">方策の守り (学習, 評価, 推論)</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">方策の安全上の制約 (学習, 評価, 推論)</dt>
       <dd className="flex flex-col gap-1">
         {rows
           .filter(([, value]) => value !== null && value !== '')
@@ -263,11 +264,12 @@ function PolicyRow({ problem }: { problem: Problem }) {
             </span>
           ))}
         <span className="text-xs text-ink-2">
-          方策を使ってよいか (実機に出してよいか) と守りの範囲は,{' '}
+          方策を使ってよいか (実機に出してよいか) と安全上の制約の範囲は,{' '}
           {policy.approver
             ? `人 (${policy.approver}) が決めます.`
             : '人が決めます (決める人はまだ答えていません).'}
-          道具は方策を作り, 確認し, 守りと一緒に書き出すところまでで, 実機で動かすのは道具の外です.
+          道具は方策を作り, 確認し, 安全上の制約と一緒に書き出すところまでで,
+          実機で動かすのは道具の外です.
         </span>
       </dd>
     </div>
@@ -289,14 +291,14 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
       <dd className="flex flex-col gap-1">
         {policy.env_id ? (
           <span>
-            Gymnasium の <Code>{policy.env_id}</Code> (骨組みは config の env.id に書き,
+            Gymnasium の <Code>{policy.env_id}</Code> (雛形は config の env.id に書き,
             登録名で環境を作ります)
           </span>
         ) : (
           <>
             <span>自作の環境 (環境の登録名は答えていません)</span>
             <span className="text-xs text-ink-2">
-              骨組みには自作の環境の雛形 (env.py) を書き出すので, 中身 (実機とのつなぎ,
+              雛形には自作の環境の雛形 (env.py) を書き出すので, 中身 (実機とのつなぎ,
               自作のシミュレータ) は自分で書きます. Gymnasium に登録された環境なら,{' '}
               {onJump ? (
                 <button
@@ -326,14 +328,14 @@ function RankRow({ problem }: { problem: Problem }) {
   const rank = problem.handoff?.rank
   if (!rank) return null
   const rows: [string, string | null, string][] = [
-    ['利用者の列', rank.user, '利用者ごとに品物を並べる'],
-    ['品物の列', rank.item, '並べる品物'],
+    ['利用者の列', rank.user, '利用者ごとにアイテムを並べる'],
+    ['アイテムの列', rank.item, '並べるアイテム'],
     ['反応の時刻の列', rank.time, '古い反応で学び, 新しい反応で確かめる'],
     ['反応の強さの列', rank.reaction, '0 より大きい行だけを反応とみなす'],
     [
       '表示だけのフラグの列',
       rank.shown,
-      '表示だけの品物を学習の負の例にし, 1 回の提示の中で選んだ品物を上に並べられたかも確かめる',
+      '表示だけのアイテムを学習の負の例にし, 1 回の提示の中で選んだアイテムを上に並べられたかも確かめる',
     ],
     ['提示の列', rank.presentation, '同じ利用者と提示の行を 1 回の提示とみなす'],
   ]
@@ -349,8 +351,8 @@ function RankRow({ problem }: { problem: Problem }) {
       <dd className="flex flex-col gap-1">
         <span>
           {rank.k !== null
-            ? `利用者ごとに上位 ${rank.k} 件を並べる (並べる件数 K. Recall@K と NDCG もこの K で数える)`
-            : '並べる件数 (K) はまだ答えていません'}
+            ? `利用者ごとに上位 ${rank.k} 件を並べる (ランキングの件数 K. Recall@K と NDCG もこの K で数える)`
+            : 'ランキングの件数 (K) はまだ答えていません'}
         </span>
         {rows.map(([name, value, role]) =>
           value ? (
@@ -384,32 +386,35 @@ function GroupRow({ problem }: { problem: Problem }) {
       : null
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">まとめ方 (データの分析, 学習, 評価)</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">
+        グループ分け (データの分析, 学習, 評価)
+      </dt>
       <dd className="flex flex-col gap-1">
         <span>
           {group.k !== null
-            ? `${group.k} つの群に分ける (群の数. 学習・評価の段階で群の数を変えた実験どうしで, 群のまとまりと安定性を比べられる)`
-            : '群の数はまだ答えていません'}
+            ? `${group.k} つのグループに分ける (グループの数. 学習・評価の段階でグループの数を変えた実験どうしで, グループのまとまりと安定性を比べられる)`
+            : 'グループの数はまだ答えていません'}
         </span>
         <span className="flex flex-wrap items-center gap-1">
-          群を作る列 <Names names={group.columns} /> (数の列は標準化し, 他の列は値ごとに 0 と 1
-          の列にして使う)
+          グループ分けに使う列 <Names names={group.columns} /> (数の列は標準化し, 他の列は値ごとに 0
+          と 1 の列にして使う)
         </span>
         {group.id ? (
           <span className="flex flex-wrap items-center gap-1">
-            行を見分ける列 <Code>{group.id}</Code> (群の割り当ての表に書く. 群を作るのには使わない)
+            行を見分ける列 <Code>{group.id}</Code> (グループの割り当ての表に書く.
+            グループ分けには使わない)
           </span>
         ) : (
           <span>
-            行を見分ける列: <Absent reason="群の割り当ての表には行の番号を書く" />
+            行を見分ける列: <Absent reason="グループの割り当ての表には行の番号を書く" />
           </span>
         )}
-        <span>群の安定性の数え方: {stability ?? <Absent reason="まだ答えていません" />}</span>
+        <span>グループの安定性の測り方: {stability ?? <Absent reason="まだ答えていません" />}</span>
         <span className="text-xs text-ink-2">
           {
-            '評価は群の安定性 (作り直した群と元の群の一致) と群の要約 (群ごとの行の数, 割合と列の平均か最も多い値) で見ます. '
+            '評価はグループの安定性 (作り直したグループと元のグループの一致) とグループの要約 (グループごとの行の数, 割合と列の平均か最も多い値) で見ます. '
           }
-          正解が無いので当たり具合は問わず, 列をそのまま群に分けたものと比べます
+          正解が無いので当たり具合は問わず, 列をそのままグループに分けたものと比べます
         </span>
       </dd>
     </div>
@@ -441,9 +446,9 @@ function GuardRow({ problem }: { problem: Problem }) {
   return (
     <span className="flex flex-col gap-1">
       <span>
-        守る指標: {guard.name}
+        ガードレール指標: {guard.name}
         {better && ` (${better})`}
-        {guard.line !== null && `. 守る線は ${guard.line}${guard.unit ? ` (${guard.unit})` : ''}`}
+        {guard.line !== null && `. しきい値は ${guard.line}${guard.unit ? ` (${guard.unit})` : ''}`}
       </span>
       {counted ? (
         <span>たどり直しで数える量: {counted}</span>
@@ -461,7 +466,7 @@ function RequiresRow({ problem }: { problem: Problem }) {
   const labels = new Map(problem.requires.map((item) => [item.name, item.label]))
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">学習・評価の段階に要る機能</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">学習・評価の段階に必要な機能</dt>
       <dd className="flex flex-col gap-1">
         <span>{names.map((name) => labels.get(name) ?? name).join(', ')}</span>
         <span className="text-xs text-ink-2">
@@ -522,7 +527,7 @@ function PartHandoff({
   if (!handoff) return null
   const { part, data } = handoff
   const rows: [string, string | null][] = [
-    ['受け持ち', partLabel(problem, 'role', part.role)],
+    ['役割', partLabel(problem, 'role', part.role)],
     ['1 件の単位', partLabel(problem, 'unit', part.unit)],
     ['出力の形', partLabel(problem, 'output', part.output)],
     ['正解の種類', partLabel(problem, 'target.kind', part.target_kind)],
@@ -530,7 +535,7 @@ function PartHandoff({
     ['作り方', partLabel(problem, 'method', part.method)],
   ]
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
@@ -589,9 +594,9 @@ function PartHandoff({
               </span>
             )}
             <span className="text-xs text-ink-2">
-              目的の列と使う列は列の予測だけで渡します. ファイルの組 (領域, 点群) は,
-              データの分析で書き戻した分割とグループを, 画像と表の生成とまとめるは分割を,
-              並べるは分割と反応の時刻の列を渡します
+              目的変数と使う列は列の予測だけで渡します. ファイルの組 (領域, 点群) は,
+              データの分析で書き戻した分割とグループを, 画像と表の生成とクラスタリングは分割を,
+              ランキングは分割と反応の時刻の列を渡します
             </span>
           </dd>
         </div>
@@ -603,7 +608,7 @@ function PartHandoff({
             ) : (
               <>
                 <ModelExample problem={problem} />
-                <span>受け持ちと出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
+                <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
               </>
             )}
           </dd>
@@ -624,18 +629,19 @@ function PartHandoff({
               <span>意思決定の材料は作りません (列の予測だけ)</span>
               {handoff.rank && (
                 <span>
-                  学習の後に, 推論に使う一式を実験の inference/ に作ります. 作れない定義のときは,
+                  学習の後に, 推論パッケージを実験の inference/ に作ります. 作れない定義のときは,
                   その理由を train.log に書きます
                 </span>
               )}
               {handoff.group && (
                 <>
                   <span>
-                    推論の一式は作りません. 実験に学習した重み, 行ごとの群の割り当て,
-                    列の符号化と群の中心が残り, その実験で新しい行を群に割り当てられます
+                    推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
+                    列のエンコードとグループの中心が残り,
+                    その実験で新しい行をグループに割り当てられます
                   </span>
                   <span className="text-xs text-ink-2">
-                    まとめるでは守る指標を問いません (群は人が解釈して使い,
+                    クラスタリングではガードレール指標を問いません (グループは人が解釈して使い,
                     使われたかは運用の後に見るため)
                   </span>
                 </>
@@ -673,12 +679,12 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
   const triage = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'triage')
   const triageName = triage?.label.split(' (')[0] ?? '振り分ける'
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
-            <span>受け持ち: {partLabel(problem, 'role', handoff.part.role)}</span>
+            <span>役割: {partLabel(problem, 'role', handoff.part.role)}</span>
             <span>正解の種類: {partLabel(problem, 'target.kind', handoff.part.target_kind)}</span>
             <span>
               正解の出どころ: {partLabel(problem, 'target.source', handoff.part.target_source)}
@@ -690,7 +696,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           <dd className="flex flex-col gap-1">
             {labeled ? (
               <span className="flex flex-wrap items-center gap-1">
-                異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解の欠けた行は正常と見なす)
+                異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解が欠損した行は正常と見なす)
               </span>
             ) : (
               <span>
@@ -700,7 +706,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             {anomaly.id ? (
               <span className="flex flex-wrap items-center gap-1">
                 行の id の列 <Code>{anomaly.id}</Code> (人が確かめた結果の記録が 1 行を指す.
-                度合いには使わない)
+                異常スコアには使わない)
               </span>
             ) : (
               <span>
@@ -711,7 +717,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
               <span>分割は{shortLabel(splits, data.split)} (学習用は正常の行だけ)</span>
             )}
             <span className="flex flex-wrap items-center gap-1">
-              度合いに使う列 <Names names={anomaly.columns} />
+              異常スコアに使う列 <Names names={anomaly.columns} />
             </span>
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
@@ -728,15 +734,15 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
         </div>
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">
-            異常の度合い (データの分析, 学習, 評価)
+            異常スコア (データの分析, 学習, 評価)
           </dt>
           <dd className="flex flex-col gap-1">
             <span>
-              度合いの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
+              異常スコアの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
             </span>
             <span>
               {anomaly.capacity !== null
-                ? `人が 1 回に確かめる件数の上限は ${anomaly.capacity} 件 (守る指標)`
+                ? `人が 1 回に確かめる件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
                 : '人が 1 回に確かめる件数の上限はまだ答えていません'}
               {anomaly.k !== null && `. 評価の上位 K 件の K は ${anomaly.k}`}
             </span>
@@ -748,7 +754,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             <span className="text-xs text-ink-2">
               {labeled
                 ? '評価は異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます (異常の割合が小さいと, 上位 K 件の適合率は低く出ます)'
-                : '正解が無いので当たり具合は数えず, 評価は度合いの分布と上位 K 行の要約 (行の id, 度合い, 最も外れた列) で見ます'}
+                : '正解が無いので当たり具合は数えず, 評価は異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) で見ます'}
             </span>
           </dd>
         </div>
@@ -756,13 +762,14 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
           <dd className="flex flex-col gap-1">
             {distance ? (
-              'モデルは作りません (距離に基づく度合いは学習しないため)'
+              'モデルは作りません (距離に基づく異常スコアは学習しないため)'
             ) : (
               <>
                 <ModelExample problem={problem} />
                 {model.outputs !== null && (
                   <span>
-                    出力の大きさ {model.outputs} (度合いに使う列の数. 入力と同じ幅の再構成を出す)
+                    出力の大きさ {model.outputs} (異常スコアに使う列の数.
+                    入力と同じ幅の再構成を出す)
                   </span>
                 )}
               </>
@@ -784,11 +791,11 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
               </span>
             )}
             <span>
-              度合いの高い順に, 件数の上限まで人の確認に回します (確率としきい値でなく,
+              異常スコアの高い順に, 件数の上限まで人の確認に回します (確率としきい値でなく,
               件数の上限で回す)
             </span>
             <span>
-              学習の後に, 異常の度合いの一式を実験の inference/ に作ります
+              学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
               {!distance && ' (仮のモデルでは作りません)'}
             </span>
           </dd>
@@ -828,12 +835,12 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
   const budget = treat?.fields?.find((field) => field.key === 'budget')
   const budgetName = budget?.label.split(' (')[0] ?? '配る数の上限'
   const rows: [string, string | null][] = [
-    ['受け持ち', partLabel(problem, 'role', part.role)],
+    ['役割', partLabel(problem, 'role', part.role)],
     ['出力の形', partLabel(problem, 'output', part.output)],
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
@@ -870,8 +877,8 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             )}
             {data.split && (
               <span>
-                分割は{shortLabel(splits, data.split)} (処置で層を作り,
-                全ての分割に処置の群と対照の群 (配らなかった行) が入る)
+                分割は{shortLabel(splits, data.split)} (処置で層を作り, 全ての分割に処置群と対照群
+                (配らなかった行) が入る)
               </span>
             )}
             <span className="flex flex-wrap items-center gap-1">
@@ -880,7 +887,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
-            {data.unlabeled === 'drop' && <span>結果の欠けた行は落とす</span>}
+            {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
@@ -911,12 +918,12 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
                 ? `評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) は ${uplift.k}`
                 : '評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) はまだ答えていません'}
               {decision?.budget !== undefined &&
-                `. ${budgetName}は ${String(decision.budget)} (守る指標)`}
+                `. ${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
             </span>
             <span className="text-xs text-ink-2">
               顧客ごとの正解の効果は見えないので, 評価は効果の見積もりの高い順に, Qini の曲線と Qini
               の係数 (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか), 上位 K
-              割の効果の差 (処置の群と対照の群の結果の平均の差) で数えます
+              割の効果の差 (処置群と対照群の結果の平均の差) で数えます
             </span>
           </dd>
         </div>
@@ -962,8 +969,8 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             </span>
             <span>
               学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と行ごとの効果
-              (uplift_effects.csv) を実験に残し, 効果の推論の一式を実験の inference/ に作ります (
-              {sLearner && '処置の列を入力の終わりに足した 1 つの予測の一式. '}
+              (uplift_effects.csv) を実験に残し, 効果の推論パッケージを実験の inference/ に作ります
+              ({sLearner && '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. '}
               仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
@@ -1008,12 +1015,12 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
   const candidates = Array.isArray(decision?.candidates) ? decision.candidates : null
   const max = typeof decision?.max_change === 'number' ? decision.max_change : null
   const rows: [string, string | null][] = [
-    ['受け持ち', partLabel(problem, 'role', part.role)],
+    ['役割', partLabel(problem, 'role', part.role)],
     ['出力の形', partLabel(problem, 'output', part.output)],
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
@@ -1035,7 +1042,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               (無作為に近い) を前提にする. 売れ行きの予測の入力の最後の列)
             </span>
             <span className="flex flex-wrap items-center gap-1">
-              売れた数の列 <Code>{price.units ?? ''}</Code> (その値段で売れた数. 予測する値)
+              販売数の列 <Code>{price.units ?? ''}</Code> (その値段での販売数. 予測する値)
             </span>
             {price.cost ? (
               <span className="flex flex-wrap items-center gap-1">
@@ -1078,7 +1085,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
-            {data.unlabeled === 'drop' && <span>売れた数の欠けた行は落とす</span>}
+            {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
@@ -1107,15 +1114,15 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             </span>
             <span>
               {max !== null
-                ? `${maxName} (変える割合の絶対値. 守る指標. 上限を超える候補は選ばない) は ${limitText(max)}`
-                : `${maxName} (変える割合の絶対値. 守る指標) はまだ決めていません`}
+                ? `${maxName} (変える割合の絶対値. ガードレール指標. 上限を超える候補は選ばない) は ${limitText(max)}`
+                : `${maxName} (変える割合の絶対値. ガードレール指標) はまだ決めていません`}
             </span>
             <span>
-              利益は (値段 − 原価) × 予測した売れた数. 商品ごとに,
+              利益は (値段 − 原価) × 予測した販売数. 商品ごとに,
               候補の中で利益が最も大きい値段を選びます
             </span>
             <span className="text-xs text-ink-2">
-              評価は記録の値段での売れた数の誤差, 弾力性 (値段を 1 % 上げたときに売れた数が何 %
+              評価は記録の値段での販売数の誤差, 弾力性 (値段を 1 % 上げたときに販売数が何 %
               変わるか. 負なら値上げで売れる数が減る),
               選んだ値段と今の値段での見込みの利益の比べで数えます
             </span>
@@ -1126,9 +1133,9 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
           <dd className="flex flex-col gap-1">
             <ModelExample problem={problem} />
             <span>
-              入力の最後の列が値段で, 出力は売れた数の予測 units
+              入力の最後の列が値段で, 出力は販売数の予測 units
               {model.outputs !== null && ` (大きさ ${model.outputs})`}.
-              値段の列を候補の値段に置き換えて, 候補ごとの売れた数を予測します
+              値段の列を候補の値段に置き換えて, 候補ごとの販売数を予測します
             </span>
           </dd>
         </div>
@@ -1157,7 +1164,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             </span>
             <span>
               学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json) と商品ごとの選んだ値段
-              (price_choices.csv) を実験に残し, 値段の推論の一式を実験の inference/ に作ります
+              (price_choices.csv) を実験に残し, 値段の推論パッケージを実験の inference/ に作ります
               (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
@@ -1219,12 +1226,12 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
       ]
     : []
   const rows: [string, string | null][] = [
-    ['受け持ち', partLabel(problem, 'role', part.role)],
+    ['役割', partLabel(problem, 'role', part.role)],
     ['出力の形', partLabel(problem, 'output', part.output)],
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
@@ -1249,8 +1256,8 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               日付の列 <Code>{demand.date ?? ''}</Code> (日ごと. 曜日はデータの分析で列にする)
             </span>
             <span className="flex flex-wrap items-center gap-1">
-              日ごとの売れた数の列 <Code>{demand.units ?? ''}</Code> (先の期間の合計が予測する値.
-              過去の売れた数はずらした列にして予測に使う)
+              日ごとの販売数の列 <Code>{demand.units ?? ''}</Code> (予測期間の合計が予測する値.
+              過去の販売数はずらした列にして予測に使う)
             </span>
             {demand.stock ? (
               <span className="flex flex-wrap items-center gap-1">
@@ -1276,14 +1283,14 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             )}
             <span className="flex flex-wrap items-center gap-1">
               予測に使う商品の特徴の列 <Names names={demand.columns} />
-              (過去の売れた数と曜日の列はデータの分析で足す)
+              (過去の販売数と曜日の列はデータの分析で足す)
             </span>
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
             {data.unlabeled === 'drop' && (
               <span>
-                先の期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
+                予測期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
               </span>
             )}
             {data.source ? (
@@ -1362,12 +1369,12 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             <span>
               学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
               と発注を決める日ごとの発注の数 (demand_orders.csv) を実験に残し,
-              需要の推論の一式を実験の inference/ に作ります (仮のモデルでは作りません)
+              需要の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
-              発注の数は見積もりです. 品切れの日の売れた数は需要より少ないので,
-              欠品で抑えられた過去の売れた数から学ぶと需要を少なめに見積もります.
-              実際の損は発注の後の売れた数で確かめます
+              発注の数は見積もりです. 品切れの日の販売数は需要より少ないので,
+              欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります.
+              実際の損は発注の後の販売数で確かめます
             </span>
           </dd>
         </div>
@@ -1391,7 +1398,7 @@ export function HandoffCard({
   const handoff = problem.handoff
   if (!handoff)
     return (
-      <Card title="後ろの段階に渡す値">
+      <Card title="後続の段階に渡す値">
         <p className="text-sm text-ink-3">
           {problem.finished
             ? '機械学習を使わないので, 渡す値はありません.'
@@ -1420,13 +1427,13 @@ export function HandoffCard({
   const fields = type?.fields ?? []
   const role = groupRole(splits, data.split)
   return (
-    <Card title="後ろの段階に渡す値">
+    <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
           <dd className="flex flex-col gap-1">
             <span>
-              目的の列 <Code>{data.target ?? ''}</Code>,{' '}
+              目的変数 <Code>{data.target ?? ''}</Code>,{' '}
               {shortLabel(choicesOf(problem, `${PART}.task`), data.task ?? '')}, 分割は
               {data.split ? shortLabel(splits, data.split) : ''}
             </span>

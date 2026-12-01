@@ -100,7 +100,9 @@ describe('SensitivityPanel', () => {
 
     // 列で書いた項目は幅を渡せない
     expect(screen.queryByLabelText('見逃しの損の下')).not.toBeInTheDocument()
-    expect(screen.getByText(/行動の件数と量そのものは予測が要るので出しません/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/行動の件数と量そのものは予測が必要なので出しません/),
+    ).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('空振りの損の下'), { target: { value: '10' } })
     fireEvent.change(screen.getByLabelText('空振りの損の上'), { target: { value: '90' } })
     fireEvent.change(screen.getByLabelText('回せる件数の下'), { target: { value: '10' } })

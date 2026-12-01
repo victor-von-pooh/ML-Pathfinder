@@ -124,7 +124,7 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠�
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^総菜を作る量/)
   const crumbs = page.getByRole('navigation', { name: 'パンくず' })
   await expect(crumbs.getByRole('link', { name: '問題の設定' })).toBeVisible()
-  await expect(page.getByRole('region', { name: '後ろの段階に渡す値' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '後続の段階に渡す値' })).toBeVisible()
 
   // 開くと書き出すディレクトリの欄に focus があり, Esc で閉じると押したボタンに戻る
   const write = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
@@ -461,7 +461,7 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, readFileSync(file, 'utf-8').replace('問い合わせが多い', '欠品が多い'))
   await expect(
-    page.getByText(/他 \(データの分析の段階の書き戻しなど\) で変わったので/),
+    page.getByText(/他の段階 \(データの分析の段階からの書き戻しなど\) で書き換えられたので/),
   ).toBeVisible({
     timeout: 15_000,
   })
@@ -609,8 +609,8 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   // 受け持ち, 正解の種類と出どころ, 処理, 指標が渡り, データが無くても骨組みを書き出せる
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 予測する')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: 予測する')
   await expect(card).toContainText('正解の種類: 点群')
   await expect(card).toContainText('正解の出どころ: 今の処理の出力')
   await expect(card).toContainText('正解を作る処理 今の計算')
@@ -680,13 +680,13 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card.getByText(/目的の列\s*sales/)).toBeVisible()
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
   await expect(card.getByText(/監視する指標\s*valid\/wape/)).toBeVisible()
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
   // 列の予測には合う雛形が無いので, 言葉で出す
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toContainText(
-    'モデルの作成・選定の雛形: 受け持ちに合う雛形はありません',
+    'モデルの作成・選定の雛形: 役割に合う雛形はありません',
   )
   await expect(card.getByText(/その他の指標です/)).toBeVisible()
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
@@ -803,14 +803,14 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   // 後ろの段階に渡す値に, 要る機能と方策の守り, 人が決めることが出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('方策の守り')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('方策の安全上の制約')
   await expect(card).toContainText('行動の上限: 各関節の速さは毎秒 0.5 rad まで')
   await expect(card).toContainText('外れたときの動き: 元の制御')
   await expect(card).toContainText('安全の違反の信号: cost')
   await expect(card).toContainText('人 (設備の責任者) が決めます')
   await expect(card).toContainText('実機で動かすのは道具の外')
-  await expect(card).toContainText('学習・評価の段階に要る機能')
+  await expect(card).toContainText('学習・評価の段階に必要な機能')
 
   // 答えた環境の登録名は受け渡しの方策と保存したファイルに入る (骨組みはそこから読む)
   await expect(card).toContainText('方策を学ぶ環境 (学習, 評価)')
@@ -825,10 +825,10 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     'Gymnasium の Hopper-v5 (config の env.id)',
     'config の guards に',
     '観測と行動の空間に合わせた',
-    'policy/ に守りと一緒に',
-    '守りを当てたまま環境で',
+    'policy/ に安全上の制約と一緒に',
+    '安全上の制約をかけたまま環境で',
     'この場所を問題に記録しました. モデルの定義は',
-    '(後ろの段階はこの記録から場所を読みます)',
+    '(後続の段階はこの記録から場所を読みます)',
   ])
   expect(readFileSync(`${named}/configs/default/train.yaml`, 'utf8')).toContain('id: "Hopper-v5"')
   expect(existsSync(`${named}/env.py`)).toBe(false)
@@ -861,7 +861,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .click()
   await write(page, 'Gymnasium の環境の登録名は何ですか (あれば)', '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
-  await expect(card).toContainText('骨組みには自作の環境の雛形 (env.py) を書き出す')
+  await expect(card).toContainText('雛形には自作の環境の雛形 (env.py) を書き出す')
 
   // カードの問いへのリンクで, 1 行の登録名の欄に移る
   await page
@@ -929,22 +929,22 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   // 後ろの段階に渡す値は, 画像と表の生成では分割を渡すと書く
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText(
-    /画像と表の生成とまとめるは分割を,\s*並べるは分割と反応の時刻の列を渡します/,
+    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('正解の種類と受け持ちから')
+  await expect(dialog).toContainText('正解の種類と役割から')
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/generate`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   const status = dialog.getByRole('status')
   await expect(status).toContainText('train.py')
-  await expect(status).toContainText('目的の列の無いレシピ')
-  await expect(status).toContainText('件数と種で画像を作る推論の一式')
+  await expect(status).toContainText('目的変数の無いレシピ')
+  await expect(status).toContainText('件数と種で画像を作る推論パッケージ')
   await expect(status).toContainText('データセットは')
   await expect(status).not.toContainText('意思決定')
   const readme = readFileSync(`${process.cwd()}/e2e/.work/generate/README.md`, 'utf8')
@@ -1043,7 +1043,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   // 後ろの段階に渡す値に, 表の生成の雛形と, 分布の近さを小さく見る監視が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText('正解の種類: 表')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
     /モデルの作成・選定の雛形:\s*diffusion_denoiser\s*\(モデルの作成・選定の段階で開ける例\)/,
@@ -1053,7 +1053,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
   await expect(card).toContainText(
-    /画像と表の生成とまとめるは分割を,\s*並べるは分割と反応の時刻の列を渡します/,
+    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
 
   // 書き出すと, 表の生成の手順と, 入れた表の写しができる
@@ -1061,7 +1061,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await exportProject(page, 'table-project', [
     'データの分析の段階で表を読み',
     'diffusion_denoiser',
-    '行の数と種で表を作る推論の一式',
+    '行の数と種で表を作る推論パッケージ',
     'データセットは',
   ])
   for (const file of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/customers.csv'])
@@ -1168,11 +1168,11 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   // 後ろの段階に渡す値に, 並べる件数と列の役割, 時刻の順の分割, 2 塔の雛形が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 並べる')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: 並べる')
   await expect(card).toContainText('利用者ごとに上位 10 件を並べる')
   await expect(card.getByText(/^利用者の列/)).toHaveText(
-    /利用者の列\s*member\s*\(利用者ごとに品物を並べる\)/,
+    /利用者の列\s*member\s*\(利用者ごとにアイテムを並べる\)/,
   )
   await expect(card.getByText(/^反応の時刻の列/)).toHaveText(
     /反応の時刻の列\s*ts\s*\(古い反応で学び, 新しい反応で確かめる\)/,
@@ -1306,30 +1306,32 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   // 後ろの段階に渡す値に, 群の数と列, 数え方の言葉, 評価, 無作為の分割, 雛形が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: まとめる')
-  await expect(card).toContainText('3 つの群に分ける')
-  await expect(card.getByText(/^群を作る列/)).toHaveText(/群を作る列\s*spend\s*visits\s*region/)
-  await expect(card.getByText(/^行を見分ける列/)).toHaveText(/行を見分ける列\s*customer/)
-  await expect(card.getByText(/群の安定性の数え方/)).toHaveText(
-    '群の安定性の数え方: 標本を変えて作り直す (行の 8 割を引き直す)',
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: まとめる')
+  await expect(card).toContainText('3 つのグループに分ける')
+  await expect(card.getByText(/^グループ分けに使う列/)).toHaveText(
+    /グループ分けに使う列\s*spend\s*visits\s*region/,
   )
-  await expect(card.getByText(/^評価は群の安定性/)).toContainText('群の要約')
+  await expect(card.getByText(/^行を見分ける列/)).toHaveText(/行を見分ける列\s*customer/)
+  await expect(card.getByText(/グループの安定性の測り方/)).toHaveText(
+    'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
+  )
+  await expect(card.getByText(/^評価はグループの安定性/)).toContainText('グループの要約')
   await expect(card.getByText(/分割は無作為/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/contrastive_encoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
     /監視する指標\s*valid\/silhouette\s*\(群のまとまり\)/,
   )
-  await expect(card.getByText(/守る指標を問いません/)).toBeVisible()
-  await expect(card).not.toContainText(/守る指標:/)
+  await expect(card.getByText(/ガードレール指標を問いません/)).toBeVisible()
+  await expect(card).not.toContainText(/ガードレール指標:/)
   // 数え方の値の名前は出さない
   await expect(card).not.toContainText(/\bsample\b/)
 
   // 書き出すと, まとめるの手順と, 入れた表の写しができる
   const target = await exportProject(page, 'group-project', [
-    '群を作る表 (1 行が 1 つの対象',
+    'グループ分けする表 (1 行が 1 つの対象',
     'contrastive_encoder',
-    '群の要約',
+    'グループの要約',
   ])
   for (const name of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/customers.csv'])
     expect(existsSync(`${target}/${name}`), name).toBe(true)
@@ -1450,11 +1452,11 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   // 後ろの段階に渡す値に, 列, 度合いの決め方の言葉, 件数の上限, 評価, 振り分けが出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText('正解の種類: 異常か正常か')
   await expect(card.getByText(/^異常の正解の列/)).toHaveText(/is_anomaly/)
-  await expect(card.getByText(/^度合いに使う列/)).toHaveText(/temp\s*vibration/)
-  await expect(card.getByText(/度合いの決め方:/)).toContainText('自己符号化器の再構成の誤差')
+  await expect(card.getByText(/^異常スコアに使う列/)).toHaveText(/temp\s*vibration/)
+  await expect(card.getByText(/異常スコアの決め方:/)).toContainText('自己符号化器の再構成の誤差')
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
   await expect(card.getByText(/上位 K 件の適合率と PR-AUC/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
@@ -1462,15 +1464,15 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     /valid\/average_precision\s*\(度合いの順の異常の当たり\)/,
   )
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
-  await expect(card.getByText(/度合いの高い順に, 件数の上限まで/)).toBeVisible()
-  await expect(card).not.toContainText(/目的の列/)
+  await expect(card.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeVisible()
+  await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 異常の検知の手順と, 入れた表の写しができる
   const target = await exportProject(page, 'anomaly-project', [
     '異常の検知の表をデータセットの書き出し先',
     'tabular_autoencoder',
     '上位 K 件の適合率と PR-AUC',
-    '異常の度合いの一式',
+    '異常スコアを出す推論パッケージ',
   ])
   for (const name of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/sensors.csv'])
     expect(existsSync(`${target}/${name}`), name).toBe(true)
@@ -1486,7 +1488,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(card.getByText(/^異常の正解の列/)).toContainText(
     '異常の正解の列: - (全ての行を正常と見なす)',
   )
-  await expect(card.getByText(/度合いの分布と上位 K 行の要約/)).toBeVisible()
+  await expect(card.getByText(/異常スコアの分布と上位 K 行の要約/)).toBeVisible()
   await expect(card.getByText(/モデルは作りません/)).toBeVisible()
   await expect(card.getByText(/監視する指標/)).toHaveCount(0)
 })
@@ -1613,8 +1615,8 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   // 後ろの段階に渡す値に, 列, 効果の意味, K と配る数の上限, 評価, 配る判断が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 効果を見積もる')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^処置の列/)).toHaveText(/coupon/)
   await expect(card.getByText(/^結果の列/)).toHaveText(/purchased\s*\(起きたか\)/)
   await expect(card.getByText(/^見積もりに使う列/)).toHaveText(/age\s*visits/)
@@ -1627,7 +1629,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)
   await expect(card.getByText(/^意思決定:/)).toContainText('効果の上位から配る')
   await expect(card.getByText(/効果の高い順に, 配る数の上限まで/)).toBeVisible()
-  await expect(card).not.toContainText(/目的の列/)
+  await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 効果の見積もりの手順と, 入れた表の写しができる
   const target = await exportProject(page, 'uplift-project', [
@@ -1777,10 +1779,10 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   // 後ろの段階に渡す値に, 列, 今の値段, 候補と上限, 評価, 値段の判断が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 効果を見積もる')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^値段の列/)).toHaveText(/price/)
-  await expect(card.getByText(/^売れた数の列/)).toHaveText(/units/)
+  await expect(card.getByText(/^販売数の列/)).toHaveText(/units/)
   await expect(card.getByText(/^原価の列/)).toHaveText(/unit_cost/)
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^予測に使う列/)).toHaveText(/category\s*weekday/)
@@ -1796,7 +1798,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card.getByText(/^意思決定:/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
   await expect(card.getByText(/^意思決定:/)).toContainText('値段を変える幅の上限: 10 %')
   await expect(card.getByText(/price_estimator\.json/)).toBeVisible()
-  await expect(card).not.toContainText(/目的の列/)
+  await expect(card).not.toContainText(/目的変数/)
   await expect(card).not.toContainText(/処置の列/)
 
   // 書き出すと, 値段を変える判断の手順と, 入れた表の写しができる
@@ -1950,11 +1952,11 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   // 後ろの段階に渡す値に, 列, 期間, 水準と τ, 評価, 発注の判断が出る
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 予測する')
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await expect(card).toContainText('役割: 予測する')
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^日付の列/)).toHaveText(/date/)
-  await expect(card.getByText(/^日ごとの売れた数の列/)).toHaveText(/units/)
+  await expect(card.getByText(/^日ごとの販売数の列/)).toHaveText(/units/)
   await expect(card.getByText(/^在庫の数の列/)).toHaveText(/stock/)
   await expect(card.getByText(/^予測に使う商品の特徴の列/)).toHaveText(/category/)
   await expect(card.getByText(/^除く列/)).toHaveText(/waste/)
@@ -1970,7 +1972,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(card.getByText(/^意思決定:/)).toContainText('水準 τ: 0.75')
   await expect(card.getByText(/demand_estimator\.json/)).toBeVisible()
   await expect(card.getByText(/^発注の数は見積もりです/)).toBeVisible()
-  await expect(card).not.toContainText(/目的の列/)
+  await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 時間をまたぐ量の判断の手順と, 入れた表の写しができる
   const target = await exportProject(page, 'demand-project', [
@@ -2003,7 +2005,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   await choose(page, title, '選んだ件数')
   const card = page
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後ろの段階に渡す値' }) })
+    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card.getByText(/たどり直しで数える量/)).toHaveText(
     'たどり直しで数える量: 選んだ件数',
   )
@@ -2109,18 +2111,18 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
   await expect(page.getByText('resnet18', { exact: true })).toBeVisible()
   await expect(page.getByText('返す件数: 5')).toBeVisible()
-  await expect(page.getByText('待ち時間の上限: 200 ms (守る指標)')).toBeVisible()
+  await expect(page.getByText('待ち時間の上限: 200 ms (ガードレール指標)')).toBeVisible()
   await expect(page.getByText(/種類を評価の正解に使い/)).toBeVisible()
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/似た写真を探す推論の一式を作る骨組み/)).toBeVisible()
+  await expect(dialog.getByText(/似た写真を探す推論パッケージを作る雛形/)).toBeVisible()
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/search-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  await expect(dialog.getByText(/検索の一式を作ります/)).toBeVisible()
+  await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
 })
 
 // 既製の埋め込みの群分けの見本は, 推論にまとめ方を出し, 群分けの一式の骨組みを書き出す
@@ -2136,18 +2138,18 @@ test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
   await expect(page.getByText('resnet18', { exact: true })).toBeVisible()
   await expect(
-    page.getByText(/写真を既製のモデルの埋め込みで 4 つの群に分ける \(群の安定性: /),
+    page.getByText(/写真を既製のモデルの埋め込みで 4 つのグループに分ける \(グループの安定性: /),
   ).toBeVisible()
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/既製のモデルの埋め込みで写真を群に分け/)).toBeVisible()
+  await expect(dialog.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeVisible()
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/ready-group-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  await expect(dialog.getByText(/写真ごとの群と群の要約を見ます/)).toBeVisible()
+  await expect(dialog.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeVisible()
 })
 
 // 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
@@ -2225,5 +2227,5 @@ test('書き出す対話の欄に既定の場所と説明を出す', async ({ pa
   await expect(dialog.getByLabel('書き出すフォルダ (無ければ作る)')).toHaveValue(
     /^~\/ml-projects\/.+/,
   )
-  await expect(dialog.getByText('打ち直す必要はありません')).toBeVisible()
+  await expect(dialog.getByText('入力し直す必要はありません')).toBeVisible()
 })
