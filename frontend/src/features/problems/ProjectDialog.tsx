@@ -18,15 +18,15 @@ function answerOf(problem: Problem, id: string): string | null {
 /** 実験の名前を省略したときの元 (ML-Quest の experiment_name と同じ) */
 const DEFAULT_NAMES = {
   column: '目的変数とタスク',
-  items: '正解の種類と受け持ち',
-  generate: '正解の種類と受け持ち',
-  table: '正解の種類と受け持ち',
-  rank: '品物の列と受け持ち',
-  group: '受け持ちとグループの数',
-  anomaly: '受け持ちと度合いの決め方',
-  uplift: '結果の列と受け持ち',
-  price: '売れた数の列と受け持ち',
-  demand: '日ごとの売れた数の列と受け持ち',
+  items: '正解の種類と役割',
+  generate: '正解の種類と役割',
+  table: '正解の種類と役割',
+  rank: 'アイテムの列と役割',
+  group: '役割とグループの数',
+  anomaly: '役割と異常スコアの決め方',
+  uplift: '結果の列と役割',
+  price: '売れた数の列と役割',
+  demand: '日ごとの売れた数の列と役割',
   // 英字の後は空けて読む
   policy: '環境の登録名か env ',
   // 一式の名前は, 省略するとモデルと重みの名前から
@@ -162,7 +162,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 : type === 'group'
                   ? 'グループ分けする表とモデルの定義を置いて学習します.'
                   : type === 'anomaly' && distance
-                    ? '異常の検知の表を置いて度合いを数えます (学習はしません).'
+                    ? '異常の検知の表を置いて異常スコアを数えます (学習はしません).'
                     : type === 'anomaly'
                       ? '異常の検知の表とモデルの定義を置いて学習します.'
                       : type === 'uplift'
@@ -400,8 +400,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   (画像のフォルダを入れていれば data/ にコピーしてあります)
                 </li>
                 <li>
-                  モデルの作成・選定の段階で組んだ定義 (入力は雑音を加えた画像と時刻,
-                  出力は加えた雑音) を models/model.yaml に保存する.
+                  モデルの作成・選定の段階で組んだ定義 (入力はノイズを加えた画像と時刻,
+                  出力は加えたノイズ) を models/model.yaml に保存する.
                   定義が無いうちは仮のモデルで学習します
                 </li>
                 <li>
@@ -445,15 +445,16 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             ) : type === 'rank' ? (
               <ol className="list-decimal pl-5 text-xs">
                 <li>
-                  反応の表 (1 行が 1 つの反応. 利用者, 品物, 時刻の列)
+                  反応の表 (1 行が 1 つの反応. 利用者, アイテム, 時刻の列)
                   を学習の設定のデータの場所に置く (表を入れていれば data/ にコピーしてあり,
                   そのまま読みます)
                 </li>
                 <li>
-                  モデルの作成・選定の段階で利用者と品物の点数を出すモデルを組み, models/model.yaml
-                  に保存します. モデルの作成・選定の段階で開ける例 two_tower_retrieval を,
+                  モデルの作成・選定の段階で利用者とアイテムの点数を出すモデルを組み,
+                  models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
+                  two_tower_retrieval を,
                   {
-                    '利用者と品物の数に合わせて使えます (合わせる数は学習の記録 train.log の初めの行に出ます). '
+                    '利用者とアイテムの数に合わせて使えます (合わせる数は学習の記録 train.log の初めの行に出ます). '
                   }
                   定義が無いうちは仮のモデルで学習します
                 </li>
@@ -509,20 +510,20 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   {distance
                     ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
-                    : 'モデルの作成・選定の段階で行を縮めて戻す自己符号化器を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_autoencoder を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
+                    : 'モデルの作成・選定の段階で行を縮めて戻すオートエンコーダーを組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_autoencoder を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
                 </li>
                 <li>
                   学習・評価の段階で train.py を動かす.{' '}
                   {labeled
                     ? '異常の行のある分割で, 上位 K 件の適合率と PR-AUC を evaluations/ に書きます'
-                    : '正解が無いので, 度合いの分布と上位 K 行の要約 (行の id, 度合い, 最も外れた列) を evaluations/ に書きます'}
+                    : '正解が無いので, 異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) を evaluations/ に書きます'}
                 </li>
                 <li>
-                  学習の後に, 異常の度合いの推論パッケージを実験の inference/ に作ります
+                  学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
                   {!distance && ' (仮のモデルでは作りません)'}. 推論の 1 回で,
-                  度合いの高い順に人が確かめる件数の上限まで人の確認に回します
+                  異常スコアの高い順に人が確かめる件数の上限まで人の確認に回します
                   {write.variables?.accept &&
-                    '. 異常の度合いの推論パッケージは推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 推論パッケージに問題の値 (件数の上限など) はつながりません'}
+                    '. 異常スコアを出す推論パッケージは推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 推論パッケージに問題の値 (件数の上限など) はつながりません'}
                 </li>
               </ol>
             ) : type === 'uplift' ? (

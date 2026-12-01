@@ -154,7 +154,7 @@ describe('ProjectDialog', () => {
     const list = screen.getByRole('list', { name: '残っている直すところ' })
     expect(list).toHaveTextContent('1. 誰の課題ですか: 答えてください')
     expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
-    expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/正解の種類と役割から/)).toBeInTheDocument()
 
     // 確かめるまで押せない
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
@@ -200,7 +200,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: 'image' }, role, OWNER],
     })
-    expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/正解の種類と役割から/)).toBeInTheDocument()
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
@@ -230,7 +230,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: 'table' }, role, OWNER],
     })
-    expect(screen.getByText(/正解の種類と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/正解の種類と役割から/)).toBeInTheDocument()
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
@@ -267,7 +267,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.getByText(/品物の列と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/アイテムの列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/反応の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
@@ -296,7 +296,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method],
     })
-    expect(screen.queryByText(/品物の列と受け持ちから/)).toBeNull()
+    expect(screen.queryByText(/アイテムの列と役割から/)).toBeNull()
   })
 
   it('まとめるは, まとめるの次にすることと群の数の実験の名前を出し, 損得と制約の注意を出さない', async () => {
@@ -315,7 +315,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.getByText(/受け持ちとグループの数から/)).toBeInTheDocument()
+    expect(screen.getByText(/役割とグループの数から/)).toBeInTheDocument()
     expect(
       screen.getByText(/グループ分けする表とモデルの定義を置いて学習します/),
     ).toBeInTheDocument()
@@ -356,7 +356,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [kind, role, method, source, score, OWNER],
     })
-    expect(screen.getByText(/受け持ちと度合いの決め方から/)).toBeInTheDocument()
+    expect(screen.getByText(/役割と異常スコアの決め方から/)).toBeInTheDocument()
     expect(screen.getByText(/異常の検知の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
@@ -367,10 +367,10 @@ describe('ProjectDialog', () => {
     )
     expect(screen.getByText(/tabular_autoencoder/)).toBeInTheDocument()
     expect(screen.getByText(/上位 K 件の適合率と PR-AUC/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+    expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
       '仮のモデルでは作りません',
     )
-    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+    expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
       '件数の上限まで人の確認',
     )
     expect(screen.queryByText(/右の「データの分析」の値/)).toBeNull()
@@ -390,15 +390,15 @@ describe('ProjectDialog', () => {
         OWNER,
       ],
     })
-    expect(screen.getByText(/度合いを数えます \(学習はしません\)/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアを数えます \(学習はしません\)/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
     expect(await screen.findByText(/モデルの定義は必要ありません/)).toBeInTheDocument()
-    expect(screen.getByText(/度合いの分布と上位 K 行の要約/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアの分布と上位 K 行の要約/)).toBeInTheDocument()
     expect(screen.queryByText(/tabular_autoencoder/)).toBeNull()
-    expect(screen.getByText(/異常の度合いの推論パッケージ/)).not.toHaveTextContent('仮のモデル')
+    expect(screen.getByText(/異常スコアを出す推論パッケージ/)).not.toHaveTextContent('仮のモデル')
   })
 
   it('効果の見積もりは, 介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
@@ -424,7 +424,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, OWNER],
     })
-    expect(screen.getByText(/結果の列と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/結果の列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/介入の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/配る数の上限を付けずに/)).toBeInTheDocument()
     expect(screen.queryByText(/意思決定の既定値を付けずに/)).toBeNull()
@@ -522,7 +522,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, varied, OWNER],
     })
-    expect(screen.getByText(/売れた数の列と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/売れた数の列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/値段を変えた記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/値段の候補と変える幅の上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
@@ -589,7 +589,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: 'demand' }, role, method, OWNER],
     })
-    expect(screen.getByText(/日ごとの売れた数の列と受け持ちから/)).toBeInTheDocument()
+    expect(screen.getByText(/日ごとの売れた数の列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/需要の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/発注の判断の損と上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
@@ -664,7 +664,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.queryByText(/受け持ちとグループの数から/)).toBeNull()
+    expect(screen.queryByText(/役割とグループの数から/)).toBeNull()
     expect(screen.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの名前とグループの数から/)).toBeInTheDocument()
     expect(screen.queryByText(/既製のモデルの推論パッケージを作る骨組み/)).toBeNull()

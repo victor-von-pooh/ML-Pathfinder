@@ -122,7 +122,7 @@ describe('HandoffCard', () => {
       choice('ml.parts.0.evaluation.metric', 'chamfer', []),
     ]
     render(<HandoffCard problem={problemWith(POINT_CLOUD, questions)} />)
-    expect(screen.getByText('受け持ち: 予測する')).toBeInTheDocument()
+    expect(screen.getByText('役割: 予測する')).toBeInTheDocument()
     expect(screen.getByText('正解の種類: 点群')).toBeInTheDocument()
     expect(screen.getByText('正解の出どころ: 今の処理の出力')).toBeInTheDocument()
     expect(screen.getByText('今の計算')).toBeInTheDocument()
@@ -252,14 +252,16 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(rank, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('受け持ち: 並べる')).toBeInTheDocument()
+    expect(screen.getByText('役割: 並べる')).toBeInTheDocument()
     expect(screen.getByText(/利用者ごとに上位 10 件を並べる/)).toHaveTextContent(
       'Recall@K と NDCG もこの K で数える',
     )
     expect(screen.getByText(/利用者の列/)).toHaveTextContent(
-      '利用者の列 member (利用者ごとに品物を並べる)',
+      '利用者の列 member (利用者ごとにアイテムを並べる)',
     )
-    expect(screen.getByText(/^品物の列/)).toHaveTextContent('品物の列 item_id (並べる品物)')
+    expect(screen.getByText(/^アイテムの列/)).toHaveTextContent(
+      'アイテムの列 item_id (並べるアイテム)',
+    )
     expect(screen.getByText(/^反応の時刻の列/)).toHaveTextContent(
       '反応の時刻の列 ts (古い反応で学び, 新しい反応で確かめる)',
     )
@@ -293,7 +295,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^表示だけのフラグの列/)).toHaveTextContent(
-      '表示だけのフラグの列 shown_only (表示だけの品物を学習の負の例にし',
+      '表示だけのフラグの列 shown_only (表示だけのアイテムを学習の負の例にし',
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
       '提示の列: - (同じ利用者と時刻の行を 1 回の提示とみなす)',
@@ -372,7 +374,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(group, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('受け持ち: まとめる')).toBeInTheDocument()
+    expect(screen.getByText('役割: まとめる')).toBeInTheDocument()
     expect(screen.getByText(/3 つのグループに分ける/)).toHaveTextContent('グループの数')
     expect(screen.getByText(/^グループ分けに使う列/)).toHaveTextContent(
       /グループ分けに使う列\s*spendvisitsregion/,
@@ -466,7 +468,10 @@ describe('HandoffCard', () => {
       },
     }
     const score = choice('ml.parts.0.anomaly.score', 'autoencoder', [
-      ['autoencoder', '正常の行だけで学ぶ自己符号化器の再構成の誤差 (行ごとの二乗誤差の平均)'],
+      [
+        'autoencoder',
+        '正常の行だけで学ぶオートエンコーダーの再構成の誤差 (行ごとの二乗誤差の平均)',
+      ],
       ['distance', '学習用の正常の行の中心からの距離 (Mahalanobis 距離. 学習しない)'],
     ])
     const questions = [
@@ -491,9 +496,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('reading_id')
     expect(screen.getByText(/分割は無作為/)).toHaveTextContent('学習用は正常の行だけ')
-    expect(screen.getByText(/^度合いに使う列/)).toHaveTextContent(/temp\s*vibration/)
-    expect(screen.getByText(/度合いの決め方:/)).toHaveTextContent(
-      '度合いの決め方: 正常の行だけで学ぶ自己符号化器の再構成の誤差 (大きいほど異常)',
+    expect(screen.getByText(/^異常スコアに使う列/)).toHaveTextContent(/temp\s*vibration/)
+    expect(screen.getByText(/異常スコアの決め方:/)).toHaveTextContent(
+      '異常スコアの決め方: 正常の行だけで学ぶオートエンコーダーの再構成の誤差 (大きいほど異常)',
     )
     expect(screen.getByText(/件数の上限は 20 件/)).toHaveTextContent('K は 20')
     expect(screen.getByText(/上位 K 件の適合率と PR-AUC/)).toBeInTheDocument()
@@ -501,8 +506,8 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/出力の大きさ 2/)).toBeInTheDocument()
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
-    expect(screen.getByText(/度合いの高い順に, 件数の上限まで/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの推論パッケージ/)).toHaveTextContent(
+    expect(screen.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
       '仮のモデルでは作りません',
     )
     // 列の予測の欄と守る指標は出さない
@@ -530,14 +535,14 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^異常の正解の列/)).toHaveTextContent('- (全ての行を正常と見なす)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
-    expect(screen.getByText(/度合いの決め方:/)).toHaveTextContent(
+    expect(screen.getByText(/異常スコアの決め方:/)).toHaveTextContent(
       '学習用の正常の行の中心からの距離',
     )
-    expect(screen.getByText(/度合いの分布と上位 K 行の要約/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアの分布と上位 K 行の要約/)).toBeInTheDocument()
     expect(screen.getByText(/学習の繰り返しはありません/)).toBeInTheDocument()
     expect(screen.getByText(/モデルは作りません/)).toBeInTheDocument()
     expect(screen.queryByText(/監視する指標/)).not.toBeInTheDocument()
-    expect(screen.getByText(/異常の度合いの推論パッケージ/)).not.toHaveTextContent('仮のモデル')
+    expect(screen.getByText(/異常スコアを出す推論パッケージ/)).not.toHaveTextContent('仮のモデル')
   })
 
   it('効果の見積もりは, 処置と結果の列, 効果の意味, K と配る数の上限, 群の差の評価と配る判断を出す', () => {
@@ -625,7 +630,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(uplift, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('受け持ち: 効果を見積もる')).toBeInTheDocument()
+    expect(screen.getByText('役割: 効果を見積もる')).toBeInTheDocument()
     expect(screen.getByText('正解の出どころ: 介入の記録')).toBeInTheDocument()
     expect(screen.getByText(/^処置の列/)).toHaveTextContent('coupon')
     expect(screen.getByText(/^処置の列/)).toHaveTextContent('無作為に配った記録を前提にする')
@@ -805,7 +810,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(price, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('受け持ち: 効果を見積もる')).toBeInTheDocument()
+    expect(screen.getByText('役割: 効果を見積もる')).toBeInTheDocument()
     expect(screen.getByText(/^値段の列/)).toHaveTextContent('price')
     expect(screen.getByText(/^値段の列/)).toHaveTextContent('試しに値段を変えた記録 (無作為に近い)')
     expect(screen.getByText(/^売れた数の列/)).toHaveTextContent('units (その値段で売れた数')
@@ -959,7 +964,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(demand, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('受け持ち: 予測する')).toBeInTheDocument()
+    expect(screen.getByText('役割: 予測する')).toBeInTheDocument()
     expect(screen.getByText(/^商品の id の列/)).toHaveTextContent(
       'product_id (発注の数を決める単位',
     )
@@ -1114,7 +1119,7 @@ describe('HandoffCard', () => {
     const none: Handoff = { ...POINT_CLOUD, model: { ...POINT_CLOUD.model, example: null } }
     rerender(<HandoffCard problem={problemWith(none, [])} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 受け持ちに合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)',
+      'モデルの作成・選定の雛形: 役割に合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)',
     )
     expect(screen.queryByText('point_cloud_predictor')).not.toBeInTheDocument()
 
@@ -1181,10 +1186,10 @@ describe('HandoffCard', () => {
     expect(screen.getByText('sales')).toBeInTheDocument()
     expect(screen.getByText(/回帰, 分割は/)).toBeInTheDocument()
     expect(screen.getByText(/その他の指標です/)).toBeInTheDocument()
-    expect(screen.queryByText(/受け持ち:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
     // 列の予測は合う雛形が無い (一から学習)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      '受け持ちに合う雛形はありません',
+      '役割に合う雛形はありません',
     )
   })
 

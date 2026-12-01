@@ -610,7 +610,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 予測する')
+  await expect(card).toContainText('役割: 予測する')
   await expect(card).toContainText('正解の種類: 点群')
   await expect(card).toContainText('正解の出どころ: 今の処理の出力')
   await expect(card).toContainText('正解を作る処理 今の計算')
@@ -686,7 +686,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
   // 列の予測には合う雛形が無いので, 言葉で出す
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toContainText(
-    'モデルの作成・選定の雛形: 受け持ちに合う雛形はありません',
+    'モデルの作成・選定の雛形: 役割に合う雛形はありません',
   )
   await expect(card.getByText(/その他の指標です/)).toBeVisible()
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
@@ -931,12 +931,12 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText(
-    /画像と表の生成とクラスタリングは分割を,\s*並べるは分割と反応の時刻の列を渡します/,
+    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('正解の種類と受け持ちから')
+  await expect(dialog).toContainText('正解の種類と役割から')
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/generate`)
@@ -1053,7 +1053,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
   await expect(card).toContainText(
-    /画像と表の生成とクラスタリングは分割を,\s*並べるは分割と反応の時刻の列を渡します/,
+    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
 
   // 書き出すと, 表の生成の手順と, 入れた表の写しができる
@@ -1169,10 +1169,10 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 並べる')
+  await expect(card).toContainText('役割: 並べる')
   await expect(card).toContainText('利用者ごとに上位 10 件を並べる')
   await expect(card.getByText(/^利用者の列/)).toHaveText(
-    /利用者の列\s*member\s*\(利用者ごとに品物を並べる\)/,
+    /利用者の列\s*member\s*\(利用者ごとにアイテムを並べる\)/,
   )
   await expect(card.getByText(/^反応の時刻の列/)).toHaveText(
     /反応の時刻の列\s*ts\s*\(古い反応で学び, 新しい反応で確かめる\)/,
@@ -1307,7 +1307,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: まとめる')
+  await expect(card).toContainText('役割: まとめる')
   await expect(card).toContainText('3 つのグループに分ける')
   await expect(card.getByText(/^グループ分けに使う列/)).toHaveText(
     /グループ分けに使う列\s*spend\s*visits\s*region/,
@@ -1455,8 +1455,8 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText('正解の種類: 異常か正常か')
   await expect(card.getByText(/^異常の正解の列/)).toHaveText(/is_anomaly/)
-  await expect(card.getByText(/^度合いに使う列/)).toHaveText(/temp\s*vibration/)
-  await expect(card.getByText(/度合いの決め方:/)).toContainText('自己符号化器の再構成の誤差')
+  await expect(card.getByText(/^異常スコアに使う列/)).toHaveText(/temp\s*vibration/)
+  await expect(card.getByText(/異常スコアの決め方:/)).toContainText('自己符号化器の再構成の誤差')
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
   await expect(card.getByText(/上位 K 件の適合率と PR-AUC/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
@@ -1464,7 +1464,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     /valid\/average_precision\s*\(度合いの順の異常の当たり\)/,
   )
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
-  await expect(card.getByText(/度合いの高い順に, 件数の上限まで/)).toBeVisible()
+  await expect(card.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 異常の検知の手順と, 入れた表の写しができる
@@ -1472,7 +1472,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     '異常の検知の表をデータセットの書き出し先',
     'tabular_autoencoder',
     '上位 K 件の適合率と PR-AUC',
-    '異常の度合いの推論パッケージ',
+    '異常スコアを出す推論パッケージ',
   ])
   for (const name of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/sensors.csv'])
     expect(existsSync(`${target}/${name}`), name).toBe(true)
@@ -1488,7 +1488,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(card.getByText(/^異常の正解の列/)).toContainText(
     '異常の正解の列: - (全ての行を正常と見なす)',
   )
-  await expect(card.getByText(/度合いの分布と上位 K 行の要約/)).toBeVisible()
+  await expect(card.getByText(/異常スコアの分布と上位 K 行の要約/)).toBeVisible()
   await expect(card.getByText(/モデルは作りません/)).toBeVisible()
   await expect(card.getByText(/監視する指標/)).toHaveCount(0)
 })
@@ -1616,7 +1616,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 効果を見積もる')
+  await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^処置の列/)).toHaveText(/coupon/)
   await expect(card.getByText(/^結果の列/)).toHaveText(/purchased\s*\(起きたか\)/)
   await expect(card.getByText(/^見積もりに使う列/)).toHaveText(/age\s*visits/)
@@ -1780,7 +1780,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 効果を見積もる')
+  await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^値段の列/)).toHaveText(/price/)
   await expect(card.getByText(/^売れた数の列/)).toHaveText(/units/)
   await expect(card.getByText(/^原価の列/)).toHaveText(/unit_cost/)
@@ -1953,7 +1953,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
-  await expect(card).toContainText('受け持ち: 予測する')
+  await expect(card).toContainText('役割: 予測する')
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^日付の列/)).toHaveText(/date/)
   await expect(card.getByText(/^日ごとの売れた数の列/)).toHaveText(/units/)
