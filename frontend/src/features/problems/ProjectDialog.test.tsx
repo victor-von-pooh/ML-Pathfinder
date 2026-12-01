@@ -522,7 +522,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, varied, OWNER],
     })
-    expect(screen.getByText(/売れた数の列と役割から/)).toBeInTheDocument()
+    expect(screen.getByText(/販売数の列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/値段を変えた記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/値段の候補と変える幅の上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
@@ -539,7 +539,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/値段を変えた記録の表をデータセットの書き出し先/)).toHaveTextContent(
       'describe_price',
     )
-    expect(screen.getByText(/tabular_price/)).toHaveTextContent('売れた数の予測 units')
+    expect(screen.getByText(/tabular_price/)).toHaveTextContent('販売数の予測 units')
     expect(screen.getByText(/price_choices\.csv/)).toHaveTextContent(
       '弾力性 (値段を 1 % 上げたとき',
     )
@@ -589,7 +589,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, value: 'demand' }, role, method, OWNER],
     })
-    expect(screen.getByText(/日ごとの売れた数の列と役割から/)).toBeInTheDocument()
+    expect(screen.getByText(/日ごとの販売数の列と役割から/)).toBeInTheDocument()
     expect(screen.getByText(/需要の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
     expect(screen.getByText(/発注の判断の損と上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
@@ -622,7 +622,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, value: 'demand' }, role, { ...method, value: 'pretrained' }, OWNER],
     })
     expect(screen.queryByText(/需要の記録の表/)).toBeNull()
-    expect(screen.getByText(/既製のモデルの推論パッケージを作る骨組み/)).toBeInTheDocument()
+    expect(screen.getByText(/既製のモデルの推論パッケージを作る雛形/)).toBeInTheDocument()
   })
 
   it('似た写真を探すは, 索引と一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
@@ -638,7 +638,7 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
-    expect(screen.getByText(/似た写真を探す推論パッケージを作る骨組み/)).toBeInTheDocument()
+    expect(screen.getByText(/似た写真を探す推論パッケージを作る雛形/)).toBeInTheDocument()
     expect(screen.getByText(/学習はしません/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの名前と返す件数から/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
@@ -667,7 +667,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/役割とグループの数から/)).toBeNull()
     expect(screen.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの名前とグループの数から/)).toBeInTheDocument()
-    expect(screen.queryByText(/既製のモデルの推論パッケージを作る骨組み/)).toBeNull()
+    expect(screen.queryByText(/既製のモデルの推論パッケージを作る雛形/)).toBeNull()
     expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })

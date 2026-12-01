@@ -505,7 +505,7 @@ export function ProblemPage() {
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           {problem.export_error
             ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
-            : '機械学習を使うと決め, 骨組みを組むのに必要な答えがそろうと, 学習のプロジェクトを書き出せます.'}
+            : '機械学習を使うと決め, 雛形を組むのに必要な答えがそろうと, 学習のプロジェクトを書き出せます.'}
           {problem.ready && ' 後続の段階に渡す値は「後続の段階に渡す値」の欄で見られます.'}
         </p>
       )}
@@ -649,7 +649,7 @@ export function ProblemPage() {
           </p>
           <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
             {reloaded
-              ? '問題のファイルが別の場所 (データの分析の段階からの書き戻しなど) で変わったので, 読み込み直しました'
+              ? '問題のファイルが他の段階 (データの分析の段階からの書き戻しなど) で書き換えられたので, 読み込み直しました'
               : ''}
           </p>
         </Card>

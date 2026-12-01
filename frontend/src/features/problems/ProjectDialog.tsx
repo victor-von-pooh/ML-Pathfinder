@@ -25,8 +25,8 @@ const DEFAULT_NAMES = {
   group: '役割とグループの数',
   anomaly: '役割と異常スコアの決め方',
   uplift: '結果の列と役割',
-  price: '売れた数の列と役割',
-  demand: '日ごとの売れた数の列と役割',
+  price: '販売数の列と役割',
+  demand: '日ごとの販売数の列と役割',
   // 英字の後は空けて読む
   policy: '環境の登録名か env ',
   // 一式の名前は, 省略するとモデルと重みの名前から
@@ -130,27 +130,27 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
       <p className="mb-3 text-xs text-ink-2">
         {type === 'group_ready' ? (
           <>
-            既製のモデルの埋め込みで写真をグループに分け, 推論パッケージを作る骨組み (config の
+            既製のモデルの埋め込みで写真をグループに分け, 推論パッケージを作る雛形 (config の
             bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します. 学習はしません.
             書き出した README の「次にすること」の順に, 写真を置いてグループと推論パッケージを作り,
             登録します.
           </>
         ) : type === 'search' ? (
           <>
-            既製のモデルの埋め込みで写真の索引を作り, 似た写真を探す推論パッケージを作る骨組み
-            (config の bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します.
+            既製のモデルの埋め込みで写真の索引を作り, 似た写真を探す推論パッケージを作る雛形 (config
+            の bundle.yaml, bundle.py, README, problem.yaml のコピー) を書き出します.
             学習はしません. 書き出した README の「次にすること」の順に,
             写真を置いて索引と推論パッケージを作り, 登録します.
           </>
         ) : type === 'ready' ? (
           <>
-            既製のモデルの推論パッケージを作る骨組み (config の bundle.yaml, bundle.py, README,
+            既製のモデルの推論パッケージを作る雛形 (config の bundle.yaml, bundle.py, README,
             problem.yaml のコピー) を書き出します. 学習はしません. 書き出した README
             の「次にすること」の順に, 推論パッケージを作って登録します.
           </>
         ) : (
           <>
-            学習のプロジェクトの骨組み (config, train.py, README, problem.yaml のコピー
+            学習のプロジェクトの雛形 (config, train.py, README, problem.yaml のコピー
             {type === 'policy'
               ? ', 方策のモデルの model.py, 登録名が無ければ自作の環境の env.py'
               : ''}
@@ -421,7 +421,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                 <li>
                   データの分析の段階で表を読み, 目的変数の無いレシピで検証用の分割を作って
                   outputs/dataset に書き出します. 書き出した列を全て作るので, ID
-                  のような列と作らない列は落とし, 欠損は埋めるか行を落とします (表を入れていれば
+                  のような列と作らない列は削除し, 欠損は埋めるか行を削除します (表を入れていれば
                   data/ にコピーしてあります)
                 </li>
                 <li>
@@ -504,7 +504,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠けた値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠損値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -530,7 +530,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift でグループの釣り合いと配った後に決まる列を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で処置群と対照群のバランスと, 配った後に決まる列を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -557,20 +557,20 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
                   {
-                    'モデルの作成・選定の段階で, 行の特徴 x (最後の列が値段) から売れた数の予測 units を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_price を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
+                    'モデルの作成・選定の段階で, 行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_price を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
                   }
                 </li>
                 <li>
                   学習・評価の段階で train.py を動かします. 学習の後に,
-                  今の値段に候補の割合をかけた値段で売れた数を予測し,
+                  今の値段に候補の割合をかけた値段で販売数を予測し,
                   変える幅の上限を超えない候補の中で見込みの利益 ((値段 − 原価) × 予測した数)
-                  が最も大きい値段を商品ごとに選びます. 検証用とテスト用の分割で, 売れた数の誤差,
-                  弾力性 (値段を 1 % 上げたときに売れた数が何 % 変わるか) と見込みの利益の比べを
+                  が最も大きい値段を商品ごとに選びます. 検証用とテスト用の分割で, 販売数の誤差,
+                  弾力性 (値段を 1 % 上げたときに販売数が何 % 変わるか) と見込みの利益の比べを
                   evaluations/ に書き, 商品ごとの選んだ値段 (price_choices.csv) を実験に残します
                 </li>
                 <li>
@@ -589,7 +589,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               <ol className="list-decimal pl-5 text-xs">
                 <li>
                   {
-                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は先の期間の売れた数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の売れた数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠けた値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の販売数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
                   }
                 </li>
                 <li>
@@ -613,7 +613,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   に作ります (config の data.source の元の表があれば,
                   推論パッケージが出す発注の数を実験と比べます. 仮のモデルでは作りません).
                   発注の数は見積もりで, 品切れの多い商品は需要を少なめに見積もるので,
-                  実際の損は発注の後の売れた数で確かめます
+                  実際の損は発注の後の販売数で確かめます
                   {write.variables?.accept &&
                     '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   {write.variables?.dropped &&

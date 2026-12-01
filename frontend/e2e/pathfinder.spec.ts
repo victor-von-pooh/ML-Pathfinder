@@ -461,7 +461,7 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, readFileSync(file, 'utf-8').replace('問い合わせが多い', '欠品が多い'))
   await expect(
-    page.getByText(/別の場所 \(データの分析の段階からの書き戻しなど\) で変わったので/),
+    page.getByText(/他の段階 \(データの分析の段階からの書き戻しなど\) で書き換えられたので/),
   ).toBeVisible({
     timeout: 15_000,
   })
@@ -861,7 +861,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .click()
   await write(page, 'Gymnasium の環境の登録名は何ですか (あれば)', '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
-  await expect(card).toContainText('骨組みには自作の環境の雛形 (env.py) を書き出す')
+  await expect(card).toContainText('雛形には自作の環境の雛形 (env.py) を書き出す')
 
   // カードの問いへのリンクで, 1 行の登録名の欄に移る
   await page
@@ -1782,7 +1782,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^値段の列/)).toHaveText(/price/)
-  await expect(card.getByText(/^売れた数の列/)).toHaveText(/units/)
+  await expect(card.getByText(/^販売数の列/)).toHaveText(/units/)
   await expect(card.getByText(/^原価の列/)).toHaveText(/unit_cost/)
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^予測に使う列/)).toHaveText(/category\s*weekday/)
@@ -1956,7 +1956,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(card).toContainText('役割: 予測する')
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^日付の列/)).toHaveText(/date/)
-  await expect(card.getByText(/^日ごとの売れた数の列/)).toHaveText(/units/)
+  await expect(card.getByText(/^日ごとの販売数の列/)).toHaveText(/units/)
   await expect(card.getByText(/^在庫の数の列/)).toHaveText(/stock/)
   await expect(card.getByText(/^予測に使う商品の特徴の列/)).toHaveText(/category/)
   await expect(card.getByText(/^除く列/)).toHaveText(/waste/)
@@ -2116,7 +2116,7 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/似た写真を探す推論パッケージを作る骨組み/)).toBeVisible()
+  await expect(dialog.getByText(/似た写真を探す推論パッケージを作る雛形/)).toBeVisible()
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/search-project`)

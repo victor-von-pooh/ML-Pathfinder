@@ -291,14 +291,14 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
       <dd className="flex flex-col gap-1">
         {policy.env_id ? (
           <span>
-            Gymnasium の <Code>{policy.env_id}</Code> (骨組みは config の env.id に書き,
+            Gymnasium の <Code>{policy.env_id}</Code> (雛形は config の env.id に書き,
             登録名で環境を作ります)
           </span>
         ) : (
           <>
             <span>自作の環境 (環境の登録名は答えていません)</span>
             <span className="text-xs text-ink-2">
-              骨組みには自作の環境の雛形 (env.py) を書き出すので, 中身 (実機とのつなぎ,
+              雛形には自作の環境の雛形 (env.py) を書き出すので, 中身 (実機とのつなぎ,
               自作のシミュレータ) は自分で書きます. Gymnasium に登録された環境なら,{' '}
               {onJump ? (
                 <button
@@ -538,7 +538,7 @@ function PartHandoff({
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -682,7 +682,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
             <span>役割: {partLabel(problem, 'role', handoff.part.role)}</span>
             <span>正解の種類: {partLabel(problem, 'target.kind', handoff.part.target_kind)}</span>
@@ -696,7 +696,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           <dd className="flex flex-col gap-1">
             {labeled ? (
               <span className="flex flex-wrap items-center gap-1">
-                異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解の欠けた行は正常と見なす)
+                異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解が欠損した行は正常と見なす)
               </span>
             ) : (
               <span>
@@ -843,7 +843,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -887,7 +887,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
-            {data.unlabeled === 'drop' && <span>結果の欠けた行は落とす</span>}
+            {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
@@ -1023,7 +1023,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -1042,7 +1042,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               (無作為に近い) を前提にする. 売れ行きの予測の入力の最後の列)
             </span>
             <span className="flex flex-wrap items-center gap-1">
-              売れた数の列 <Code>{price.units ?? ''}</Code> (その値段で売れた数. 予測する値)
+              販売数の列 <Code>{price.units ?? ''}</Code> (その値段での販売数. 予測する値)
             </span>
             {price.cost ? (
               <span className="flex flex-wrap items-center gap-1">
@@ -1085,7 +1085,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
-            {data.unlabeled === 'drop' && <span>売れた数の欠けた行は落とす</span>}
+            {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
             {data.source ? (
               <span>
                 データ <Code>{data.source.source}</Code> (データの分析から推論までのアプリも,
@@ -1118,11 +1118,11 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
                 : `${maxName} (変える割合の絶対値. ガードレール指標) はまだ決めていません`}
             </span>
             <span>
-              利益は (値段 − 原価) × 予測した売れた数. 商品ごとに,
+              利益は (値段 − 原価) × 予測した販売数. 商品ごとに,
               候補の中で利益が最も大きい値段を選びます
             </span>
             <span className="text-xs text-ink-2">
-              評価は記録の値段での売れた数の誤差, 弾力性 (値段を 1 % 上げたときに売れた数が何 %
+              評価は記録の値段での販売数の誤差, 弾力性 (値段を 1 % 上げたときに販売数が何 %
               変わるか. 負なら値上げで売れる数が減る),
               選んだ値段と今の値段での見込みの利益の比べで数えます
             </span>
@@ -1133,9 +1133,9 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
           <dd className="flex flex-col gap-1">
             <ModelExample problem={problem} />
             <span>
-              入力の最後の列が値段で, 出力は売れた数の予測 units
+              入力の最後の列が値段で, 出力は販売数の予測 units
               {model.outputs !== null && ` (大きさ ${model.outputs})`}.
-              値段の列を候補の値段に置き換えて, 候補ごとの売れた数を予測します
+              値段の列を候補の値段に置き換えて, 候補ごとの販売数を予測します
             </span>
           </dd>
         </div>
@@ -1234,7 +1234,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     <Card title="後続の段階に渡す値">
       <dl className="flex flex-col gap-3 text-sm">
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の受け持ち</dt>
           <dd className="flex flex-col gap-1">
             {rows
               .filter(([, value]) => value !== null)
@@ -1256,8 +1256,8 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               日付の列 <Code>{demand.date ?? ''}</Code> (日ごと. 曜日はデータの分析で列にする)
             </span>
             <span className="flex flex-wrap items-center gap-1">
-              日ごとの売れた数の列 <Code>{demand.units ?? ''}</Code> (先の期間の合計が予測する値.
-              過去の売れた数はずらした列にして予測に使う)
+              日ごとの販売数の列 <Code>{demand.units ?? ''}</Code> (予測期間の合計が予測する値.
+              過去の販売数はずらした列にして予測に使う)
             </span>
             {demand.stock ? (
               <span className="flex flex-wrap items-center gap-1">
@@ -1283,14 +1283,14 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             )}
             <span className="flex flex-wrap items-center gap-1">
               予測に使う商品の特徴の列 <Names names={demand.columns} />
-              (過去の売れた数と曜日の列はデータの分析で足す)
+              (過去の販売数と曜日の列はデータの分析で足す)
             </span>
             <span className="flex flex-wrap items-center gap-1">
               除く列 <Names names={data.drop} />
             </span>
             {data.unlabeled === 'drop' && (
               <span>
-                先の期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
+                予測期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
               </span>
             )}
             {data.source ? (
@@ -1372,9 +1372,9 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               需要の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
-              発注の数は見積もりです. 品切れの日の売れた数は需要より少ないので,
-              欠品で抑えられた過去の売れた数から学ぶと需要を少なめに見積もります.
-              実際の損は発注の後の売れた数で確かめます
+              発注の数は見積もりです. 品切れの日の販売数は需要より少ないので,
+              欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります.
+              実際の損は発注の後の販売数で確かめます
             </span>
           </dd>
         </div>
