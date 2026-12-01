@@ -67,17 +67,18 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
 
-  // 書き出した場所は問題に記録され, 受け渡しの値に出る (データセットとモデルの定義の置き場も)
+  // 書き出した場所は問題に記録され, 受け渡しの値に出る (データセットとモデルの定義の置き場も.
+  // 画面はホームの下を ~ にした短い形で, 全体のパスは title に出す)
   await expect(dialog.getByRole('status')).toContainText('この場所を問題に記録しました')
   await expect(dialog.getByRole('status')).toContainText('検証用とテスト用で今のやり方と比べた評価')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
   await expect(
-    page.getByText(`${process.cwd()}/e2e/.work/project/outputs/dataset`, { exact: true }),
+    page.getByTitle(`${process.cwd()}/e2e/.work/project/outputs/dataset`, { exact: true }),
   ).toBeVisible()
   await expect(
-    page.getByText(`${process.cwd()}/e2e/.work/project/models/model.yaml`, { exact: true }),
+    page.getByTitle(`${process.cwd()}/e2e/.work/project/models/model.yaml`, { exact: true }),
   ).toBeVisible()
 })
 
