@@ -1162,7 +1162,7 @@ def next_step(
                                "記録した場所に学習のプロジェクトがありません"),
                     "path": base}
         return {"label": "学習のプロジェクトを書き出す",
-                "detail": "答えがそろったので, 骨組みを書き出せます",
+                "detail": "答えがそろったので, 雛形を書き出せます",
                 "path": base}
     if state == "stale":
         return {"label": "書き出し直す",
