@@ -558,3 +558,11 @@ export interface Sensitivity {
   data: { rows: number; days: number | null } | null
   notes: string[]
 }
+
+/** 段階の進捗 (GET /progress. ML-Studio の R13) */
+export interface StageProgress {
+  state: 'none' | 'done' | 'stale'
+  summary: string
+  back: null
+  next: { label: string; detail: string; path: string | null } | null
+}

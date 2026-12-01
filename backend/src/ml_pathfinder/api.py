@@ -1078,8 +1078,8 @@ def progress_state(
     if path is None:
         return "none", "学習のプロジェクトをまだ書き出していません"
     if not path or not Path(path).is_absolute():
-        return "none", ("書き出した場所の記録が壊れているので, 書き出し"
-                        "直してください")
+        return "none", ("書き出した場所の記録が壊れているので, 書き出して"
+                        "ください")
     try:
         exists = is_project(Path(path))
     except OSError as error:
@@ -1087,7 +1087,7 @@ def progress_state(
         return "done", UNKNOWN
     if not exists:
         return "none", ("記録した場所に学習のプロジェクトが無いので, "
-                        "書き出し直してください")
+                        "書き出してください")
     result = copy_state(store, problem_id, current, Path(path))
 
     return result
@@ -1153,16 +1153,19 @@ def next_step(
         return {"label": "直すところを直す",
                 "detail": "確認で出た直すところを直すと書き出せます",
                 "path": error_path(base, current, items)}
+    # 書き出していなければ, 問題の画面の「書き出して次の段階へ」の 1 回で
+    # 既定の場所 (記録があればその場所) に書き出して次の段階へ移る
     if state == "none":
         if recorded is not None:
             broken = not recorded or not Path(recorded).is_absolute()
-            return {"label": "書き出し直す",
+            return {"label": "書き出して次の段階へ",
                     "detail": ("書き出した場所の記録が壊れています"
                                if broken else
                                "記録した場所に学習のプロジェクトがありません"),
                     "path": base}
-        return {"label": "学習のプロジェクトを書き出す",
-                "detail": "答えがそろったので, 雛形を書き出せます",
+        return {"label": "書き出して次の段階へ",
+                "detail": ("答えがそろったので, 学習のプロジェクトを書き出して"
+                           "次の段階へ進めます"),
                 "path": base}
     if state == "stale":
         return {"label": "書き出し直す",

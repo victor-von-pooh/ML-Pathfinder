@@ -1,6 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -9,7 +9,8 @@ import type { Finding, Problem } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { formatTime } from '../../lib/format'
 import { LEVEL_NAMES } from '../../lib/labels'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { useExportAndGo } from './exportAndGo'
 import { HandoffCard } from './HandoffCard'
 import { ProjectDialog } from './ProjectDialog'
 import { QuestionField } from './QuestionField'
@@ -271,6 +272,8 @@ export function ProblemPage() {
     )
   }, [location, navigate])
   const [exporting, setExporting] = useState(false)
+  // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
+  const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
   // 他のアプリ (データの分析の段階の書き戻しなど) の書き換えで読み直したか (知らせのため. 値の
@@ -479,18 +482,46 @@ export function ProblemPage() {
               <Download className="size-4" aria-hidden />
               problem.yaml
             </a>
-            <Button
-              variant="primary"
-              icon={FolderOutput}
-              // 押せないのは骨組みを組めないときだけ (直すところは押した後に確かめる)
-              disabled={!problem.exportable}
-              aria-describedby={
-                !problem.exportable || problem.open_errors.length > 0 ? 'export-reason' : undefined
-              }
-              onClick={() => setExporting(true)}
-            >
-              学習のプロジェクトを書き出す
-            </Button>
+            {go ? (
+              <>
+                {go.choose && (
+                  <Button
+                    icon={FolderOutput}
+                    onClick={() => {
+                      // 対話で書き出すので, 押して出た誤りは消す
+                      goWrite.reset()
+                      setExporting(true)
+                    }}
+                  >
+                    場所を選んで書き出す
+                  </Button>
+                )}
+                <Button
+                  variant="primary"
+                  icon={go.writes || go.choose ? ArrowRight : FolderOutput}
+                  disabled={go.busy}
+                  aria-describedby="export-reason"
+                  onClick={go.run}
+                >
+                  {go.label}
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="primary"
+                icon={FolderOutput}
+                // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
+                disabled={!problem.exportable}
+                aria-describedby={
+                  !problem.exportable || problem.open_errors.length > 0
+                    ? 'export-reason'
+                    : undefined
+                }
+                onClick={() => setExporting(true)}
+              >
+                学習のプロジェクトを書き出す
+              </Button>
+            )}
             <Button
               variant="danger"
               icon={Trash2}
@@ -514,6 +545,24 @@ export function ProblemPage() {
           直すところが {problem.open_errors.length} 件残っています. 書き出すときに一覧を確認し,
           それでも書き出すかを選べます.
         </p>
+      )}
+      {go && problem.open_errors.length === 0 && (
+        <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
+          {go.writes
+            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${go.path} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
+            : go.choose
+              ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
+              : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}
+        </p>
+      )}
+      {goWrite.error && (
+        <div className="mb-4">
+          <ErrorBox error={goWrite.error}>
+            <p className="mt-1 text-xs text-ink-2">
+              「場所を選んで書き出す」で, 場所や上書きを選んで書き出せます.
+            </p>
+          </ErrorBox>
+        </div>
       )}
       {formatVersion !== undefined &&
         problem.file_version !== null &&

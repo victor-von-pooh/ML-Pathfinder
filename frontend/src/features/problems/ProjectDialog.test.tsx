@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Finding, Problem, Question } from '../../api/types'
 import { StageContext, type StageValue } from '../../lib/stage'
-import { projectFolderName } from '../../lib/projectFolder'
+import { defaultProjectPath, projectFolderName } from '../../lib/projectFolder'
 import { ProjectDialog } from './ProjectDialog'
 
 /** 正解の種類の問い (受け渡しの値が無くても答えから読む) */
@@ -106,6 +106,11 @@ describe('ProjectDialog', () => {
     expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')
     expect(projectFolderName('../a/b')).toBe('a-b')
     expect(projectFolderName('  ')).toBe('problem')
+    // 書き出し済みなら記録の場所. 記録が空か相対パス (壊れている) なら名前から作った場所
+    expect(defaultProjectPath({ name: 'a', project: { path: '/p/x' } })).toBe('/p/x')
+    expect(defaultProjectPath({ name: 'a', project: { path: '' } })).toBe('~/ml-projects/a')
+    expect(defaultProjectPath({ name: 'a', project: { path: 'rel/x' } })).toBe('~/ml-projects/a')
+    expect(defaultProjectPath({ name: 'a', project: null })).toBe('~/ml-projects/a')
   })
 
   it('開くと書き出すディレクトリの欄に focus を置き, 書き出す途中は閉じない', async () => {
@@ -870,6 +875,10 @@ describe('ProjectDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
       expect(onStageChange).toHaveBeenCalledWith('model')
       expect(stage.onProgressChange).toHaveBeenCalledTimes(1)
+      // 場所, ファイル, 手順は「詳しく」の中で閉じておく
+      const details = screen.getByText(/^詳しく/).closest('details')
+      expect(details).not.toHaveAttribute('open')
+      expect(details).toHaveTextContent('train.py')
     })
 
     it('nextStage が null ならボタンを出さない', async () => {
@@ -886,6 +895,8 @@ describe('ProjectDialog', () => {
       await exportWith({})
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
       expect(screen.getByText(/^次にすること \(書き出した/)).toBeInTheDocument()
+      // 単独では手順が次の行き先なので開いておく
+      expect(screen.getByText(/^詳しく/).closest('details')).toHaveAttribute('open')
     })
   })
 })

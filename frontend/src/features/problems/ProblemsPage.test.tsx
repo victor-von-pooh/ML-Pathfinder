@@ -53,7 +53,7 @@ describe('ProblemsPage の空の一覧', () => {
     expect(screen.getByText(/まず「見本を開く」から試してください/)).toBeInTheDocument()
     expect(screen.getByText(/make samples/)).toBeInTheDocument()
     expect(flow.querySelector('li')).toHaveTextContent(
-      '問題の設定: 見本を開き, 手元のデータを入れて書き出す',
+      '問題の設定: 見本を開き, 手元のデータを入れて「書き出して次の段階へ」を押す',
     )
   })
 
@@ -64,7 +64,7 @@ describe('ProblemsPage の空の一覧', () => {
     // データは見本と共に入るので, 最初の段階は書き出すだけ
     const flow = screen.getByRole('list', { name: '5 つの段階の流れ' })
     expect(flow.querySelector('li')).toHaveTextContent(
-      '問題の設定: 見本を開き, 学習のプロジェクトを書き出す',
+      '問題の設定: 見本を開き, 「書き出して次の段階へ」を押す',
     )
   })
 
