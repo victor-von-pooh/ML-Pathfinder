@@ -796,7 +796,7 @@ describe('ProjectDialog', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
     const problem = problemWith([
-      { level: 'error', id: 'action.decision', message: '目的の列の値が 2 種類でありません' },
+      { level: 'error', id: 'action.decision', message: '目的変数の値が 2 種類でありません' },
     ])
     renderDialog({
       ...problem,

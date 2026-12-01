@@ -330,7 +330,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
                   ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
                   モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
-                  写真を既製のモデルで埋め込み, 索引と検証用の問いに分けて Recall@K と NDCG@K
+                  写真を既製のモデルで埋め込み, 索引と検証用のクエリに分けて Recall@K と NDCG@K
                   を数え, outputs/inference に検索の推論パッケージを作ります
                   (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
                 </li>
