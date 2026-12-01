@@ -549,7 +549,7 @@ export function ProblemPage() {
       {go && problem.open_errors.length === 0 && (
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           {go.writes
-            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
+            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${go.path} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
             : go.choose
               ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
               : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}

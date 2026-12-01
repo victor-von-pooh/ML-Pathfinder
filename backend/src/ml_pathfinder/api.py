@@ -1078,8 +1078,8 @@ def progress_state(
     if path is None:
         return "none", "学習のプロジェクトをまだ書き出していません"
     if not path or not Path(path).is_absolute():
-        return "none", ("書き出した場所の記録が壊れているので, 書き出し"
-                        "直してください")
+        return "none", ("書き出した場所の記録が壊れているので, 書き出して"
+                        "ください")
     try:
         exists = is_project(Path(path))
     except OSError as error:
@@ -1087,7 +1087,7 @@ def progress_state(
         return "done", UNKNOWN
     if not exists:
         return "none", ("記録した場所に学習のプロジェクトが無いので, "
-                        "書き出し直してください")
+                        "書き出してください")
     result = copy_state(store, problem_id, current, Path(path))
 
     return result

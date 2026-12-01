@@ -224,7 +224,14 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   const READY: Problem = { ...PROBLEM, exportable: true, skeleton_type: 'column' }
 
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
-  function stubExport(state: string, opts: { errors?: Finding[]; fail?: boolean } = {}) {
+  function stubExport(
+    state: string | { value: string },
+    opts: { errors?: Finding[] | { value: Finding[] }; fail?: boolean | 409 } = {},
+  ) {
+    const holder = typeof state === 'string' ? { value: state } : state
+    const errors = Array.isArray(opts.errors)
+      ? { value: opts.errors }
+      : (opts.errors ?? { value: [] })
     const calls: { url: string; method: string; body: unknown }[] = []
     vi.stubGlobal(
       'fetch',
@@ -235,8 +242,22 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.includes('/progress'))
-          return Promise.resolve(Response.json({ state, summary: '', back: null, next: null }))
+          return Promise.resolve(
+            holder.value === 'error'
+              ? Response.json({ detail: '読めません' }, { status: 500 })
+              : Response.json({ state: holder.value, summary: '', back: null, next: null }),
+          )
         if (url.endsWith('/project')) {
+          if (opts.fail === 409) {
+            // 書き出す前に読み直した一覧に, 直すところが見つかった
+            errors.value = [{ level: 'error', id: 'issue.pain', message: '書いてください' }]
+            return Promise.resolve(
+              Response.json(
+                { detail: { message: '直すところが 1 件残っています', open_errors: errors.value } },
+                { status: 409 },
+              ),
+            )
+          }
           if (opts.fail)
             return Promise.resolve(
               Response.json({ detail: '既にあるファイルは上書きしません' }, { status: 400 }),
@@ -245,7 +266,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
             Response.json({ path: '/home/me/ml-projects/x', files: [], project: { path: '/x' } }),
           )
         }
-        return Promise.resolve(Response.json({ ...READY, open_errors: opts.errors ?? [] }))
+        return Promise.resolve(Response.json({ ...READY, open_errors: errors.value }))
       }),
     )
     return calls
@@ -284,7 +305,10 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(post?.method).toBe('POST')
     expect(post?.body).toEqual({ path: '~/ml-projects/総菜を作る量' })
     expect(stage.onProgressChange).toHaveBeenCalled()
-    expect(screen.getByText(/データの分析の段階へ移ります/)).toBeInTheDocument()
+    // 押す前に書き出す場所を出す
+    expect(screen.getByText(/データの分析の段階へ移ります/)).toHaveTextContent(
+      '~/ml-projects/総菜を作る量 に書き出し',
+    )
   })
 
   it('書き出し済みで新しければ, 書き出さずに次の段階へ移る', async () => {
@@ -336,5 +360,64 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     ).toBeEnabled()
     expect(screen.queryByRole('button', { name: '書き出して次の段階へ' })).toBeNull()
     expect(calls.some((call) => call.url.includes('/progress'))).toBe(false)
+  })
+
+  it('stale から対話で同じ場所に書き出し直すと, 進捗を読み直して次の段階へのボタンになる', async () => {
+    const state = { value: 'stale' }
+    stubExport(state)
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    fireEvent.click(await enabled('書き出し直す'))
+    // 同じ場所に書き出すので問題の印 (version) は変わらない
+    state.value = 'done'
+    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    await screen.findByRole('button', { name: '書き出し済み' })
+    fireEvent.click(screen.getAllByRole('button', { name: '閉じる' })[0]!)
+    expect(await enabled('データの分析の段階へ')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '書き出し直す' })).toBeNull()
+  })
+
+  it('none で対話から既定の場所に書き出すと, 主なボタンは書き出さずに移る', async () => {
+    const state = { value: 'none' }
+    const calls = stubExport(state)
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    await enabled('書き出して次の段階へ')
+    fireEvent.click(screen.getByRole('button', { name: '場所を選んで書き出す' }))
+    state.value = 'done'
+    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    await screen.findByRole('button', { name: '書き出し済み' })
+    fireEvent.click(screen.getAllByRole('button', { name: '閉じる' })[0]!)
+    fireEvent.click(await enabled('データの分析の段階へ'))
+    expect(onStageChange).toHaveBeenCalledWith('data')
+    expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
+  })
+
+  it('進捗を読めないときは書き出していないものとして書き出して移る', async () => {
+    const calls = stubExport('error')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    await waitFor(() => expect(onStageChange).toHaveBeenCalledWith('data'))
+    expect(calls.find((call) => call.url.endsWith('/project'))?.body).toEqual({
+      path: '~/ml-projects/総菜を作る量',
+    })
+  })
+
+  it('409 の後は問題を読み直し, 次に押すと誤りを消して確認の対話を開く', async () => {
+    const calls = stubExport('none', { fail: 409 })
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    expect(await screen.findByText('直すところが 1 件残っています')).toBeInTheDocument()
+    expect(onStageChange).not.toHaveBeenCalled()
+    // 読み直した一覧で, ボタンの下の文が直すところの数に替わる
+    expect(
+      await screen.findByText(/直すところが 1 件残っています. 書き出すときに/),
+    ).toBeInTheDocument()
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
+    // 押して出た誤り (alert) は消え, 一覧は対話の見出しにだけ出る
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })
 })

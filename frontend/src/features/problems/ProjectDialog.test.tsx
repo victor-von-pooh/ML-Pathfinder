@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Finding, Problem, Question } from '../../api/types'
 import { StageContext, type StageValue } from '../../lib/stage'
-import { projectFolderName } from '../../lib/projectFolder'
+import { defaultProjectPath, projectFolderName } from '../../lib/projectFolder'
 import { ProjectDialog } from './ProjectDialog'
 
 /** 正解の種類の問い (受け渡しの値が無くても答えから読む) */
@@ -106,6 +106,11 @@ describe('ProjectDialog', () => {
     expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')
     expect(projectFolderName('../a/b')).toBe('a-b')
     expect(projectFolderName('  ')).toBe('problem')
+    // 書き出し済みなら記録の場所. 記録が空か相対パス (壊れている) なら名前から作った場所
+    expect(defaultProjectPath({ name: 'a', project: { path: '/p/x' } })).toBe('/p/x')
+    expect(defaultProjectPath({ name: 'a', project: { path: '' } })).toBe('~/ml-projects/a')
+    expect(defaultProjectPath({ name: 'a', project: { path: 'rel/x' } })).toBe('~/ml-projects/a')
+    expect(defaultProjectPath({ name: 'a', project: null })).toBe('~/ml-projects/a')
   })
 
   it('開くと書き出すディレクトリの欄に focus を置き, 書き出す途中は閉じない', async () => {

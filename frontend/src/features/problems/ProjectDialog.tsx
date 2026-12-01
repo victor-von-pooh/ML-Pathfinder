@@ -100,6 +100,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
     // 印と同じなので, 他で変わった知らせは出ない)
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['problem', problem.id] })
+      // 同じ場所に書き出すと問題の印は変わらないので, 問題の画面のボタンが読む進捗も読み直す
+      void client.invalidateQueries({ queryKey: ['progress', problem.id] })
       // 書き出した場所は後ろの段階の前提の物なので, 殻に進みを読み直してもらう
       onProgressChange()
     },

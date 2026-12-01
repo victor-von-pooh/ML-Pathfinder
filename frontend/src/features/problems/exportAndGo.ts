@@ -23,6 +23,8 @@ export interface ExportAction {
   stage: StageKey
   /** 書き出してから移るか (下の説明の出し分け) */
   writes: boolean
+  /** 書き出すときの場所 (押す前に出すため) */
+  path: string
   /** 「場所を選んで書き出す」を並べるか (書き出し直すときは主なボタンが対話を開くので出さない) */
   choose: boolean
 }
@@ -56,6 +58,8 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
     mutationFn: (path: string) => api.writeProject(id, { path }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['problem', id] })
+      // 同じ場所に書き出すと問題の印は変わらないので, 進捗は印によらず読み直す
+      void client.invalidateQueries({ queryKey: ['progress', id] })
       onProgressChange()
       if (next) onStageChange?.(next)
     },
@@ -67,6 +71,12 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
     },
   })
   if (!enabled || next === null || problem === undefined) return { action: null, write }
+  // 対話で書き出すので, 押して出た誤り (409 など) は消す
+  const open = () => {
+    write.reset()
+    openDialog()
+  }
+  const path = defaultProjectPath(problem)
   // 読めないときは書き出していないものとして書き出す (上書きしないので, 既にあれば誤りで止まる)
   const state = progress.isError ? 'none' : progress.data?.state
   const busy = (progress.isPending && !progress.isError) || write.isPending
@@ -77,15 +87,17 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
       run: () => onStageChange?.(next),
       busy,
       stage: next,
+      path,
       writes: false,
       choose: true,
     }
   } else if (state === 'stale') {
     action = {
       label: EXPORT_AGAIN,
-      run: openDialog,
+      run: open,
       busy,
       stage: next,
+      path,
       writes: false,
       choose: false,
     }
@@ -93,11 +105,12 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
     action = {
       label: write.isPending ? '書き出しています…' : EXPORT_AND_GO,
       run: () => {
-        if (problem.open_errors.length > 0) openDialog()
-        else write.mutate(defaultProjectPath(problem))
+        if (problem.open_errors.length > 0) open()
+        else write.mutate(path)
       },
       busy,
       stage: next,
+      path,
       writes: true,
       choose: true,
     }

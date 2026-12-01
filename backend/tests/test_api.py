@@ -494,10 +494,10 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     assert lost["state"] == "done" and "分かりません" in lost["summary"]
     assert lost["summary"].startswith("学習のプロジェクトを書き出し済みです")
 
-    # 記録の場所の学習のプロジェクトが無ければ none で書き出し直す文
+    # 記録の場所の学習のプロジェクトが無ければ none で書き出す文
     (target / "configs" / "default" / "train.yaml").unlink()
     gone = progress()
-    assert gone["state"] == "none" and "書き出し直して" in gone["summary"]
+    assert gone["state"] == "none" and "書き出してください" in gone["summary"]
 
     # 無い問題と形の違う識別子は 404, 壊れたファイルは 422
     for bad in ("0123456789ab", "../x"):
