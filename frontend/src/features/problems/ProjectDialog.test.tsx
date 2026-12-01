@@ -648,7 +648,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
     expect(await screen.findByText(/検索の推論パッケージを作ります/)).toBeInTheDocument()
     expect(screen.getByText(/種類を評価の正解に使う/)).toBeInTheDocument()
-    expect(screen.getByText(/1\s*件の問いの待ち時間/)).toBeInTheDocument()
+    expect(screen.getByText(/1\s*件のクエリの待ち時間/)).toBeInTheDocument()
   })
 
   it('まとめるで既製のモデルをそのまま使う答えは, 既製の埋め込みの群分けの説明と次にすることを出す', async () => {
@@ -796,7 +796,7 @@ describe('ProjectDialog', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
     const problem = problemWith([
-      { level: 'error', id: 'action.decision', message: '目的の列の値が 2 種類でありません' },
+      { level: 'error', id: 'action.decision', message: '目的変数の値が 2 種類でありません' },
     ])
     renderDialog({
       ...problem,

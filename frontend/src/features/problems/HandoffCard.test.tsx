@@ -246,13 +246,15 @@ describe('HandoffCard', () => {
       },
     }
     const questions = [
-      choice('ml.parts.0.role', 'rank', [['rank', '並べる (多くの候補から要求に合うものを順に)']]),
+      choice('ml.parts.0.role', 'rank', [
+        ['rank', 'ランキング (多くの候補から, 要求に合うものを順に並べる. 推薦, 検索)'],
+      ]),
       choice('ml.parts.0.output', 'ranking', [['ranking', '順位']]),
     ]
     const { rerender } = render(
       <HandoffCard problem={problemWith(rank, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('役割: 並べる')).toBeInTheDocument()
+    expect(screen.getByText('役割: ランキング')).toBeInTheDocument()
     expect(screen.getByText(/利用者ごとに上位 10 件を並べる/)).toHaveTextContent(
       'Recall@K と NDCG もこの K で数える',
     )
@@ -355,18 +357,21 @@ describe('HandoffCard', () => {
       },
     }
     const stability = choice('ml.parts.0.group.stability', 'sample', [
-      ['seed', '種を変えて作り直す (同じ行で, 群の中心の初めの置き方を変える)'],
+      ['seed', '種を変えて作り直す (同じ行で, グループの中心の初めの置き方を変える)'],
       ['sample', '標本を変えて作り直す (行の 8 割を引き直す)'],
     ])
     const questions = [
       choice('ml.parts.0.role', 'group', [
-        ['group', 'まとめる (正解の無いデータを, 人が分かるまとまりに)'],
+        [
+          'group',
+          'クラスタリング (正解の無いデータを, 人が解釈できるグループに分ける. 顧客のグループ分け)',
+        ],
       ]),
-      choice('ml.parts.0.output', 'cluster', [['cluster', '群']]),
+      choice('ml.parts.0.output', 'cluster', [['cluster', 'グループ']]),
       stability,
       {
         ...choice('ml.parts.0.evaluation.metric', 'silhouette', [
-          ['silhouette', '群のまとまり (シルエット係数. 大きいほど良い)'],
+          ['silhouette', 'グループのまとまり (シルエット係数. 大きいほど良い)'],
         ]),
         section: 8,
       },
@@ -374,7 +379,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(group, questions)} splits={SPLITS} />,
     )
-    expect(screen.getByText('役割: まとめる')).toBeInTheDocument()
+    expect(screen.getByText('役割: クラスタリング')).toBeInTheDocument()
     expect(screen.getByText(/3 つのグループに分ける/)).toHaveTextContent('グループの数')
     expect(screen.getByText(/^グループ分けに使う列/)).toHaveTextContent(
       /グループ分けに使う列\s*spendvisitsregion/,
@@ -389,7 +394,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
-      '監視する指標 valid/silhouette (群のまとまり)',
+      '監視する指標 valid/silhouette (グループのまとまり)',
     )
     expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent('グループの中心')
     expect(screen.getByText(/ガードレール指標を問いません/)).toBeInTheDocument()
@@ -611,7 +616,11 @@ describe('HandoffCard', () => {
           value: 'treat',
           label: '効果の上位から配る (クーポン, 案内)',
           fields: [
-            { key: 'budget', label: '配る数の上限 (守る指標. 1 以上の整数)', required: true },
+            {
+              key: 'budget',
+              label: '配る数の上限 (ガードレール指標. 1 以上の整数)',
+              required: true,
+            },
           ],
         },
       ],
@@ -685,7 +694,7 @@ describe('HandoffCard', () => {
 
     // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論の一式
     const learner = choice('ml.parts.0.uplift.learner', 's_learner', [
-      ['t_learner', '処置の群と対照の群で 2 つの予測を別々に学ぶ (T-learner)'],
+      ['t_learner', '処置群と対照群で 2 つの予測を別々に学ぶ (T-learner)'],
       ['s_learner', '処置の列を入力の終わりに足して 1 つの予測で学ぶ (S-learner)'],
     ])
     rerender(
@@ -790,7 +799,8 @@ describe('HandoffCard', () => {
             },
             {
               key: 'max_change',
-              label: '値段を変える幅の上限 (守る指標. 変える割合の絶対値. 1 割までなら 0.1)',
+              label:
+                '値段を変える幅の上限 (ガードレール指標. 変える割合の絶対値. 1 割までなら 0.1)',
               required: true,
             },
           ],
@@ -950,7 +960,11 @@ describe('HandoffCard', () => {
               label: '1 つ余ったときの損 (捨てる原価か持ち越す費用)',
               required: true,
             },
-            { key: 'max_order', label: '発注の数の上限 (守る指標)', required: true },
+            {
+              key: 'max_order',
+              label: '発注の数の上限 (ガードレール指標. 置き場所の上限. 0 以上の数)',
+              required: true,
+            },
           ],
         },
       ],
@@ -1076,7 +1090,7 @@ describe('HandoffCard', () => {
     const counted = {
       ...choice('issue.guard.counted', 'shortage_rate', [
         ['shortage_rate', '足りなかった行の割合'],
-        ['shortage', '足りなかった量の合計 (目的の列の単位)'],
+        ['shortage', '足りなかった量の合計 (目的変数の列の単位)'],
         ['none', '指さない (過去のデータでは数えられない. 課題の場で数える)'],
       ]),
       section: 7,
@@ -1257,7 +1271,7 @@ describe('HandoffCard', () => {
     }
     const questions = [
       choice('action.decision', { type: 'search', k: 5, max_latency_ms: 200 }, [
-        ['search', '近い順に上位 K 件を返す (問いの写真に似た写真)'],
+        ['search', '近い順に上位 K 件を返す (クエリの写真に似た写真)'],
       ]),
     ]
     render(<HandoffCard problem={problemWith(handoff, questions)} />)
@@ -1292,7 +1306,7 @@ describe('HandoffCard', () => {
       },
     }
     const questions = [
-      choice('ml.parts.0.role', 'group', [['group', 'まとめる']]),
+      choice('ml.parts.0.role', 'group', [['group', 'クラスタリング']]),
       { ...choice('ml.parts.0.group.k', 4, []), kind: 'number' as const },
       choice('ml.parts.0.group.stability', 'seed', [['seed', '種を変えて作り直す']]),
     ]

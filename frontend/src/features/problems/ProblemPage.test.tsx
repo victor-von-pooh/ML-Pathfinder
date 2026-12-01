@@ -96,7 +96,7 @@ function problemOf(id: string, source: string | null = null): Problem {
       ...PROBLEM.progress,
       sections: [
         ...PROBLEM.progress.sections,
-        { number: 5, title: '機械学習の受け持ち', answered: 0, required: 0 },
+        { number: 5, title: '機械学習の役割', answered: 0, required: 0 },
       ],
     },
   }
@@ -167,15 +167,13 @@ describe('ProblemPage の経路', () => {
 
   it('問題をまたいで同じ節の引数へ移っても, その節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=5')
-    expect(
-      await screen.findByRole('heading', { name: '5. 機械学習の受け持ち' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
     // 画面の中で別の節を選んでから, 殻が同じ節の引数で別の問題へ移す
     fireEvent.click(screen.getByRole('button', { name: '前の節' }))
     expect(await screen.findByRole('heading', { name: /^4\./ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
     expect(await screen.findByRole('heading', { name: '解約の引き止め' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '5. 機械学習の受け持ち' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
   })
 
   it('節を選ぶと引数 section を置き換える', async () => {
