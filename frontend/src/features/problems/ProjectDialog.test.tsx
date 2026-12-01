@@ -870,6 +870,10 @@ describe('ProjectDialog', () => {
       fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
       expect(onStageChange).toHaveBeenCalledWith('model')
       expect(stage.onProgressChange).toHaveBeenCalledTimes(1)
+      // 場所, ファイル, 手順は「詳しく」の中で閉じておく
+      const details = screen.getByText(/^詳しく/).closest('details')
+      expect(details).not.toHaveAttribute('open')
+      expect(details).toHaveTextContent('train.py')
     })
 
     it('nextStage が null ならボタンを出さない', async () => {
@@ -886,6 +890,8 @@ describe('ProjectDialog', () => {
       await exportWith({})
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
       expect(screen.getByText(/^次にすること \(書き出した/)).toBeInTheDocument()
+      // 単独では手順が次の行き先なので開いておく
+      expect(screen.getByText(/^詳しく/).closest('details')).toHaveAttribute('open')
     })
   })
 })

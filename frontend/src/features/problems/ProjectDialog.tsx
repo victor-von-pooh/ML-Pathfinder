@@ -4,7 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
-import { projectFolderName } from '../../lib/projectFolder'
+import { defaultProjectPath } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { PathField } from '../../components/PathPicker'
 import { Button, Dialog, ErrorBox } from '../../components/common'
@@ -35,9 +35,6 @@ const DEFAULT_NAMES = {
   group_ready: 'モデルの名前とグループの数',
 } as const
 
-/** 書き出し先の既定の置き場 (ホームの下. 後ろの段階が問題の記録から読むので, 打ち直しは要らない) */
-const DEFAULT_PROJECTS_DIR = '~/ml-projects'
-
 /** 損得と制約 (action.decision) に直すところが残るか (残れば推論の一式に意思決定の既定値を付けない) */
 function decisionDropped(errors: Finding[]): boolean {
   return errors.some((f) => f.id === 'action.decision' || f.id.startsWith('action.decision.'))
@@ -65,10 +62,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   const sLearner = answerOf(problem, 'ml.parts.0.uplift.learner') === 's_learner'
   // 方策の環境の登録名 (次にすることの環境の手順の出し分け)
   const envId = answerOf(problem, 'ml.parts.0.env_id')?.trim() || null
-  const [path, setPath] = useState(
-    // 書き出し済みなら記録の場所 (書き直しで別の場所を作らない)
-    problem.project?.path ?? `${DEFAULT_PROJECTS_DIR}/${projectFolderName(problem.name)}`,
-  )
+  // 書き出し済みなら記録の場所 (書き出し直しで別の場所を作らない)
+  const [path, setPath] = useState(() => defaultProjectPath(problem))
   // 開いたら書き出すディレクトリの欄に focus を置く (最初に打つ欄のため)
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -89,6 +84,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
     decisionDropped(errors)
   const client = useQueryClient()
   const { onStageChange, nextStage, onProgressChange } = useStage()
+  // 書き出した後に移る段階 (ML-Studio が渡したときだけ. 単独では文だけ)
+  const next = onStageChange && nextStage ? nextStage : null
   const write = useMutation({
     // 書き出した時点の確かめ (読み直した一覧が変わっても, 次にすることはその時点のまま)
     mutationFn: (sent: { accept: boolean; dropped: boolean }) =>
@@ -273,400 +270,411 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             role="status"
             className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm"
           >
-            <p className="mb-1">書き出しました: {write.data.path}</p>
-            <ul className="mb-2 list-disc pl-5 font-mono text-xs">
-              {write.data.files.map((file) => (
-                <li key={file}>{file}</li>
-              ))}
-            </ul>
-            <p className="mb-2 text-xs text-ink-2">
-              この場所を問題に記録しました
-              {places.length > 0 && (
-                <>
-                  .{' '}
-                  {places.map(([label, place], index) => (
-                    <Fragment key={label}>
-                      {index > 0 && ', '}
-                      {label}は <span className="font-mono [overflow-wrap:anywhere]">{place}</span>
-                    </Fragment>
-                  ))}{' '}
-                  に置きます
-                </>
-              )}{' '}
-              (後続の段階はこの記録から場所を読みます)
+            <p className="mb-1">
+              書き出しました. 場所は問題に記録したので, 後続の段階はこの記録から場所を読みます
             </p>
-            <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
-            {type === 'group_ready' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>グループに分ける写真のフォルダを config の data.photos の場所に置きます</li>
-                <li>
-                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
-                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
-                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
-                  写真を既製のモデルで埋め込み, k-means
-                  でグループに分けてグループの安定性とグループの要約を outputs/groups に残し,
-                  outputs/inference に既製の埋め込みのグループ分けの推論パッケージを作る
-                  (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
-                </li>
-                <li>
-                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
-                </li>
-                <li>
-                  作った推論パッケージを推論の段階で登録し, 写真を渡して,
-                  写真ごとのグループとグループの要約を見ます
-                  {write.variables?.accept &&
-                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'search' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  索引にする写真のフォルダを config の data.photos の場所に置きます. 写真が
-                  &lt;種類&gt;/&lt;写真&gt; の形なら, 種類を評価の正解に使う (無ければ評価は無く,
-                  並んだ写真と近さを見て確かめます)
-                </li>
-                <li>
-                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
-                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
-                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
-                  写真を既製のモデルで埋め込み, 索引と検証用のクエリに分けて Recall@K と NDCG@K
-                  を数え, outputs/inference に検索の推論パッケージを作ります
-                  (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
-                </li>
-                <li>
-                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
-                </li>
-                <li>
-                  作った推論パッケージを推論の段階で登録し, クエリの写真を渡して,
-                  見た目の近い順の写真と 1 件のクエリの待ち時間を見ます
-                  {write.variables?.accept &&
-                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'ready' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
-                  ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
-                  モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします. config
-                  (configs/default/bundle.yaml) の ready の値で, outputs/inference
-                  に推論パッケージを作ります (重みは推論パッケージにコピーせず,
-                  使うときに出どころから読みます)
-                </li>
-                <li>
-                  hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                  ready.sha256 と問題に書くと, 次から重みの版を固定できます
-                </li>
-                <li>
-                  作った推論パッケージを推論の段階で登録し,
-                  画像を渡して種類の名前と信頼度を返します. 当たり具合は比べる正解が無いので,
-                  別の方法で確かめます
-                  {write.variables?.accept &&
-                    '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'policy' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  {envId
-                    ? `環境は Gymnasium の ${envId} (config の env.id). 学習する環境に ML-Found と Gymnasium を入れる`
-                    : '環境の登録名を答えていないので, 自作の環境の雛形 env.py (ProjectEnv) を実際の環境 (自作のシミュレータ, 実機とのつなぎ) に書き換えます. 登録した環境なら config の env.id に名前を書きます'}
-                </li>
-                <li>
-                  安全上の制約: config の guards に, 問題の安全上の制約 (行動の上限と止める条件の文)
-                  を観測と行動の空間に合わせた数で書きます.
-                  範囲と方策を使ってよいかは決める人が決めます
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かして学習する (方策のモデルは model.py の
-                  PolicyNet)
-                </li>
-                <li>
-                  学習の後に, 実験の中の policy/
-                  に安全上の制約と一緒に方策の推論パッケージを書き出し,
-                  安全上の制約をかけたまま環境で動かした結果を evaluations/ に書きます.
-                  実機での実行は道具の外です
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'generate' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  データの分析の段階で画像のフォルダを読み,
-                  目的変数の無いレシピで検証用の分割を作って outputs/dataset に書き出します
-                  (画像のフォルダを入れていれば data/ にコピーしてあります)
-                </li>
-                <li>
-                  モデルの作成・選定の段階で組んだ定義 (入力はノイズを加えた画像と時刻,
-                  出力は加えたノイズ) を models/model.yaml に保存する.
-                  定義が無いうちは仮のモデルで学習します
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かして学習します. 損失と, 作った画像の見本
-                  (samples/) で見ます
-                </li>
-                <li>
-                  定義を置いて学習すると, train.py が実験の中の inference/
-                  に件数と種で画像を作る推論パッケージを作るので, 推論の段階で登録します
-                  (仮のモデルでは作りません)
-                  {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'table' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  データの分析の段階で表を読み, 目的変数の無いレシピで検証用の分割を作って
-                  outputs/dataset に書き出します. 書き出した列を全て作るので, ID
-                  のような列と作らない列は削除し, 欠損は埋めるか行を削除します (表を入れていれば
-                  data/ にコピーしてあります)
-                </li>
-                <li>
-                  モデルの作成・選定の段階で表の行を作るモデルを組み, models/model.yaml に保存する.
-                  モデルの作成・選定の段階で開ける例 diffusion_denoiser を,
-                  表の列の数と種類の値の数に 合わせて使えます (合わせる数は学習の記録 train.log
-                  の初めの行に出ます). 定義が無いうちは仮のモデルで学習します
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かして学習します. 列ごとの分布の近さ
-                  (小さいほど良い) と, 作った表の見本 (samples/) で見ます
-                </li>
-                <li>
-                  定義を置いて学習すると, train.py が実験の中の inference/
-                  に行の数と種で表を作る推論パッケージを作るので, 推論の段階で登録します
-                  (仮のモデルでは作りません)
-                  {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'rank' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  反応の表 (1 行が 1 つの反応. 利用者, アイテム, 時刻の列)
-                  を学習の設定のデータの場所に置く (表を入れていれば data/ にコピーしてあり,
-                  そのまま読みます)
-                </li>
-                <li>
-                  モデルの作成・選定の段階で利用者とアイテムの点数を出すモデルを組み,
-                  models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
-                  two_tower_retrieval を,
-                  {
-                    '利用者とアイテムの数に合わせて使えます (合わせる数は学習の記録 train.log の初めの行に出ます). '
-                  }
-                  定義が無いうちは仮のモデルで学習します
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かして学習します. 反応を時刻の順に分け,
-                  利用者ごとに上位 K 件を並べて Recall@K と NDCG (大きいほど良い) を数え,
-                  人気順と比べます
-                </li>
-                <li>
-                  学習の後に, 推論パッケージを実験の inference/ に作るので,
-                  推論の段階の実験の一覧から登録して推論します. 作れない定義のときは, その理由を
-                  train.log に書きます
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'group' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  グループ分けする表 (1 行が 1 つの対象. 顧客など)
-                  を学習の設定のデータの場所に置きます (表を入れていれば data/ にコピーしてあり,
-                  そのまま読みます). 読むのはグループ分けに使う列と 行を見分ける列だけ
-                </li>
-                <li>
-                  モデルの作成・選定の段階で行の特徴から埋め込みを作るモデルを組み,
-                  models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
-                  contrastive_encoder を,
-                  {
-                    'エンコード後の列数に合わせて使えます (幅は学習の記録 train.log の初めの行に出ます). '
-                  }
-                  定義が無いうちは仮のモデルで学習します
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かし, グループのまとまり (大きいほど良い)
-                  で最も良いモデルを選びます. 学習の後にグループの安定性とグループの要約を
-                  evaluations/ に書き, 列をそのままグループに分けたものと比べます
-                </li>
-                <li>
-                  推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
-                  列のエンコードとグループの中心が残り,
-                  その実験で新しい行をグループに割り当てられます
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : type === 'anomaly' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  {
-                    'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠損値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)'
-                  }
-                </li>
-                <li>
-                  {distance
-                    ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
-                    : 'モデルの作成・選定の段階で行を縮めて戻すオートエンコーダーを組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_autoencoder を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かす.{' '}
-                  {labeled
-                    ? '異常の行のある分割で, 上位 K 件の適合率と PR-AUC を evaluations/ に書きます'
-                    : '正解が無いので, 異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) を evaluations/ に書きます'}
-                </li>
-                <li>
-                  学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
-                  {!distance && ' (仮のモデルでは作りません)'}. 推論の 1 回で,
-                  異常スコアの高い順に人が確かめる件数の上限まで人の確認に回します
-                  {write.variables?.accept &&
-                    '. 異常スコアを出す推論パッケージは推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 推論パッケージに問題の値 (件数の上限など) はつながりません'}
-                </li>
-              </ol>
-            ) : type === 'uplift' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  {
-                    'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で処置群と対照群のバランスと, 配った後に決まる列を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
-                  }
-                </li>
-                <li>
-                  {sLearner
-                    ? 'モデルの作成・選定の段階で, 行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_uplift_s を, 列の数 + 1 (処置の列の分) に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
-                    : 'モデルの作成・選定の段階で, 行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_uplift を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かします. 検証用とテスト用の分割で, Qini の係数
-                  (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか) と上位 K
-                  割の効果の差 (処置群と対照群の結果の平均の差) と Qini の曲線を evaluations/
-                  に書き, 行ごとの効果 (uplift_effects.csv) を実験に残します
-                </li>
-                <li>
-                  {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し, 効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
-                  . 配った効果は, 配る相手を無作為に分けて試して確かめます
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                  {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 配る数の上限は空 (config の uplift.budget) のまま'}
-                </li>
-              </ol>
-            ) : type === 'price' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  {
-                    'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
-                  }
-                </li>
-                <li>
-                  {
-                    'モデルの作成・選定の段階で, 行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_price を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
-                  }
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かします. 学習の後に,
-                  今の値段に候補の割合をかけた値段で販売数を予測し,
-                  変える幅の上限を超えない候補の中で見込みの利益 ((値段 − 原価) × 予測した数)
-                  が最も大きい値段を商品ごとに選びます. 検証用とテスト用の分割で, 販売数の誤差,
-                  弾力性 (値段を 1 % 上げたときに販売数が何 % 変わるか) と見込みの利益の比べを
-                  evaluations/ に書き, 商品ごとの選んだ値段 (price_choices.csv) を実験に残します
-                </li>
-                <li>
-                  学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json)
-                  と前処理のレシピのコピーを実験に残し, 値段の推論パッケージを実験の inference/
-                  に作ります (config の data.source の元の表があれば,
-                  推論パッケージが選んだ値段を実験と比べます. 仮のモデルでは作りません).
-                  選ぶ値段は見積もりで, 値段を変えた効き目は値段を試して確かめます
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                  {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 値段の候補と変える幅の上限は空 (config の price) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
-                </li>
-              </ol>
-            ) : type === 'demand' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  {
-                    'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の販売数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
-                  }
-                </li>
-                <li>
-                  {
-                    'モデルの作成・選定の段階で, 行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_demand を, 列の数と学ぶ水準の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
-                  }
-                </li>
-                <li>
-                  学習・評価の段階で train.py を動かします. 学ぶ水準 (0.5 と水準 τ を含む)
-                  の分位点の損失で学び, 学習の後に, 発注を決める日の行ごとに τ (品切れの損 /
-                  (品切れの損 + 売れ残りの損))
-                  の分位点から在庫の数を引いた数の切り捨てと切り上げのうち,
-                  見込みの損の小さい方を上限で切って発注の数を決めます. 検証用とテスト用の分割で,
-                  0.5 の分位点の誤差, 分位点の損失と,
-                  実際の需要での発注の数の損と前の期間と同じ数の発注の損の比べを evaluations/
-                  に書き, 発注の数 (demand_orders.csv) を実験に残します
-                </li>
-                <li>
-                  学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
-                  と前処理のレシピのコピーを実験に残し, 需要の推論パッケージを実験の inference/
-                  に作ります (config の data.source の元の表があれば,
-                  推論パッケージが出す発注の数を実験と比べます. 仮のモデルでは作りません).
-                  発注の数は見積もりで, 品切れの多い商品は需要を少なめに見積もるので,
-                  実際の損は発注の後の販売数で確かめます
-                  {write.variables?.accept &&
-                    '. README.md の最後の一覧を直すまで問題にはつながりません'}
-                  {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 発注の判断の損と上限は空 (config の order) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
-                </li>
-              </ol>
-            ) : type === 'items' ? (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  データセットを入れていれば data/ のコピーを読みます. 入れていなければ, README.md
-                  の ML-EDA の書き出しの関数でデータセットを outputs/dataset に書き出します
-                </li>
-                <li>
-                  モデルの作成・選定の段階で組んだ定義を models/model.yaml (config の model.spec
-                  の場所) に保存します. 定義が無いうちは仮のモデルで学習します
-                </li>
-                <li>学習・評価の段階で train.py を動かして学習します</li>
-                <li>
-                  定義を置いて学習すると, train.py が実験の中の inference/
-                  に推論パッケージを作るので, 推論の段階で登録して推論する
-                  (仮のモデルでは作りません)
-                  {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                </li>
-              </ol>
-            ) : (
-              <ol className="list-decimal pl-5 text-xs">
-                <li>
-                  データの分析の段階でデータを読み, 右の「データの分析」の値でデータセットを
-                  outputs/dataset に書き出します
-                </li>
-                <li>モデルの作成・選定の段階でモデルを組み, models/model.yaml に置きます</li>
-                <li>
-                  学習・評価の段階の「学習の準備」で必要なもの (config の requires) を入れ, train.py
-                  を動かして学習します. 今のやり方をデータで書いていれば,
-                  検証用とテスト用で今のやり方と比べた評価も残ります
-                </li>
-                <li>
-                  実験の中の inference/ を推論の段階で登録して推論します
-                  {write.variables?.accept &&
-                    '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
-                  {write.variables?.dropped &&
-                    '. 損得と制約に直すところが残ったので, 推論パッケージに意思決定の既定値は付かない'}
-                </li>
-              </ol>
-            )}
-            {onStageChange && nextStage && (
-              <div className="mt-2">
-                <Button variant="primary" onClick={() => onStageChange(nextStage)}>
-                  {STAGE_NAMES[nextStage]}の段階へ
+            {next && (
+              <div className="mb-2">
+                <Button variant="primary" onClick={() => onStageChange?.(next)}>
+                  {STAGE_NAMES[next]}の段階へ
                 </Button>
               </div>
             )}
+            {/* 場所, ファイル, 手順は慣れた人向け (ML-Studio の下では閉じておく. 単独では手順が
+                次の行き先なので開いておく) */}
+            <details open={!next} className="text-xs">
+              <summary className="cursor-pointer text-ink-2">
+                詳しく (書き出した場所, ファイル, 次にすること)
+              </summary>
+              <p className="mt-1 mb-1 font-mono [overflow-wrap:anywhere]">{write.data.path}</p>
+              <ul className="mb-2 list-disc pl-5 font-mono text-xs">
+                {write.data.files.map((file) => (
+                  <li key={file}>{file}</li>
+                ))}
+              </ul>
+              <p className="mb-2 text-xs text-ink-2">
+                この場所を問題に記録しました
+                {places.length > 0 && (
+                  <>
+                    .{' '}
+                    {places.map(([label, place], index) => (
+                      <Fragment key={label}>
+                        {index > 0 && ', '}
+                        {label}は{' '}
+                        <span className="font-mono [overflow-wrap:anywhere]">{place}</span>
+                      </Fragment>
+                    ))}{' '}
+                    に置きます
+                  </>
+                )}{' '}
+                (後続の段階はこの記録から場所を読みます)
+              </p>
+              <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
+              {type === 'group_ready' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>グループに分ける写真のフォルダを config の data.photos の場所に置きます</li>
+                  <li>
+                    推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                    モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
+                    写真を既製のモデルで埋め込み, k-means
+                    でグループに分けてグループの安定性とグループの要約を outputs/groups に残し,
+                    outputs/inference に既製の埋め込みのグループ分けの推論パッケージを作る
+                    (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
+                  </li>
+                  <li>
+                    hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                  </li>
+                  <li>
+                    作った推論パッケージを推論の段階で登録し, 写真を渡して,
+                    写真ごとのグループとグループの要約を見ます
+                    {write.variables?.accept &&
+                      '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'search' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    索引にする写真のフォルダを config の data.photos の場所に置きます. 写真が
+                    &lt;種類&gt;/&lt;写真&gt; の形なら, 種類を評価の正解に使う (無ければ評価は無く,
+                    並んだ写真と近さを見て確かめます)
+                  </li>
+                  <li>
+                    推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                    モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします.
+                    写真を既製のモデルで埋め込み, 索引と検証用のクエリに分けて Recall@K と NDCG@K
+                    を数え, outputs/inference に検索の推論パッケージを作ります
+                    (重みは推論パッケージにコピーせず, 使うときに出どころから読みます)
+                  </li>
+                  <li>
+                    hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                  </li>
+                  <li>
+                    作った推論パッケージを推論の段階で登録し, クエリの写真を渡して,
+                    見た目の近い順の写真と 1 件のクエリの待ち時間を見ます
+                    {write.variables?.accept &&
+                      '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'ready' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    推論パッケージを作る環境に ML-Inference と, torchvision の重みを読む
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ, データの分析,
+                    モデルの作成・選定, 学習・評価の段階は通らずに bundle.py を動かします. config
+                    (configs/default/bundle.yaml) の ready の値で, outputs/inference
+                    に推論パッケージを作ります (重みは推論パッケージにコピーせず,
+                    使うときに出どころから読みます)
+                  </li>
+                  <li>
+                    hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
+                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                  </li>
+                  <li>
+                    作った推論パッケージを推論の段階で登録し,
+                    画像を渡して種類の名前と信頼度を返します. 当たり具合は比べる正解が無いので,
+                    別の方法で確かめます
+                    {write.variables?.accept &&
+                      '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'policy' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {envId
+                      ? `環境は Gymnasium の ${envId} (config の env.id). 学習する環境に ML-Found と Gymnasium を入れる`
+                      : '環境の登録名を答えていないので, 自作の環境の雛形 env.py (ProjectEnv) を実際の環境 (自作のシミュレータ, 実機とのつなぎ) に書き換えます. 登録した環境なら config の env.id に名前を書きます'}
+                  </li>
+                  <li>
+                    安全上の制約: config の guards に, 問題の安全上の制約
+                    (行動の上限と止める条件の文) を観測と行動の空間に合わせた数で書きます.
+                    範囲と方策を使ってよいかは決める人が決めます
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かして学習する (方策のモデルは model.py の
+                    PolicyNet)
+                  </li>
+                  <li>
+                    学習の後に, 実験の中の policy/
+                    に安全上の制約と一緒に方策の推論パッケージを書き出し,
+                    安全上の制約をかけたまま環境で動かした結果を evaluations/ に書きます.
+                    実機での実行は道具の外です
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'generate' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    データの分析の段階で画像のフォルダを読み,
+                    目的変数の無いレシピで検証用の分割を作って outputs/dataset に書き出します
+                    (画像のフォルダを入れていれば data/ にコピーしてあります)
+                  </li>
+                  <li>
+                    モデルの作成・選定の段階で組んだ定義 (入力はノイズを加えた画像と時刻,
+                    出力は加えたノイズ) を models/model.yaml に保存する.
+                    定義が無いうちは仮のモデルで学習します
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かして学習します. 損失と, 作った画像の見本
+                    (samples/) で見ます
+                  </li>
+                  <li>
+                    定義を置いて学習すると, train.py が実験の中の inference/
+                    に件数と種で画像を作る推論パッケージを作るので, 推論の段階で登録します
+                    (仮のモデルでは作りません)
+                    {write.variables?.accept &&
+                      '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'table' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    データの分析の段階で表を読み, 目的変数の無いレシピで検証用の分割を作って
+                    outputs/dataset に書き出します. 書き出した列を全て作るので, ID
+                    のような列と作らない列は削除し, 欠損は埋めるか行を削除します (表を入れていれば
+                    data/ にコピーしてあります)
+                  </li>
+                  <li>
+                    モデルの作成・選定の段階で表の行を作るモデルを組み, models/model.yaml
+                    に保存する. モデルの作成・選定の段階で開ける例 diffusion_denoiser を,
+                    表の列の数と種類の値の数に 合わせて使えます (合わせる数は学習の記録 train.log
+                    の初めの行に出ます). 定義が無いうちは仮のモデルで学習します
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かして学習します. 列ごとの分布の近さ
+                    (小さいほど良い) と, 作った表の見本 (samples/) で見ます
+                  </li>
+                  <li>
+                    定義を置いて学習すると, train.py が実験の中の inference/
+                    に行の数と種で表を作る推論パッケージを作るので, 推論の段階で登録します
+                    (仮のモデルでは作りません)
+                    {write.variables?.accept &&
+                      '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'rank' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    反応の表 (1 行が 1 つの反応. 利用者, アイテム, 時刻の列)
+                    を学習の設定のデータの場所に置く (表を入れていれば data/ にコピーしてあり,
+                    そのまま読みます)
+                  </li>
+                  <li>
+                    モデルの作成・選定の段階で利用者とアイテムの点数を出すモデルを組み,
+                    models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
+                    two_tower_retrieval を,
+                    {
+                      '利用者とアイテムの数に合わせて使えます (合わせる数は学習の記録 train.log の初めの行に出ます). '
+                    }
+                    定義が無いうちは仮のモデルで学習します
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かして学習します. 反応を時刻の順に分け,
+                    利用者ごとに上位 K 件を並べて Recall@K と NDCG (大きいほど良い) を数え,
+                    人気順と比べます
+                  </li>
+                  <li>
+                    学習の後に, 推論パッケージを実験の inference/ に作るので,
+                    推論の段階の実験の一覧から登録して推論します. 作れない定義のときは, その理由を
+                    train.log に書きます
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'group' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    グループ分けする表 (1 行が 1 つの対象. 顧客など)
+                    を学習の設定のデータの場所に置きます (表を入れていれば data/ にコピーしてあり,
+                    そのまま読みます). 読むのはグループ分けに使う列と 行を見分ける列だけ
+                  </li>
+                  <li>
+                    モデルの作成・選定の段階で行の特徴から埋め込みを作るモデルを組み,
+                    models/model.yaml に保存します. モデルの作成・選定の段階で開ける例
+                    contrastive_encoder を,
+                    {
+                      'エンコード後の列数に合わせて使えます (幅は学習の記録 train.log の初めの行に出ます). '
+                    }
+                    定義が無いうちは仮のモデルで学習します
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かし, グループのまとまり (大きいほど良い)
+                    で最も良いモデルを選びます. 学習の後にグループの安定性とグループの要約を
+                    evaluations/ に書き, 列をそのままグループに分けたものと比べます
+                  </li>
+                  <li>
+                    推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
+                    列のエンコードとグループの中心が残り,
+                    その実験で新しい行をグループに割り当てられます
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'anomaly' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {
+                      'データの分析の段階で, 異常の検知の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 学習用は正常の行だけで, 異常の行は検証用とテスト用に入ります. 欠損値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)'
+                    }
+                  </li>
+                  <li>
+                    {distance
+                      ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
+                      : 'モデルの作成・選定の段階で行を縮めて戻すオートエンコーダーを組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_autoencoder を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かす.{' '}
+                    {labeled
+                      ? '異常の行のある分割で, 上位 K 件の適合率と PR-AUC を evaluations/ に書きます'
+                      : '正解が無いので, 異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) を evaluations/ に書きます'}
+                  </li>
+                  <li>
+                    学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
+                    {!distance && ' (仮のモデルでは作りません)'}. 推論の 1 回で,
+                    異常スコアの高い順に人が確かめる件数の上限まで人の確認に回します
+                    {write.variables?.accept &&
+                      '. 異常スコアを出す推論パッケージは推論の段階で登録して使えますが, 書き出した README.md の最後に残した「直すところ」を問題で直すまで, 推論パッケージに問題の値 (件数の上限など) はつながりません'}
+                  </li>
+                </ol>
+              ) : type === 'uplift' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {
+                      'データの分析の段階で, 介入の記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は処置で層を作り, 全ての分割に処置群と対照群が入ります. 処置は無作為に配った記録を前提にするので, ML-EDA の describe_uplift で処置群と対照群のバランスと, 配った後に決まる列を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    }
+                  </li>
+                  <li>
+                    {sLearner
+                      ? 'モデルの作成・選定の段階で, 行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_uplift_s を, 列の数 + 1 (処置の列の分) に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
+                      : 'モデルの作成・選定の段階で, 行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_uplift を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'}
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かします. 検証用とテスト用の分割で, Qini の係数
+                    (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか) と上位 K
+                    割の効果の差 (処置群と対照群の結果の平均の差) と Qini の曲線を evaluations/
+                    に書き, 行ごとの効果 (uplift_effects.csv) を実験に残します
+                  </li>
+                  <li>
+                    {`学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し, 効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. ' : ''}仮のモデルでは作りません). 推論の 1 回で, 効果の高い順に上限の数まで配ります`}
+                    . 配った効果は, 配る相手を無作為に分けて試して確かめます
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                    {write.variables?.dropped &&
+                      '. 損得と制約に直すところが残ったので, 配る数の上限は空 (config の uplift.budget) のまま'}
+                  </li>
+                </ol>
+              ) : type === 'price' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {
+                      'データの分析の段階で, 値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は値段の段 (値段の高さで行を分けた組) で層を作ります. 値段は試しに変えた記録 (無作為に近い) を前提にするので, ML-EDA の describe_price で商品ごとの試した値段と, 値段と他の列の偏りを確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    }
+                  </li>
+                  <li>
+                    {
+                      'モデルの作成・選定の段階で, 行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_price を, 列の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
+                    }
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かします. 学習の後に,
+                    今の値段に候補の割合をかけた値段で販売数を予測し,
+                    変える幅の上限を超えない候補の中で見込みの利益 ((値段 − 原価) × 予測した数)
+                    が最も大きい値段を商品ごとに選びます. 検証用とテスト用の分割で, 販売数の誤差,
+                    弾力性 (値段を 1 % 上げたときに販売数が何 % 変わるか) と見込みの利益の比べを
+                    evaluations/ に書き, 商品ごとの選んだ値段 (price_choices.csv) を実験に残します
+                  </li>
+                  <li>
+                    学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json)
+                    と前処理のレシピのコピーを実験に残し, 値段の推論パッケージを実験の inference/
+                    に作ります (config の data.source の元の表があれば,
+                    推論パッケージが選んだ値段を実験と比べます. 仮のモデルでは作りません).
+                    選ぶ値段は見積もりで, 値段を変えた効き目は値段を試して確かめます
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                    {write.variables?.dropped &&
+                      '. 損得と制約に直すところが残ったので, 値段の候補と変える幅の上限は空 (config の price) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
+                  </li>
+                </ol>
+              ) : type === 'demand' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {
+                      'データの分析の段階で, 需要の記録の表 (1 行が商品と発注を決める日. 正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset. 既定は outputs/dataset) に書き出します. 分割は発注を決める日の順. 過去の販売数はずらした列 (lag) に, 曜日は列 (datetime_parts) にします. ML-EDA の describe_demand で商品ごとの記録の日数, 欠損の日と在庫が 0 の日を確かめます. 欠損値は前処理で無くし, 種類の列は one_hot で数の列にします (表を入れていれば data/ にコピーしてあります)'
+                    }
+                  </li>
+                  <li>
+                    {
+                      'モデルの作成・選定の段階で, 行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組み, models/model.yaml に保存します. モデルの作成・選定の段階で開ける例 tabular_demand を, 列の数と学ぶ水準の数に合わせて使えます (列の数は学習の記録 train.log の初めの行に出ます). 定義が無いうちは仮のモデルで学習します'
+                    }
+                  </li>
+                  <li>
+                    学習・評価の段階で train.py を動かします. 学ぶ水準 (0.5 と水準 τ を含む)
+                    の分位点の損失で学び, 学習の後に, 発注を決める日の行ごとに τ (品切れの損 /
+                    (品切れの損 + 売れ残りの損))
+                    の分位点から在庫の数を引いた数の切り捨てと切り上げのうち,
+                    見込みの損の小さい方を上限で切って発注の数を決めます. 検証用とテスト用の分割で,
+                    0.5 の分位点の誤差, 分位点の損失と,
+                    実際の需要での発注の数の損と前の期間と同じ数の発注の損の比べを evaluations/
+                    に書き, 発注の数 (demand_orders.csv) を実験に残します
+                  </li>
+                  <li>
+                    学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
+                    と前処理のレシピのコピーを実験に残し, 需要の推論パッケージを実験の inference/
+                    に作ります (config の data.source の元の表があれば,
+                    推論パッケージが出す発注の数を実験と比べます. 仮のモデルでは作りません).
+                    発注の数は見積もりで, 品切れの多い商品は需要を少なめに見積もるので,
+                    実際の損は発注の後の販売数で確かめます
+                    {write.variables?.accept &&
+                      '. README.md の最後の一覧を直すまで問題にはつながりません'}
+                    {write.variables?.dropped &&
+                      '. 損得と制約に直すところが残ったので, 発注の判断の損と上限は空 (config の order) のまま. 書き足すか, 直して書き出し直すまで学習の前に止まります'}
+                  </li>
+                </ol>
+              ) : type === 'items' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    データセットを入れていれば data/ のコピーを読みます. 入れていなければ, README.md
+                    の ML-EDA の書き出しの関数でデータセットを outputs/dataset に書き出します
+                  </li>
+                  <li>
+                    モデルの作成・選定の段階で組んだ定義を models/model.yaml (config の model.spec
+                    の場所) に保存します. 定義が無いうちは仮のモデルで学習します
+                  </li>
+                  <li>学習・評価の段階で train.py を動かして学習します</li>
+                  <li>
+                    定義を置いて学習すると, train.py が実験の中の inference/
+                    に推論パッケージを作るので, 推論の段階で登録して推論する
+                    (仮のモデルでは作りません)
+                    {write.variables?.accept &&
+                      '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                  </li>
+                </ol>
+              ) : (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    データの分析の段階でデータを読み, 右の「データの分析」の値でデータセットを
+                    outputs/dataset に書き出します
+                  </li>
+                  <li>モデルの作成・選定の段階でモデルを組み, models/model.yaml に置きます</li>
+                  <li>
+                    学習・評価の段階の「学習の準備」で必要なもの (config の requires) を入れ,
+                    train.py を動かして学習します. 今のやり方をデータで書いていれば,
+                    検証用とテスト用で今のやり方と比べた評価も残ります
+                  </li>
+                  <li>
+                    実験の中の inference/ を推論の段階で登録して推論します
+                    {write.variables?.accept &&
+                      '. inference/ は登録できますが, README.md の最後の一覧を直すまで問題にはつながりません'}
+                    {write.variables?.dropped &&
+                      '. 損得と制約に直すところが残ったので, 推論パッケージに意思決定の既定値は付かない'}
+                  </li>
+                </ol>
+              )}
+            </details>
           </div>
         )}
         <div className="flex justify-end gap-2">

@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { Info, Problem, Question } from '../../api/types'
+import type { Finding, Info, Problem, Question } from '../../api/types'
+import { StageContext, type StageValue } from '../../lib/stage'
 import { ProblemPage } from './ProblemPage'
 
 afterEach(() => {
@@ -202,5 +203,138 @@ describe('ProblemPage の経路', () => {
     source.value = '/data/churn.csv'
     await act(() => client.invalidateQueries({ queryKey: ['problem', 'aaaaaaaaaaaa'] }))
     await waitFor(() => expect(screen.queryByText(/見本のデータを入れられませんでした/)).toBeNull())
+  })
+})
+
+describe('ML-Studio の下で書き出して次の段階へ', () => {
+  beforeAll(() => {
+    // jsdom の dialog は showModal を持たない
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+  })
+
+  /** 進捗を読み終えて押せるようになったボタン */
+  async function enabled(name: string) {
+    const button = await screen.findByRole('button', { name })
+    await waitFor(() => expect(button).toBeEnabled())
+    return button
+  }
+  /** 答えがそろって雛形を組める問題 */
+  const READY: Problem = { ...PROBLEM, exportable: true, skeleton_type: 'column' }
+
+  /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
+  function stubExport(state: string, opts: { errors?: Finding[]; fail?: boolean } = {}) {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.includes('/progress'))
+          return Promise.resolve(Response.json({ state, summary: '', back: null, next: null }))
+        if (url.endsWith('/project')) {
+          if (opts.fail)
+            return Promise.resolve(
+              Response.json({ detail: '既にあるファイルは上書きしません' }, { status: 400 }),
+            )
+          return Promise.resolve(
+            Response.json({ path: '/home/me/ml-projects/x', files: [], project: { path: '/x' } }),
+          )
+        }
+        return Promise.resolve(Response.json({ ...READY, open_errors: opts.errors ?? [] }))
+      }),
+    )
+    return calls
+  }
+
+  function renderWith(value: Partial<StageValue>) {
+    const stage: StageValue = {
+      project: null,
+      onProjectChange: () => undefined,
+      onProjectsChange: () => undefined,
+      embedded: true,
+      onProgressChange: vi.fn(),
+      ...value,
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StageContext.Provider value={stage}>
+          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemPage />} />
+            </Routes>
+          </MemoryRouter>
+        </StageContext.Provider>
+      </QueryClientProvider>,
+    )
+    return stage
+  }
+
+  it('書き出していなければ, 1 回押すと既定の場所に書き出して次の段階へ移る', async () => {
+    const calls = stubExport('none')
+    const onStageChange = vi.fn()
+    const stage = renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    await waitFor(() => expect(onStageChange).toHaveBeenCalledWith('data'))
+    const post = calls.find((call) => call.url.endsWith('/project'))
+    expect(post?.method).toBe('POST')
+    expect(post?.body).toEqual({ path: '~/ml-projects/総菜を作る量' })
+    expect(stage.onProgressChange).toHaveBeenCalled()
+    expect(screen.getByText(/データの分析の段階へ移ります/)).toBeInTheDocument()
+  })
+
+  it('書き出し済みで新しければ, 書き出さずに次の段階へ移る', async () => {
+    const calls = stubExport('done')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('データの分析の段階へ'))
+    expect(onStageChange).toHaveBeenCalledWith('data')
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+  })
+
+  it('答えが変わった後 (stale) は, 書き出し直す対話を開く', async () => {
+    const calls = stubExport('stale')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出し直す'))
+    expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '場所を選んで書き出す' })).toBeNull()
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+    expect(onStageChange).not.toHaveBeenCalled()
+  })
+
+  it('直すところが残れば, 書き出さずに確認の対話を開く', async () => {
+    const calls = stubExport('none', {
+      errors: [{ level: 'error', id: 'issue.pain', message: '書いてください' }],
+    })
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+  })
+
+  it('書き出せなければ理由を出して移らず, 場所を選ぶ対話で続けられる', async () => {
+    stubExport('none', { fail: true })
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    expect(await screen.findByText('既にあるファイルは上書きしません')).toBeInTheDocument()
+    expect(onStageChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '場所を選んで書き出す' }))
+    expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
+  })
+
+  it('単独 (onStageChange が無い) では今まで通り「学習のプロジェクトを書き出す」だけ', async () => {
+    const calls = stubExport('none')
+    renderWith({})
+    expect(
+      await screen.findByRole('button', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeEnabled()
+    expect(screen.queryByRole('button', { name: '書き出して次の段階へ' })).toBeNull()
+    expect(calls.some((call) => call.url.includes('/progress'))).toBe(false)
   })
 })
