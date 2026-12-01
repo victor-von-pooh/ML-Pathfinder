@@ -1998,7 +1998,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     assert handoff["training"]["mode"] == "max"
     assert handoff["inference"]["guard"] is None
     assert handoff["inference"]["decision"] is None
-    assert any("3 つの群" in line for line in view["summary"])
+    assert any("3 つのグループ" in line for line in view["summary"])
 
     # まとめるの骨組みを書き出し, 入れた表を data/ に写して読む
     assert view["exportable"] is True and view["export_error"] is None
@@ -2275,7 +2275,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert config["experiment"]["name"] == "purchased_uplift"
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "uplift_estimator.json" in readme
-    assert "の効果の一式 (版 12." in readme
+    assert "の効果の推論パッケージ (版 12." in readme
 
     # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
     # 骨組みの学習のスクリプトの決め方も変わる. 推論の一式は S-learner でも
@@ -2294,7 +2294,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     script = (target / "train.py").read_text(encoding="utf-8")
     assert 'LEARNER = "s_learner"' in script
     readme = (target / "README.md").read_text(encoding="utf-8")
-    assert "の効果の一式 (版 18." in readme
+    assert "の効果の推論パッケージ (版 18." in readme
     assert "を実験の `inference/` に作る" in readme
     assert "効果の決め方が s_learner なので" not in script
 

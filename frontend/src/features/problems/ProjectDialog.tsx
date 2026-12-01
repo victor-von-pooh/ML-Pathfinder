@@ -339,8 +339,8 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   ready.sha256 と問題に書くと, 次から重みの版を固定できます
                 </li>
                 <li>
-                  作った推論パッケージを推論の段階で登録し, 問いの写真を渡して,
-                  見た目の近い順の写真と 1 件の問いの待ち時間を見ます
+                  作った推論パッケージを推論の段階で登録し, クエリの写真を渡して,
+                  見た目の近い順の写真と 1 件のクエリの待ち時間を見ます
                   {write.variables?.accept &&
                     '. 推論パッケージは作れますが, README.md の最後の一覧を直すまで問題にはつながりません'}
                 </li>

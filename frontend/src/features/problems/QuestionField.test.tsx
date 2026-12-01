@@ -217,7 +217,7 @@ describe('QuestionField', () => {
       id: 'ml.gpu',
       section: 7,
       kind: 'boolean',
-      title: 'GPU (CUDA) が要りますか',
+      title: 'GPU (CUDA) が必要ですか',
       help: '',
       required: false,
       choices: [],

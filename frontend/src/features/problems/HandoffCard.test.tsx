@@ -366,7 +366,7 @@ describe('HandoffCard', () => {
       stability,
       {
         ...choice('ml.parts.0.evaluation.metric', 'silhouette', [
-          ['silhouette', '群のまとまり (シルエット係数. 大きいほど良い)'],
+          ['silhouette', 'グループのまとまり (シルエット係数. 大きいほど良い)'],
         ]),
         section: 8,
       },
@@ -389,7 +389,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
-      '監視する指標 valid/silhouette (群のまとまり)',
+      '監視する指標 valid/silhouette (グループのまとまり)',
     )
     expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent('グループの中心')
     expect(screen.getByText(/ガードレール指標を問いません/)).toBeInTheDocument()
@@ -1257,7 +1257,7 @@ describe('HandoffCard', () => {
     }
     const questions = [
       choice('action.decision', { type: 'search', k: 5, max_latency_ms: 200 }, [
-        ['search', '近い順に上位 K 件を返す (問いの写真に似た写真)'],
+        ['search', '近い順に上位 K 件を返す (クエリの写真に似た写真)'],
       ]),
     ]
     render(<HandoffCard problem={problemWith(handoff, questions)} />)
