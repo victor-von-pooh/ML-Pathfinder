@@ -547,7 +547,11 @@ export function ProblemPage() {
         </p>
       )}
       {go && problem.open_errors.length === 0 && (
-        <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
+        <p
+          id="export-reason"
+          className="-mt-4 mb-4 text-xs text-ink-3"
+          title={go.writes ? go.path : undefined}
+        >
           {go.writes
             ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${shortPath(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
             : go.choose

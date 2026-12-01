@@ -6,6 +6,15 @@ describe('shortPath', () => {
     expect(shortPath('/Users/alice/ml-projects/churn')).toBe('~/ml-projects/churn')
     expect(shortPath('/home/runner/work/x')).toBe('~/work/x')
     expect(shortPath('/Users/alice')).toBe('~')
+    expect(shortPath('/Users/John Doe/x')).toBe('~/x')
+  })
+
+  it('/Users/Shared は縮めない', () => {
+    expect(shortPath('/Users/Shared/data')).toBe('/Users/Shared/data')
+  })
+
+  it('名前の形で決めるので, ホームでない /home/datasets も ~ に縮む (限界)', () => {
+    expect(shortPath('/home/datasets/x')).toBe('~/x')
   })
 
   it('ホームの外と相対パスはそのまま返す', () => {
