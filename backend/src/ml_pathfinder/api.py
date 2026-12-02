@@ -692,8 +692,9 @@ def get_info() -> dict[str, Any]:
         "sections": [{"number": number, "title": title}
                      for number, title in ml_quest.SECTIONS.items()],
         "examples": list(ml_quest.EXAMPLES),
-        # このアプリを動かしている利用者のホーム (画面が場所を ~ から書くため)
-        "home": str(Path.home()),
+        # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
+        # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
+        "home": str(Path.home().resolve()),
         "splits": [{"value": item["value"], "label": item["label"],
                     "grouped": item["grouped"]}
                    for item in ml_quest.SPLITS],
