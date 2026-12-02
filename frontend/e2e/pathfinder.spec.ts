@@ -19,6 +19,18 @@ async function choose(page: Page, title: string, label: string | RegExp) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
+/**
+ * 選択肢の問いの 1 つを, 選択肢の値 (value の属性) で選び, 保存を待つ
+ * (同じ値で名前が条件ごとに違う選択肢は, 画面に出ている 1 つを値で選ぶ)
+ */
+async function chooseValue(page: Page, title: string, value: string) {
+  await page
+    .getByRole('radiogroup', { name: title, exact: true })
+    .locator(`input[value="${value}"]`)
+    .check()
+  await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
+}
+
 /** 文の問いに書き, 欄を離れて保存を待つ */
 async function write(page: Page, title: string, text: string) {
   const box = page.getByRole('textbox', { name: title, exact: true })
@@ -226,7 +238,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
     .getByRole('radiogroup', { name: questionTitle('ml.use') })
     .getByLabel('はい')
     .check()
-  await expect(page.getByText('「機械学習を使いますか」を保存しました')).toBeVisible()
+  await expect(page.getByText(`「${questionTitle('ml.use')}」を保存しました`)).toBeVisible()
   // 6 の問いは, 受け持ちが表の列の予測のときだけ出る
   await answerColumnPart(page)
   await page.getByRole('button', { name: /^6\./ }).first().click()
@@ -234,7 +246,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
   await known.fill('promo\nweather')
   await known.blur()
   await expect(
-    page.getByText('「予測の時点で分かっている列はどれですか」を保存しました'),
+    page.getByText(`「${questionTitle('information.known')}」を保存しました`),
   ).toBeVisible()
   await expect(known).toHaveValue('promo\nweather')
 })
@@ -289,7 +301,7 @@ test('1 行の欄は, 手で書いた答えの改行を空白にして出し, �
   await expect(box).toHaveValue('店長 副店長')
   await box.fill(`${await box.inputValue()} と本部`)
   await box.blur()
-  await expect(page.getByText('「誰の課題ですか」を保存しました')).toBeVisible()
+  await expect(page.getByText(`「${questionTitle('issue.owner')}」を保存しました`)).toBeVisible()
   const view = await (await page.request.get(`/api/problems/${id}`)).json()
   const owner = (view.questions as { id: string; value: unknown }[]).find(
     (q) => q.id === 'issue.owner',
@@ -354,7 +366,9 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
 
   // 目的の列の候補を押すと答えになり, 漏れの疑いが確かめに出る
   await page.getByRole('button', { name: 'sales', exact: true }).click()
-  await expect(page.getByText('「目的変数はどれですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.target.column')}」を保存しました`),
+  ).toBeVisible()
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^6\b/ })
@@ -536,7 +550,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await page.getByRole('textbox', { name: questionTitle('issue.guard.line') }).fill('5')
   await page.getByRole('textbox', { name: questionTitle('issue.guard.line') }).blur()
   await page
-    .getByRole('radiogroup', { name: /ガードレール指標は小さいほど良いですか/ })
+    .getByRole('radiogroup', { name: contains(questionTitle('issue.guard.better')) })
     .getByLabel(choiceLabel('issue.kpi.better', 'lower'))
     .check()
   await expect(
@@ -704,7 +718,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(picker).toHaveCount(0)
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
-  const checks = page.getByRole('list', { name: '手元のデータはどこにありますか の確認' })
+  const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
   await expect(checks).toContainText('ML-EDA の版 2 のデータセット', { timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
@@ -958,9 +972,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^7\b/ })
     .click()
-  await card
-    .getByRole('button', { name: '5 の「Gymnasium の環境の登録名は何ですか (あれば)」' })
-    .click()
+  await card.getByRole('button', { name: `5 の「${questionTitle('ml.parts.0.env_id')}」` }).click()
   const envBox = page.getByRole('textbox', {
     name: questionTitle('ml.parts.0.env_id'),
     exact: true,
@@ -1418,7 +1430,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     .getByLabel(questionTitle('ml.parts.0.group.id'), { exact: true })
     .selectOption('customer')
   await expect(
-    page.getByText('「行を見分ける列はどれですか (あれば)」を保存しました'),
+    page.getByText(`「${questionTitle('ml.parts.0.group.id')}」を保存しました`),
   ).toBeVisible()
   await write(page, questionTitle('ml.parts.0.group.k'), '3')
   await choose(
@@ -1584,11 +1596,15 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await page
     .getByLabel(questionTitle('ml.parts.0.anomaly.label'), { exact: true })
     .selectOption('is_anomaly')
-  await expect(page.getByText('「異常の正解の列はどれですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.anomaly.label')}」を保存しました`),
+  ).toBeVisible()
   await page
     .getByLabel(questionTitle('ml.parts.0.anomaly.id'), { exact: true })
     .selectOption('reading_id')
-  await expect(page.getByText('「行の id の列はどれですか (あれば)」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.anomaly.id')}」を保存しました`),
+  ).toBeVisible()
   const columns = page.getByRole('group', {
     name: questionTitle('ml.parts.0.anomaly.columns'),
     exact: true,
@@ -1777,11 +1793,15 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await page
     .getByLabel(questionTitle('ml.parts.0.uplift.treatment'), { exact: true })
     .selectOption('coupon')
-  await expect(page.getByText('「処置の列はどれですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.uplift.treatment')}」を保存しました`),
+  ).toBeVisible()
   await page
     .getByLabel(questionTitle('ml.parts.0.uplift.outcome'), { exact: true })
     .selectOption('purchased')
-  await expect(page.getByText('「結果の列はどれですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.uplift.outcome')}」を保存しました`),
+  ).toBeVisible()
   await choose(
     page,
     questionTitle('ml.parts.0.uplift.outcome_kind'),
@@ -1790,7 +1810,9 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await page
     .getByLabel(questionTitle('ml.parts.0.anomaly.id'), { exact: true })
     .selectOption('customer_id')
-  await expect(page.getByText('「行の id の列はどれですか (あれば)」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.anomaly.id')}」を保存しました`),
+  ).toBeVisible()
   const columns = page.getByRole('group', {
     name: questionTitle('ml.parts.0.uplift.columns'),
     exact: true,
@@ -1805,7 +1827,9 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await page.getByLabel(questionTitle('action.decision'), { exact: true }).selectOption('treat')
   await page.getByLabel('配る数の上限 (ガードレール指標. 1 以上の整数)', { exact: true }).fill('50')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('action.decision')}」を保存しました`),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
   // 8 の節で Qini の係数と, 評価の上位の割合 K を答える
@@ -1994,7 +2018,9 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   // 欄の下の, 割合の小数で書く案内
   await expect(page.getByText('割合は小数で書く (0.1 は 10 %)')).toBeVisible()
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('action.decision')}」を保存しました`),
+  ).toBeVisible()
   // 保存した並びはカンマで区切って出て, 書きかけの印は消える
   await expect(page.getByLabel(/^値段の候補 \(/)).toHaveValue('-0.1, -0.05, 0, 0.05, 0.1')
   await expect(page.getByText('未保存')).toHaveCount(0)
@@ -2196,17 +2222,15 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await page.getByLabel(/^1 つ余ったときの損 \(/).fill('1')
   await page.getByLabel(/^発注の数の上限 \(/).fill('60')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  await expect(page.getByText('「行動の損得と制約は何ですか」を保存しました')).toBeVisible()
+  await expect(
+    page.getByText(`「${questionTitle('action.decision')}」を保存しました`),
+  ).toBeVisible()
   await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
   // 8 の節で分位点の損失を答える
   await nav.getByRole('button', { name: /^8\b/ }).click()
-  await choose(
-    page,
-    questionTitle('ml.parts.0.evaluation.metric'),
-    startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'loss', 1)),
-  )
+  await chooseValue(page, questionTitle('ml.parts.0.evaluation.metric'), 'loss')
   await write(
     page,
     questionTitle('ml.parts.0.evaluation.link'),
