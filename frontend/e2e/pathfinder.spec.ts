@@ -519,6 +519,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
 }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: CLASSIFICATION_SAMPLE }).click()
+  // 節の一覧のボタンは Pathfinder 自身の短い名前 (ML-Quest の題ではない)
   await page.getByRole('button', { name: /損得と制約/ }).click()
   await expect(page.getByLabel(/当たりをどうしたいか/)).toHaveCount(0)
   await page.getByLabel(/効果の渡し方/).selectOption('uplift')
@@ -542,7 +543,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toHaveCount(
     0,
   )
-  const name = page.getByLabel(/引き換えに悪くしてはいけない数字/)
+  const name = page.getByLabel(contains(questionTitle('issue.guard.name')))
   await name.fill('品切れした品と日の割合')
   await name.blur()
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
@@ -580,7 +581,9 @@ test('相手をまとめる列を選ぶと, 分割が相手ごとになって後
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: CLASSIFICATION_SAMPLE }).click()
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
-  await page.getByLabel(/同じ相手の行をまとめる列は/).selectOption('member_id')
+  await page
+    .getByLabel(contains(questionTitle('ml.parts.0.group_column')))
+    .selectOption('member_id')
   const handoff = page.getByText(/分割は\s*相手ごと/)
   await expect(handoff).toBeVisible()
   await expect(page.getByText(/相手をまとめる列\s*member_id/)).toBeVisible()
@@ -1455,9 +1458,9 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   // まとめるでは守る指標の問いが出ない (2 の節にも, 7 の数える量にも)
   await nav.getByRole('button', { name: /^2\b/ }).click()
   await expect(page.getByText(questionTitle('issue.kpi.name'), { exact: true })).toBeVisible()
-  await expect(page.getByText(/引き換えに悪くしてはいけない数字/)).toHaveCount(0)
+  await expect(page.getByText(contains(questionTitle('issue.guard.name')))).toHaveCount(0)
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await expect(page.getByText(/バックテストで数えられる量/)).toHaveCount(0)
+  await expect(page.getByText(contains(questionTitle('issue.guard.counted')))).toHaveCount(0)
 
   // 確かめに直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
@@ -2038,7 +2041,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
     questionTitle('ml.parts.0.evaluation.link'),
     '売れた数が当たるほど, 選んだ値段の利益が見込みに近づく',
   )
-  await expect(page.getByText(/評価で見る上位の割合 K/)).toHaveCount(0)
+  await expect(page.getByText(contains(questionTitle('ml.parts.0.uplift.k')))).toHaveCount(0)
 
   // 確かめに直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
