@@ -17,6 +17,7 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ml_eda import synthetic
+from ml_quest import sensitivity
 from samples import (
     CLASSIFICATION_SAMPLE,
     FORECAST_SAMPLE,
@@ -1697,6 +1698,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
         ml_quest.load_problem(tmp_path / "home" / "problems" / view["id"]
                               / "problem.yaml")
     )
+    assert view["export_error"]
     refused = client.post(f"{url}/project",
                           json={"path": str(tmp_path / "g")})
     assert refused.status_code == 400
@@ -3419,12 +3421,13 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     assert flipped.json()["detail"] == (
         "足りないときの損 (under_cost) の幅は下を上以下にしてください"
     )
-    for points in (1, 22):
+    # 点の数は ML-Quest の下限と上限の外 (誤りの文は欄の名前 points を含む)
+    for points in (sensitivity.MIN_POINTS - 1, sensitivity.MAX_POINTS + 1):
         few = client.post(f"{url}/sensitivity", json={
             "ranges": {"under_cost": [100, 300]}, "points": points
         })
         assert few.status_code == 400
-        assert few.json()["detail"]
+        assert "points" in few.json()["detail"]
     assert client.post(f"{url}/sensitivity",
                        json={"ranges": {}}).status_code == 400
 
