@@ -7,6 +7,7 @@ import {
   EFFECT_SAMPLE,
   FORECAST_SAMPLE,
   GROUP_SAMPLE,
+  IMAGE_SAMPLE,
   RANK_SAMPLE,
   READY_SAMPLE,
 } from './samples.js'
@@ -2165,11 +2166,10 @@ test('既製の埋め込みのグループ分けの見本は, 推論にまとめ
 })
 
 // 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
-// 答えでは表の分類の見本と区別できないので, この見本だけは名前で選ぶ
 test('図形の写真の仕分けの見本は, 画像のフォルダを入れて書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '図形の写真の仕分け (自前の学習)' }).click()
-  await expect(page.getByRole('heading', { name: '図形の写真の仕分け (自前の学習)' })).toBeVisible()
+  await page.getByRole('button', { name: IMAGE_SAMPLE }).click()
+  await expect(page.getByRole('heading', { name: IMAGE_SAMPLE })).toBeVisible()
 
   // 5 の節で, 画像のフォルダを選んで入れる
   await page

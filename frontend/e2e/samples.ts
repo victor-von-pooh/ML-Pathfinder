@@ -8,30 +8,22 @@ import { execFileSync } from 'node:child_process'
 const PICK = `
 import json
 import ml_quest
+from ml_quest import find_example
 
-value = ml_quest.active_value
-
-
-def pick(method, role, task=None):
-    for name in ml_quest.EXAMPLES:
-        problem = ml_quest.example_problem(name)
-        if value(problem, f"{ml_quest.PART}.method") != method:
-            continue
-        if value(problem, f"{ml_quest.PART}.role") != role:
-            continue
-        if task and value(problem, f"{ml_quest.PART}.task") != task:
-            continue
-        return name
-    raise LookupError(f"{method}, {role}, {task}")
-
-
+# 表の分類と画像の分類は, 作り方, 受け持ち, タスクが同じなので, 結果を使う相手の答えで分ける
+consumer = f"{ml_quest.PART}.consumer"
 print(json.dumps({
-    "classification": pick("scratch", "predict", "classification"),
-    "forecast": pick("scratch", "predict", "forecasting"),
-    "ready": pick("pretrained", "predict"),
-    "group": pick("pretrained", "group"),
-    "rank": pick("pretrained", "rank"),
-    "effect": pick("scratch", "effect"),
+    "classification": find_example(
+        "scratch", "predict", "classification", {consumer: "rule"}
+    ),
+    "image": find_example(
+        "scratch", "predict", "classification", {consumer: "human"}
+    ),
+    "forecast": find_example("scratch", "predict", "forecasting"),
+    "ready": find_example("pretrained", "predict"),
+    "group": find_example("pretrained", "group"),
+    "rank": find_example("pretrained", "rank"),
+    "effect": find_example("scratch", "effect"),
 }, ensure_ascii=False))
 `
 
@@ -40,10 +32,12 @@ const names = JSON.parse(
     cwd: `${process.cwd()}/../backend`,
     encoding: 'utf-8',
   }),
-) as Record<'classification' | 'forecast' | 'ready' | 'group' | 'rank' | 'effect', string>
+) as Record<'classification' | 'image' | 'forecast' | 'ready' | 'group' | 'rank' | 'effect', string>
 
 /** 一から学習する表の分類の見本 */
 export const CLASSIFICATION_SAMPLE = names.classification
+/** 一から学習する画像の分類の見本 (表の分類と作り方, 受け持ち, タスクが同じで, 結果を使う相手の答えで分ける) */
+export const IMAGE_SAMPLE = names.image
 /** 一から学習する時系列の予測の見本 */
 export const FORECAST_SAMPLE = names.forecast
 /** 既製のモデルを使う列の予測の見本 */
