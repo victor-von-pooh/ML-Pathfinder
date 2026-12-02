@@ -1,8 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render as plainRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { Choice, Handoff, Problem, Question } from '../../api/types'
+import type { Choice, Handoff, Info, Problem, Question } from '../../api/types'
 import { HandoffCard } from './HandoffCard'
+
+/** 場所の短い形のため, 問い合わせの結果 (/api/info の home) を入れた状態で描く */
+function render(ui: ReactElement, home = '/Users/alice') {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(['info'], { home } as Info)
+  return plainRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+}
 
 /** 選択肢の問い (受け渡しの名前を引くためだけ) */
 function choice(id: string, value: unknown, choices: [string, string][]): Question {

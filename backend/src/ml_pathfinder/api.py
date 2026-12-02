@@ -681,7 +681,7 @@ def get_info() -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        sections, examples, format_version, splits (受け渡しの分割の値と
+        sections, examples, home (動かしている利用者のホーム), format_version, splits (受け渡しの分割の値と
         説明とグループを使うか. ML-Quest の SPLITS), sensitivity_fields
         (意思決定の型ごとの, 幅を渡せる損得と制約の項目. ML-Quest の
         SENSITIVITY_FIELDS)
@@ -692,6 +692,9 @@ def get_info() -> dict[str, Any]:
         "sections": [{"number": number, "title": title}
                      for number, title in ml_quest.SECTIONS.items()],
         "examples": list(ml_quest.EXAMPLES),
+        # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
+        # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
+        "home": str(Path.home().resolve()),
         "splits": [{"value": item["value"], "label": item["label"],
                     "grouped": item["grouped"]}
                    for item in ml_quest.SPLITS],

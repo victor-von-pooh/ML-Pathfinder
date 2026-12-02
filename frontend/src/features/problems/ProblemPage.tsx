@@ -7,7 +7,8 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
-import { formatTime, shortPath } from '../../lib/format'
+import { formatTime } from '../../lib/format'
+import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useExportAndGo } from './exportAndGo'
@@ -257,6 +258,7 @@ export function ProblemPage() {
   }, [opened, id])
   // 今の問題の設定の形の版 (ファイルが古い版なら知らせるため. ML-Quest の版)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
+  const short = useShortPath()
   const formatVersion = info.data?.format_version
   // 今開いている節は検索の引数 section だけで持つ (殻の「次の 1 手」の行き先. 無いか範囲の外は 1)
   const [params, setParams] = useSearchParams()
@@ -553,7 +555,7 @@ export function ProblemPage() {
           title={go.writes ? go.path : undefined}
         >
           {go.writes
-            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${shortPath(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
+            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${short(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
             : go.choose
               ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
               : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}
