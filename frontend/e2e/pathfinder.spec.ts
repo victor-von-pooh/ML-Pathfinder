@@ -2130,14 +2130,14 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
   await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
 })
 
-// 既製の埋め込みの群分けの見本は, 推論にまとめ方を出し, 群分けの一式の骨組みを書き出す
-test('既製の埋め込みの群分けの見本は, 推論にまとめ方を出し, 群分けの一式の骨組みを書き出す', async ({
+// 既製の埋め込みのグループ分けの見本は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す
+test('既製の埋め込みのグループ分けの見本は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: '商品の写真の群分け (既製の埋め込み)' }).click()
+  await page.getByRole('button', { name: '商品の写真のグループ分け (既製の埋め込み)' }).click()
   await expect(
-    page.getByRole('heading', { name: '商品の写真の群分け (既製の埋め込み)' }),
+    page.getByRole('heading', { name: '商品の写真のグループ分け (既製の埋め込み)' }),
   ).toBeVisible()
   await expect(page.getByText('監視する指標')).toHaveCount(0)
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
