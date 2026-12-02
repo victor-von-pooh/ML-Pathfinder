@@ -71,6 +71,7 @@ const INFO: Info = {
     { number: 2, title: '解けたと言える指標' },
   ],
   examples: [],
+  home: '/Users/alice',
   splits: [],
   sensitivity_fields: {},
 }

@@ -49,6 +49,30 @@ def client(tmp_path: Path) -> TestClient:
     return client
 
 
+def test_info_home_is_the_server_home(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    /api/info が, アプリを動かしている利用者のホームを返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    monkeypatch: pytest.MonkeyPatch
+        環境変数の差し替え
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert client.get("/api/info").json()["home"] == str(Path.home())
+    assert Path(client.get("/api/info").json()["home"]) == tmp_path
+
+
 def test_token_required(tmp_path: Path) -> None:
     """
     トークンの無い API の呼び出しを断ることを確かめる関数

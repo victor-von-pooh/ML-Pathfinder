@@ -475,6 +475,8 @@ export interface Info {
   format_version: number
   sections: { number: number; title: string }[]
   examples: string[]
+  /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
+  home: string
   /** 受け渡しの分割の値と説明 (ML-Quest の SPLITS) */
   splits: Choice[]
   /** 意思決定の型ごとの, 幅を渡せる損得と制約の項目 (ML-Quest の SENSITIVITY_FIELDS) */

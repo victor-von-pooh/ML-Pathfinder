@@ -3,23 +3,28 @@ import { shortPath } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
-    expect(shortPath('/Users/alice/ml-projects/churn')).toBe('~/ml-projects/churn')
-    expect(shortPath('/home/runner/work/x')).toBe('~/work/x')
-    expect(shortPath('/Users/alice')).toBe('~')
-    expect(shortPath('/Users/John Doe/x')).toBe('~/x')
+    expect(shortPath('/Users/alice/ml-projects/churn', '/Users/alice')).toBe('~/ml-projects/churn')
+    expect(shortPath('/home/runner/work/x', '/home/runner')).toBe('~/work/x')
+    expect(shortPath('/Users/alice', '/Users/alice')).toBe('~')
+    expect(shortPath('/Users/John Doe/x', '/Users/John Doe')).toBe('~/x')
+    expect(shortPath('/Users/alice/x', '/Users/alice/')).toBe('~/x')
   })
 
-  it('/Users/Shared は縮めない', () => {
-    expect(shortPath('/Users/Shared/data')).toBe('/Users/Shared/data')
+  it('ホームでない場所は, 名前の形が似ていても縮めない', () => {
+    expect(shortPath('/home/datasets/x', '/home/runner')).toBe('/home/datasets/x')
+    expect(shortPath('/Users/Shared/data', '/Users/alice')).toBe('/Users/Shared/data')
+    expect(shortPath('/Users/alice2/x', '/Users/alice')).toBe('/Users/alice2/x')
   })
 
-  it('名前の形で決めるので, ホームでない /home/datasets も ~ に縮む (限界)', () => {
-    expect(shortPath('/home/datasets/x')).toBe('~/x')
+  it('ホームを受け取るまでと受け取れないときは, 全体のパスのまま返す', () => {
+    expect(shortPath('/Users/alice/x')).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', null)).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', '')).toBe('/Users/alice/x')
+    expect(shortPath('/Users/alice/x', '/')).toBe('/Users/alice/x')
   })
 
   it('ホームの外と相対パスはそのまま返す', () => {
-    expect(shortPath('/private/tmp/x')).toBe('/private/tmp/x')
-    expect(shortPath('outputs/dataset')).toBe('outputs/dataset')
-    expect(shortPath('/Users')).toBe('/Users')
+    expect(shortPath('/private/tmp/x', '/Users/alice')).toBe('/private/tmp/x')
+    expect(shortPath('outputs/dataset', '/Users/alice')).toBe('outputs/dataset')
   })
 })

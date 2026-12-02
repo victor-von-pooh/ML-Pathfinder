@@ -1,6 +1,6 @@
 import type { Choice, Decision, Problem } from '../../api/types'
 import { Card } from '../../components/common'
-import { shortPath } from '../../lib/format'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 受け持ちの問いの識別子の頭 (ML-Quest の版 2. 受け持ちは今は 1 つ) */
 const PART = 'ml.parts.0'
@@ -42,7 +42,8 @@ function Code({ children, title }: { children: string; title?: string }) {
 
 /** 場所はホームの下を ~ にした短い形で出し, 全体のパスは title で見せる */
 function PathCode({ path }: { path: string }) {
-  return <Code title={path}>{shortPath(path)}</Code>
+  const short = useShortPath()
+  return <Code title={path}>{short(path)}</Code>
 }
 
 /** 値が無いときの表示 (「-」. 理由は後ろに小さな字で添える) */
