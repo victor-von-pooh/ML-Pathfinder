@@ -173,7 +173,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | メソッド | パス | 内容 |
 | --- | --- | --- |
 | GET | `/info` | 節, 見本の名前, 問題の形の版, 受け渡しの分割の名前とグループを使うか (`splits`), 意思決定の型ごとの幅を渡せる損得と制約の項目 (`sensitivity_fields`. ML-Quest の `SENSITIVITY_FIELDS`) |
-| GET | `/browse` | ディレクトリの中身 (ML-Found のプロジェクトと, ML-EDA のデータセット (`dataset.yaml` を持つディレクトリ) に印) |
+| GET | `/browse` | ディレクトリの中身 (ML-Found のプロジェクトと, ML-EDA のデータセット (`dataset.yaml` を持つディレクトリ) に印). `home` は `/api/info` の `home` と同じ実パス (`Path.home().resolve()`. 画面は今は使わない) |
 | GET | `/problems` | 一覧 |
 | POST | `/problems` | 名前か見本の名前から作る (見本の名前の付き方は下) |
 | POST | `/problems/import` | 手元の `problem.yaml` をコピーして取り込む. コピーの元の場所 (`origin`) は外す (取り込んだものが元になるため) |

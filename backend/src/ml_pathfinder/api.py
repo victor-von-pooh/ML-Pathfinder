@@ -748,7 +748,7 @@ def browse(path: str = "~") -> dict[str, Any]:
     listing = {
         "path": str(target),
         "parent": str(target.parent) if target.parent != target else None,
-        "home": str(Path.home()),
+        "home": str(Path.home().resolve()),
         "entries": entries,
         "truncated": len(visible) > 1000,
     }

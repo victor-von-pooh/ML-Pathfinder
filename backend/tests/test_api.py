@@ -75,6 +75,10 @@ def test_info_home_is_the_server_home(
     link.symlink_to(real)
     monkeypatch.setenv("HOME", str(link))
     assert client.get("/api/info").json()["home"] == str(real.resolve())
+    # フォルダを選ぶ API の home も同じ実パス (リンクを通る場所でも)
+    listing = client.get("/api/browse", params={"path": "~"}).json()
+    assert listing["home"] == str(real.resolve())
+    assert listing["path"] == str(real.resolve())
 
 
 def test_token_required(tmp_path: Path) -> None:
