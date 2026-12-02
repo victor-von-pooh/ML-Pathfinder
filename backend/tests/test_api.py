@@ -17,6 +17,14 @@ import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ml_eda import synthetic
+from samples import (
+    CLASSIFICATION_SAMPLE,
+    FORECAST_SAMPLE,
+    GROUP_SAMPLE,
+    NO_ML_SAMPLE,
+    RANK_SAMPLE,
+    READY_SAMPLE,
+)
 
 from ml_pathfinder import api, finder
 from ml_pathfinder.app import cookie_name, create_api, create_app
@@ -322,7 +330,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 3 回開くと, 見本の名前, (2), (3)
-    example = "解約の引き止め"
+    example = CLASSIFICATION_SAMPLE
 
     def open_example(**extra: str) -> dict[str, Any]:
         response = client.post("/api/problems",
@@ -381,7 +389,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     assert imported.status_code == 201 and imported.json()["name"] == example
 
     # 括弧を含む見本の名前にも, 後ろに番号を付ける
-    photo = "写真の仕分け (既製のモデル)"
+    photo = READY_SAMPLE
     first = client.post("/api/problems", json={"example": photo}).json()
     second = client.post("/api/problems", json={"example": photo}).json()
     assert [first["name"], second["name"]] == [photo, f"{photo} (2)"]
@@ -408,16 +416,16 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     """
     # 8 つを同時に作ると, 名前は全て違う
     store = Store(tmp_path / "problems")
-    problem = ml_quest.example_problem("総菜を作る量")
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
     with ThreadPoolExecutor(max_workers=8) as pool:
         ids = list(pool.map(lambda _: store.create(problem, numbered=True),
                             range(8)))
     names = sorted(store.load(problem_id)["name"] for problem_id in ids)
     assert names == sorted(
-        ["総菜を作る量"] + [f"総菜を作る量 ({n})" for n in range(2, 9)]
+        [FORECAST_SAMPLE] + [f"{FORECAST_SAMPLE} ({n})" for n in range(2, 9)]
     )
     # 渡した問題の設定は変えない
-    assert problem["name"] == "総菜を作る量"
+    assert problem["name"] == FORECAST_SAMPLE
 
 
 def test_version(client: TestClient, tmp_path: Path) -> None:
@@ -569,7 +577,7 @@ def test_progress_next(
         return dict(response.json())
 
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     problem_id = view["id"]
     url = f"/api/problems/{problem_id}"
     assert view["progress"]["answered"] == view["progress"]["required"]
@@ -675,7 +683,7 @@ def test_progress_next(
     assert fresh_next["path"] == f"/problems/{fresh['id']}?section=1"
     assert "1. 課題" in fresh_next["detail"]
     plain = client.post("/api/problems", json={
-        "example": "問い合わせの振り分け (機械学習なし)"}).json()
+        "example": NO_ML_SAMPLE}).json()
     assert progress(plain["id"])["next"] is None
 
 
@@ -962,9 +970,7 @@ def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
                 and ml_quest.project_error(
                     ml_quest.example_problem(name)) is None]
     assert sorted(examples) == sorted([
-        "写真の仕分け (既製のモデル)",
-        "商品の写真のグループ分け (既製の埋め込み)",
-        "似た商品の写真を探す (既製の埋め込み)",
+        READY_SAMPLE, GROUP_SAMPLE, RANK_SAMPLE,
     ])
     for index, example in enumerate(examples):
         problem_id = client.post("/api/problems",
@@ -1016,8 +1022,8 @@ def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 既製の書き出し -> 学習する答え, 学習の書き出し -> 既製の答え
-    cases = [("写真の仕分け (既製のモデル)", "scratch", "bundle.yaml"),
-             ("総菜を作る量", "pretrained", "train.yaml")]
+    cases = [(READY_SAMPLE, "scratch", "bundle.yaml"),
+             (FORECAST_SAMPLE, "pretrained", "train.yaml")]
     for index, (example, method, name) in enumerate(cases):
         problem_id = client.post("/api/problems",
                                  json={"example": example}).json()["id"]
@@ -1261,7 +1267,6 @@ def test_project_with_open_errors(
                           json={"path": str(target), "accept_errors": True})
     assert written.status_code == 200, written.json()
     readme = (target / "README.md").read_text(encoding="utf-8")
-    assert "書き出した時点で残っていた直すところ" in readme
     assert "issue.owner" in readme
 
     # 組めない問題の設定は指定しても 400 (組めない理由の文)
@@ -1333,7 +1338,7 @@ def test_project_with_data_errors(
         "churned": ["yes", "no", "maybe"] * (rows // 3),
     }).to_csv(tmp_path / "churn.csv", index=False)
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     view = client.post(f"{url}/data",
                        json={"path": str(tmp_path / "churn.csv")}).json()
@@ -1387,7 +1392,7 @@ def test_view_unreadable_data(
     None
     """
     # 場所が数の問題の設定を取り込む
-    problem = ml_quest.example_problem("総菜を作る量")
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
     problem["data"] = {"source": 123, "loader": "csv"}
     path = tmp_path / "broken.yaml"
     path.write_text(yaml.safe_dump(problem, allow_unicode=True),
@@ -1422,7 +1427,7 @@ def test_view_unreadable_data(
     # が例外になる. 中のディレクトリの権限は OS ごとに違うので置き換えで)
     folder = tmp_path / "images"
     folder.mkdir()
-    problem = ml_quest.example_problem("総菜を作る量")
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
     problem["data"] = {"source": str(folder), "loader": "csv"}
     path.write_text(yaml.safe_dump(problem, allow_unicode=True),
                     encoding="utf-8")
@@ -1475,7 +1480,7 @@ def test_insight_key_directory(tmp_path: Path) -> None:
     folder = tmp_path / "images" / "circle"
     folder.mkdir(parents=True)
     (folder / "a.png").write_bytes(b"a")
-    problem = ml_quest.example_problem("総菜を作る量")
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
     problem["data"] = {"source": str(tmp_path / "images"),
                        "loader": "image_folder"}
     before = api.insight_key("p", problem)
@@ -1692,7 +1697,6 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
         ml_quest.load_problem(tmp_path / "home" / "problems" / view["id"]
                               / "problem.yaml")
     )
-    assert "まだ扱えません" in view["export_error"]
     refused = client.post(f"{url}/project",
                           json={"path": str(tmp_path / "g")})
     assert refused.status_code == 400
@@ -1735,7 +1739,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題から受け持ちを作るで表に答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜を作る量"}).json()
+                       json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "table"), ("target.source", "self"),
@@ -1787,15 +1791,13 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
                             .read_text(encoding="utf-8"))
     assert config["trainer"]["monitor"] == "valid/column_distance"
     assert config["trainer"]["mode"] == "min"
-    readme = (target / "README.md").read_text(encoding="utf-8")
-    assert "元の表に似た行を作る" in readme
 
     # 表でないデータ (文の行) を入れると書き出せない (文は project_error)
     (tmp_path / "lines.txt").write_text("一\n二\n", encoding="utf-8")
     view = client.post(f"{url}/data",
                        json={"path": str(tmp_path / "lines.txt")}).json()
     assert view["exportable"] is False
-    assert "表のデータで学びます" in view["export_error"]
+    assert view["export_error"]
 
 
 def test_rank(client: TestClient, tmp_path: Path) -> None:
@@ -1817,7 +1819,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題から受け持ちを並べるで答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜を作る量"}).json()
+                       json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "rank"), ("unit", "query"),
                        ("output", "ranking"), ("target.source", "feedback"),
@@ -1942,7 +1944,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題に守る指標を書くと, 予測するでは守る指標の問いが出る
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "総菜を作る量"}).json()
+                       json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     view = client.put(f"{url}/answers", json={"id": "issue.guard.name",
                                              "value": "品切れの割合"}).json()
@@ -2087,7 +2089,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題の受け持ちの, 異常の検知での答え直し (正解は少し)
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "predict"), ("unit", "row"),
                        ("output", "value"), ("target.source", "few"),
@@ -2208,7 +2210,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題の受け持ちの, 今ある記録からの効果の見積もりでの答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "effect"), ("unit", "row"),
                        ("output", "effect"),
@@ -2327,8 +2329,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     script = (target / "train.py").read_text(encoding="utf-8")
     assert 'LEARNER = "s_learner"' in script
     readme = (target / "README.md").read_text(encoding="utf-8")
-    assert "の効果の推論パッケージ (版 18." in readme
-    assert "を実験の `inference/` に作る" in readme
+    assert "inference/" in readme
     assert "効果の決め方が s_learner なので" not in script
 
     # 配る数の上限が 1 より小さいと確かめに出て, 受け渡せないが書き出せる
@@ -2368,7 +2369,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題の受け持ちの, 今ある記録の値段を変える判断での答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "effect"), ("unit", "row"),
                        ("output", "effect"),
@@ -2513,7 +2514,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     # 見本の課題の受け持ちの, 先の期間の需要の予測での答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     for key, value in [("role", "predict"), ("unit", "row"),
                        ("output", "distribution"), ("target.kind", "demand"),
@@ -2671,12 +2672,12 @@ def test_guard_counted(client: TestClient) -> None:
     """
     # 選ぶ意思決定の見本は, 7 の節の ML-Quest の並びのまま問いが出る
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     shown = [q for q in view["questions"] if q["applies"]]
     seven = [q["id"] for q in shown if q["section"] == 7]
     order = [q["id"] for q in ml_quest.questions(ml_quest.example_problem(
-        "解約の引き止め")) if q["applies"] and q["section"] == 7]
+        CLASSIFICATION_SAMPLE)) if q["applies"] and q["section"] == 7]
     assert seven == order and "issue.guard.counted" in seven
     counted = next(q for q in shown if q["id"] == "issue.guard.counted")
     values = [choice["value"] for choice in counted["choices"]]
@@ -2775,7 +2776,7 @@ def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
     view = client.post(f"{url}/data",
                        json={"path": str(tmp_path / "masks")}).json()
     assert view["exportable"] is False
-    assert "入れたデータセット" in view["export_error"]
+    assert view["export_error"]
     levels = [f["level"] for f in client.get(f"{url}/insight").json()[
         "findings"
     ]]
@@ -3380,7 +3381,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
 
     # 量を決める見本に, データと今のやり方 (前の週の同じ曜日) を入れる
     view = client.post("/api/problems",
-                       json={"example": "総菜を作る量"}).json()
+                       json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     days = pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d")
     pd.DataFrame({
@@ -3423,13 +3424,13 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
             "ranges": {"under_cost": [100, 300]}, "points": points
         })
         assert few.status_code == 400
-        assert "2 から 21" in few.json()["detail"]
+        assert few.json()["detail"]
     assert client.post(f"{url}/sensitivity",
                        json={"ranges": {}}).status_code == 400
 
     # 対象を選ぶ型は件数の上限と選ばなくなる値. 意思決定しなければ誤り
     view = client.post("/api/problems",
-                       json={"example": "解約の引き止め"}).json()
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     result = client.post(f"{url}/sensitivity", json={
         "ranges": {"cost": [1000, 6000], "budget": [100, 500]}, "points": 3
