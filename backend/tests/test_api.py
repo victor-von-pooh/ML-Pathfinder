@@ -447,7 +447,7 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
     second = client.get(f"{url}/version").json()["version"]
     assert answered["version"] == second != first
 
-    # 他のアプリ (同じ秒の書き戻しも) で書き換えると変わる
+    # 他のアプリ (同じ秒の反映も) で書き換えると変わる
     path = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
     problem = ml_quest.answer(ml_quest.load_problem(path), "issue.pain",
                               "欠品が多い")
