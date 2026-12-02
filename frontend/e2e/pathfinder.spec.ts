@@ -457,12 +457,12 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   const current = page.getByRole('textbox', { name: '今はどうしていますか' })
   await current.fill('前の週と同じ数')
 
-  // 他のアプリ (データの分析の段階の書き戻しなど) がファイルを書き換えたとする
+  // 他のアプリ (データの分析の段階の反映など) がファイルを書き換えたとする
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, readFileSync(file, 'utf-8').replace('問い合わせが多い', '欠品が多い'))
   await expect(
-    page.getByText(/他の段階 \(データの分析の段階からの書き戻しなど\) で書き換えられたので/),
+    page.getByText(/他の段階 \(データの分析の段階からの反映など\) で書き換えられたので/),
   ).toBeVisible({
     timeout: 15_000,
   })

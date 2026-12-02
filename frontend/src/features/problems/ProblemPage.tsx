@@ -278,7 +278,7 @@ export function ProblemPage() {
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
-  // 他のアプリ (データの分析の段階の書き戻しなど) の書き換えで読み直したか (知らせのため. 値の
+  // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の印も覚える)
@@ -704,7 +704,7 @@ export function ProblemPage() {
           </p>
           <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
             {reloaded
-              ? '問題のファイルが他の段階 (データの分析の段階からの書き戻しなど) で書き換えられたので, 読み込み直しました'
+              ? '問題のファイルが他の段階 (データの分析の段階からの反映など) で書き換えられたので, 読み込み直しました'
               : ''}
           </p>
         </Card>
