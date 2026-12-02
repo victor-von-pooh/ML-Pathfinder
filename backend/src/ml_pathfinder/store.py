@@ -2,7 +2,7 @@ import hashlib
 import re
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -334,7 +334,7 @@ def updated_of(item: tuple[str, Any]) -> datetime:
         時差付きの時刻 (読めないものは最も古い時刻)
     """
     # 時差の違う時刻も比べられるように, 時差付きにそろえる
-    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    oldest = datetime.min.replace(tzinfo=UTC)
     value = item[1].get("updated_at") if isinstance(item[1], dict) else None
     try:
         stamp = value if isinstance(value, datetime) else (
@@ -343,6 +343,6 @@ def updated_of(item: tuple[str, Any]) -> datetime:
     except ValueError:
         return oldest
     if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=timezone.utc)
+        stamp = stamp.replace(tzinfo=UTC)
 
     return stamp
