@@ -454,7 +454,7 @@ export interface Problem {
   finished: boolean
   /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
   file_version: number | null
-  /** 問題のファイルの中身の目印 (他のアプリが書き換えたことに気付くため) */
+  /** 問題のファイルの中身のハッシュ値 (他のアプリが書き換えたことに気付くため) */
   version: string
 }
 

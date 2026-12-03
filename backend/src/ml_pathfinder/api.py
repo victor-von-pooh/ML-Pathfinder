@@ -565,10 +565,10 @@ def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     """
-    今のファイルを読み, 画面に出す全てと中身の目印を返す関数
+    今のファイルを読み, 画面に出す全てと中身のハッシュ値を返す関数
 
     保存した後も読み直す (保存の直後に他のアプリが書き換えても, 画面の
-    中身と目印がずれて, その変更を見逃さないように)
+    中身とハッシュ値がずれて, その変更を見逃さないように)
 
     Parameters
     ----------
@@ -590,7 +590,7 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
         無い (読む間に消えた場合も) 問題の設定は 404, 壊れたファイルは
         422
     """
-    # 中身と目印は同じ読み込みから
+    # 中身とハッシュ値は同じ読み込みから
     try:
         problem, version, written = store.load_versioned(problem_id)
     except KeyError as error:
@@ -1235,7 +1235,7 @@ def copy_state(
 @router.get("/problems/{problem_id}/version")
 def get_version(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    問題のファイルの中身の目印だけを返す関数 (画面が他での書き換えに
+    問題のファイルの中身のハッシュ値だけを返す関数 (画面が他での書き換えに
     気付くため. 軽いので何度も呼べる)
 
     Parameters

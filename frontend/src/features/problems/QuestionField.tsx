@@ -89,7 +89,7 @@ function TextInput({
 
 /**
  * 選択肢とはいかいいえ: 選んだら保存. 選んだ値をすぐ出し, 保存に失敗したら保存した値に戻す.
- * 保存した答えが今の選択肢 (役割などで絞られる) に無ければ, 印を付けて出す.
+ * 保存した答えが今の選択肢 (役割などで絞られる) に無ければ, 目印を付けて出す.
  * 任意の問いは答えを外して空に戻せる
  */
 function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
@@ -153,7 +153,7 @@ function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
   )
 }
 
-/** 列の名前: 使えるデータの列から選ぶ. 列に無い古い答えも印を付けて出し, 外せるようにする */
+/** 列の名前: 使えるデータの列から選ぶ. 列に無い古い答えも目印を付けて出し, 外せるようにする */
 function ColumnInput({ question, columns, onAnswer, saving }: InputState & { columns: string[] }) {
   if (question.kind === 'column') {
     const value = typeof question.value === 'string' ? question.value : ''
@@ -593,7 +593,7 @@ function BaselineInput({
     return initial
   })
   const choice = question.choices.find((item) => item.value === kind)
-  // 今の選択肢に無い保存した種類 (意思決定の型を変えたなど) は, 選べない印を付けて残す
+  // 今の選択肢に無い保存した種類 (意思決定の型を変えたなど) は, 選べない目印を付けて残す
   const unavailable = savedType !== '' && !question.choices.some((c) => c.value === savedType)
   const fields = choice?.fields ?? []
   const fieldText = (key: string) => baselineText(key, texts[key] ?? '')
