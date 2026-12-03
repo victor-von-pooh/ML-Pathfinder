@@ -920,7 +920,7 @@ def create_problem(
 @router.post("/problems/import", status_code=201)
 def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
     """
-    手元の problem.yaml (か, それを持つディレクトリ) を写して取り込む関数
+    手元の problem.yaml (か, それが入ったディレクトリ) を写して取り込む関数
 
     Parameters
     ----------

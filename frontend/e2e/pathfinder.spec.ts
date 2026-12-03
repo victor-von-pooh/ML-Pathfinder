@@ -823,7 +823,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   })
   await expect(prepare).toHaveCount(0)
 
-  // 効果を見積もるで, シミュレータ (MuJoCo) で試して集める. 答えの途中からカードが出る
+  // 効果の見積もりで, シミュレータ (MuJoCo) で試して集める. 答えの途中からカードが出る
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
@@ -1107,7 +1107,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   }
   await page.reload()
 
-  // 5 の節で, 作るで正解の種類を表と画面で答える
+  // 5 の節で, 生成で正解の種類を表と画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -1243,7 +1243,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   }
   await page.reload()
 
-  // 5 の節で, 並べるで出力の形を順位と画面で答える
+  // 5 の節で, ランキングで出力の形を順位と画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -1388,7 +1388,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   }
   await page.reload()
 
-  // 5 の節で, まとめるで出力の形を群と画面で答える
+  // 5 の節で, クラスタリングで出力の形を群と画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -1458,7 +1458,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     '群がはっきり分かれるほど案内が合い, 売上が増える',
   )
 
-  // まとめるでは守る指標の問いが出ない (2 の節にも, 7 の数える量にも)
+  // クラスタリングでは守る指標の問いが出ない (2 の節にも, 7 の数える量にも)
   await nav.getByRole('button', { name: /^2\b/ }).click()
   await expect(page.getByText(questionTitle('issue.kpi.name'), { exact: true })).toBeVisible()
   await expect(page.getByText(contains(questionTitle('issue.guard.name')))).toHaveCount(0)
@@ -1555,7 +1555,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   }
   await page.reload()
 
-  // 5 の節で, 予測するで正解の種類を異常, 正解は少しと画面で答える
+  // 5 の節で, 予測で正解の種類を異常, 正解は少しと画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -1747,7 +1747,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   }
   await page.reload()
 
-  // 5 の節で, 効果を見積もるで方策でなく, 今ある記録から集めると画面で答える
+  // 5 の節で, 効果の見積もりで方策でなく, 今ある記録から集めると画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -1944,7 +1944,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   }
   await page.reload()
 
-  // 5 の節で, 効果を見積もるで方策でなく, 今ある記録で値段を変えたと画面で答える
+  // 5 の節で, 効果の見積もりで方策でなく, 今ある記録で値段を変えたと画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')
@@ -2143,7 +2143,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   }
   await page.reload()
 
-  // 5 の節で, 予測するで正解の種類が先の期間の需要と画面で答える
+  // 5 の節で, 予測で正解の種類が先の期間の需要と画面で答える
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await choose(page, questionTitle('ml.use'), 'はい')

@@ -263,7 +263,7 @@ export function ProblemPage() {
   // 今開いている節は検索の引数 section だけで持つ (ML-Studio の「次にすること」の行き先. 無いか範囲の外は 1)
   const [params, setParams] = useSearchParams()
   const section = askedSection(params.get('section')) ?? 1
-  // 見本のデータを入れられなかった理由は 1 度だけ写し, 移動の state は消す (読み直しで出し直さない)
+  // 見本のデータを入れられなかった理由は 1 度だけコピーし, 移動の state は消す (読み直しで出し直さない)
   const location = useLocation()
   const [sampleError, setSampleError] = useState(() => sampleDataError(location.state))
   useEffect(() => {

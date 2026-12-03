@@ -134,7 +134,7 @@ export interface Part {
   method: string | null
 }
 
-/** 方策の守り (効果を見積もるで方策と答えたときだけ. ML-Found の make_guards と同じ名前) */
+/** 方策の守り (効果の見積もりで方策と答えたときだけ. ML-Found の make_guards と同じ名前) */
 export interface Policy {
   /** 行動の上限 (文. 学習・評価の段階で数にする) */
   action_limits: string | null
@@ -152,7 +152,7 @@ export interface Policy {
   env_id: string | null
 }
 
-/** ランキングの反応の表の列と並べる件数 (並べるで学習するときだけ. ML-Quest の rank_of) */
+/** ランキングの反応の表の列と並べる件数 (ランキングで学習するときだけ. ML-Quest の rank_of) */
 export interface Rank {
   user: string | null
   item: string | null
@@ -167,7 +167,7 @@ export interface Rank {
   k: number | null
 }
 
-/** クラスタリングの群を作る列, 群の数と安定性の数え方 (まとめるで学習するときだけ. ML-Quest の group_of) */
+/** クラスタリングの群を作る列, 群の数と安定性の数え方 (クラスタリングで学習するときだけ. ML-Quest の group_of) */
 export interface Group {
   /** 群を作る列の名前の並び */
   columns: string[]
@@ -363,9 +363,9 @@ export interface Handoff {
   requires: string[]
   /** 方策の守り (方策でなければ null) */
   policy: Policy | null
-  /** ランキングの反応の表の列と件数 (並べるで学習しなければ null) */
+  /** ランキングの反応の表の列と件数 (ランキングで学習しなければ null) */
   rank?: Rank | null
-  /** クラスタリングの群を作る列, 群の数と安定性の数え方 (まとめるで学習しなければ null) */
+  /** クラスタリングの群を作る列, 群の数と安定性の数え方 (クラスタリングで学習しなければ null) */
   group?: Group | null
   /** 異常の検知の列と度合い (異常の検知でなければ null) */
   anomaly?: Anomaly | null
@@ -432,7 +432,7 @@ export interface Problem {
   /**
    * 学習のプロジェクトの骨組みを組めるか (機械学習を使い, 骨組みを組めない直すところが無く,
    * ML-Quest が骨組みを書ける役割と答え. 決まりは ML-Quest の project_error だけが持ち,
-   * 画面は写さない. 受け渡せるかは条件にしない)
+   * 画面はコピーしない. 受け渡せるかは条件にしない)
    */
   exportable: boolean
   /** 骨組みを組めない理由 (ML-Quest の project_error の文) */

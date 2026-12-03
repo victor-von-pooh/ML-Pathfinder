@@ -12,7 +12,7 @@ const base = `http://127.0.0.1:${port}`
 const home = resolve('e2e/.screens/home')
 const out = resolve('../docs/images')
 
-/** 画面に出るダミーのホームの場所を ~ で示す (手元の場所を写さない) */
+/** 画面に出るダミーのホームの場所を ~ で示す (手元の場所をコピーしない) */
 function hideHome(prefix: string) {
   const swap = (text: string) => text.split(prefix).join('~')
   const run = () => {

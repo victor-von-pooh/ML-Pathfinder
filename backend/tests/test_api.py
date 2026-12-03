@@ -1595,7 +1595,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
 
 def cloud_answers() -> dict[str, Any]:
     """
-    予測するで点群 (正解は今の処理の出力) の問題の設定の答えを返す関数
+    予測で点群 (正解は今の処理の出力) の問題の設定の答えを返す関数
 
     Parameters
     ----------
@@ -1661,7 +1661,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     applies = {q["id"]: q["applies"] for q in view["questions"]}
     assert applies[f"{part}.role"] and not applies[f"{part}.task"]
 
-    # 予測するで点群, 正解は今の処理の出力
+    # 予測で点群, 正解は今の処理の出力
     answers = cloud_answers()
     for key, value in answers.items():
         response = client.put(f"{url}/answers",
@@ -1725,7 +1725,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
 
 def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     """
-    作るで正解の種類を表にし, 表を入れると, 列ごとの分布の近さを選べ,
+    生成で正解の種類を表にし, 表を入れると, 列ごとの分布の近さを選べ,
     確認に食い違いが無く, 表の生成の骨組みを書き出せることを確かめる関数
 
     Parameters
@@ -1739,7 +1739,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題から役割を作るで表に答え直す
+    # 見本の課題から役割を生成で表に答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
@@ -1805,7 +1805,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
 
 def test_rank(client: TestClient, tmp_path: Path) -> None:
     """
-    並べるで反応の表の列と並べる件数の問いが出て, 反応の表を入れると
+    ランキングで反応の表の列と並べる件数の問いが出て, 反応の表を入れると
     受け渡しに並べ方が渡り, ランキングの骨組みを書き出せることを確かめる関数
 
     Parameters
@@ -1819,7 +1819,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題から役割を並べるで答え直す
+    # 見本の課題から役割をランキングで答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
@@ -1929,7 +1929,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
 
 def test_group(client: TestClient, tmp_path: Path) -> None:
     """
-    まとめるで群を作る列, 群の数, 安定性の数え方の問いが出て, 守る指標は
+    クラスタリングで群を作る列, 群の数, 安定性の数え方の問いが出て, 守る指標は
     問わず, 表を入れると受け渡しに群が渡り, クラスタリングの骨組みを書き出せる
     ことを確かめる関数
 
@@ -1944,7 +1944,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題に守る指標を書くと, 予測するでは守る指標の問いが出る
+    # 見本の課題に守る指標を書くと, 予測では守る指標の問いが出る
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
@@ -1954,7 +1954,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     applies = {q["id"]: q["applies"] for q in view["questions"]}
     assert applies["issue.guard.name"] and applies["issue.guard.line"]
 
-    # 役割をまとめるで答え直す
+    # 役割をクラスタリングで答え直す
     for key, value in [("role", "group"), ("unit", "row"),
                        ("output", "cluster"), ("target.source", "none"),
                        ("method", "scratch"), ("what", "顧客の群"),
@@ -2074,7 +2074,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
 
 def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     """
-    予測するで正解の種類が異常のときに, 異常の検知の列と度合いの決め方と
+    予測で正解の種類が異常のときに, 異常の検知の列と度合いの決め方と
     件数の上限の問いが出て, 表を入れると受け渡しに異常の検知の値と件数の
     上限の振り分けが渡り, 異常の検知の骨組みを書き出せることを確かめる関数
 
@@ -2194,7 +2194,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
 
 def test_uplift(client: TestClient, tmp_path: Path) -> None:
     """
-    効果を見積もるで方策でなく今ある記録から集めるときに, 処置と結果の列,
+    効果の見積もりで方策でなく今ある記録から集めるときに, 処置と結果の列,
     上位の割合と配る判断の問いが出て, 表を入れると受け渡しに効果の見積もり
     の値と配る数の上限の判断が渡り, 効果の見積もりの骨組みを書き出せること
     を確かめる関数
@@ -2358,7 +2358,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
 
 def test_price(client: TestClient, tmp_path: Path) -> None:
     """
-    効果を見積もるで今ある記録の値段を変えたと答えるときに, 値段, 売れた数,
+    効果の見積もりで今ある記録の値段を変えたと答えるときに, 値段, 売れた数,
     原価, 商品の id, 行の id の列と値段の判断の問いが出て, 表を入れると受け
     渡しに価格の最適化の値と値段の判断が渡り, 価格の最適化の骨組み
     を書き出せることを確かめる関数
@@ -2503,7 +2503,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
 
 def test_demand(client: TestClient, tmp_path: Path) -> None:
     """
-    予測するで正解の種類が先の期間の需要と答えるときに, 商品の id, 日付,
+    予測で正解の種類が先の期間の需要と答えるときに, 商品の id, 日付,
     売れた数, 在庫の数の列と学ぶ水準 (数の並び) と発注の判断の問いが出て,
     表を入れると受け渡しに需要の予測と発注の値と発注の判断が渡り, 需要の予測と
     発注の骨組みを書き出せることを確かめる関数
@@ -2863,7 +2863,7 @@ def test_requires_and_policy(
     assert view["requires"] == []
     url = f"/api/problems/{view['id']}"
 
-    # 効果を見積もるでシミュレータと答えた途中 (まだ渡せない) から出る
+    # 効果の見積もりでシミュレータと答えた途中 (まだ渡せない) から出る
     for key, value in [("role", "effect"), ("collect", "simulator"),
                        ("simulator", "mujoco")]:
         view = client.put(f"{url}/answers",
