@@ -57,7 +57,7 @@ function problemWith(handoff: Handoff, questions: Question[]): Problem {
   }
 }
 
-/** 列の予測でない受け持ちの受け渡し (予測するで点群, 正解は今の処理の出力) */
+/** 列の予測でない役割の受け渡し (予測するで点群, 正解は今の処理の出力) */
 const POINT_CLOUD: Handoff = {
   part: {
     role: 'predict',
@@ -100,9 +100,9 @@ const POINT_CLOUD: Handoff = {
 }
 
 /**
- * 受け渡しの分割の名前 (/api/info の splits の形). ML-Quest の SPLITS の手の写し.
+ * 受け渡しの分割の名前 (/api/info の splits の形). ML-Quest の SPLITS の手のコピー.
  * /api/info の値が ML-Quest の SPLITS と同じかは backend の test_api.py が突き合わせる.
- * この写しは突き合わせないので, ML-Quest の SPLITS が変わったら手で合わせる
+ * このコピーは突き合わせないので, ML-Quest の SPLITS が変わったら手で合わせる
  */
 const SPLITS: Choice[] = [
   { value: 'time', label: '時刻の順 (後ろの期間を検証用とテスト用に)', grouped: false },
@@ -192,7 +192,7 @@ describe('HandoffCard', () => {
       ...POINT_CLOUD,
       training: { ...POINT_CLOUD.training, metric: 'loss', monitor: 'valid/loss' },
     }
-    // 選択肢は ML-Quest が今の受け持ちに合うものに絞って返す (点群なら検証用の分割での損失)
+    // 選択肢は ML-Quest が今の役割に合うものに絞って返す (点群なら検証用の分割での損失)
     const metric = choice('ml.parts.0.evaluation.metric', 'loss', [
       ['loss', '検証用の分割での損失 (小さいほど良い)'],
     ])
@@ -1138,7 +1138,7 @@ describe('HandoffCard', () => {
       'モデルの作成・選定の雛形: point_cloud_predictor (モデルの作成・選定の段階で開ける例)',
     )
 
-    // 一から学習するが合う例が無い受け持ち
+    // 一から学習するが合う例が無い役割
     const none: Handoff = { ...POINT_CLOUD, model: { ...POINT_CLOUD.model, example: null } }
     rerender(<HandoffCard problem={problemWith(none, [])} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
@@ -1146,7 +1146,7 @@ describe('HandoffCard', () => {
     )
     expect(screen.queryByText('point_cloud_predictor')).not.toBeInTheDocument()
 
-    // 一から学習しない (既製の重みから学習する) 受け持ち
+    // 一から学習しない (既製の重みから学習する) 役割
     const tuned: Handoff = { ...none, part: { ...none.part, method: 'finetune' } }
     rerender(<HandoffCard problem={problemWith(tuned, [])} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
@@ -1497,7 +1497,7 @@ describe('HandoffCard', () => {
         },
         questions,
       )
-    // グループを使う分割は同じ値を同じ分割に, 他は重なりの確かめ
+    // グループを使う分割は同じ値を同じ分割に, 他は重なりの確認
     expect(SPLITS.filter((split) => split.grouped).map((split) => split.value)).toEqual([
       'group',
       'group_time',

@@ -17,7 +17,7 @@ function Command({ children }: { children: string }) {
   )
 }
 
-/** 要る機能 1 つの, 次の一手 */
+/** 要る機能 1 つの, 次にすること */
 function FeatureAction({ item }: { item: FeatureRequirement }) {
   const install = item.install
   const url = safeUrl(install?.url ?? null)
@@ -66,7 +66,7 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
 
 /**
  * 答えから要る機能を, 学習・評価の段階の準備として早めに知らせる (この画面では何も止めない).
- * pip で入らない道具は要るまで入れないので, 入れ方のコマンドか案内を添える
+ * pip で入らないツールは要るまで入れないので, 入れ方のコマンドか案内を添える
  */
 export function RequiresCard({ requires }: { requires: FeatureRequirement[] }) {
   if (requires.length === 0) return null

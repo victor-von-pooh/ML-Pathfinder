@@ -22,7 +22,7 @@ const KIND: Question = {
   multiline: false,
 }
 
-/** 課題の持ち主の問い (確かめの項目の場所の題) */
+/** 課題の持ち主の問い (確認の項目の場所の題) */
 const OWNER: Question = { ...KIND, id: 'issue.owner', section: 1, title: '誰の課題ですか' }
 
 /** 直すところが残る (受け渡せないが組める) 問題の設定 */
@@ -52,7 +52,7 @@ function problemWith(errors: Finding[]): Problem {
   }
 }
 
-/** 対話を描く (問い合わせの部品で包む) */
+/** ダイアログを描く (問い合わせの部品で包む) */
 function renderDialog(problem: Problem) {
   const client = new QueryClient()
   return render(
@@ -265,7 +265,7 @@ describe('ProjectDialog', () => {
     const problem = problemWith([
       { level: 'error', id: 'action.decision.value', message: '数を答えてください' },
     ])
-    // 並べるは正解の種類の問いが要らない (型が並べるなら並べるの説明)
+    // 並べるは正解の種類の問いが要らない (型が並べるならランキングの説明)
     renderDialog({
       ...problem,
       skeleton_type: 'rank',
@@ -619,7 +619,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/目的変数/)).toBeNull()
     unmount()
 
-    // 既製のモデルをそのまま使うと, 時間をまたぐ量の判断の説明にしない
+    // 既製のモデルをそのまま使うと, 需要の予測と発注の説明にしない
     renderDialog({
       ...problemWith([]),
       skeleton_type: 'ready',
@@ -773,7 +773,7 @@ describe('ProjectDialog', () => {
     await write()
     expect(screen.getByText(/Gymnasium の CartPole-v1 \(config の env\.id\)/)).toBeInTheDocument()
     expect(screen.getByText(/config の guards に/)).toBeInTheDocument()
-    // 方策の骨組みはデータセットとモデルの定義の置き場を持たない (空の場所を出さない)
+    // 方策の骨組みはデータセットとモデルの定義の保存場所を持たない (空の場所を出さない)
     expect(screen.getByText(/この場所を問題に記録しました/)).toHaveTextContent(
       'この場所を問題に記録しました (後続の段階は',
     )
@@ -840,7 +840,7 @@ describe('ProjectDialog', () => {
   })
 
   describe('書き出した後の段階へのボタン', () => {
-    /** 殻とのやり取りを渡して描き, 書き出す */
+    /** ML-Studio とのやり取りを渡して描き, 書き出す */
     async function exportWith(value: Partial<StageValue>) {
       vi.stubGlobal(
         'fetch',

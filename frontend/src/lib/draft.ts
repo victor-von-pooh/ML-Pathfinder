@@ -14,7 +14,7 @@ export function decisionText(value: Decision[string]): string {
 
 /**
  * 数の並びの欄の書きかけの正規化 (区切りの前後の空白をそろえる. 数にするのは ML-Quest).
- * 空の要素 (末尾のカンマ, 続いたカンマ) は消さずに残し, ML-Quest の誤りで知らせる
+ * 空の要素 (末尾のカンマ, 続いたカンマ) は消さずに残し, ML-Quest のエラーで知らせる
  */
 export function listText(text: string): string {
   return text

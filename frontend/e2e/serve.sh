@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 画面の通しのテスト (Playwright) 用に, 作業用の置き場でアプリを起動する.
+# 画面の E2E テスト (Playwright) 用に, 作業用の保存場所でアプリを起動する.
 # 画面は pnpm build で作っておく
 set -euo pipefail
 
@@ -7,12 +7,12 @@ cd "$(dirname "$0")"
 WORK="$PWD/.work"
 PORT="${E2E_PORT:-8795}"
 
-# 前回の結果を消し, 置き場を作業用のディレクトリにして決まったトークンで起動
+# 前回の結果を消し, 保存場所を作業用のディレクトリにして決まったトークンで起動
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cd ../../backend
 
-# 点群の問題に入れる, ML-EDA の合成の撮影と点群から書き出した小さな版 2 のデータセット
+# 点群の問題に入れる, ML-EDA の合成の撮影と点群から書き出した小さなバージョン 2 のデータセット
 uv run python - "$WORK" <<'PY'
 import sys
 from pathlib import Path

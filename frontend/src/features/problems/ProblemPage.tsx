@@ -33,7 +33,7 @@ function sampleDataError(state: unknown): string | null {
   return typeof state.sampleDataError === 'string' ? state.sampleDataError : null
 }
 
-/** 確かめから移る先 (問いと, その問いの節) */
+/** 確認から移る先 (問いと, その問いの節) */
 interface Jump {
   id: string
   section: number
@@ -41,7 +41,7 @@ interface Jump {
 
 /**
  * 移る先の節を描いた 1 回だけ試し, 問いが見えていれば見える所に出して入力へ移す. 見つからなくても
- * 印は外す (後でその問いが現れたときに focus を奪わないため)
+ * 目印は外す (後でその問いが現れたときに focus を奪わないため)
  */
 function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   const target = jumping.current
@@ -53,7 +53,7 @@ function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
 
-/** 確かめの重さの見た目 */
+/** 確認の重大度の見た目 */
 const LEVEL_STYLE: Record<Finding['level'], string> = {
   error: 'border-critical/30 bg-critical/5',
   warning: 'border-warning/40 bg-warning/5',
@@ -66,7 +66,7 @@ function withPeriod(text: string): string {
 }
 
 /**
- * 確かめの場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確かめは,
+ * 確認の場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確認は,
  * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い
  */
 function findingQuestion(problem: Problem, id: string) {
@@ -176,15 +176,15 @@ function SectionList({
 }
 
 /**
- * 問題の設定の確かめとデータからの確かめを 1 つの並びにする. 同じ確かめ (データの場所の形の
- * 誤りなど, ML-Quest が両方に返すもの) は 1 つにする
+ * 問題の設定の確認とデータからの確認を 1 つの並びにする. 同じ確認 (データの場所の形の
+ * エラーなど, ML-Quest が両方に返すもの) は 1 つにする
  */
 function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
   const seen = new Set(own.map((f) => `${f.level}\u0000${f.id}\u0000${f.message}`))
   return [...own, ...extra.filter((f) => !seen.has(`${f.level}\u0000${f.id}\u0000${f.message}`))]
 }
 
-/** 全体の確かめ (直す, 見直す, 知らせ). 押すとその問いへ移る */
+/** 全体の確認 (直す, 見直す, 知らせ). 押すとその問いへ移る */
 function FindingsCard({
   problem,
   extra,
@@ -194,14 +194,14 @@ function FindingsCard({
   extra: Finding[]
   onJump: (questionId: string) => void
 }) {
-  // データからの確かめも同じ並び (重さの順) に
+  // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
   const findings = joinFindings(problem.findings, extra).sort(
     (a, b) => order[a.level] - order[b.level],
   )
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   return (
-    // 件数で見出しが変わるので, 区域の名前は変わらない「確かめ」にする
+    // 件数で見出しが変わるので, 区域の名前は変わらない「確認」にする
     <Card title={`確認 (${findings.length})`} name="確認">
       {findings.length === 0 ? (
         <p className="text-sm text-good-text">食い違いや足りない答えはありません.</p>
@@ -245,22 +245,22 @@ export function ProblemPage() {
   const client = useQueryClient()
   const query = useQuery({ queryKey: ['problem', id], queryFn: () => api.problem(id) })
   const { project, onProjectChange, onProjectsChange, onProgressChange } = useStage()
-  // 殻の選びは知らせるかを決めるときだけ読む (殻が選びを替えたときに, 前の問題の設定を
+  // ML-Studio での選択は知らせるかを決めるときだけ読む (ML-Studio が選びを替えたときに, 前の問題の設定を
   // 知らせ直さないため)
   const shell = useRef({ project, onProjectChange })
   useLayoutEffect(() => {
     shell.current = { project, onProjectChange }
   }, [project, onProjectChange])
   const opened = query.isSuccess
-  // 開けたら殻に知らせる (殻の選びと同じなら知らせない. 知らせが行き来し続けないため)
+  // 開けたら ML-Studio の画面に知らせる (ML-Studio での選択と同じなら知らせない. 知らせが行き来し続けないため)
   useEffect(() => {
     if (opened && shell.current.project !== id) shell.current.onProjectChange(id)
   }, [opened, id])
-  // 今の問題の設定の形の版 (ファイルが古い版なら知らせるため. ML-Quest の版)
+  // 今の問題の設定の形のバージョン (ファイルが古いバージョンなら知らせるため. ML-Quest のバージョン)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const short = useShortPath()
   const formatVersion = info.data?.format_version
-  // 今開いている節は検索の引数 section だけで持つ (殻の「次の 1 手」の行き先. 無いか範囲の外は 1)
+  // 今開いている節は検索の引数 section だけで持つ (ML-Studio の「次にすること」の行き先. 無いか範囲の外は 1)
   const [params, setParams] = useSearchParams()
   const section = askedSection(params.get('section')) ?? 1
   // 見本のデータを入れられなかった理由は 1 度だけ写し, 移動の state は消す (読み直しで出し直さない)
@@ -281,13 +281,13 @@ export function ProblemPage() {
   // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
-  // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の印も覚える)
+  // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
   const store = (view: Problem) => {
     client.setQueryData(['problem', id], view)
     client.setQueryData(['problem-version', id], { version: view.version })
     setReloaded(false)
     client.invalidateQueries({ queryKey: ['problems'] })
-    // 答えで後ろの段階が要らないかも替わるので, 殻に進みを読み直してもらう
+    // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
     onProgressChange()
     // 答えが変わったら, データからの候補も読み直す
     client.invalidateQueries({ queryKey: ['insight', id] })
@@ -343,13 +343,13 @@ export function ProblemPage() {
       client.invalidateQueries({ queryKey: ['problems'] })
       onProjectsChange()
       onProgressChange()
-      // 殻で選んでいた問題の設定を消したら, 選びを外す
+      // ML-Studio で選んでいた問題の設定を消したら, 選びを外す
       if (shell.current.project === id) shell.current.onProjectChange(null)
       void navigate('/')
     },
   })
 
-  // ファイルの中身の印を, 画面に戻ったときと 10 秒ごとに確かめ, 他で変わったら読み直す
+  // ファイルの中身の目印を, 画面に戻ったときと 10 秒ごとに確かめ, 他で変わったら読み直す
   // (保存の途中は待つ. 答えは 1 つずつ今のファイルに重ねて保存するので, 他の変更は消えない)
   const remote = useQuery({
     queryKey: ['problem-version', id],
@@ -364,7 +364,7 @@ export function ProblemPage() {
   const { refetch } = query
   useEffect(() => {
     if (!localVersion || !remoteVersion || localVersion === remoteVersion || busy) return
-    // 読み直す間にさらに変わっても, 読み直した印で覚え直す
+    // 読み直す間にさらに変わっても, 読み直した目印で覚え直す
     void refetch().then((result) => {
       const fresh = result.data?.version
       if (!fresh || fresh === localVersion) return
@@ -375,7 +375,7 @@ export function ProblemPage() {
   }, [localVersion, remoteVersion, busy, refetch, client, id])
 
   // 入れたデータからの候補 (保存のたびに store で読み直す. 分析はサーバーが覚えている).
-  // 場所が文字列でない (手で書いたファイルの取り込みなど) ときも, 読めないことの確かめを出す
+  // 場所が文字列でない (手で書いたファイルの取り込みなど) ときも, 読めないことの確認を出す
   // ために取りに行く
   const source = query.data?.questions.find((q) => q.id === 'data.source')?.value
   const insight = useQuery({
@@ -383,12 +383,12 @@ export function ProblemPage() {
     queryFn: () => api.insight(id),
     enabled: source !== undefined && source !== null && source !== '',
   })
-  // 確かめから移る先の問い (節を出し直した後に入力へ移す)
+  // 確認から移る先の問い (節を出し直した後に入力へ移す)
   const jumping = useRef<Jump | null>(null)
   useEffect(() => {
     focusJumpTo(jumping, section)
   }, [section])
-  // 節が替わったら (選んだか, 引数で移ったか), 保存の文と誤りを片付ける
+  // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
     setShownSection(section)
@@ -430,7 +430,7 @@ export function ProblemPage() {
     ? columnValue.filter((v): v is string => typeof v === 'string')
     : []
   const title = problem.progress.sections.find((s) => s.number === section)?.title ?? ''
-  // 手元のデータの項目の形の誤り (手で書いたファイル) があれば, 機械学習を使うと決める前でも
+  // 手元のデータの項目の形のエラー (手で書いたファイル) があれば, 機械学習を使うと決める前でも
   // 手元のデータの欄を出す (外すか入れ直す道を残すため)
   const dataBroken = problem.findings.some(
     (f) => f.level === 'error' && findingQuestion(problem, f.id)?.id === 'data.source',
@@ -439,10 +439,10 @@ export function ProblemPage() {
     (q) => q.applies || (q.id === 'data.source' && dataBroken),
   )
   const here = visible.filter((q) => q.section === section)
-  // 保存中と誤りは, その問いだけに出す
+  // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
   const failedId = answer.isError ? answer.variables?.question : undefined
-  // 節は引数を置き換えて移す (履歴は増やさない. 殻の検索の引数は残す). 片付けは下の effect
+  // 節は引数を置き換えて移す (履歴は増やさない. ML-Studio の検索の引数は残す). 片付けは下の effect
   const select = (number: number) => {
     setParams(
       (current) => {
@@ -490,7 +490,7 @@ export function ProblemPage() {
                   <Button
                     icon={FolderOutput}
                     onClick={() => {
-                      // 対話で書き出すので, 押して出た誤りは消す
+                      // ダイアログで書き出すので, 押して出たエラーは消す
                       goWrite.reset()
                       setExporting(true)
                     }}
@@ -667,7 +667,7 @@ export function ProblemPage() {
                 question={question}
                 columns={columnNames}
                 findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
-                  // 手元のデータの項目そのものと元の場所の誤りも, 手元のデータの欄に出す
+                  // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
                   (f) => findingQuestion(problem, f.id)?.id === question.id,
                 )}
                 saving={

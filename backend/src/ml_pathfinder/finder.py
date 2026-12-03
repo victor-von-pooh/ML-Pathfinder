@@ -7,13 +7,13 @@ import sys
 import threading
 from typing import Optional, Protocol
 
-# 対話を開いたまま放っておかれたときに閉じるまでの秒
+# ダイアログを開いたまま放っておかれたときに閉じるまでの秒
 TIMEOUT = 300.0
 
-# 選ばずに閉じたときの osascript の誤りの番号
+# 選ばずに閉じたときの osascript のエラーの番号
 CANCELED = "-128"
 
-# 対話の種類ごとの AppleScript の命令と, 出す文
+# ダイアログの種類ごとの AppleScript の命令と, 出す文
 COMMANDS = {
     "file": ("choose file", "ファイルを選んでください"),
     "folder": ("choose folder", "フォルダを選んでください"),
@@ -29,7 +29,7 @@ LOGGER = logging.getLogger(__name__)
 
 class Process(Protocol):
     """
-    対話を開いた子プロセス (subprocess.Popen の使う分だけ)
+    ダイアログを開いた子プロセス (subprocess.Popen の使う分だけ)
     """
 
     returncode: Optional[int]
@@ -43,8 +43,9 @@ class Process(Protocol):
     def kill(self) -> None: ...
 
 
-# 今開いている対話の子プロセスと, その出し入れの鍵 (止めるため). 子プロセス
-# を始めるのも鍵の中 (始めて覚えるまでの間の止める知らせを落とさないため)
+# 今開いているダイアログの子プロセスと, その出し入れの鍵 (止めるため).
+# 子プロセスを始めるのも鍵の中 (始めて覚えるまでの間の止める知らせを
+# 落とさないため)
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
 
@@ -54,7 +55,7 @@ STOPPED: list[Process] = []
 
 class FinderTimeout(Exception):
     """
-    時間内に選ばれず, 対話を閉じたときの例外
+    時間内に選ばれず, ダイアログを閉じたときの例外
     """
 
 
@@ -88,7 +89,7 @@ def is_local(host: Optional[str]) -> bool:
 
 def available() -> bool:
     """
-    Finder の対話 (osascript) を使えるかを返す関数
+    Finder のダイアログ (osascript) を使えるかを返す関数
 
     Parameters
     ----------
@@ -133,7 +134,7 @@ def start_script(lines: list[str]) -> Process:
 
 def stop() -> bool:
     """
-    開いている Finder の対話の子プロセスを止める関数
+    開いている Finder のダイアログの子プロセスを止める関数
 
     Parameters
     ----------
@@ -142,9 +143,9 @@ def stop() -> bool:
     Returns
     ----------
     stopped: bool
-        止めた対話があれば True
+        止めたダイアログがあれば True
     """
-    # 止めた対話は, 待っている choose が閉じたとして None を返す
+    # 止めたダイアログは, 待っている choose が閉じたとして None を返す
     with CURRENT_LOCK:
         running = [p for p in CURRENT if p.poll() is None]
         for process in running:
@@ -157,7 +158,7 @@ def stop() -> bool:
 
 def choose(kind: str) -> Optional[str]:
     """
-    Finder の対話を開き, 選ばれたファイルかフォルダの場所を返す関数
+    Finder のダイアログを開き, 選ばれたファイルかフォルダの場所を返す関数
 
     Parameters
     ----------
@@ -172,7 +173,7 @@ def choose(kind: str) -> Optional[str]:
     Raises
     ----------
     ValueError
-        知らない種類と, 対話を開けなかった場合 (画面に出す文)
+        知らない種類と, ダイアログを開けなかった場合 (画面に出す文)
     FinderTimeout
         時間内に選ばれなかった場合
     """
@@ -217,6 +218,6 @@ def choose(kind: str) -> Optional[str]:
     return path or None
 
 
-# サーバーが終わるときに開いたままの対話を閉じる (殻に mount したときは
-# このアプリの lifespan が走らないため, プロセスの終わりでも止める)
+# サーバーが終わるときに開いたままのダイアログを閉じる (ML-Studio に mount
+# したときはこのアプリの lifespan が走らないため, プロセスの終わりでも止める)
 atexit.register(stop)

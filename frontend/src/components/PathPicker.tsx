@@ -8,15 +8,15 @@ import type { FinderKind } from '../api/types'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
-/** Finder の対話のボタンの文 (ファイルとディレクトリのどちらも選べるときは種類を添える) */
+/** Finder のダイアログのボタンの文 (ファイルとディレクトリのどちらも選べるときは種類を添える) */
 function finderLabel(kind: FinderKind, both: boolean): string {
   if (!both) return 'Finder で選ぶ'
   return kind === 'file' ? 'Finder で選ぶ (ファイル)' : 'Finder で選ぶ (フォルダ)'
 }
 
 /**
- * macOS の Finder の対話で選ぶボタン (使えるときだけ出す). 待っている間はボタンを押せなくし
- * (focus は残す), 「やめる」で対話を閉じる
+ * macOS の Finder のダイアログで選ぶボタン (使えるときだけ出す). 待っている間はボタンを押せなくし
+ * (focus は残す), 「やめる」でダイアログを閉じる
  */
 function FinderButtons({
   kinds,
@@ -67,8 +67,8 @@ function FinderButtons({
 }
 
 /**
- * 手元のファイルかディレクトリを選ぶ対話 (ML-Found のプロジェクトと, ML-EDA のデータセットの
- * ディレクトリには印). macOS では Finder の対話でも選べる
+ * 手元のファイルかディレクトリを選ぶダイアログ (ML-Found のプロジェクトと, ML-EDA のデータセットの
+ * ディレクトリには目印). macOS では Finder のダイアログでも選べる
  */
 export function PathPicker({
   title,
@@ -100,7 +100,7 @@ export function PathPicker({
   const [missing, setMissing] = useState('')
   // 開いたらパスを打つ欄に focus を置く (打って移るのが最初の操作のため)
   const pathInput = useRef<HTMLInputElement>(null)
-  // Finder の対話 (使えるかは起動の間は変わらないので 1 度だけ聞く. 聞けなければ出さない)
+  // Finder のダイアログ (使えるかは起動の間は変わらないので 1 度だけ聞く. 聞けなければ出さない)
   const finder = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
   const choose = useMutation({ mutationFn: api.chooseInFinder })
   const stopFinder = useMutation({ mutationFn: api.stopFinder })
@@ -109,7 +109,7 @@ export function PathPicker({
     ...(pickDirs ? ['folder' as const] : []),
   ]
   const waiting = choose.isPending
-  // 待っている間に対話を閉じたら, Finder の対話も閉じる (外した後は結果を使わない)
+  // 待っている間にダイアログを閉じたら, Finder のダイアログも閉じる (外した後は結果を使わない)
   const waitingNow = useRef(false)
   useLayoutEffect(() => {
     waitingNow.current = waiting
@@ -155,7 +155,7 @@ export function PathPicker({
         />
         <Button type="submit">移動</Button>
       </form>
-      {/* 開けなかった場所 (API の誤り) はパスの欄に結ぶ */}
+      {/* 開けなかった場所 (API のエラー) はパスの欄に結ぶ */}
       {missing && (
         <div className="mb-2">
           <ErrorBox id="picker-missing" live={false} error={missing} />
@@ -167,7 +167,7 @@ export function PathPicker({
           waiting={waiting}
           error={choose.error ?? stopFinder.error}
           onChoose={(kind) =>
-            // 結果は呼び出しの callback で使う (対話を外した後は呼ばれない)
+            // 結果は呼び出しの callback で使う (ダイアログを外した後は呼ばれない)
             choose.mutate(kind, {
               onSuccess: (result) => {
                 // 選び終えたので, この後に閉じても Finder を止めに行かない
@@ -279,7 +279,7 @@ export function PathPicker({
   )
 }
 
-/** パスの欄と, 対話で選ぶボタン */
+/** パスの欄と, ダイアログで選ぶボタン */
 export function PathField({
   id,
   label,
@@ -297,7 +297,7 @@ export function PathField({
   pickDirs?: boolean
   pickFiles?: boolean
   hint?: string
-  /** パスの欄 (対話の枠の最初の focus に使う) */
+  /** パスの欄 (ダイアログの最初の focus に使う) */
   inputRef?: Ref<HTMLInputElement>
 }) {
   const [open, setOpen] = useState(false)

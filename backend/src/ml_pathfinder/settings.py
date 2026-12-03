@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-# アプリのデータの置き場を変える環境変数
+# アプリのデータの保存場所を変える環境変数
 HOME_ENV = "ML_PATHFINDER_HOME"
 
 
@@ -16,7 +16,7 @@ def get_data_dir() -> Path:
     Returns
     ----------
     data_dir: Path
-        問題の設定の置き場 (書き込むときに作成)
+        問題の設定の保存場所 (書き込むときに作成)
     """
     # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
     value = os.environ.get(HOME_ENV)

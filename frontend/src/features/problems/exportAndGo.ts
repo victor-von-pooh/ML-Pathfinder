@@ -25,7 +25,7 @@ export interface ExportAction {
   writes: boolean
   /** 書き出すときの場所 (押す前に出すため) */
   path: string
-  /** 「場所を選んで書き出す」を並べるか (書き出し直すときは主なボタンが対話を開くので出さない) */
+  /** 「場所を選んで書き出す」を並べるか (書き出し直すときは主なボタンがダイアログを開くので出さない) */
   choose: boolean
 }
 
@@ -34,8 +34,8 @@ export interface ExportAction {
  *
  * 書き出していなければ既定の場所 (記録があればその場所) に書き出してから移り, 書き出し済みで
  * 新しければそのまま移る. 書き出した後に答えが変わった (stale) ときと, 直すところが残るときは,
- * 上書きと確認を利用者が決めるので対話を開く. ML-Studio の下でない, 次の段階が無い,
- * 雛形を組めないときは null (今まで通り「学習のプロジェクトを書き出す」の対話だけ)
+ * 上書きと確認を利用者が決めるのでダイアログを開く. ML-Studio に載せていない, 次の段階が無い,
+ * 雛形を組めないときは null (今まで通り「学習のプロジェクトを書き出す」のダイアログだけ)
  */
 export function useExportAndGo(problem: Problem | undefined, openDialog: () => void) {
   const api = useApi()
@@ -45,7 +45,7 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
   const enabled = next !== null && problem !== undefined && problem.exportable
   const id = problem?.id ?? ''
   // 書き出しの有無と新しさは進捗の API が決める (決まりを 1 か所に置くため). 問題が変わると
-  // 印 (version) も変わるので読み直す
+  // 目印 (version) も変わるので読み直す
   const progress = useQuery({
     queryKey: ['progress', id, problem?.version],
     queryFn: () => api.progress(id),
@@ -53,31 +53,31 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
     retry: false,
   })
   const write = useMutation({
-    // 上書きはしない (既にあるファイルは 400 になり, 対話で上書きを選ぶ). 直すところは
-    // 押す前に対話へ回すので, accept_errors は送らない
+    // 上書きはしない (既にあるファイルは 400 になり, ダイアログで上書きを選ぶ). 直すところは
+    // 押す前にダイアログへ回すので, accept_errors は送らない
     mutationFn: (path: string) => api.writeProject(id, { path }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['problem', id] })
-      // 同じ場所に書き出すと問題の印は変わらないので, 進捗は印によらず読み直す
+      // 同じ場所に書き出すと問題の目印は変わらないので, 進捗は目印によらず読み直す
       void client.invalidateQueries({ queryKey: ['progress', id] })
       onProgressChange()
       if (next) onStageChange?.(next)
     },
     onError: (error) => {
-      // 直すところが新しく見つかったら, 読み直して一覧を出す (次に押すと対話が開く)
+      // 直すところが新しく見つかったら, 読み直して一覧を出す (次に押すとダイアログが開く)
       if (error instanceof ApiError && error.status === 409) {
         void client.invalidateQueries({ queryKey: ['problem', id] })
       }
     },
   })
   if (!enabled || next === null || problem === undefined) return { action: null, write }
-  // 対話で書き出すので, 押して出た誤り (409 など) は消す
+  // ダイアログで書き出すので, 押して出たエラー (409 など) は消す
   const open = () => {
     write.reset()
     openDialog()
   }
   const path = defaultProjectPath(problem)
-  // 読めないときは書き出していないものとして書き出す (上書きしないので, 既にあれば誤りで止まる)
+  // 読めないときは書き出していないものとして書き出す (上書きしないので, 既にあればエラーで止まる)
   const state = progress.isError ? 'none' : progress.data?.state
   const busy = (progress.isPending && !progress.isError) || write.isPending
   let action: ExportAction

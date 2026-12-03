@@ -40,7 +40,7 @@ async function write(page: Page, title: string, text: string) {
 }
 
 /**
- * 学習のプロジェクトを書き出し, 対話の知らせに文があるかを確かめて閉じ, 書き出した場所を返す
+ * 学習のプロジェクトを書き出し, ダイアログの知らせに文があるかを確かめて閉じ, 書き出した場所を返す
  * (直すところが無いとき)
  */
 async function exportProject(page: Page, name: string, texts: string[] = []): Promise<string> {
@@ -72,7 +72,7 @@ async function answerColumnPart(page: Page) {
   )
 }
 
-// 作業用の置き場で, 見本を開き, 答えを変えて確かめが変わり, 骨組みを書き出す
+// 作業用の保存場所で, 見本を開き, 答えを変えて確認が変わり, 骨組みを書き出す
 test('見本を開いて答えを変え, 学習のプロジェクトを書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
@@ -100,7 +100,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
 
-  // 書き出した場所は問題に記録され, 受け渡しの値に出る (データセットとモデルの定義の置き場も.
+  // 書き出した場所は問題に記録され, 受け渡しの値に出る (データセットとモデルの定義の保存場所も.
   // 画面はホームの下を ~ にした短い形で, 全体のパスは title に出す)
   await expect(dialog.getByRole('status')).toContainText('この場所を問題に記録しました')
   await expect(dialog.getByRole('status')).toContainText('検証用とテスト用で今のやり方と比べた評価')
@@ -143,18 +143,18 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
   expect(readme).toContain('書き出した時点で残っていた直すところ')
 })
 
-// 殻の共通の部品 (R12): 見出し, 欄の区域, 対話の枠の focus と閉じ方, 知らない経路
+// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らない経路
 test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアログは欄に focus を置いて Esc で戻る', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('問題の設定')
   await expect(page.getByRole('region', { name: '新しく作る' })).toBeVisible()
-  // 段階の画面の範囲 (殻の R9) は 1 つ
+  // 段階の画面の範囲 (ML-Studio の R9) は 1 つ
   await expect(page.locator('[data-stage-root]')).toHaveCount(1)
 
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
-  // 見本の写しの名前は, 一覧に同じ名前があれば番号が付く
+  // 見本のコピーの名前は, 一覧に同じ名前があれば番号が付く
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     new RegExp(`^${FORECAST_SAMPLE}`),
   )
@@ -239,7 +239,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
     .getByLabel('はい')
     .check()
   await expect(page.getByText(`「${questionTitle('ml.use')}」を保存しました`)).toBeVisible()
-  // 6 の問いは, 受け持ちが表の列の予測のときだけ出る
+  // 6 の問いは, 役割が表の列の予測のときだけ出る
   await answerColumnPart(page)
   await page.getByRole('button', { name: /^6\./ }).first().click()
   const known = page.getByRole('textbox', { name: questionTitle('information.known') })
@@ -364,7 +364,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  // 目的の列の候補を押すと答えになり, 漏れの疑いが確かめに出る
+  // 目的の列の候補を押すと答えになり, 漏れの疑いが確認に出る
   await page.getByRole('button', { name: 'sales', exact: true }).click()
   await expect(
     page.getByText(`「${questionTitle('ml.parts.0.target.column')}」を保存しました`),
@@ -478,7 +478,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
   await expect(page.getByRole('list', { name: 'お知らせ' })).toContainText('予測')
 
-  // 幅の誤りは, ML-Quest の文を画面の誤りに出す
+  // 幅のエラーは, ML-Quest の文を画面のエラーに出す
   await page.getByLabel('1 単位余ったときの損の上').fill('100')
   await page.getByRole('button', { name: '求める' }).click()
   await expect(page.getByRole('alert')).toContainText(
@@ -599,7 +599,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
     page.getByRole('heading', { name: choiceLabel('ml.parts.0.target.kind', 'point_cloud') }),
   ).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '設計の係'],
@@ -628,7 +628,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   }
   await page.reload()
 
-  // 受け持ちと正解の種類に答えるまで, タスクの問いは出ない
+  // 役割と正解の種類に答えるまで, タスクの問いは出ない
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
@@ -673,7 +673,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await write(page, questionTitle('ml.parts.0.item'), '1 回の撮影')
   await write(page, questionTitle('ml.parts.0.baseline'), '今の計算')
 
-  // 8 の節の指標の候補は, 受け持ちと正解の種類に合うもの
+  // 8 の節の指標の候補は, 役割と正解の種類に合うもの
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^8\b/ })
@@ -687,7 +687,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
     contains(choiceLabel('ml.parts.0.evaluation.metric', 'chamfer')),
   )
 
-  // 受け持ち, 正解の種類と出どころ, 処理, 指標が渡り, データが無くても骨組みを書き出せる
+  // 役割, 正解の種類と出どころ, 処理, 指標が渡り, データが無くても骨組みを書き出せる
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
@@ -698,14 +698,14 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(card).toContainText('処理の設定: 既定の設定')
   await expect(card).toContainText('valid/chamfer')
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
-  // 一から学習する点群の予測は, 受け持ちに合う雛形の名前を渡す
+  // 一から学習する点群の予測は, 役割に合う雛形の名前を渡す
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
     /モデルの作成・選定の雛形:\s*point_cloud_predictor\s*\(モデルの作成・選定の段階で開ける例\)/,
   )
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await expect(page.locator('#export-reason')).toHaveCount(0)
 
-  // ML-EDA の版 2 のデータセットのディレクトリ (serve.sh が書き出したもの) を選んで入れる
+  // ML-EDA のバージョン 2 のデータセットのディレクトリ (serve.sh が書き出したもの) を選んで入れる
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
@@ -720,14 +720,14 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
 
-  // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
+  // 表の概要の代わりに, 件数と正解の種類を確認で知らせる
   const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
   // 文は ML-Quest が決めるので写さず, 確認の項目が出たことと正解の種類を見る
   await expect(checks.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
 
-  // 書き出すとスクリプト, config, README とデータセットの写しができる (学習はしない)
+  // 書き出すとスクリプト, config, README とデータセットのコピーができる (学習はしない)
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   const target = `${process.cwd()}/e2e/.work/cloud-project`
@@ -787,7 +787,7 @@ test('バージョン 1 のファイルを開くとバージョン 2 に移し�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '古いバージョン' })).toBeVisible()
 
-  // 古い ML-Quest のアプリが書いた版 1 のファイルにする
+  // 古い ML-Quest のアプリが書いたバージョン 1 のファイルにする
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(
@@ -806,7 +806,7 @@ test('バージョン 1 のファイルを開くとバージョン 2 に移し�
       .getByLabel(startsWith(choiceLabel('ml.parts.0.task', 'regression'))),
   ).toBeChecked()
 
-  // 答えを保存すると版 2 で書く
+  // 答えを保存するとバージョン 2 で書く
   await write(page, questionTitle('ml.parts.0.what'), '売れる数')
   await expect(page.getByRole('note')).toHaveCount(0)
   expect(readFileSync(file, 'utf-8')).toContain('format_version: 2')
@@ -853,7 +853,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   // 準備のカードは何も止めない (問いに答え続けられる)
   await expect(page.getByRole('button', { name: '次の節' })).toBeEnabled()
 
-  // 残りの受け持ちの答えと守りは API で答える
+  // 残りの役割の答えと守りは API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const part = 'ml.parts.0'
   const answers: [string, unknown][] = [
@@ -1022,7 +1022,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
 
-  // 受け持ちと正解の種類, 出力の形, 指標を API で答える (条件の無い画像の生成)
+  // 役割と正解の種類, 出力の形, 指標を API で答える (条件の無い画像の生成)
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['role', 'generate'],
@@ -1078,7 +1078,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '似た表' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '営業の係'],
@@ -1162,7 +1162,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
   await write(page, questionTitle('ml.parts.0.evaluation.link'), '近いほど代わりに使える')
 
-  // 確かめに直すところ (食い違い) が無い
+  // 確認に直すところ (食い違い) が無い
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -1184,7 +1184,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
     /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
 
-  // 書き出すと, 表の生成の手順と, 入れた表の写しができる
+  // 書き出すと, 表の生成の手順と, 入れた表のコピーができる
   const target = `${process.cwd()}/e2e/.work/table-project`
   await exportProject(page, 'table-project', [
     'データの分析の段階で表を読み',
@@ -1214,7 +1214,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '勧める品' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '売り場の係'],
@@ -1306,7 +1306,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     '上位に買う品が来るほど売上が増える',
   )
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -1329,7 +1329,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     /監視する指標\s*valid\/ndcg\s*\(順位の良さ\)/,
   )
 
-  // 書き出すと, 並べるの手順と, 入れた表の写しができる
+  // 書き出すと, ランキングの手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'rank-project', [
     '反応の表 (1 行が 1 つの反応',
     'two_tower_retrieval',
@@ -1359,7 +1359,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '顧客の群' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '売り場の係'],
@@ -1465,7 +1465,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await nav.getByRole('button', { name: /^7\b/ }).click()
   await expect(page.getByText(contains(questionTitle('issue.guard.counted')))).toHaveCount(0)
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -1494,7 +1494,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   // 数え方の値の名前は出さない
   await expect(card).not.toContainText(/\bsample\b/)
 
-  // 書き出すと, まとめるの手順と, 入れた表の写しができる
+  // 書き出すと, クラスタリングの手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'group-project', [
     'グループ分けする表 (1 行が 1 つの対象',
     'contrastive_encoder',
@@ -1511,7 +1511,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
 test('異常の検知と画面で答え, センサの表を入れると, 列と度合いと件数の上限を選べて異常の検知の骨組みを書き出す', async ({
   page,
 }) => {
-  // 正常の行が多く, 異常の行にだけ印のあるセンサの表
+  // 正常の行が多く, 異常の行にだけ目印のあるセンサの表
   const rows = ['reading_id,temp,vibration,is_anomaly']
   for (let index = 0; index < 200; index++)
     rows.push(`r${index},${20 + (index % 5)},${(index % 7) / 10},${index % 40 === 0 ? 1 : ''}`)
@@ -1523,7 +1523,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '機械の異常' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '保全の係'],
@@ -1639,7 +1639,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   )
   await write(page, questionTitle('ml.parts.0.evaluation.link'), '上位に異常が多いほど見逃しが減る')
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -1664,7 +1664,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(card.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
-  // 書き出すと, 異常の検知の手順と, 入れた表の写しができる
+  // 書き出すと, 異常の検知の手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'anomaly-project', [
     '異常の検知の表をデータセットの書き出し先',
     'tabular_autoencoder',
@@ -1715,7 +1715,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'クーポンの配り先' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '販促の係'],
@@ -1852,7 +1852,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   )
   await write(page, questionTitle('ml.parts.0.uplift.k'), '0.3')
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -1876,7 +1876,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/効果の高い順に, 配る数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
-  // 書き出すと, 効果の見積もりの手順と, 入れた表の写しができる
+  // 書き出すと, 効果の見積もりの手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'uplift-project', [
     '介入の記録の表をデータセットの書き出し先',
     'tabular_uplift',
@@ -1912,7 +1912,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '商品の値段' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '値付けの係'],
@@ -2027,7 +2027,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(
     page.getByText(`「${questionTitle('action.decision')}」を保存しました`),
   ).toBeVisible()
-  // 保存した並びはカンマで区切って出て, 書きかけの印は消える
+  // 保存した並びはカンマで区切って出て, 書きかけの目印は消える
   await expect(page.getByLabel(/^値段の候補 \(/)).toHaveValue('-0.1, -0.05, 0, 0.05, 0.1')
   await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
@@ -2046,7 +2046,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   )
   await expect(page.getByText(contains(questionTitle('ml.parts.0.uplift.k')))).toHaveCount(0)
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -2076,7 +2076,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card).not.toContainText(/目的変数/)
   await expect(card).not.toContainText(/処置の列/)
 
-  // 書き出すと, 値段を変える判断の手順と, 入れた表の写しができる
+  // 書き出すと, 価格の最適化の手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'price-project', [
     '値段を変えた記録の表をデータセットの書き出し先',
     'tabular_price',
@@ -2111,7 +2111,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '商品の発注' })).toBeVisible()
 
-  // 受け持ちに依らない節 (1 から 4, 9, 10) は API で答える
+  // 役割に依らない節 (1 から 4, 9, 10) は API で答える
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const answers: [string, unknown][] = [
     ['issue.owner', '発注の係'],
@@ -2209,7 +2209,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(columns.getByLabel('category', { exact: true })).toBeChecked()
   await write(page, questionTitle('ml.parts.0.demand.horizon'), '7')
 
-  // 学ぶ水準は数の並びをカンマで区切って書く. 末尾のカンマは ML-Quest の誤りが欄の下に出て,
+  // 学ぶ水準は数の並びをカンマで区切って書く. 末尾のカンマは ML-Quest のエラーが欄の下に出て,
   // 書いた文は残る. 直すと保存し, 保存した並びもカンマで区切って出す
   const title = questionTitle('ml.parts.0.demand.levels')
   const levels = page.getByRole('textbox', { name: title, exact: true })
@@ -2243,7 +2243,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
     '分位点の損失が小さいほど, 発注の数の損の見込みが当たる',
   )
 
-  // 確かめに直すところが無く, 書き出せる
+  // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
@@ -2273,7 +2273,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(card.getByText(/^発注の数は見積もりです/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
-  // 書き出すと, 時間をまたぐ量の判断の手順と, 入れた表の写しができる
+  // 書き出すと, 需要の予測と発注の手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'demand-project', [
     '需要の記録の表 (1 行が商品と発注を決める日',
     'tabular_demand',
@@ -2326,8 +2326,8 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, 'format_version: 2\nname: 場所が数\ndata: {source: 123, loader: csv}\n')
   await page.reload()
-  // ML-Quest の確かめとデータの分析が同じ誤りを返しても, 1 件だけ出す (文は ML-Quest が
-  // 決めるので, API の確かめから引く)
+  // ML-Quest の確認とデータの分析が同じエラーを返しても, 1 件だけ出す (文は ML-Quest が
+  // 決めるので, API の確認から引く)
   const errorsOf = async (key: string) => {
     const view = await (await page.request.get(`/api/problems/${id}`)).json()
     return (view.findings as { level: string; id: string; message: string }[]).filter(
@@ -2340,8 +2340,8 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   const item = list.getByRole('listitem').filter({ hasText: errors[0].message })
   await expect(item).toHaveCount(1)
 
-  // 確かめから手元のデータの欄に移ると (機械学習を使うと決める前でも出る), 場所の誤りが出て,
-  // 外すと他の確かめが戻る
+  // 確認から手元のデータの欄に移ると (機械学習を使うと決める前でも出る), 場所のエラーが出て,
+  // 外すと他の確認が戻る
   await item.getByRole('button', { name: /の問いへ/ }).click()
   const field = page.locator('[id="field-data.source"]')
   await expect(field).toContainText('場所が誤っています')
@@ -2352,7 +2352,7 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   await expect(field).toHaveCount(0)
   await expect(list).toContainText(questionTitle('issue.pain'))
 
-  // 手元のデータの項目が辞書でない間も, 確かめから欄に移って外せる
+  // 手元のデータの項目が辞書でない間も, 確認から欄に移って外せる
   writeFileSync(file, 'format_version: 2\nname: 場所が数\ndata: [1, 2]\n')
   await page.reload()
   const shape = await errorsOf('data')
@@ -2365,7 +2365,7 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   await expect(shapeItem).toHaveCount(0)
   await expect(field).toHaveCount(0)
 
-  // 数の場所からデータを入れ直しても, 他の確かめが戻る
+  // 数の場所からデータを入れ直しても, 他の確認が戻る
   writeFileSync(file, 'format_version: 2\nname: 場所が数\ndata: {source: 123, loader: csv}\n')
   await page.reload()
   await expect(item).toHaveCount(1)
@@ -2480,7 +2480,7 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: EFFECT_SAMPLE }).click()
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
-  // 確かめの欄が描かれ, 食い違いも足りない答えも無い
+  // 確認の欄が描かれ, 食い違いも足りない答えも無い
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks.getByRole('heading', { name: '確認 (0)' })).toBeVisible()
   await expect(checks).toContainText('食い違いや足りない答えはありません')

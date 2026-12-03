@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** 問題が 1 つも無い一覧を出す (embedded は殻の下か. prepare は殻の見本のデータの関数) */
+/** 問題が 1 つも無い一覧を出す (embedded は ML-Studio の下か. prepare は ML-Studio の見本のデータの関数) */
 function renderEmpty(embedded: boolean, prepare?: (exampleId: string) => Promise<string | null>) {
   vi.stubGlobal(
     'fetch',

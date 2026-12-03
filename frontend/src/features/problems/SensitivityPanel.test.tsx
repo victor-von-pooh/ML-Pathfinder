@@ -141,7 +141,7 @@ describe('SensitivityPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '値を決める手伝い' }))
     fireEvent.change(screen.getByLabelText('回せる件数の下'), { target: { value: '30' } })
     fireEvent.click(screen.getByRole('button', { name: '求める' }))
-    // 入力の確かめの誤りは欄の下に出し, 誤りの項目の欄に結ぶ
+    // 入力の確認のエラーは欄の下に出し, エラーの項目の欄に結ぶ
     const low = screen.getByLabelText('回せる件数の下')
     expect(low).toHaveAttribute('aria-invalid', 'true')
     expect(low).toHaveAccessibleDescription('回せる件数の幅は下と上の両方を書いてください')

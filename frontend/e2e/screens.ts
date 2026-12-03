@@ -12,7 +12,7 @@ const base = `http://127.0.0.1:${port}`
 const home = resolve('e2e/.screens/home')
 const out = resolve('../docs/images')
 
-/** 画面に出る作り物のホームの場所を ~ で示す (手元の場所を写さない) */
+/** 画面に出るダミーのホームの場所を ~ で示す (手元の場所を写さない) */
 function hideHome(prefix: string) {
   const swap = (text: string) => text.split(prefix).join('~')
   const run = () => {
@@ -71,7 +71,7 @@ async function openSample(page: Page, name: string) {
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
 
-/** ホームの下のディレクトリを選ぶ対話で, 1 つを選んで入れる */
+/** ホームの下のディレクトリを選ぶダイアログで, 1 つを選んで入れる */
 async function pick(page: Page, entry: RegExp) {
   await page.getByRole('button', { name: 'データを入れる' }).click()
   const picker = page.getByRole('dialog')

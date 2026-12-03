@@ -59,7 +59,7 @@ export function App() {
         aria-label="移動"
         className="hidden w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3 md:flex"
       >
-        {/* 殻の下では名前と明暗の切り替えを殻の上の帯が持つ */}
+        {/* ML-Studio に載せたときは名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ */}
         {!embedded && (
           <div className="mb-3 flex items-center justify-between px-2">
             <span className="flex items-center gap-2 text-base font-semibold">
@@ -79,7 +79,7 @@ export function App() {
         <NavItem to="/" icon={ListChecks} label="問題の設定" />
       </nav>
       <main id="main" className="min-w-0 flex-1 overflow-auto px-4 py-4 md:px-8 md:py-6">
-        {/* 狭い画面では左の欄の代わりに, 上に名前と一覧への移動 (殻の下では一覧への移動だけ) */}
+        {/* 狭い画面では左の欄の代わりに, 上に名前と一覧への移動 (ML-Studio に載せたときは一覧への移動だけ) */}
         {embedded ? (
           <div className="mb-4 md:hidden">
             <NavLink

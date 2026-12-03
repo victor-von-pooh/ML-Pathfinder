@@ -7,19 +7,19 @@ import { ApiContext, ApiError, createApi } from './api/client'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
-/** 問題の設定の段階の画面の根の部品の props (殻と単独で同じ形) */
+/** 問題の設定の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
   /** 画面の経路の頭 (例 `/problem`). 単独では `""` */
   basename: string
   /** API の頭 (例 `/api/problem`). 単独では `/api` */
   apiBase: string
-  /** 殻で選んだ問題の設定の識別子. null は選んでいない (一覧を出す) */
+  /** ML-Studio で選んだ問題の設定の識別子. null は選んでいない (一覧を出す) */
   project: string | null
   /** 部品の中で問題の設定を作ったか開いた (識別子), 消した (null) ときに呼ぶ */
   onProjectChange: (project: string | null) => void
   /** 問題の一覧が変わった (作った, 名前を変えた, 消した) ときに呼ぶ */
   onProjectsChange: () => void
-  /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さず, 明暗は読むだけにする) */
+  /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さず, ライトモードかダークモードかは読むだけにする) */
   embedded: boolean
   /** 次の段階へのボタンで呼ぶ. 単独では渡さない (ボタンを出さずに文だけを出す) */
   onStageChange?: (stage: StageKey) => void
@@ -40,7 +40,7 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // 誤りの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などの利用者側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },
@@ -53,8 +53,8 @@ const problemPath = (id: string) => `/problems/${encodeURIComponent(id)}`
 /**
  * 受け取った project に合わせて経路を移す
  *
- * 履歴は増やさず置き換える (殻が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため).
- * project が変わったときだけ移す (部品の中の移動で殻の選びに引き戻さないため). 単独で最初に
+ * 履歴は増やさず置き換える (ML-Studio が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため).
+ * project が変わったときだけ移す (部品の中の移動で ML-Studio での選択に引き戻さないため). 単独で最初に
  * null を受け取ったときは, 開いた URL のまま (直に開いた問題の設定を一覧に替えないため)
  */
 function FollowProject({ project, embedded }: { project: string | null; embedded: boolean }) {
@@ -79,7 +79,7 @@ function FollowProject({ project, embedded }: { project: string | null; embedded
 }
 
 /**
- * 問題の設定の段階の画面の根の部品
+ * 問題の設定の段階の画面のルートの部品
  *
  * 自分のルーター (basename の下) と TanStack Query の client を持つ. 単独では main.tsx が
  * 既定の値 (basename `""`, apiBase `/api`, project null, embedded false) で描く
@@ -127,7 +127,7 @@ export function StageApp({
           <StageContext.Provider value={stage}>
             <BrowserRouter basename={basename}>
               <FollowProject project={project} embedded={embedded} />
-              {/* 段階の画面の範囲 (殻の R9. 箱を作らない) */}
+              {/* 段階の画面の範囲 (ML-Studio の R9. 箱を作らない) */}
               <div data-stage-root="" className="contents">
                 <App />
               </div>
