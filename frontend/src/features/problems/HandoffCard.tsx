@@ -141,7 +141,7 @@ function ModelExample({ problem }: { problem: Problem }) {
 
 /**
  * 既製のモデルをそのまま使う予測の推論の欄 (出どころ, モデル, 重み, hash). 似た写真を探す
- * (並べるで既製のモデル) は, 検索の判断 (返す件数) と評価の正解の出どころも添える
+ * (ランキングで既製のモデル) は, 検索の判断 (返す件数) と評価の正解の出どころも添える
  */
 function ReadyRow({ problem }: { problem: Problem }) {
   const ready = problem.handoff?.inference.ready
@@ -150,7 +150,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
   // 判断の言葉は問いの選択肢から (引けなければ型の名前のまま). 待ち時間の上限は問いの答えから
   // (受け渡しの判断は件数だけで, 上限は骨組みの config で一式に渡すため)
   const search = decision?.type === 'search'
-  // 既製の埋め込みの群分け (まとめるで既製のモデル) は, 群の数と数え方を問いの答えから読む
+  // 既製の埋め込みの群分け (クラスタリングで既製のモデル) は, 群の数と数え方を問いの答えから読む
   // (受け渡しの group は空. 骨組みが問題の設定の答えを config に書くため)
   const groupK = problem.questions.find((q) => q.id === `${PART}.group.k`)
   const stabilityQuestion = problem.questions.find((q) => q.id === `${PART}.group.stability`)
@@ -331,7 +331,7 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
 }
 
 /**
- * 並べ方 (並べるで学習するときだけ). 利用者ごとに上位何件を並べるかと, 反応の表の列の役割を
+ * 並べ方 (ランキングで学習するときだけ). 利用者ごとに上位何件を並べるかと, 反応の表の列の役割を
  * 問いの言葉で出す (列の名前だけでは, どの列を何に使うかが分からないため)
  */
 function RankRow({ problem }: { problem: Problem }) {
@@ -381,7 +381,7 @@ function RankRow({ problem }: { problem: Problem }) {
 }
 
 /**
- * まとめ方 (まとめるで学習するときだけ). 群の数, 群を作る列, 行を見分ける列と, 群の安定性の
+ * まとめ方 (クラスタリングで学習するときだけ). 群の数, 群を作る列, 行を見分ける列と, 群の安定性の
  * 数え方を問いの言葉で出し, 評価が群の安定性と群の要約であることを添える (正解が無いので,
  * 当たり具合でなく群のまとまりと作り直しての一致で見るため)
  */

@@ -57,7 +57,7 @@ function problemWith(handoff: Handoff, questions: Question[]): Problem {
   }
 }
 
-/** 列の予測でない役割の受け渡し (予測するで点群, 正解は今の処理の出力) */
+/** 列の予測でない役割の受け渡し (予測で点群, 正解は今の処理の出力) */
 const POINT_CLOUD: Handoff = {
   part: {
     role: 'predict',
@@ -324,7 +324,7 @@ describe('HandoffCard', () => {
       '提示の列 impression_id (同じ利用者と提示の行を 1 回の提示とみなす)',
     )
 
-    // 並べるでなければ並べ方を出さない
+    // ランキングでなければ並べ方を出さない
     rerender(<HandoffCard problem={problemWith(POINT_CLOUD, [])} splits={SPLITS} />)
     expect(screen.queryByText(/並べ方/)).not.toBeInTheDocument()
     expect(
@@ -425,7 +425,7 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/グループの安定性の測り方/)).toHaveTextContent('まだ答えていません')
 
-    // まとめるでなければまとめ方を出さない
+    // クラスタリングでなければまとめ方を出さない
     rerender(<HandoffCard problem={problemWith(POINT_CLOUD, [])} splits={SPLITS} />)
     expect(screen.queryByText(/グループ分け/)).not.toBeInTheDocument()
     expect(screen.queryByText(/ガードレール指標を問いません/)).not.toBeInTheDocument()
