@@ -185,8 +185,11 @@ await write(page, '1 件は何ですか', '1 回の撮影')
 await write(page, '機械学習を使わない比べる相手は何ですか', '今の計算')
 await pick(page, /^clouds\s*データセット$/)
 await expect(
-  page.getByRole('list', { name: '手元のデータはどこにありますか の確認' }),
-).toContainText(/ML-EDA の\S+ 2 のデータセット/, { timeout: 20_000 })
+  page
+    .getByRole('list', { name: '手元のデータはどこにありますか の確認' })
+    .getByRole('listitem')
+    .first(),
+).toBeVisible({ timeout: 20_000 })
 await section(page, 8)
 await choose(page, '最も良いモデルを何で選びますか', /Chamfer/)
 await page

@@ -722,7 +722,8 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
   const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
-  await expect(checks).toContainText(/ML-EDA の\S+ 2 のデータセット/, { timeout: 20_000 })
+  // 文は ML-Quest が決めるので写さず, 確認の項目が出たことと正解の種類を見る
+  await expect(checks.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
 
