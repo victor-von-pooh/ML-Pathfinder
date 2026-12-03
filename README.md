@@ -83,7 +83,7 @@ cd frontend && pnpm e2e   # 画面の E2E テスト
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断る. そのため Host を転送先に変えると, 画面からの書き込みが全て 403 になる.
 
-README の画面の例 (`docs/images/`) は次にすること順で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で見本のデータを置いて起動し, 別の端末で `node e2e/screens.ts` を実行する.
+README の画面の例 (`docs/images/`) は次の手順で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で見本のデータを置いて起動し, 別の端末で `node e2e/screens.ts` を実行する.
 
 | ディレクトリ | 内容 |
 | --- | --- |
