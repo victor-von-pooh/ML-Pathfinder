@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -2312,7 +2313,8 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert config["experiment"]["name"] == "purchased_uplift"
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "uplift_estimator.json" in readme
-    assert "の効果の推論パッケージ (バージョン 12." in readme
+    # 書き方は ML-Quest が決めるので, 番号だけを見る
+    assert re.search(r"の効果の推論パッケージ \([^)]*\b12\.", readme)
 
     # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
     # 骨組みの学習のスクリプトの決め方も変わる. 推論の一式は S-learner でも

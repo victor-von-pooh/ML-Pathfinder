@@ -722,7 +722,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
   const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
-  await expect(checks).toContainText('ML-EDA のバージョン 2 のデータセット', { timeout: 20_000 })
+  await expect(checks).toContainText(/ML-EDA の\S+ 2 のデータセット/, { timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
 
@@ -2311,7 +2311,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   )
 })
 
-test('データの場所が文字でないファイルは, 確かめに形のエラーを 1 件だけ出し, 欄から外せる', async ({
+test('データの場所が文字でないファイルは, 確認に形のエラーを 1 件だけ出し, 欄から外せる', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
