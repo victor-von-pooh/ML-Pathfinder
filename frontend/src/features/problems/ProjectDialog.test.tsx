@@ -503,7 +503,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toBeInTheDocument()
   })
 
-  it('値段を変える判断は, 値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
+  it('価格の最適化は, 値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -578,7 +578,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/介入の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
   })
 
-  it('時間をまたぐ量の判断は, 需要の記録の表の次にすることと実験の名前と, 損と上限の注意を出す', async () => {
+  it('需要の予測と発注は, 需要の記録の表の次にすることと実験の名前と, 損と上限の注意を出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -823,7 +823,7 @@ describe('ProjectDialog', () => {
     expect(next).toHaveTextContent('推論パッケージに意思決定の既定値は付かない')
   })
 
-  it('直すところが無ければ確かめを出さず, accept_errors を送らない', async () => {
+  it('直すところが無ければ確認を出さず, accept_errors を送らない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )

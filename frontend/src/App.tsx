@@ -69,7 +69,7 @@ export function App() {
             <button
               type="button"
               onClick={toggle}
-              aria-label={theme === 'dark' ? '明るい表示にする' : '暗い表示にする'}
+              aria-label={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
               className="rounded p-1 text-ink-3 hover:bg-surface-2"
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -99,7 +99,7 @@ export function App() {
             <button
               type="button"
               onClick={toggle}
-              aria-label={theme === 'dark' ? '明るい表示にする' : '暗い表示にする'}
+              aria-label={theme === 'dark' ? 'ライトモードにする' : 'ダークモードにする'}
               className="rounded p-1 text-ink-3 hover:bg-surface-2"
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}

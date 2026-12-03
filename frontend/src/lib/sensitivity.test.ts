@@ -44,7 +44,7 @@ describe('sensitivity', () => {
     ])
   })
 
-  it('幅を数にし, 空の項目を除き, 片方だけか数でなければ誤りの文', () => {
+  it('幅を数にし, 空の項目を除き, 片方だけか数でなければエラーの文', () => {
     const labels = { cost: '行動の費用' }
     expect(
       parseRanges({ cost: { low: '1,000', high: ' 6000 ' }, value: { low: '', high: '' } }, labels),

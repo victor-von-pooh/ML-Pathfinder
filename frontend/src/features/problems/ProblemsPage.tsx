@@ -194,7 +194,7 @@ export function ProblemsPage() {
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">
-              書き出した problem.yaml (かそれを持つフォルダ) をコピーして取り込む.
+              書き出した problem.yaml (かそれが入ったフォルダ) をコピーして取り込む.
             </p>
             <Button icon={FileInput} onClick={() => setImporting(true)}>
               problem.yaml を選ぶ

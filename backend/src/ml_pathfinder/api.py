@@ -223,8 +223,8 @@ def read_failure(
         written = None
     if written is not None and written > ml_quest.FORMAT_VERSION:
         failure = HTTPException(
-            422, f"新しい版 (format_version: {written}) の問題のファイルです. "
-            f"このアプリが読めるのは版 {ml_quest.FORMAT_VERSION} までです. "
+            422, f"新しいバージョン (format_version: {written}) の問題のファイルです. "
+            f"このアプリが読めるのはバージョン {ml_quest.FORMAT_VERSION} までです. "
             "ファイルは壊れていないので消さずに, このアプリを新しく"
             "してから開いてください"
         )
@@ -2029,19 +2029,19 @@ def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
     """
     # 対話は 1 つずつ (待たずに断る)
     if not finder.available() or not local_screen(request):
-        raise HTTPException(501, ("Finder の対話はこの環境では使えません. "
+        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません. "
                                   "一覧かパスで選んでください"))
     if not FINDER_LOCK.acquire(blocking=False):
-        raise HTTPException(409, ("Finder の対話がもう開いています. 先に"
+        raise HTTPException(409, ("Finder のダイアログがもう開いています. 先に"
                                   "そちらで選ぶか閉じてください"))
     try:
         path = finder.choose(body.kind)
     except finder.FinderTimeout as error:
         raise HTTPException(
-            504, "時間内に選ばれなかったので, Finder の対話を閉じました"
+            504, "時間内に選ばれなかったので, Finder のダイアログを閉じました"
         ) from error
     except OSError as error:
-        LOGGER.warning("Finder の対話を開けません", exc_info=error)
+        LOGGER.warning("Finder のダイアログを開けません", exc_info=error)
         raise HTTPException(400, finder.FAILED) from error
     except ValueError as error:
         raise user_error(error) from error
@@ -2074,7 +2074,7 @@ def finder_stop(request: Request) -> dict[str, Any]:
     """
     # 手元の画面からでなければ断る. 開いていなければ何もしない
     if not local_screen(request):
-        raise HTTPException(501, ("Finder の対話はこの環境では使えません. "
+        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません. "
                                   "一覧かパスで選んでください"))
     result = {"stopped": finder.stop()}
 

@@ -7,7 +7,7 @@ ML-Pathfinder で作業するときの方針をまとめる.
 ML-Quest を使って, 機械学習に向けた問題を設計するローカルの Web アプリ. 課題から始めて, 決まった順の問いに答え, どの部分を機械学習に任せると課題が解けるかを決める. 設計は [docs/DESIGN.md](docs/DESIGN.md) にまとめる.
 
 - ML-Quest は submodule. 問いの並び, 確認, 受け渡しの値, 雛形の書き出しなど, GUI 以外でも使う仕組みは ML-Quest に足す. 画面と API に固有のものはこのリポジトリに置く
-- 構成と道具は ML-Provide, ML-Dashboard, ML-CreateArchitecture, ML-Fathom にそろえる (将来の統合のため)
+- 構成とツールは ML-Provide, ML-Dashboard, ML-CreateArchitecture, ML-Fathom にそろえる (将来の統合のため)
 
 ## コードの書き方
 

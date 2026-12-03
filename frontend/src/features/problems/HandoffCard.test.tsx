@@ -123,7 +123,7 @@ const SPLITS: Choice[] = [
 ]
 
 describe('HandoffCard', () => {
-  it('列の予測でなければ, 受け持ちと正解の出どころの処理を出す', () => {
+  it('列の予測でなければ, 役割と正解の出どころの処理を出す', () => {
     const questions = [
       choice('ml.parts.0.role', 'predict', [['predict', '予測する (当てる)']]),
       choice('ml.parts.0.target.kind', 'point_cloud', [['point_cloud', '点群']]),
@@ -734,7 +734,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/s_learner/)).toBeNull()
   })
 
-  it('値段を変える判断は, 値段と売れた数と原価の列, 今の値段, 候補と上限, 評価と値段の判断を出す', () => {
+  it('価格の最適化は, 値段と売れた数と原価の列, 今の値段, 候補と上限, 評価と値段の判断を出す', () => {
     const price: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -890,7 +890,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
   })
 
-  it('時間をまたぐ量の判断は, 商品と日付と売れた数と在庫の列, 期間と水準, τ, 評価と発注の判断を出す', () => {
+  it('需要の予測と発注は, 商品と日付と売れた数と在庫の列, 期間と水準, τ, 評価と発注の判断を出す', () => {
     const demand: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -971,7 +971,7 @@ describe('HandoffCard', () => {
             },
             {
               key: 'max_order',
-              label: '発注の数の上限 (ガードレール指標. 置き場所の上限. 0 以上の数)',
+              label: '発注の数の上限 (ガードレール指標. 保管場所の上限. 0 以上の数)',
               required: true,
             },
           ],
@@ -1165,7 +1165,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/監視の向き/)).not.toBeInTheDocument()
   })
 
-  it('ファイルの組の受け持ちで渡す分割とグループを件数で出す', () => {
+  it('ファイルの組の役割で渡す分割とグループを件数で出す', () => {
     const questions = [
       choice('ml.parts.0.role', 'predict', [['predict', '予測する (当てる)']]),
       choice('ml.parts.0.target.kind', 'point_cloud', [['point_cloud', '点群']]),
@@ -1252,7 +1252,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText('resnet18')).toBeInTheDocument()
     expect(screen.getByText('IMAGENET1K_V1')).toBeInTheDocument()
     expect(screen.getByText('ab12cd')).toBeInTheDocument()
-    expect(screen.queryByText(/重みの版を固定していません/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/重みのバージョンを固定していません/)).not.toBeInTheDocument()
   })
 
   it('似た写真を探すは, 推論に検索の判断の件数と待ち時間の上限と評価の正解を出す', () => {
@@ -1351,10 +1351,10 @@ describe('HandoffCard', () => {
     }
     render(<HandoffCard problem={problemWith(handoff, [])} />)
     expect(screen.getByText('(決めていません)')).toBeInTheDocument()
-    expect(screen.getByText(/重みの版を固定していません/)).toBeInTheDocument()
+    expect(screen.getByText(/重みのバージョンを固定していません/)).toBeInTheDocument()
   })
 
-  it('方策の守りと, 人が決めることと実機は道具の外であることを出す', () => {
+  it('方策の守りと, 人が決めることと実機はツールの外であることを出す', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,
       part: { ...POINT_CLOUD.part, role: 'effect', target_process: null },
@@ -1393,7 +1393,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText('安全の違反の信号: cost')).toBeInTheDocument()
     expect(screen.queryByText(/決めた行動:/)).not.toBeInTheDocument()
     expect(screen.getByText(/人 \(設備の責任者\) が決めます/)).toHaveTextContent(
-      /実機で動かすのは道具の外/,
+      /実機で動かすのはツールの外/,
     )
     expect(screen.getByText('強化学習, mujoco')).toBeInTheDocument()
   })

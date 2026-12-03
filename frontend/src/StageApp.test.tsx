@@ -255,7 +255,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(onProjectChange).toHaveBeenCalledWith('aaaaaaaaaaaa'))
   })
 
-  it('embedded ではアプリの名前と明暗の切り替えを出さず, 一覧への移動は出す', async () => {
+  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず, 一覧への移動は出す', async () => {
     stubApi()
     renderStage()
     await screen.findByRole('link', { name: '総菜を作る量' })
@@ -279,7 +279,7 @@ describe('StageApp', () => {
     expect(await screen.findByText('dark')).toBeInTheDocument()
   })
 
-  it('単独では名前と明暗の切り替えを出し, 開いた URL のまま描く', async () => {
+  it('単独では名前とライトモードとダークモードの切り替えを出し, 開いた URL のまま描く', async () => {
     stubApi()
     window.history.replaceState(null, '', '/problems/aaaaaaaaaaaa')
     render(
@@ -295,7 +295,7 @@ describe('StageApp', () => {
     expect(await screen.findByRole('heading', { name: '総菜を作る量' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/problems/aaaaaaaaaaaa')
     expect(screen.getAllByText('ML-Pathfinder').length).toBeGreaterThan(0)
-    fireEvent.click(screen.getAllByRole('button', { name: '暗い表示にする' })[0]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'ダークモードにする' })[0]!)
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 })

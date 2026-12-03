@@ -21,7 +21,7 @@ const OUTPUT: Question = {
 }
 
 describe('QuestionField', () => {
-  it('保存の誤りは ErrorBox で欄に結び, 読み上げの alert にしない', () => {
+  it('保存のエラーは ErrorBox で欄に結び, 読み上げの alert にしない', () => {
     const question: Question = {
       ...OUTPUT,
       id: 'issue.pain',
@@ -135,7 +135,7 @@ describe('QuestionField', () => {
     expect(onAnswer).toHaveBeenLastCalledWith(null)
   })
 
-  it('手元のデータの場所が誤っている間も, 欄に誤りを出して外せる', () => {
+  it('手元のデータの場所が誤っている間も, 欄にエラーを出して外せる', () => {
     const onDetach = vi.fn()
     vi.stubGlobal('confirm', () => true)
     const source: Question = {
@@ -152,12 +152,12 @@ describe('QuestionField', () => {
       multiline: false,
     }
     const props = { columns: [], saving: false, error: null, onAnswer: vi.fn(), onDetach }
-    const broken = { level: 'error' as const, id: 'data.source', message: '場所の形の誤り' }
+    const broken = { level: 'error' as const, id: 'data.source', message: '場所の形のエラー' }
     const { rerender } = render(
       <QuestionField question={source} findings={[broken]} onAttach={vi.fn()} {...props} />,
     )
     expect(screen.getByText(/場所が誤っています/)).toBeInTheDocument()
-    expect(screen.getByText(/場所の形の誤り/)).toBeInTheDocument()
+    expect(screen.getByText(/場所の形のエラー/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'データを入れ直す' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'データを外す' }))
     expect(onDetach).toHaveBeenCalled()

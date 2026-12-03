@@ -54,7 +54,7 @@ function FinderButtons({
           </Button>
         )}
         <span role="status" className="text-xs text-ink-3">
-          {waiting ? 'Finder の対話が開いています. 選ぶか閉じてください' : ''}
+          {waiting ? 'Finder のダイアログが開いています. 選ぶか閉じてください' : ''}
         </span>
       </div>
       {error !== null && error !== undefined && (

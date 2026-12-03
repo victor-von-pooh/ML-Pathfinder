@@ -10,7 +10,7 @@ import json
 import ml_quest
 from ml_quest import find_example
 
-# 表の分類と画像の分類は, 作り方, 受け持ち, タスクが同じなので, 結果を使う相手の答えで分ける
+# 表の分類と画像の分類は, 作り方, 役割, タスクが同じなので, 結果を使う相手の答えで分ける
 consumer = f"{ml_quest.PART}.consumer"
 print(json.dumps({
     "classification": find_example(

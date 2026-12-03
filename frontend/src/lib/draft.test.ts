@@ -83,7 +83,7 @@ describe('数の並びの欄', () => {
 })
 
 describe('listText', () => {
-  it('区切りの前後の空白をそろえ, 空の要素は消さずに残す (誤りは ML-Quest が知らせる)', () => {
+  it('区切りの前後の空白をそろえ, 空の要素は消さずに残す (エラーは ML-Quest が知らせる)', () => {
     expect(listText('0.1,0.5 ,  0.9')).toBe('0.1, 0.5, 0.9')
     expect(listText('0.1, 0.9,')).toBe('0.1, 0.9, ')
     expect(listText('0.1,,0.9')).toBe('0.1, , 0.9')

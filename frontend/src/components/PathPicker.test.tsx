@@ -82,7 +82,7 @@ describe('PathPicker の Finder で選ぶ', () => {
     expect(screen.getByRole('button', { name: 'Finder で選ぶ (フォルダ)' })).toBeInTheDocument()
   })
 
-  it('1 つの種類だけを選べる対話では「Finder で選ぶ」の 1 つにする', async () => {
+  it('1 つの種類だけを選べるダイアログでは「Finder で選ぶ」の 1 つにする', async () => {
     const sent = stubFinder(true, chosen('/Users/u/project'))
     const { onPick } = renderPicker({ pickFiles: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
@@ -98,7 +98,7 @@ describe('PathPicker の Finder で選ぶ', () => {
     button.focus()
     fireEvent.click(button)
     expect(
-      await screen.findByText('Finder の対話が開いています. 選ぶか閉じてください'),
+      await screen.findByText('Finder のダイアログが開いています. 選ぶか閉じてください'),
     ).toBeInTheDocument()
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toBeEnabled()
@@ -115,12 +115,12 @@ describe('PathPicker の Finder で選ぶ', () => {
     expect(screen.getByRole('button', { name: '選ぶ' })).toBeEnabled()
   })
 
-  it('待っている間に対話を閉じると Finder も閉じ, 後で返った場所は使わない', async () => {
+  it('待っている間にダイアログを閉じると Finder も閉じ, 後で返った場所は使わない', async () => {
     const pending = held()
     const sent = stubFinder(true, pending.answer)
     const { onPick, unmount } = renderPicker({ pickDirs: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
-    await screen.findByText('Finder の対話が開いています. 選ぶか閉じてください')
+    await screen.findByText('Finder のダイアログが開いています. 選ぶか閉じてください')
     unmount()
     expect(sent.deletes).toBe(1)
     await act(async () => pending.finish('/Users/u/late.csv'))
@@ -128,10 +128,10 @@ describe('PathPicker の Finder で選ぶ', () => {
   })
 
   it.each([
-    [409, 'Finder の対話がもう開いています'],
-    [504, '時間内に選ばれなかったので, Finder の対話を閉じました'],
-    [400, 'Finder の対話を開けません. 一覧かパスで選んでください'],
-  ])('%i の誤りは文をそのまま出す', async (status, detail) => {
+    [409, 'Finder のダイアログがもう開いています'],
+    [504, '時間内に選ばれなかったので, Finder のダイアログを閉じました'],
+    [400, 'Finder のダイアログを開けません. 一覧かパスで選んでください'],
+  ])('%i のエラーは文をそのまま出す', async (status, detail) => {
     stubFinder(true, () => Promise.resolve(Response.json({ detail }, { status })))
     const { onPick } = renderPicker({ pickDirs: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))

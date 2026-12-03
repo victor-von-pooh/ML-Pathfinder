@@ -577,9 +577,9 @@ export function ProblemPage() {
             role="note"
             className="mb-4 rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
           >
-            版 {problem.file_version} の問題のファイルです. 今の版 ({formatVersion})
-            に移して開いています. 次にこの問題を変えると (答え, 名前, データ), 版 {formatVersion}{' '}
-            で書きます.
+            バージョン {problem.file_version} の問題のファイルです. 今のバージョン ({formatVersion})
+            に移して開いています. 次にこの問題を変えると (答え, 名前, データ), バージョン{' '}
+            {formatVersion} で書きます.
           </p>
         )}
       {renaming !== null && (
