@@ -78,7 +78,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8770 で起動 (使う�
 make dev-backend    # API (変更を自動で読み込み直す. 開く URL を出す)
 make dev-frontend   # 画面 (別の端末で)
 make check          # lint, 型検査, テスト
-cd frontend && pnpm e2e   # 画面のE2E テスト
+cd frontend && pnpm e2e   # 画面の E2E テスト
 ```
 
 `make dev-frontend` で起動する画面のサーバーは, `/api` への要求を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断る. そのため Host を転送先に変えると, 画面からの書き込みが全て 403 になる.
