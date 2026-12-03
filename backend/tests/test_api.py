@@ -629,8 +629,8 @@ def test_progress_next(
         # 最初の直すところの問いの節へ (手元のデータの確かめは 5 の節)
         patch.setattr(ml_quest, "check", lambda problem: [
             {"level": "warning", "id": "issue.pain", "message": "注意"},
-            {"level": "error", "id": "data", "message": "誤り"},
-            {"level": "error", "id": "issue.pain", "message": "誤り"},
+            {"level": "error", "id": "data", "message": "エラー"},
+            {"level": "error", "id": "issue.pain", "message": "エラー"},
         ])
         assert progress(problem_id)["next"]["path"] == (
             f"/problems/{problem_id}?section=5")
@@ -1586,7 +1586,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     path.write_text("format_version: 3\nname: 新しい\n", encoding="utf-8")
     newer = client.get(url)
     detail = newer.json()["detail"]
-    assert newer.status_code == 422 and "新しい版" in detail
+    assert newer.status_code == 422 and "新しいバージョン" in detail
     assert "壊れています" not in detail and "消さずに" in detail
     imported = client.post("/api/problems/import", json={"path": str(path)})
     assert imported.status_code == 400
@@ -2312,7 +2312,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert config["experiment"]["name"] == "purchased_uplift"
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "uplift_estimator.json" in readme
-    assert "の効果の推論パッケージ (版 12." in readme
+    assert "の効果の推論パッケージ (バージョン 12." in readme
 
     # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
     # 骨組みの学習のスクリプトの決め方も変わる. 推論の一式は S-learner でも

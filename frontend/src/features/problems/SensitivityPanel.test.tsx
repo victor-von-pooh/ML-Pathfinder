@@ -129,7 +129,7 @@ describe('SensitivityPanel', () => {
     })
   })
 
-  it('幅の書き損じは送らず, サーバーの誤りの文は画面の誤りに出す', async () => {
+  it('幅の書き損じは送らず, サーバーのエラーの文は画面のエラーに出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json(
         { detail: '回せる件数の上限 (capacity) の幅は下を上以下にしてください' },

@@ -231,7 +231,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
               の最後に一覧を残します.{' '}
               {checked
                 ? '問題の確認で出た直すところが残るので, 推論の段階に渡す値を作れず, 直すまで問題につなげません.'
-                : '入れたデータの確認で出た直すところだけなので, 推論の段階に渡す値は作れますが, 同じ誤りのまま使われないように, 直すまで問題にはつながりません.'}
+                : '入れたデータの確認で出た直すところだけなので, 推論の段階に渡す値は作れますが, 同じエラーのまま使われないように, 直すまで問題にはつながりません.'}
               {dropped &&
                 (type === 'uplift'
                   ? ' 損得と制約に直すところが残るので, 配る数の上限を付けずに (config の uplift.budget を空にして) 書き出します.'
@@ -326,7 +326,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   </li>
                   <li>
                     hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                    ready.sha256 と問題に書くと, 次から重みのバージョンを固定できます
                   </li>
                   <li>
                     作った推論パッケージを推論の段階で登録し, 写真を渡して,
@@ -352,7 +352,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   </li>
                   <li>
                     hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                    ready.sha256 と問題に書くと, 次から重みのバージョンを固定できます
                   </li>
                   <li>
                     作った推論パッケージを推論の段階で登録し, クエリの写真を渡して,
@@ -373,7 +373,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   </li>
                   <li>
                     hash を決めていなければ, 作るときに計算した hash が出ます. その値を config の
-                    ready.sha256 と問題に書くと, 次から重みの版を固定できます
+                    ready.sha256 と問題に書くと, 次から重みのバージョンを固定できます
                   </li>
                   <li>
                     作った推論パッケージを推論の段階で登録し,
@@ -403,7 +403,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                     学習の後に, 実験の中の policy/
                     に安全上の制約と一緒に方策の推論パッケージを書き出し,
                     安全上の制約をかけたまま環境で動かした結果を evaluations/ に書きます.
-                    実機での実行は道具の外です
+                    実機での実行はツールの外です
                     {write.variables?.accept &&
                       '. README.md の最後の一覧を直すまで問題にはつながりません'}
                   </li>
@@ -594,7 +594,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                     と前処理のレシピのコピーを実験に残し, 値段の推論パッケージを実験の inference/
                     に作ります (config の data.source の元の表があれば,
                     推論パッケージが選んだ値段を実験と比べます. 仮のモデルでは作りません).
-                    選ぶ値段は見積もりで, 値段を変えた効き目は値段を試して確かめます
+                    選ぶ値段は見積もりで, 値段を変えた効果は値段を試して確かめます
                     {write.variables?.accept &&
                       '. README.md の最後の一覧を直すまで問題にはつながりません'}
                     {write.variables?.dropped &&

@@ -321,7 +321,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
   })
 
-  it('答えが変わった後 (stale) は, 書き出し直す対話を開く', async () => {
+  it('答えが変わった後 (stale) は, 書き出し直すダイアログを開く', async () => {
     const calls = stubExport('stale')
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })
@@ -332,7 +332,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(onStageChange).not.toHaveBeenCalled()
   })
 
-  it('直すところが残れば, 書き出さずに確認の対話を開く', async () => {
+  it('直すところが残れば, 書き出さずに確認のダイアログを開く', async () => {
     const calls = stubExport('none', {
       errors: [{ level: 'error', id: 'issue.pain', message: '書いてください' }],
     })
@@ -342,7 +342,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
   })
 
-  it('書き出せなければ理由を出して移らず, 場所を選ぶ対話で続けられる', async () => {
+  it('書き出せなければ理由を出して移らず, 場所を選ぶダイアログで続けられる', async () => {
     stubExport('none', { fail: true })
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })
@@ -363,7 +363,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.includes('/progress'))).toBe(false)
   })
 
-  it('stale から対話で同じ場所に書き出し直すと, 進捗を読み直して次の段階へのボタンになる', async () => {
+  it('stale からダイアログで同じ場所に書き出し直すと, 進捗を読み直して次の段階へのボタンになる', async () => {
     const state = { value: 'stale' }
     stubExport(state)
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
@@ -377,7 +377,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(screen.queryByRole('button', { name: '書き出し直す' })).toBeNull()
   })
 
-  it('none で対話から既定の場所に書き出すと, 主なボタンは書き出さずに移る', async () => {
+  it('none でダイアログから既定の場所に書き出すと, 主なボタンは書き出さずに移る', async () => {
     const state = { value: 'none' }
     const calls = stubExport(state)
     const onStageChange = vi.fn()
@@ -404,7 +404,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     })
   })
 
-  it('409 の後は問題を読み直し, 次に押すと誤りを消して確認の対話を開く', async () => {
+  it('409 の後は問題を読み直し, 次に押すとエラーを消して確認のダイアログを開く', async () => {
     const calls = stubExport('none', { fail: 409 })
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })

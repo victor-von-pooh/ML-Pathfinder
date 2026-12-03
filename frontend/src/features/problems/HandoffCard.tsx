@@ -192,7 +192,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
         ))}
         {!ready.sha256 && (
           <span className="text-xs text-ink-2">
-            hash (重みのファイルの指紋) を決めていないので, 重みの版を固定していません.
+            hash (重みのファイルの指紋) を決めていないので, 重みのバージョンを固定していません.
             推論パッケージを作ると, 計算した hash が出ます. その値を問題に書くと, 次から固定できます
           </span>
         )}
@@ -278,8 +278,8 @@ function PolicyRow({ problem }: { problem: Problem }) {
           {policy.approver
             ? `人 (${policy.approver}) が決めます.`
             : '人が決めます (決める人はまだ答えていません).'}
-          道具は方策を作り, 確認し, 安全上の制約と一緒に書き出すところまでで,
-          実機で動かすのは道具の外です.
+          ツールは方策を作り, 確認し, 安全上の制約と一緒に書き出すところまでで,
+          実機で動かすのはツールの外です.
         </span>
       </dd>
     </div>
@@ -1178,7 +1178,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
               (仮のモデルでは作りません)
             </span>
             <span className="text-xs text-ink-2">
-              選ぶ値段は試しに値段を変えた記録からの見積もりです. 値段を変えた効き目は,
+              選ぶ値段は試しに値段を変えた記録からの見積もりです. 値段を変えた効果は,
               値段を試して確かめます
             </span>
           </dd>

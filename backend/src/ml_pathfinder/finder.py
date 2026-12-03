@@ -20,7 +20,7 @@ COMMANDS = {
 }
 
 # 開けなかったときに画面に出す文 (osascript の文はログだけに残す)
-FAILED = "Finder の対話を開けません. 一覧かパスで選んでください"
+FAILED = "Finder のダイアログを開けません. 一覧かパスで選んでください"
 
 
 # 開けなかった理由を残す記録
@@ -205,7 +205,7 @@ def choose(kind: str) -> Optional[str]:
     if code != 0:
         if CANCELED in stderr:
             return None
-        LOGGER.warning("Finder の対話を開けません (%s): %s", code,
+        LOGGER.warning("Finder のダイアログを開けません (%s): %s", code,
                        stderr.strip())
         raise ValueError(FAILED)
     # 改行だけを外す (場所の末尾の空白は場所の一部). フォルダの末尾の /

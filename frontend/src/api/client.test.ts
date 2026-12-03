@@ -14,15 +14,15 @@ async function failWith(response: Response): Promise<ApiError> {
     if (error instanceof ApiError) return error
     throw error
   }
-  throw new Error('誤りになりませんでした')
+  throw new Error('エラーになりませんでした')
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('request の誤りの文 (殻の R12 の errorText)', () => {
-  it('入力の検証の誤り (422) は欄ごとに 1 行にする', async () => {
+describe('request のエラーの文 (殻の R12 の errorText)', () => {
+  it('入力の検証のエラー (422) は欄ごとに 1 行にする', async () => {
     const error = await failWith(
       Response.json(
         {
@@ -38,7 +38,7 @@ describe('request の誤りの文 (殻の R12 の errorText)', () => {
     expect(error.message).toBe('path: 要ります\nranges.cost: 数ではありません')
   })
 
-  it('既定の 404 は経路の誤りとして出し, 画面の文はそのまま出す', async () => {
+  it('既定の 404 は経路のエラーとして出し, 画面の文はそのまま出す', async () => {
     const route = await failWith(
       Response.json({ detail: 'Not Found' }, { status: 404, statusText: 'Not Found' }),
     )

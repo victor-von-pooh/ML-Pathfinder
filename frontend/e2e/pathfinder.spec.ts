@@ -144,7 +144,7 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
 })
 
 // 殻の共通の部品 (R12): 見出し, 欄の区域, 対話の枠の focus と閉じ方, 知らない経路
-test('画面の頭の見出しは 1 つで, 欄は区域になり, 対話の枠は欄に focus を置いて Esc で戻る', async ({
+test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアログは欄に focus を置いて Esc で戻る', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -722,7 +722,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
 
   // 表の概要の代わりに, 件数と正解の種類を確かめで知らせる
   const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
-  await expect(checks).toContainText('ML-EDA の版 2 のデータセット', { timeout: 20_000 })
+  await expect(checks).toContainText('ML-EDA のバージョン 2 のデータセット', { timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
   await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
 
@@ -778,21 +778,23 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(page.locator('#export-reason')).toContainText('その他')
 })
 
-test('版 1 のファイルを開くと版 2 に移して描き, 保存すると版 2 で書く', async ({ page }) => {
+test('バージョン 1 のファイルを開くとバージョン 2 に移して描き, 保存するとバージョン 2 で書く', async ({
+  page,
+}) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByLabel(/問題の名前/).fill('古い版')
+  await page.getByLabel(/問題の名前/).fill('古いバージョン')
   await page.getByRole('button', { name: '作る', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '古い版' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '古いバージョン' })).toBeVisible()
 
   // 古い ML-Quest のアプリが書いた版 1 のファイルにする
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(
     file,
-    'format_version: 1\nname: 古い版\nml: {use: true, task: regression, target: sales}\n',
+    'format_version: 1\nname: 古いバージョン\nml: {use: true, task: regression, target: sales}\n',
   )
   await page.reload()
-  await expect(page.getByRole('note')).toContainText('版 1 の問題のファイルです')
+  await expect(page.getByRole('note')).toContainText('バージョン 1 の問題のファイルです')
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
@@ -912,7 +914,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await expect(card).toContainText('外れたときの動き: 元の制御')
   await expect(card).toContainText('安全の違反の信号: cost')
   await expect(card).toContainText('人 (設備の責任者) が決めます')
-  await expect(card).toContainText('実機で動かすのは道具の外')
+  await expect(card).toContainText('実機で動かすのはツールの外')
   await expect(card).toContainText('学習・評価の段階に必要な機能')
 
   // 答えた環境の登録名は受け渡しの方策と保存したファイルに入る (骨組みはそこから読む)
@@ -1888,7 +1890,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   expect(config).toMatch(/^ {2}budget: 50$/m)
 })
 
-test('効果を見積もるで今ある記録の値段を変えたと画面で答え, 売れ行きの記録を入れると, 列と値段の候補と上限を選べて値段を変える判断の骨組みを書き出す', async ({
+test('効果を見積もるで今ある記録の値段を変えたと画面で答え, 売れ行きの記録を入れると, 列と値段の候補と上限を選べて価格の最適化の骨組みを書き出す', async ({
   page,
 }) => {
   // 試しに値段を上げ下げした売れ行きの記録 (種類ごとに値段の効き方が違う)
@@ -2088,7 +2090,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   expect(config).toMatch(/^ {2}max_change: 0\.1$/m)
 })
 
-test('予測するで先の期間の需要と画面で答え, 日ごとの売れた数の記録を入れると, 列と学ぶ水準と発注の判断を選べて時間をまたぐ量の判断の骨組みを書き出す', async ({
+test('予測するで先の期間の需要と画面で答え, 日ごとの売れた数の記録を入れると, 列と学ぶ水準と発注の判断を選べて需要の予測と発注の骨組みを書き出す', async ({
   page,
 }) => {
   // 4 つの商品の 28 日の売れた数の記録 (商品ごとに売れ方が違う)
@@ -2309,7 +2311,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   )
 })
 
-test('データの場所が文字でないファイルは, 確かめに形の誤りを 1 件だけ出し, 欄から外せる', async ({
+test('データの場所が文字でないファイルは, 確かめに形のエラーを 1 件だけ出し, 欄から外せる', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -2511,7 +2513,7 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
 })
 
 // 書き出すディレクトリの欄には既定の場所が入っている
-test('書き出す対話の欄に既定の場所と説明を出す', async ({ page }) => {
+test('書き出すダイアログの欄に既定の場所と説明を出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
