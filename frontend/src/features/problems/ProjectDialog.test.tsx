@@ -795,7 +795,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/自作の環境の雛形 env\.py \(ProjectEnv\)/)).toBeInTheDocument()
   })
 
-  it('入れたデータの確かめだけなら渡す値は作れると書き, 損得と制約が残れば既定値を付けないと添える', async () => {
+  it('入れたデータの確認だけなら渡す値は作れると書き, 損得と制約が残れば既定値を付けないと添える', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )

@@ -446,7 +446,7 @@ def problem_view(
     problem_id: str, problem: dict[str, Any], with_requires: bool = True
 ) -> dict[str, Any]:
     """
-    問題の設定と, 問い, 確かめ, 要約, 受け渡しをまとめる関数
+    問題の設定と, 問い, 確認, 要約, 受け渡しをまとめる関数
 
     Parameters
     ----------
@@ -962,7 +962,7 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
 @router.get("/problems/{problem_id}")
 def get_problem(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    問題の設定と, 問い, 確かめ, 要約, 受け渡しを返す関数
+    問題の設定と, 問い, 確認, 要約, 受け渡しを返す関数
 
     Parameters
     ----------
