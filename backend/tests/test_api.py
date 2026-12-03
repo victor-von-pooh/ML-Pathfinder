@@ -38,7 +38,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリの利用者を作る関数
+    一時ディレクトリを保存場所にしたアプリの利用者を作る関数
 
     Parameters
     ----------
@@ -121,7 +121,7 @@ def test_standalone_checks(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        画面の置き場の差し替え
+        画面の保存場所の差し替え
 
     Returns
     ----------
@@ -139,7 +139,7 @@ def test_standalone_checks(
 
     # 違うトークンは 401, 合うトークンは Cookie を置いて画面へ
     assert client.get("/api/auth?token=x").status_code == 401
-    # GET でない /api/auth はトークンの確かめを通らない
+    # GET でない /api/auth はトークンの確認を通らない
     assert client.post("/api/auth?token=x").status_code == 401
     assert client.get("/api/problems").status_code == 401
     moved = client.get(f"/api/auth?token={TOKEN}", follow_redirects=False)
@@ -168,7 +168,7 @@ def test_standalone_checks(
     for path in ["/api", "/api/nothing", "/api/openapi.json", "/api/docs"]:
         assert client.get(path).status_code == 404, path
     # 頭だけの /api は配信の側の 404, 下の知らない経路は FastAPI の既定の
-    # 404 (画面の errorText が経路の誤りと出す)
+    # 404 (画面の errorText が経路のエラーと出す)
     assert client.get("/api").json()["detail"] == (
         "API の経路 /api が見つかりません"
     )
@@ -222,7 +222,7 @@ def test_empty_token(
 
 def test_create_api_mounted(tmp_path: Path) -> None:
     """
-    API だけのアプリを別の頭の下に mount して動き, 確かめを持たない
+    API だけのアプリを別の頭の下に mount して動き, 確認を持たない
     ことを確かめる関数
 
     Parameters
@@ -234,14 +234,15 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 殻の代わりのアプリ (確かめは殻が持つので, ここでは付けない)
+    # ML-Studio の代わりのアプリ (確認は ML-Studio が持つので, ここでは
+    # 付けない)
     problems_dir = tmp_path / "shared" / "problems"
     shell = FastAPI()
     shell.mount("/api/problem",
                 create_api(tmp_path / "unused", problems_dir=problems_dir))
     client = TestClient(shell)
 
-    # トークン無しで, 別の Origin からも作れる (確かめは殻の役目)
+    # トークン無しで, 別の Origin からも作れる (確認は ML-Studio の役目)
     assert client.get("/api/problem/problems").json() == []
     created = client.post("/api/problem/problems", json={"name": "試し"},
                           headers={"origin": "http://other.example"})
@@ -284,13 +285,13 @@ def test_create_answer_and_list(client: TestClient) -> None:
     ----------
     None
     """
-    # 名前の無い空は誤り
+    # 名前の無い空はエラー
     assert client.post("/api/problems", json={}).status_code == 400
     view = client.post("/api/problems", json={"name": "試し"}).json()
     assert view["progress"]["answered"] == 0
     assert any(f["id"] == "issue.pain" for f in view["findings"])
 
-    # 答えると進み, 形の誤りは 400 で中身は変わらない
+    # 答えると進み, 形のエラーは 400 で中身は変わらない
     url = f"/api/problems/{view['id']}/answers"
     view = client.put(url, json={"id": "issue.pain",
                                  "value": "廃棄が多い"}).json()
@@ -317,7 +318,7 @@ def test_create_answer_and_list(client: TestClient) -> None:
 
 def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     """
-    見本の写しの名前に, 一覧に無い最小の番号が付くことを確かめる関数
+    見本のコピーの名前に, 一覧に無い最小の番号が付くことを確かめる関数
 
     Parameters
     ----------
@@ -404,7 +405,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
 
 def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     """
-    同時に見本の写しを作っても, 番号が重ならないことを確かめる関数
+    同時に見本のコピーを作っても, 番号が重ならないことを確かめる関数
 
     Parameters
     ----------
@@ -431,7 +432,7 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
 
 def test_version(client: TestClient, tmp_path: Path) -> None:
     """
-    他のアプリが問題のファイルを書き換えると, 中身の印が変わる
+    他のアプリが問題のファイルを書き換えると, 中身のハッシュ値が変わる
     ことを確かめる関数
 
     Parameters
@@ -445,7 +446,7 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 画面の全てと印だけの応答は同じ印. 自分で答えても変わる
+    # 画面の全てと目印だけの応答は同じ目印. 自分で答えても変わる
     view = client.post("/api/problems", json={"name": "試し"}).json()
     url = f"/api/problems/{view['id']}"
     first = client.get(f"{url}/version").json()["version"]
@@ -474,7 +475,7 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
 def test_progress(client: TestClient, tmp_path: Path) -> None:
     """
     GET /progress が書き出す前, 書き出した後, 答えを変えた後, 名前だけを
-    変えた後, 写しが使えないとき, 問題が無いときの状態を返すことを確かめる
+    変えた後, コピーが使えないとき, 問題が無いときの状態を返すことを確かめる
     関数
 
     Parameters
@@ -520,8 +521,8 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     assert stale["state"] == "stale" and stale["back"] is None
     assert "答えが変わりました" in stale["summary"]
 
-    # 写しの元がこの問題でない (同じ場所に別の問題を書き出した) か,
-    # 写しが無いか読めなければ, 古いと出さずに done で分からないと書く
+    # コピーの元がこの問題でない (同じ場所に別の問題を書き出した) か,
+    # コピーが無いか読めなければ, 古いと出さずに done で分からないと書く
     copy_path = target / "problem.yaml"
     copy = yaml.safe_load(copy_path.read_text())
     copy["origin"] = str(tmp_path / "other" / "problem.yaml")
@@ -555,7 +556,7 @@ def test_progress_next(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    GET /progress の次の 1 手 (next) が, 答え残し, データ, 書き出し, 古さ
+    GET /progress の次にすること (next) が, 答え残し, データ, 書き出し, 古さ
     の順に決まり, 状態を変えないことを確かめる関数
 
     Parameters
@@ -626,7 +627,7 @@ def test_progress_next(
         fix = progress(problem_id)["next"]
         assert fix["label"] == "直すところを直す"
         assert fix["path"] == f"/problems/{problem_id}"
-        # 最初の直すところの問いの節へ (手元のデータの確かめは 5 の節)
+        # 最初の直すところの問いの節へ (手元のデータの確認は 5 の節)
         patch.setattr(ml_quest, "check", lambda problem: [
             {"level": "warning", "id": "issue.pain", "message": "注意"},
             {"level": "error", "id": "data", "message": "エラー"},
@@ -635,7 +636,7 @@ def test_progress_next(
         assert progress(problem_id)["next"]["path"] == (
             f"/problems/{problem_id}?section=5")
 
-    # 書き出すと次の 1 手は無く, 答えを変えると書き出し直す
+    # 書き出すと次にすることは無く, 答えを変えると書き出し直す
     target = tmp_path / "project"
     assert client.post(f"{url}/project",
                        json={"path": str(target)}).status_code == 200
@@ -750,7 +751,7 @@ def test_finder(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """
-    Finder の対話の経路が, 使えるか, 手元の画面だけか, 選んだ場所, 選ばず
+    Finder のダイアログの経路が, 使えるか, 手元の画面だけか, 選んだ場所, 選ばず
     に閉じた, 失敗, 時間切れ, 開いている途中, 別の Origin を扱うことを
     確かめる関数 (osascript は差し替える)
 
@@ -819,7 +820,7 @@ def test_finder(
                              json={"kind": "file"}).status_code == 504
     assert made[-1].returncode == -9 and not finder.CURRENT
 
-    # 開いている対話は DELETE で止め, 待っている POST は null を返す.
+    # 開いているダイアログは DELETE で止め, 待っている POST は null を返す.
     # 開いている途中の 2 つ目は 409
     plan.update(timeout=False, code=0, out="/x\n", wait=True)
     with ThreadPoolExecutor(1) as pool:
@@ -849,7 +850,7 @@ def test_finder_local_hosts(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    手元の確かめがループバックのアドレス (IPv4-mapped も) だけを手元とし,
+    手元の確認がループバックのアドレス (IPv4-mapped も) だけを手元とし,
     手元でない相手には DELETE も断ることを確かめる関数
 
     Parameters
@@ -923,7 +924,7 @@ def test_finder_stopped_on_shutdown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    単独の起動のサーバーが終わるときに, 開いたままの対話を止めることを
+    単独の起動のサーバーが終わるときに, 開いたままのダイアログを止めることを
     確かめる関数
 
     Parameters
@@ -950,7 +951,7 @@ def test_finder_stopped_on_shutdown(
 def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
     """
     学習が要らない既製のモデルの問題でも, 書き出すと done, 答えを替えると
-    stale になり, 書き出したディレクトリが一覧でプロジェクトの印を持つ
+    stale になり, 書き出したディレクトリが一覧でプロジェクトの目印を持つ
     ことを確かめる関数
 
     Parameters
@@ -1001,7 +1002,7 @@ def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
         assert changed.status_code == 200
         assert progress()["state"] == "stale"
 
-        # 印のファイルが無ければ none
+        # 目印のファイルが無ければ none
         (target / "configs" / "default" / "bundle.yaml").unlink()
         assert progress()["state"] == "none"
 
@@ -1043,7 +1044,7 @@ def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
 
 def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     """
-    GET /progress が使えない写しと壊れた記録で止まらず, 古いと出さずに
+    GET /progress が使えないコピーと壊れた記録で止まらず, 古いと出さずに
     返すことを確かめる関数
 
     Parameters
@@ -1087,7 +1088,7 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     unknown()
     copy_path.unlink()
 
-    # 写しの元の循環リンクで落ちない
+    # コピーの元の循環リンクで落ちない
     loop = tmp_path / "loop"
     loop.symlink_to(loop)
     copy = yaml.safe_load(saved)
@@ -1184,7 +1185,7 @@ def test_example_handoff_and_project(
     assert client.post(url, json={"path": str(target),
                                   "overwrite": True}).status_code == 200
 
-    # 写しは置き場の元の問題の設定を指す. 写しを取り込むと元の場所を外す
+    # コピーは保存場所の元の問題の設定を指す. コピーを取り込むと元の場所を外す
     copy = yaml.safe_load((target / "problem.yaml").read_text())
     assert copy["origin"].endswith(f"{view['id']}/problem.yaml")
     assert Path(copy["origin"]).is_file()
@@ -1219,7 +1220,7 @@ def test_project_with_open_errors(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    直すところが残っても骨組みを組めれば書き出せ, 確かめの指定が無ければ
+    直すところが残っても骨組みを組めれば書き出せ, 確認の指定が無ければ
     409 で一覧を返すことを確かめる関数
 
     Parameters
@@ -1312,7 +1313,7 @@ def test_project_with_data_errors(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    入れたデータの確かめの error が直すところの一覧に入り, 覚えた分析を
+    入れたデータの確認の error が直すところの一覧に入り, 覚えた分析を
     書き出しまで使い回し, 確かめて書き出しても既にあるファイルと相対
     パスは 400 にすることを確かめる関数
 
@@ -1323,7 +1324,7 @@ def test_project_with_data_errors(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        分析の呼び出しの数え (覚えた結果を使い回すかの確かめ)
+        分析の呼び出しの数え (覚えた結果を使い回すかの確認)
 
     Returns
     ----------
@@ -1377,7 +1378,7 @@ def test_view_unreadable_data(
 ) -> None:
     """
     データの場所が文字列でないか, 調べる権限が無い問題の設定でも, 詳しい
-    画面を開け, 誤りが確かめに出ることを確かめる関数
+    画面を開け, エラーが確認に出ることを確かめる関数
 
     Parameters
     ----------
@@ -1403,9 +1404,9 @@ def test_view_unreadable_data(
     url = f"/api/problems/{imported.json()['id']}"
     view = client.get(url)
     assert view.status_code == 200, view.text
-    # ML-Quest の確かめが形の誤りにし (骨組みを組めない), データの分析も
-    # 同じ誤りを返す. 書き出しは組めない誤りで断る
-    # 期待の確かめは ML-Quest の check から (文は ML-Quest が決める)
+    # ML-Quest の確認が形のエラーにし (骨組みを組めない), データの分析も
+    # 同じエラーを返す. 書き出しは組めないエラーで断る
+    # 期待の確認は ML-Quest の check から (文は ML-Quest が決める)
     expected = [item for item in ml_quest.check(problem)
                 if item["id"] == "data.source"]
     assert [item["level"] for item in expected] == ["error"]
@@ -1424,7 +1425,7 @@ def test_view_unreadable_data(
     assert message in written.json()["detail"]
     assert not (tmp_path / "never").exists()
 
-    # 入れたデータのディレクトリの中を調べる権限が無い (分析の印を作る所
+    # 入れたデータのディレクトリの中を調べる権限が無い (分析の目印を作る所
     # が例外になる. 中のディレクトリの権限は OS ごとに違うので置き換えで)
     folder = tmp_path / "images"
     folder.mkdir()
@@ -1459,7 +1460,7 @@ def denied(*args: Any, **kwargs: Any) -> Any:
     ----------
     None
     """
-    # 権限の誤り (場所はデータのディレクトリ)
+    # 権限のエラー (場所はデータのディレクトリ)
     raise PermissionError(13, "Permission denied", str(args[0]))
 
 
@@ -1537,8 +1538,8 @@ def test_columns_import_and_download(
 
 def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     """
-    版 1 のファイルを開くと版 2 の問いで描け, 答えを保存すると版 2 で
-    書くことを確かめる関数
+    バージョン 1 のファイルを開くとバージョン 2 の問いで描け, 答えを保存すると
+    バージョン 2 で書くことを確かめる関数
 
     Parameters
     ----------
@@ -1551,7 +1552,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 他のアプリが置き場に書いた版 1 のファイル
+    # 他のアプリが保存場所に書いたバージョン 1 のファイル
     part = ml_quest.PART
     assert client.get("/api/info").json()["format_version"] == 2
     view = client.post("/api/problems", json={"name": "古い"}).json()
@@ -1564,7 +1565,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
         "evaluation: {metric: mae}\n", encoding="utf-8"
     )
 
-    # 開くと版 2 の識別子で, ファイルはまだ版 1
+    # 開くとバージョン 2 の識別子で, ファイルはまだバージョン 1
     opened = client.get(url).json()
     assert opened["file_version"] == 1
     values = {q["id"]: q["value"] for q in opened["questions"]}
@@ -1573,7 +1574,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     assert values[f"{part}.evaluation.metric"] == "mae"
     assert "ml.target" not in values
 
-    # 答えを保存すると版 2 で書く
+    # 答えを保存するとバージョン 2 で書く
     saved = client.put(f"{url}/answers", json={
         "id": "issue.pain", "value": "外れが多い"
     }).json()
@@ -1582,7 +1583,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     assert written["format_version"] == 2
     assert written["ml"]["parts"][0]["target"]["column"] == "sales"
 
-    # 知っている版より新しいファイルは開かない (黙って読み違えない)
+    # 知っているバージョンより新しいファイルは開かない (黙って読み違えない)
     path.write_text("format_version: 3\nname: 新しい\n", encoding="utf-8")
     newer = client.get(url)
     detail = newer.json()["detail"]
@@ -1605,7 +1606,7 @@ def cloud_answers() -> dict[str, Any]:
     answers: dict[str, Any]
         問いの場所から答え (受け渡せるまで)
     """
-    # 受け持ちの場所
+    # 役割の場所
     part = ml_quest.PART
     answers = {
         "issue.owner": "設計の係", "issue.pain": "計算に時間がかかる",
@@ -1637,7 +1638,7 @@ def cloud_answers() -> dict[str, Any]:
 
 def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     """
-    列の予測でない受け持ちと, 最良を選ぶ指標のその他を受け渡せ, 点群の
+    列の予測でない役割と, 最良を選ぶ指標のその他を受け渡せ, 点群の
     骨組みは書き出せ, 作るとその他の指標は書き出せないことを確かめる関数
 
     Parameters
@@ -1651,7 +1652,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 新しい問題の設定は, 受け持ちと正解の種類に答えるまで列の問いが出ない
+    # 新しい問題の設定は, 役割と正解の種類に答えるまで列の問いが出ない
     part = ml_quest.PART
     view = client.post("/api/problems", json={"name": "形"}).json()
     url = f"/api/problems/{view['id']}"
@@ -1676,7 +1677,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["target"] is None
     assert handoff["training"]["monitor"] == "valid/chamfer"
     assert handoff["training"]["mode"] == "min"
-    # 一から学習する点群の予測は, 受け持ちに合う雛形の名前を渡す
+    # 一から学習する点群の予測は, 役割に合う雛形の名前を渡す
     assert handoff["model"]["example"] == "point_cloud_predictor"
     assert handoff["model"]["example"] in ml_quest.MODEL_EXAMPLES.values()
     # データ無しでも点群の骨組みは書き出せる (README で書き出しを案内)
@@ -1689,7 +1690,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
                              / "train.yaml").read_text(encoding="utf-8"))
     assert config["data"]["dataset"] == "outputs/dataset"
 
-    # 作るの受け持ちは書き出せない (誤りの文は project_error のまま)
+    # 生成の役割は書き出せない (エラーメッセージは project_error のまま)
     view = client.put(f"{url}/answers", json={"id": f"{part}.role",
                                              "value": "generate"}).json()
     assert view["ready"] is True, view["handoff_error"]
@@ -1725,7 +1726,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
 def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     """
     作るで正解の種類を表にし, 表を入れると, 列ごとの分布の近さを選べ,
-    確かめに食い違いが無く, 表の生成の骨組みを書き出せることを確かめる関数
+    確認に食い違いが無く, 表の生成の骨組みを書き出せることを確かめる関数
 
     Parameters
     ----------
@@ -1738,7 +1739,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題から受け持ちを作るで表に答え直す
+    # 見本の課題から役割を作るで表に答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
@@ -1763,7 +1764,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     assert "列ごとの分布の近さ" in labels["column_distance"]
     assert "小さいほど良い" in labels["column_distance"]
 
-    # 数と種類の列の表を入れても, 確かめに直すところが無い
+    # 数と種類の列の表を入れても, 確認に直すところが無い
     frame = pd.DataFrame({"age": [float(20 + i % 30) for i in range(60)],
                           "city": ["a", "b", "c"] * 20})
     frame.to_csv(tmp_path / "customers.csv", index=False)
@@ -1805,7 +1806,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
 def test_rank(client: TestClient, tmp_path: Path) -> None:
     """
     並べるで反応の表の列と並べる件数の問いが出て, 反応の表を入れると
-    受け渡しに並べ方が渡り, 並べるの骨組みを書き出せることを確かめる関数
+    受け渡しに並べ方が渡り, ランキングの骨組みを書き出せることを確かめる関数
 
     Parameters
     ----------
@@ -1818,7 +1819,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題から受け持ちを並べるで答え直す
+    # 見本の課題から役割を並べるで答え直す
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
@@ -1869,7 +1870,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
                                     "value": value})
         assert response.status_code == 200, (key, response.json())
 
-    # 同じ列を 2 つに答えると確かめに出る (文は ML-Quest のまま)
+    # 同じ列を 2 つに答えると確認に出る (文は ML-Quest のまま)
     view = client.get(url).json()
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert [f["id"] for f in errors] == [f"{part}.rank.item"], errors
@@ -1893,7 +1894,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     assert handoff["training"]["mode"] == "max"
     assert any("上位 10 件" in line for line in view["summary"])
 
-    # 並べるの骨組みを書き出し, 入れた表を data/ に写して読む
+    # ランキングの骨組みを書き出し, 入れた表を data/ に写して読む
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "rank"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -1929,7 +1930,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
 def test_group(client: TestClient, tmp_path: Path) -> None:
     """
     まとめるで群を作る列, 群の数, 安定性の数え方の問いが出て, 守る指標は
-    問わず, 表を入れると受け渡しに群が渡り, まとめるの骨組みを書き出せる
+    問わず, 表を入れると受け渡しに群が渡り, クラスタリングの骨組みを書き出せる
     ことを確かめる関数
 
     Parameters
@@ -1953,7 +1954,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     applies = {q["id"]: q["applies"] for q in view["questions"]}
     assert applies["issue.guard.name"] and applies["issue.guard.line"]
 
-    # 受け持ちをまとめるで答え直す
+    # 役割をまとめるで答え直す
     for key, value in [("role", "group"), ("unit", "row"),
                        ("output", "cluster"), ("target.source", "none"),
                        ("method", "scratch"), ("what", "顧客の群"),
@@ -2009,7 +2010,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
                                     "value": value})
         assert response.status_code == 200, (key, response.json())
 
-    # 行を見分ける列を群を作る列にも入れると確かめに出る (文は ML-Quest
+    # 行を見分ける列を群を作る列にも入れると確認に出る (文は ML-Quest
     # のまま)
     view = client.get(url).json()
     errors = [f for f in view["findings"] if f["level"] == "error"]
@@ -2037,7 +2038,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     assert handoff["inference"]["decision"] is None
     assert any("3 つのグループ" in line for line in view["summary"])
 
-    # まとめるの骨組みを書き出し, 入れた表を data/ に写して読む
+    # クラスタリングの骨組みを書き出し, 入れた表を data/ に写して読む
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "group"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -2054,7 +2055,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     assert "group_stability.json" in readme
     assert "group_summary.json" in readme
 
-    # 群の数が 2 より小さいと確かめに出る
+    # 群の数が 2 より小さいと確認に出る
     view = client.put(f"{url}/answers", json={"id": f"{part}.group.k",
                                              "value": "1"}).json()
     assert f"{part}.group.k" in [f["id"] for f in view["findings"]
@@ -2088,7 +2089,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題の受け持ちの, 異常の検知での答え直し (正解は少し)
+    # 見本の課題の役割の, 異常の検知での答え直し (正解は少し)
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
@@ -2160,7 +2161,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert handoff["model"]["example"] == "tabular_autoencoder"
     assert handoff["training"]["monitor"] == "valid/average_precision"
 
-    # 異常の検知の骨組みの書き出しと, data/ への入れた表の写し
+    # 異常の検知の骨組みの書き出しと, data/ への入れた表のコピー
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "anomaly"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -2209,7 +2210,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題の受け持ちの, 今ある記録からの効果の見積もりでの答え直し
+    # 見本の課題の役割の, 今ある記録からの効果の見積もりでの答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
@@ -2298,7 +2299,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert handoff["model"]["outputs"] == 1
     assert handoff["training"]["monitor"] == "valid/qini"
 
-    # 効果の見積もりの骨組みの書き出しと, data/ への入れた表の写し
+    # 効果の見積もりの骨組みの書き出しと, data/ への入れた表のコピー
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "uplift"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -2322,7 +2323,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
     # 骨組みの学習のスクリプトの決め方も変わる. 推論の一式は S-learner でも
     # 実験の inference/ に作る (処置の列を入力の終わりに足した 1 つの予測の
-    # 一式. ML-Inference の推論の一式の版 18)
+    # 一式. ML-Inference の推論の一式のバージョン 18)
     view = client.put(f"{url}/answers",
                       json={"id": f"{part}.uplift.learner",
                             "value": "s_learner"}).json()
@@ -2339,7 +2340,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert "inference/" in readme
     assert "効果の決め方が s_learner なので" not in script
 
-    # 配る数の上限が 1 より小さいと確かめに出て, 受け渡せないが書き出せる
+    # 配る数の上限が 1 より小さいと確認に出て, 受け渡せないが書き出せる
     view = client.put(f"{url}/answers",
                       json={"id": "action.decision",
                             "value": {"type": "treat", "budget": "0"}}).json()
@@ -2359,7 +2360,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     """
     効果を見積もるで今ある記録の値段を変えたと答えるときに, 値段, 売れた数,
     原価, 商品の id, 行の id の列と値段の判断の問いが出て, 表を入れると受け
-    渡しに値段を変える判断の値と値段の判断が渡り, 値段を変える判断の骨組み
+    渡しに価格の最適化の値と値段の判断が渡り, 価格の最適化の骨組み
     を書き出せることを確かめる関数
 
     Parameters
@@ -2373,7 +2374,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題の受け持ちの, 今ある記録の値段を変える判断での答え直し
+    # 見本の課題の役割の, 今ある記録の価格の最適化での答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
@@ -2390,7 +2391,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
 
-    # ML-Quest の並びのままの 5 の節の値段を変える判断の問い 6 つ. 出ない
+    # ML-Quest の並びのままの 5 の節の価格の最適化の問い 6 つ. 出ない
     # 効果の見積もりと列の予測の問いと, 値段の判断だけの意思決定の型
     view = client.get(url).json()
     shown = [q for q in view["questions"] if q["applies"]]
@@ -2447,7 +2448,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [], errors
 
-    # 受け渡しの値段を変える判断の値と, 候補と上限だけの値段の判断
+    # 受け渡しの価格の最適化の値と, 候補と上限だけの値段の判断
     handoff = view["handoff"]
     assert handoff["price"] == {
         "price": "price", "units": "units", "cost": "unit_cost",
@@ -2467,7 +2468,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     assert handoff["model"]["outputs"] == 1
     assert handoff["training"]["monitor"] == "valid/mae"
 
-    # 値段を変える判断の骨組みの書き出しと, data/ への入れた表の写し
+    # 価格の最適化の骨組みの書き出しと, data/ への入れた表のコピー
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "price"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -2482,7 +2483,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     readme = (target / "README.md").read_text(encoding="utf-8")
     assert "price_estimator.json" in readme
 
-    # 候補に今の値段 (0) が無いと確かめに出て, 受け渡せないが書き出せる
+    # 候補に今の値段 (0) が無いと確認に出て, 受け渡せないが書き出せる
     view = client.put(f"{url}/answers", json={
         "id": "action.decision",
         "value": {"type": "price", "candidates": "-0.1, 0.1",
@@ -2491,7 +2492,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
                for f in view["open_errors"]), view["open_errors"]
     assert view["exportable"] is True, view["export_error"]
 
-    # 配ったかと答え直すと値段を変える判断の問いは要らなくなる
+    # 配ったかと答え直すと価格の最適化の問いは要らなくなる
     view = client.put(f"{url}/answers", json={"id": f"{part}.varied",
                                              "value": "treat"}).json()
     applies = {q["id"]: q["applies"] for q in view["questions"]}
@@ -2504,8 +2505,8 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     """
     予測するで正解の種類が先の期間の需要と答えるときに, 商品の id, 日付,
     売れた数, 在庫の数の列と学ぶ水準 (数の並び) と発注の判断の問いが出て,
-    表を入れると受け渡しに時間をまたぐ量の判断の値と発注の判断が渡り, 時間
-    をまたぐ量の判断の骨組みを書き出せることを確かめる関数
+    表を入れると受け渡しに需要の予測と発注の値と発注の判断が渡り, 需要の予測と
+    発注の骨組みを書き出せることを確かめる関数
 
     Parameters
     ----------
@@ -2518,7 +2519,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の課題の受け持ちの, 先の期間の需要の予測での答え直し
+    # 見本の課題の役割の, 先の期間の需要の予測での答え直し
     part = ml_quest.PART
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
@@ -2533,7 +2534,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
 
-    # ML-Quest の並びのままの 5 の節の時間をまたぐ量の判断の問い 8 つ (学ぶ
+    # ML-Quest の並びのままの 5 の節の需要の予測と発注の問い 8 つ (学ぶ
     # 水準は数の並び). 出ない列の予測の問いと, 発注の判断だけの意思決定の型
     view = client.get(url).json()
     shown = [q for q in view["questions"] if q["applies"]]
@@ -2585,7 +2586,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.json()
 
     # 学ぶ水準は画面がカンマで区切った文で送り, 数の並びで保存する. 末尾の
-    # カンマ, 続いたカンマ, 読点は誤りで, 答えは変えない. 空白だけなら消す
+    # カンマ, 続いたカンマ, 読点はエラーで, 答えは変えない. 空白だけなら消す
     levels = f"{part}.demand.levels"
     response = client.put(f"{url}/answers",
                           json={"id": levels, "value": "0.1, 0.9"})
@@ -2602,7 +2603,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [], errors
 
-    # 受け渡しの時間をまたぐ量の判断の値 (水準に 0.5 と τ = 3 / (3 + 1) を
+    # 受け渡しの需要の予測と発注の値 (水準に 0.5 と τ = 3 / (3 + 1) を
     # 足す) と, 損と上限だけの発注の判断
     handoff = view["handoff"]
     assert handoff["demand"] == {
@@ -2623,7 +2624,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert handoff["model"]["outputs"] == 4
     assert handoff["training"]["monitor"] == "valid/loss"
 
-    # 時間をまたぐ量の判断の骨組みの書き出しと, data/ への入れた表の写し
+    # 需要の予測と発注の骨組みの書き出しと, data/ への入れた表のコピー
     assert view["exportable"] is True and view["export_error"] is None
     target = tmp_path / "demand"
     written = client.post(f"{url}/project", json={"path": str(target)})
@@ -2645,7 +2646,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert view["handoff"]["demand"]["levels"] == [0.1, 0.25, 0.5, 0.75,
                                                    0.9]
 
-    # 損が 0 だと確かめに出て, 受け渡せないが書き出せる
+    # 損が 0 だと確認に出て, 受け渡せないが書き出せる
     view = client.put(f"{url}/answers", json={
         "id": "action.decision",
         "value": {"type": "order", "shortage_cost": "3",
@@ -2654,7 +2655,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
                for f in view["open_errors"]), view["open_errors"]
     assert view["exportable"] is True, view["export_error"]
 
-    # 表の列と答え直すと時間をまたぐ量の判断の問いは要らなくなる
+    # 表の列と答え直すと需要の予測と発注の問いは要らなくなる
     view = client.put(f"{url}/answers", json={"id": f"{part}.target.kind",
                                              "value": "column"}).json()
     applies = {q["id"]: q["applies"] for q in view["questions"]}
@@ -2707,7 +2708,7 @@ def test_guard_counted(client: TestClient) -> None:
     assert "issue.guard.line" in [f["id"] for f in view["findings"]
                                   if f["level"] == "error"]
 
-    # 型に無い量は確かめに出る (文は ML-Quest のまま)
+    # 型に無い量は確認に出る (文は ML-Quest のまま)
     view = client.put(f"{url}/answers", json={"id": "issue.guard.counted",
                                              "value": "shortage"}).json()
     assert "issue.guard.counted" in [f["id"] for f in view["findings"]
@@ -2716,7 +2717,7 @@ def test_guard_counted(client: TestClient) -> None:
 
 def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
     """
-    ML-EDA の版 2 のデータセットのディレクトリを入れ, 知らせと骨組みの
+    ML-EDA のバージョン 2 のデータセットのディレクトリを入れ, 知らせと骨組みの
     書き出しを確かめる関数
 
     Parameters
@@ -2730,8 +2731,8 @@ def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 合成の撮影と点群, 画像と領域から版 2 のデータセット (テスト用なし.
-    # ML-EDA と Pillow は ml-quest[data] の依存なので飛ばさない)
+    # 合成の撮影と点群, 画像と領域からバージョン 2 のデータセット
+    # (テスト用なし. ML-EDA と Pillow は ml-quest[data] の依存なので飛ばさない)
     split = {"method": "random", "valid": 0.25, "seed": 0}
     synthetic.write_shape_captures(tmp_path / "raw_c", count=6, views=3,
                                    size=(16, 16), points=64)
@@ -2779,7 +2780,7 @@ def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
                             .read_text(encoding="utf-8"))
     assert config["data"]["dataset"] == "data/clouds"
 
-    # 種類の違うデータセット (検証用の分割も無い) は誤りと警告
+    # 種類の違うデータセット (検証用の分割も無い) はエラーと警告
     view = client.post(f"{url}/data",
                        json={"path": str(tmp_path / "masks")}).json()
     assert view["exportable"] is False
@@ -2812,7 +2813,7 @@ def fake_describe(
     entries: list[dict[str, Any]]
         機能ごとの説明 (rl は pip, それ以外は公式の手順)
     """
-    # 確かめないで呼ばれること. 知らない名前は登録簿と同じく誤り
+    # 確かめないで呼ばれること. 知らない名前は登録簿と同じくエラー
     assert check is False
     entries: list[dict[str, Any]] = []
     for name in names:
@@ -2846,7 +2847,7 @@ def test_requires_and_policy(
     client: TestClient
         利用者
     monkeypatch: pytest.MonkeyPatch
-        ML-Found の有無を差し替える道具
+        ML-Found の有無を差し替えるツール
 
     Returns
     ----------
@@ -2941,7 +2942,7 @@ def test_requires_and_policy(
 
 def test_browse(client: TestClient, tmp_path: Path) -> None:
     """
-    ディレクトリの中身を, プロジェクトとデータセットの印付きで返すことを
+    ディレクトリの中身を, プロジェクトとデータセットの目印付きで返すことを
     確かめる関数
 
     Parameters
@@ -2978,7 +2979,7 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
 
 def test_broken_files(client: TestClient, tmp_path: Path) -> None:
     """
-    置き場の壊れた問題の設定が, 一覧を止めずに印付きで出て, 消せることを
+    保存場所の壊れた問題の設定が, 一覧を止めずに目印付きで出て, 消せることを
     確かめる関数
 
     Parameters
@@ -3014,7 +3015,7 @@ def test_broken_files(client: TestClient, tmp_path: Path) -> None:
     assert opened.status_code == 422 and "壊れて" in opened.json()["detail"]
     assert client.delete("/api/problems/aaaaaaaaaaaa").status_code == 204
 
-    # 相対パスと, 無い識別子での列の読み込みは誤り
+    # 相対パスと, 無い識別子での列の読み込みはエラー
     relative = client.post(f"/api/problems/{good['id']}/columns",
                            json={"path": "data.csv"})
     assert relative.status_code == 400 and "絶対パス" in relative.json()[
@@ -3047,7 +3048,7 @@ def test_data_and_insight(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    手元のデータを入れると列が入り, 答えの候補と確かめが出ることを
+    手元のデータを入れると列が入り, 答えの候補と確認が出ることを
     確かめる関数
 
     Parameters
@@ -3057,7 +3058,7 @@ def test_data_and_insight(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        分析の呼び出しの置き換え (覚えた結果を返すかの確かめ)
+        分析の呼び出しの置き換え (覚えた結果を返すかの確認)
 
     Returns
     ----------
@@ -3096,7 +3097,7 @@ def test_data_and_insight(
     ids = {item["id"] for item in found["suggestions"]}
     assert {f"{part}.target.column", f"{part}.time_column"} <= ids
 
-    # 目的の列を答えると漏れの疑いが確かめに出る. 同じ答えなら覚えたもの
+    # 目的の列を答えると漏れの疑いが確認に出る. 同じ答えなら覚えたもの
     client.put(f"{url}/answers", json={"id": f"{part}.target.column",
                                        "value": "sales"})
     found = client.get(f"{url}/insight").json()
@@ -3119,7 +3120,7 @@ def test_data_and_insight(
     assert (tmp_path / "shop.csv").is_file()
     assert [p.name for p in copies.parent.iterdir()] == ["problem.yaml"]
 
-    # 相対パスと読めないファイルは誤り
+    # 相対パスと読めないファイルはエラー
     assert client.post(f"{url}/data",
                        json={"path": "shop.csv"}).status_code == 400
     assert client.post(f"{url}/data", json={
@@ -3131,7 +3132,8 @@ def test_read_columns_from_attached(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    入れたデータから直に列を読み, 入っていなければ誤りになることを確かめる関数
+    入れたデータから直に列を読み, 入っていなければエラーになることを
+    確かめる関数
 
     Parameters
     ----------
@@ -3160,7 +3162,7 @@ def test_read_columns_from_attached(
                    if q["id"] == "information.columns")
     assert columns["value"] == ["a", "b"]
 
-    # 写しのファイルが消えていれば 400 で, 表の印も外れる
+    # コピーのファイルが消えていれば 400 で, 表の目印も外れる
     copied = Path(next(q for q in view["questions"]
                        if q["id"] == "data.source")["value"])
     copied.rename(copied.with_name("moved.csv"))
@@ -3179,7 +3181,7 @@ def test_read_columns_from_attached(
     assert attached.json()["data_table"] is False
     assert client.post(f"{url}/columns", json={}).status_code == 400
 
-    # 入っていなければ誤りで, 場所を渡せば今まで通り読める (否定)
+    # 入っていなければエラーで, 場所を渡せば今まで通り読める (否定)
     detached = client.delete(f"{url}/data").json()
     assert detached["data_table"] is False
     none = client.post(f"{url}/columns", json={})
@@ -3194,7 +3196,7 @@ def test_read_columns_from_attached(
 
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     """
-    入れ直しで, 問題の設定と今の写しを壊さず, 古い写しを残さないことを
+    入れ直しで, 問題の設定と今のコピーを壊さず, 古いコピーを残さないことを
     確かめる関数
 
     Parameters
@@ -3221,7 +3223,7 @@ def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     client.post(f"{url}/data", json={"path": str(tmp_path / "d1" / "..")})
     assert client.get(url).status_code == 200
 
-    # 読めない同じ名前のファイルを入れ直しても, 今の写しは読める
+    # 読めない同じ名前のファイルを入れ直しても, 今のコピーは読める
     first = client.post(f"{url}/data",
                         json={"path": str(tmp_path / "d1" / "x.csv")})
     source = next(q for q in first.json()["questions"]
@@ -3233,7 +3235,7 @@ def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 400
     assert Path(source).is_file()
 
-    # 別のファイルに入れ直すと, 古い写しは消える
+    # 別のファイルに入れ直すと, 古いコピーは消える
     second = client.post(f"{url}/data",
                          json={"path": str(tmp_path / "d2" / "y.csv")})
     copies = Path(source).parent.parent
@@ -3246,7 +3248,7 @@ def test_attach_races(
 ) -> None:
     """
     写している間に問題の設定が消されても残り物が無く, 写している途中の
-    写しは他の保存で消されないことを確かめる関数
+    コピーは他の保存で消されないことを確かめる関数
 
     Parameters
     ----------
@@ -3261,7 +3263,7 @@ def test_attach_races(
     ----------
     None
     """
-    # 写している間に消す (写しが消えたディレクトリを作り直す)
+    # 写している間に消す (コピーが消えたディレクトリを作り直す)
     pd.DataFrame({"x": [1, 2, 3]}).to_csv(tmp_path / "x.csv", index=False)
     problems = tmp_path / "home" / "problems"
     view = client.post("/api/problems", json={"name": "消す"}).json()
@@ -3275,7 +3277,7 @@ def test_attach_races(
     assert response.status_code == 404
     assert list(problems.iterdir()) == []
 
-    # 写している途中に別のデータを入れても, 途中の写しは残って保存できる
+    # 写している途中に別のデータを入れても, 途中のコピーは残って保存できる
     view = client.post("/api/problems", json={"name": "重ね"}).json()
     url = f"/api/problems/{view['id']}"
     pd.DataFrame({"y": [1, 2, 3]}).to_csv(tmp_path / "y.csv", index=False)
@@ -3309,7 +3311,7 @@ def deleting_attach(
     path: Path
         データの場所
     copy_to: Path
-        写し先
+        コピー先
 
     Returns
     ----------
@@ -3348,7 +3350,7 @@ def nested_attach(
     path: Path
         データの場所
     copy_to: Path
-        写し先
+        コピー先
 
     Returns
     ----------
@@ -3367,7 +3369,7 @@ def nested_attach(
 
 def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     """
-    損得の値の幅から結論の変わり方を返し, 誤りを 400 にすることを
+    損得の値の幅から結論の変わり方を返し, エラーを 400 にすることを
     確かめる関数
 
     Parameters
@@ -3416,7 +3418,8 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     assert under["swing"]["loss"] > 0 and under["sentence"]
     assert any("予測" in note for note in result["notes"])
 
-    # 幅を渡せない項目, 幅の誤り, 点の数の誤りは画面の誤り (ML-Quest の文)
+    # 幅を渡せない項目, 幅のエラー, 点の数のエラーは画面のエラー (ML-Quest の
+    # 文)
     wrong = client.post(f"{url}/sensitivity",
                         json={"ranges": {"budget": [1, 2]}})
     assert wrong.status_code == 400
@@ -3426,7 +3429,8 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     assert flipped.json()["detail"] == (
         "足りないときの損 (under_cost) の幅は下を上以下にしてください"
     )
-    # 点の数は ML-Quest の下限と上限の外 (誤りの文は欄の名前 points を含む)
+    # 点の数は ML-Quest の下限と上限の外 (エラーメッセージは欄の名前 points を
+    # 含む)
     for points in (sensitivity.MIN_POINTS - 1, sensitivity.MAX_POINTS + 1):
         few = client.post(f"{url}/sensitivity", json={
             "ranges": {"under_cost": [100, 300]}, "points": points
@@ -3436,7 +3440,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     assert client.post(f"{url}/sensitivity",
                        json={"ranges": {}}).status_code == 400
 
-    # 対象を選ぶ型は件数の上限と選ばなくなる値. 意思決定しなければ誤り
+    # 対象を選ぶ型は件数の上限と選ばなくなる値. 意思決定しなければエラー
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"

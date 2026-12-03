@@ -111,7 +111,7 @@ function FieldTable({
   )
 }
 
-/** 書いた幅の誤りの項目 (片方だけか数でない最初の項目. 無ければ null) */
+/** 書いた幅のエラーの項目 (片方だけか数でない最初の項目. 無ければ null) */
 function badField(ranges: Record<string, { low: string; high: string }>): string | null {
   for (const [field, { low, high }] of Object.entries(ranges)) {
     const texts = [low.trim(), high.trim()]
@@ -178,7 +178,7 @@ export function SensitivityPanel({
   const [open, setOpen] = useState(false)
   const [ranges, setRanges] = useState<Record<string, { low: string; high: string }>>({})
   const [points, setPoints] = useState(5)
-  // 入力の確かめの誤り (どの項目の欄か. 何も書いていないときは項目無し)
+  // 入力の確認のエラー (どの項目の欄か. 何も書いていないときは項目無し)
   const [invalid, setInvalid] = useState<{ message: string; field: string | null } | null>(null)
   const invalidId = `${id}-invalid`
   // 求めた元の保存した値 (値が変われば古い結果を見せない)
@@ -262,7 +262,7 @@ export function SensitivityPanel({
                 {usable.map((field) => {
                   const label = labels[field] ?? field
                   const range = ranges[field] ?? { low: '', high: '' }
-                  // 誤りの項目の欄 (何も書いていない誤りは全ての欄に結ぶ)
+                  // エラーの項目の欄 (何も書いていないエラーは全ての欄に結ぶ)
                   const wrong = !!invalid && (invalid.field === null || invalid.field === field)
                   const update = (side: 'low' | 'high', text: string) =>
                     setRanges({ ...ranges, [field]: { ...range, [side]: text } })

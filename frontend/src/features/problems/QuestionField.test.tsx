@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { Question } from '../../api/types'
 import { QuestionField } from './QuestionField'
 
-/** 受け持ちで絞られた出力の形の問い (保存した答えは今の選択肢に無い) */
+/** 役割で絞られた出力の形の問い (保存した答えは今の選択肢に無い) */
 const OUTPUT: Question = {
   id: 'ml.parts.0.output',
   section: 5,
@@ -116,7 +116,7 @@ describe('QuestionField', () => {
     fireEvent.change(input, { target: { value: ' 0.1,0.5 ,0.9 ' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAnswer).toHaveBeenLastCalledWith('0.1, 0.5, 0.9')
-    // 末尾のカンマは消さずに送り, ML-Quest の誤りを欄の下に出す (書いた文は残す)
+    // 末尾のカンマは消さずに送り, ML-Quest のエラーを欄の下に出す (書いた文は残す)
     fireEvent.change(input, { target: { value: '0.1, 0.9,' } })
     fireEvent.blur(input)
     expect(onAnswer).toHaveBeenLastCalledWith('0.1, 0.9, ')
@@ -162,7 +162,7 @@ describe('QuestionField', () => {
     fireEvent.click(screen.getByRole('button', { name: 'データを外す' }))
     expect(onDetach).toHaveBeenCalled()
 
-    // 誤りが無く入れていなければ, 外す道は出さない
+    // エラーが無く入れていなければ, 外す道は出さない
     rerender(
       <QuestionField
         question={{ ...source, value: null, answered: false }}

@@ -23,13 +23,13 @@ const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
 /** 答えを保存する関数 */
 type Answer = (value: unknown) => void
 
-/** 入力に共通の, 保存中と誤りの状態 */
+/** 入力に共通の, 保存中とエラーの状態 */
 interface InputState {
   question: Question
   onAnswer: Answer
   /** この問いの答えを保存しているか */
   saving: boolean
-  /** この問いの保存の誤り (誤りの文の id) */
+  /** この問いの保存のエラー (エラーメッセージの id) */
   errorId?: string
 }
 
@@ -89,7 +89,7 @@ function TextInput({
 
 /**
  * 選択肢とはいかいいえ: 選んだら保存. 選んだ値をすぐ出し, 保存に失敗したら保存した値に戻す.
- * 保存した答えが今の選択肢 (受け持ちなどで絞られる) に無ければ, 印を付けて出す.
+ * 保存した答えが今の選択肢 (役割などで絞られる) に無ければ, 目印を付けて出す.
  * 任意の問いは答えを外して空に戻せる
  */
 function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
@@ -153,7 +153,7 @@ function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
   )
 }
 
-/** 列の名前: 使えるデータの列から選ぶ. 列に無い古い答えも印を付けて出し, 外せるようにする */
+/** 列の名前: 使えるデータの列から選ぶ. 列に無い古い答えも目印を付けて出し, 外せるようにする */
 function ColumnInput({ question, columns, onAnswer, saving }: InputState & { columns: string[] }) {
   if (question.kind === 'column') {
     const value = typeof question.value === 'string' ? question.value : ''
@@ -475,8 +475,8 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
 }
 
 /**
- * 手元のデータ: 場所を選んで入れる (問題の設定の置き場に写し, 場所と読み方を持つ). 表のファイルか,
- * ML-EDA の版 2 のデータセットのディレクトリ (概要は無く, 件数などは確かめに出る)
+ * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所に写し, 場所と読み方を持つ). 表のファイルか,
+ * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
  */
 function SourceInput({
   question,
@@ -487,7 +487,7 @@ function SourceInput({
   onDetach,
 }: InputState & {
   overview: Insight['overview'] | undefined
-  /** 場所か手元のデータの項目に誤りがあるか (手で書いた数や並びなど. 誤りの文は欄の下に出る) */
+  /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
   broken: boolean
   onAttach?: (path: string) => void
   onDetach?: () => void
@@ -593,7 +593,7 @@ function BaselineInput({
     return initial
   })
   const choice = question.choices.find((item) => item.value === kind)
-  // 今の選択肢に無い保存した種類 (意思決定の型を変えたなど) は, 選べない印を付けて残す
+  // 今の選択肢に無い保存した種類 (意思決定の型を変えたなど) は, 選べない目印を付けて残す
   const unavailable = savedType !== '' && !question.choices.some((c) => c.value === savedType)
   const fields = choice?.fields ?? []
   const fieldText = (key: string) => baselineText(key, texts[key] ?? '')
@@ -784,14 +784,14 @@ function Suggestions({
   )
 }
 
-/** 確かめの重さの見た目 */
+/** 確認の重大度の見た目 */
 const LEVEL_STYLE: Record<Finding['level'], string> = {
   error: 'text-critical-text',
   warning: 'text-warning-text',
   info: 'text-ink-2',
 }
 
-/** 1 つの問い (題, 説明, 入力, 保存の誤り, この問いの確かめ) */
+/** 1 つの問い (題, 説明, 入力, 保存のエラー, この問いの確認) */
 export function QuestionField({
   question,
   columns,
@@ -880,7 +880,7 @@ export function QuestionField({
           saving={saving}
         />
       )}
-      {/* 保存の誤り (API の誤り) は欄に結び, 欄の説明として読ませる (二度読まれないように live にしない) */}
+      {/* 保存のエラー (API のエラー) は欄に結び, 欄の説明として読ませる (二度読まれないように live にしない) */}
       {error && (
         <div className="mt-2">
           <ErrorBox id={errorId} live={false} error={`保存できませんでした: ${error}`} />

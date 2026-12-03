@@ -33,14 +33,14 @@ INSIGHT_CACHE_SIZE = 16
 INSIGHTS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 INSIGHT_LOCK = threading.Lock()
 
-# Finder の対話を 1 つずつにする鍵
+# Finder のダイアログを 1 つずつにする鍵
 FINDER_LOCK = threading.Lock()
 
-# 問題の設定ごとの, データを写している途中の数 (古い写しの片付けは 0 の
-# ときだけ. 途中の写しを消さないように)
+# 問題の設定ごとの, データを写している途中の数 (古いコピーの片付けは 0 の
+# ときだけ. 途中のコピーを消さないように)
 ATTACHING: Counter[str] = Counter()
 
-# 画面に返す誤りとする例外 (手元のファイルの誤りを含む)
+# 画面に返すエラーとする例外 (手元のファイルのエラーを含む)
 USER_ERRORS = (ValueError, OSError, ImportError, yaml.YAMLError)
 
 # 場所を調べられないとき (読む権限が無いなど) に残す記録
@@ -82,7 +82,7 @@ class ColumnsRequest(BaseModel):
 
 
 class SensitivityRequest(BaseModel):
-    # 形の確かめは ML-Quest に任せる (誤りの文を画面に出すため. 整数の幅
+    # 形の確認は ML-Quest に任せる (エラーメッセージを画面に出すため. 整数の幅
     # を整数のまま渡すため)
     ranges: Any = None
     points: Any = 5
@@ -101,7 +101,7 @@ class ProjectRequest(BaseModel):
 
 def get_store(request: Request) -> Store:
     """
-    アプリの置き場を返す関数
+    アプリの保存場所を返す関数
 
     Parameters
     ----------
@@ -111,7 +111,7 @@ def get_store(request: Request) -> Store:
     Returns
     ----------
     store: Store
-        置き場
+        保存場所
     """
     store: Store = request.app.state.store
 
@@ -120,7 +120,7 @@ def get_store(request: Request) -> Store:
 
 def user_error(error: Exception) -> HTTPException:
     """
-    問題の設定の誤りを, 画面に出す 400 の例外にする関数
+    問題の設定のエラーを, 画面に出す 400 の例外にする関数
 
     Parameters
     ----------
@@ -130,9 +130,9 @@ def user_error(error: Exception) -> HTTPException:
     Returns
     ----------
     exception: HTTPException
-        400 の例外 (文は元の誤りの文)
+        400 の例外 (文は元のエラーメッセージ)
     """
-    # 手元のファイルの誤りは日本語に, 他は誤りの文をそのまま
+    # 手元のファイルのエラーは日本語に, 他はエラーメッセージをそのまま
     name = Path(str(getattr(error, "filename", "") or "")).name or "ファイル"
     if isinstance(error, FileNotFoundError):
         message = f"{name} が見つかりません"
@@ -163,7 +163,7 @@ def load_or_404(store: Store, problem_id: str) -> dict[str, Any]:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
 
@@ -198,14 +198,14 @@ def read_failure(
     """
     読めない問題のファイルの 422 を作る関数
 
-    知っている版より新しいファイルは壊れていないので, 消すことを勧めず,
+    知っているバージョンより新しいファイルは壊れていないので, 消すことを勧めず,
     アプリを新しくするように伝える (新しいアプリが書いた正しいファイルを
     消さないように)
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
     error: Exception
@@ -214,9 +214,9 @@ def read_failure(
     Returns
     ----------
     failure: HTTPException
-        422 と, 新しい版か壊れているかの文
+        422 と, 新しいバージョンか壊れているかの文
     """
-    # ファイルに書いてある版 (読めなければ壊れたもの)
+    # ファイルに書いてあるバージョン (読めなければ壊れたもの)
     try:
         written = store.file_version(problem_id)
     except (*READ_ERRORS, KeyError):
@@ -244,7 +244,7 @@ def exists_or_404(store: Store, problem_id: str) -> None:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
 
@@ -431,7 +431,7 @@ def requires_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]]
         機能ごとの feature_item の結果 (ML-Quest の FEATURES の順)
     """
-    # 版の誤りなどで導けない場合は空 (他の誤りとして出るため)
+    # バージョンのエラーなどで導けない場合は空 (他のエラーとして出るため)
     try:
         names = ml_quest.required_features(problem)
     except ValueError:
@@ -513,7 +513,7 @@ def data_table_of(problem: dict[str, Any]) -> bool:
     """
     入れたデータが, 列を読める表のファイルかを返す関数
 
-    版 2 のデータセットや画像のフォルダ (ディレクトリ) は列を読めない
+    バージョン 2 のデータセットや画像のフォルダ (ディレクトリ) は列を読めない
 
     Parameters
     ----------
@@ -565,15 +565,15 @@ def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     """
-    今のファイルを読み, 画面に出す全てと中身の印を返す関数
+    今のファイルを読み, 画面に出す全てと中身のハッシュ値を返す関数
 
     保存した後も読み直す (保存の直後に他のアプリが書き換えても, 画面の
-    中身と印がずれて, その変更を見逃さないように)
+    中身とハッシュ値がずれて, その変更を見逃さないように)
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
 
@@ -581,7 +581,8 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     ----------
     view: dict[str, Any]
         problem_view と version (他で書き換わったことに気付くため) と
-        file_version (ファイルに書いてある版. 版 1 は次の保存で版 2 に)
+        file_version (ファイルに書いてあるバージョン. バージョン 1 は次の保存で
+        バージョン 2 に)
 
     Raises
     ----------
@@ -589,7 +590,7 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
         無い (読む間に消えた場合も) 問題の設定は 404, 壊れたファイルは
         422
     """
-    # 中身と印は同じ読み込みから
+    # 中身とハッシュ値は同じ読み込みから
     try:
         problem, version, written = store.load_versioned(problem_id)
     except KeyError as error:
@@ -671,8 +672,8 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
 @router.get("/info")
 def get_info() -> dict[str, Any]:
     """
-    問いの節, 見本の名前, 問題の設定の形の版, 受け渡しの分割の名前を返す
-    関数 (分割の名前にはグループを使うかを添える)
+    問いの節, 見本の名前, 問題の設定の形のバージョン, 受け渡しの分割の名前を
+    返す関数 (分割の名前にはグループを使うかを添える)
 
     Parameters
     ----------
@@ -756,7 +757,7 @@ def browse(path: str = "~") -> dict[str, Any]:
     return listing
 
 
-# 骨組みの書き出しが必ず書く, 学習のプロジェクトの印のファイル
+# 骨組みの書き出しが必ず書く, 学習のプロジェクトの目印のファイル
 # (学習する問題は train.yaml, 既製のモデルをそのまま使う問題は bundle.yaml)
 PROJECT_FILES = ("configs/default/train.yaml",
                  "configs/default/bundle.yaml")
@@ -766,8 +767,8 @@ def is_project(path: Path) -> bool:
     """
     ディレクトリが骨組みの書き出した学習のプロジェクトかを返す関数
 
-    問題の答えを替えると書き出す種類が変わるので, 今の答えでなく, 印の
-    ファイルのどれかがあるかで決める (答えが変わった分は写しの比べが
+    問題の答えを替えると書き出す種類が変わるので, 今の答えでなく, 目印の
+    ファイルのどれかがあるかで決める (答えが変わった分はコピーの比べが
     古いと知らせる)
 
     Parameters
@@ -778,7 +779,7 @@ def is_project(path: Path) -> bool:
     Returns
     ----------
     exists: bool
-        印のファイルのどれかがあるか
+        目印のファイルのどれかがあるか
 
     Raises
     ----------
@@ -803,9 +804,9 @@ def entry_of(child: Path) -> Optional[dict[str, Any]]:
     Returns
     ----------
     entry: Optional[dict[str, Any]]
-        名前, 場所, ディレクトリか, 大きさ, 学習のプロジェクトか (骨組みの書き出しの印のファイルがあるか),
-        ML-EDA のデータセット (dataset.yaml を持つディレクトリ) か
-        (読めなければ None)
+        名前, 場所, ディレクトリか, 大きさ, 学習のプロジェクトか (骨組みの
+        書き出しの目印のファイルがあるか), ML-EDA のデータセット (dataset.yaml
+        を持つディレクトリ) か (読めなければ None)
     """
     # 権限の無い子は除く (macOS の守られたディレクトリなど)
     try:
@@ -857,7 +858,7 @@ def list_problems(request: Request) -> list[dict[str, Any]]:
     items: list[dict[str, Any]]
         更新の新しい順の一覧
     """
-    # 置き場の全て (読めないファイルと, 形の崩れで確かめが落ちるものも
+    # 保存場所の全て (読めないファイルと, 形の崩れで確認が落ちるものも
     # 消せるように行に残す)
     items = []
     for problem_id, problem in get_store(request).list_all():
@@ -895,7 +896,7 @@ def create_problem(
     HTTPException
         名前も見本も無い場合と, 無い見本の場合は 400
     """
-    # 見本は答えを順に入れたもの. 名前の指定が無い見本の写しは, 一覧に
+    # 見本は答えを順に入れたもの. 名前の指定が無い見本のコピーは, 一覧に
     # 同じ名前があれば番号を付ける (指定した名前はそのまま)
     numbered = False
     try:
@@ -933,12 +934,12 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
     view: dict[str, Any]
         取り込んだ問題の設定
     """
-    # 元のファイルは変えず, 置き場への写し. 確かめが落ちる形は取り込まない
+    # 元のファイルは変えず, 保存場所へのコピー. 確認が落ちる形は取り込まない
     path = local_path(body.path)
     try:
         problem = ml_quest.load_problem(path)
-        # 取り込んだものが元になる. 写しの元の場所 (origin) を持ち込むと,
-        # ここから書き出した写しが取り込み元の古い問題の設定をたどるため
+        # 取り込んだものが元になる. コピーの元の場所 (origin) を持ち込むと,
+        # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため
         problem.pop("origin", None)
         if not isinstance(problem.get("name"), str) or not problem[
             "name"
@@ -984,7 +985,7 @@ def get_problem(request: Request, problem_id: str) -> dict[str, Any]:
 @router.get("/progress")
 def get_progress(request: Request, problem: str) -> dict[str, Any]:
     """
-    殻の段階の並びに出す, 問題の設定の段階の進みを返す関数
+    ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
     書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
     答えが変わったかから決める. 問題の設定の段階は全ての問題で要り, 前提の
@@ -1001,15 +1002,15 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (none, done, stale), summary (短い文), back (常に None.
-        比べる物が自分の段階の答えで, 戻る先が無いため), next (次の 1 手.
+        比べる物が自分の段階の答えで, 戻る先が無いため), next (次にすること.
         することが無ければ None)
 
     Raises
     ----------
     HTTPException
-        問題が置き場に無いか識別子の形が違えば 404, 壊れたファイルは 422
+        問題が保存場所に無いか識別子の形が違えば 404, 壊れたファイルは 422
     """
-    # 状態は変えずに次の 1 手を添える
+    # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
     state, summary = progress_state(store, problem, current)
@@ -1025,7 +1026,7 @@ def error_path(
     base: str, current: dict[str, Any], items: list[dict[str, Any]]
 ) -> str:
     """
-    最初の直すところ (確かめの error) の問いの節への行き先を返す関数
+    最初の直すところ (確認の error) の問いの節への行き先を返す関数
 
     Parameters
     ----------
@@ -1041,7 +1042,7 @@ def error_path(
     path: str
         節の引数付きの行き先 (問いに結べなければ base)
     """
-    # 手元のデータの項目と元の場所の確かめは, 手元のデータの問いで直す
+    # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す
     sections = {item["id"]: item["section"] for item in items}
     for finding in ml_quest.check(current):
         if finding["level"] != "error":
@@ -1063,7 +1064,7 @@ def progress_state(
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
     current: dict[str, Any]
@@ -1101,7 +1102,7 @@ def next_step(
     recorded: Optional[str]
 ) -> Optional[dict[str, Any]]:
     """
-    殻の「次の 1 手」(label, detail, path) を決める関数
+    ML-Studio の「次にすること」(label, detail, path) を決める関数
 
     問いの並びのまま進める (1 から 4 の節はデータ無しで答える順のまま).
     答え残し, データ, 書き出しの順に見る
@@ -1178,7 +1179,7 @@ def next_step(
     return None
 
 
-# 写しが使えず, 問題の答えが変わったか分からないときの文
+# コピーが使えず, 問題の答えが変わったか分からないときの文
 UNKNOWN = ("学習のプロジェクトを書き出し済みです (問題の答えが変わったかは, "
            "コピーが使えず分かりません)")
 
@@ -1187,12 +1188,12 @@ def copy_state(
     store: Store, problem_id: str, current: dict[str, Any], path: Path
 ) -> tuple[str, str]:
     """
-    学習のプロジェクトの problem.yaml の写しと今の問題の答えを比べる関数
+    学習のプロジェクトの problem.yaml のコピーと今の問題の答えを比べる関数
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
     current: dict[str, Any]
@@ -1203,10 +1204,10 @@ def copy_state(
     Returns
     ----------
     result: tuple[str, str]
-        状態 (done か stale) と短い文. 写しが無い, 読めない, 写しの元が
+        状態 (done か stale) と短い文. コピーが無い, 読めない, コピーの元が
         この問題でない場合は, 古いと出さずに done で新しさが分からない文
     """
-    # 印が無い物は古いと出さない
+    # 目印が無いものは古いと出さない
     unknown = ("done", UNKNOWN)
     place = path / "problem.yaml"
     try:
@@ -1234,7 +1235,7 @@ def copy_state(
 @router.get("/problems/{problem_id}/version")
 def get_version(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    問題のファイルの中身の印だけを返す関数 (画面が他での書き換えに
+    問題のファイルの中身のハッシュ値だけを返す関数 (画面が他での書き換えに
     気付くため. 軽いので何度も呼べる)
 
     Parameters
@@ -1284,7 +1285,7 @@ def put_answer(
     view: dict[str, Any]
         答えた後の全て
     """
-    # 読み込み, 答え, 書き込み (形の誤りは 400). データの場所は読めるかを
+    # 読み込み, 答え, 書き込み (形のエラーは 400). データの場所は読めるかを
     # 確かめる「データを入れる」だけで
     if body.id == "data.source":
         raise HTTPException(400, "手元のデータは「データを入れる」で入れて"
@@ -1323,7 +1324,7 @@ def rename_problem(
     view: dict[str, Any]
         名前を変えた後の全て
     """
-    # 空の名前は誤り
+    # 空の名前はエラー
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "問題の名前を書いてください")
@@ -1404,18 +1405,18 @@ def attach_data(
     problem_id: str
         識別子
     body: PathRequest
-        データの場所 (ファイルか, 画像などのディレクトリか, ML-EDA の版 2
-        のデータセットのディレクトリ)
+        データの場所 (ファイルか, 画像などのディレクトリか, ML-EDA のバージョン
+        2 のデータセットのディレクトリ)
 
     Returns
     ----------
     view: dict[str, Any]
         入れた後の全て
     """
-    # ML-EDA で読めるかを確かめてから, 問題の設定の置き場に写して保存.
+    # ML-EDA で読めるかを確かめてから, 問題の設定の保存場所に写して保存.
     # 大きなデータの読み込みの間も他の答えを止めないように, 読むのは鍵の
     # 外で, 書くときに今の問題の設定へ重ねる
-    # 写し終えたら (失敗も), 写している途中が無ければ古い写しの片付け
+    # コピー終えたら (失敗も), 写している途中が無ければ古いコピーの片付け
     store = get_store(request)
     path = local_path(body.path)
     snapshot = load_or_404(store, problem_id)
@@ -1449,7 +1450,7 @@ def attach_and_save(
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
     snapshot: dict[str, Any]
@@ -1457,7 +1458,7 @@ def attach_and_save(
     path: Path
         データの場所
     copies: Path
-        写し先のディレクトリ
+        コピー先のディレクトリ
 
     Returns
     ----------
@@ -1489,15 +1490,15 @@ def attach_and_save(
 
 def stale_paths(store: Store, problem_id: str) -> list[Path]:
     """
-    要らなくなった写しを, 消す用の名前に変えて返す関数 (鍵の中で呼ぶ)
+    要らなくなったコピーを, 消す用の名前に変えて返す関数 (鍵の中で呼ぶ)
 
-    問題の設定が消されていれば, 写しで作り直されたディレクトリごと. 残って
-    いれば, 今のデータの場所の写し以外の写しと, 前に消し損ねたもの
+    問題の設定が消されていれば, コピーで作り直されたディレクトリごと. 残って
+    いれば, 今のデータの場所のコピー以外のコピーと, 前に消し損ねたもの
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
 
@@ -1517,7 +1518,7 @@ def stale_paths(store: Store, problem_id: str) -> list[Path]:
         removing.append(moved)
         return removing
 
-    # 今の写し以外 (読めなければ写しは触らない) と, 消し損ねたもの
+    # 今のコピー以外 (読めなければコピーは触らない) と, 消し損ねたもの
     removing.extend(place.glob(".removing-*"))
     try:
         source = ml_quest.get_value(store.load(problem_id), "data.source")
@@ -1547,12 +1548,12 @@ def load_attached(
     データを写した後に, 鍵の中で今の問題の設定を読む関数
 
     写している間に問題の設定が消されたか, データを外されたか別のデータを
-    入れられて写しが消えた場合は誤りにする (片付けは呼び出し側)
+    入れられてコピーが消えた場合はエラーにする (片付けは呼び出し側)
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     problem_id: str
         識別子
     attached: dict[str, Any]
@@ -1566,9 +1567,9 @@ def load_attached(
     Raises
     ----------
     HTTPException
-        消された場合は 404, 壊れた場合は 422, 写しが消えた場合は 409
+        消された場合は 404, 壊れた場合は 422, コピーが消えた場合は 409
     """
-    # 今の問題の設定と, 写しが残っているか
+    # 今の問題の設定と, コピーが残っているか
     problem = load_or_404(store, problem_id)
     source = ml_quest.get_value(attached, "data.source")
     if not (isinstance(source, str) and Path(source).exists()):
@@ -1594,11 +1595,11 @@ def insight_key(problem_id: str, problem: dict[str, Any]) -> str:
     Returns
     ----------
     key: str
-        識別子と, ML-Quest の分析の結果の印 (inspect_key. 答えとデータの
+        識別子と, ML-Quest の分析の結果の目印 (inspect_key. 答えとデータの
         場所, 大きさ, 更新の時刻. ディレクトリは中のファイルまで) をつない
         だ文字列
     """
-    # ML-Quest が open_errors と make_project で覚えた結果を確かめる印と
+    # ML-Quest が open_errors と make_project で覚えた結果を確かめる目印と
     # 同じにする (食い違うと, 古い結果を返し続けるか毎回求め直すため).
     # 場所を調べる権限が無ければ答えの全てで
     try:
@@ -1633,8 +1634,8 @@ def detach_data(request: Request, problem_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         外した後の全て (要るのに無いデータと, 使えるデータの列は残す)
     """
-    # 場所と読み方と, 置き場に写したデータの消去 (元のデータは変えない)
-    # (大きな写しを消す間も他の保存を止めないように, 鍵の中では名前を変え
+    # 場所と読み方と, 保存場所に写したデータの消去 (元のデータは変えない)
+    # (大きなコピーを消す間も他の保存を止めないように, 鍵の中では名前を変え
     # るだけ)
     store = get_store(request)
     removing = None
@@ -1659,7 +1660,7 @@ def detach_data(request: Request, problem_id: str) -> dict[str, Any]:
 @router.get("/problems/{problem_id}/insight")
 def get_insight(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    入れたデータからの概要, 答えの候補, 確かめを返す関数
+    入れたデータからの概要, 答えの候補, 確認を返す関数
 
     Parameters
     ----------
@@ -1695,7 +1696,7 @@ def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     insight: dict[str, Any]
-        overview, suggestions, findings と, 求めた元の印 key (データを
+        overview, suggestions, findings と, 求めた元の目印 key (データを
         入れていなければ空で key 無し)
     """
     # データと答えが同じ間は覚えた結果
@@ -1705,7 +1706,7 @@ def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
         if cached is not None:
             INSIGHTS.move_to_end(key)
             return cached
-    # 読めない場合と場所が文字でない場合も inspect_data が確かめの error
+    # 読めない場合と場所が文字でない場合も inspect_data が確認の error
     # にして返す. 場所を調べる権限が無い (例外になる) 場合も error に
     try:
         found = ml_quest.inspect_data(problem)
@@ -1725,7 +1726,7 @@ def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
 
 def unreadable(error: OSError) -> dict[str, Any]:
     """
-    データの場所を調べられない誤り (読む権限が無いなど) を, 確かめの
+    データの場所を調べられないエラー (読む権限が無いなど) を, 確認の
     error にする関数
 
     Parameters
@@ -1736,7 +1737,7 @@ def unreadable(error: OSError) -> dict[str, Any]:
     Returns
     ----------
     finding: dict[str, Any]
-        level, id (data.source), message の確かめ
+        level, id (data.source), message の確認
     """
     # 画面の文 (権限なら日本語の文) と, 調べるための記録
     LOGGER.warning("データの場所を調べられません", exc_info=error)
@@ -1764,9 +1765,9 @@ def open_errors_of(
     ----------
     errors: list[dict[str, Any]]
         直すところ. データの場所を調べられない (例外になる) 場合は,
-        問題の設定の確かめの error と, 読めないことの error
+        問題の設定の確認の error と, 読めないことの error
     """
-    # 組めるなら問題の設定の確かめの error は全て組める直すところなので,
+    # 組めるなら問題の設定の確認の error は全て組める直すところなので,
     # 場所を調べられないときはそれと読めないことを並べる (詳しい画面を
     # 開けるように)
     try:
@@ -1807,7 +1808,7 @@ def get_sensitivity(
     ----------
     HTTPException
         意思決定しない問題の設定, 損得と制約に直すところがある, 幅を
-        渡せない項目, 幅の誤りは 400 (文は ML-Quest の誤りの文)
+        渡せない項目, 幅のエラーは 400 (文は ML-Quest のエラーメッセージ)
     """
     # データを読むので重い. 画面は値を決める手伝いを開いて求めるときだけ
     # 呼ぶ
@@ -1853,7 +1854,7 @@ def write_project(
         message と open_errors)
     """
     # 組めるなら, 重いデータの分析は鍵の外で先に求めて覚える (他の保存を
-    # 長く止めないように. 鍵の中で答えかデータが変わっていれば, 印が違う
+    # 長く止めないように. 鍵の中で答えかデータが変わっていれば, 目印が違う
     # ので鍵の中で求め直す). 組めなければ 400 なので分析しない
     store = get_store(request)
     target = local_path(body.path).resolve()
@@ -1861,7 +1862,7 @@ def write_project(
     if ml_quest.project_error(before) is None:
         insight_of(problem_id, before)
 
-    # 書き出したプロジェクトの場所 (データセットとモデルの定義の置き場も)
+    # 書き出したプロジェクトの場所 (データセットとモデルの定義の保存場所も)
     # は問題の設定に保存し, 後ろの段階のアプリが写さずに使えるように
     with EDIT_LOCK:
         problem = load_or_404(store, problem_id)
@@ -1869,7 +1870,7 @@ def write_project(
                      if ml_quest.project_error(problem) is None else None)
         try:
             refuse_open_errors(problem, inspected, body.accept_errors)
-            # 写しが置き場の元の問題の設定を指すように, 元の場所を渡す
+            # コピーが保存場所の元の問題の設定を指すように, 元の場所を渡す
             files = ml_quest.make_project(
                 problem, target, name=body.name, overwrite=body.overwrite,
                 origin=store.place(problem_id) / "problem.yaml",
@@ -1893,7 +1894,7 @@ def refuse_open_errors(
     直すところが残っていて「それでも書き出す」の指定が無ければ, 一覧を
     付けて断る関数
 
-    骨組みを組めない場合は何もしない (make_project が 400 の誤りにする)
+    骨組みを組めない場合は何もしない (make_project が 400 のエラーにする)
 
     Parameters
     ----------
@@ -1944,7 +1945,7 @@ def download_problem(request: Request, problem_id: str) -> Response:
     response: Response
         problem.yaml (添付として)
     """
-    # 置き場のファイルをそのまま (中身で表示を変えないように添付で)
+    # 保存場所のファイルをそのまま (中身で表示を変えないように添付で)
     store = get_store(request)
     with EDIT_LOCK:
         exists_or_404(store, problem_id)
@@ -1985,7 +1986,7 @@ def local_screen(request: Request) -> bool:
 @router.get("/finder")
 def finder_info(request: Request) -> dict[str, Any]:
     """
-    Finder の対話を使えるかを返す関数
+    Finder のダイアログを使えるかを返す関数
 
     Parameters
     ----------
@@ -2007,7 +2008,7 @@ def finder_info(request: Request) -> dict[str, Any]:
 @router.post("/finder")
 def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
     """
-    Finder の対話を開き, 選ばれた場所を返す関数
+    Finder のダイアログを開き, 選ばれた場所を返す関数
 
     Parameters
     ----------
@@ -2024,10 +2025,10 @@ def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        使えない場合と手元の画面からでない場合は 501, 別の対話が開いて
+        使えない場合と手元の画面からでない場合は 501, 別のダイアログが開いて
         いれば 409, 時間内に選ばれなければ 504, 開けなければ 400
     """
-    # 対話は 1 つずつ (待たずに断る)
+    # ダイアログは 1 つずつ (待たずに断る)
     if not finder.available() or not local_screen(request):
         raise HTTPException(501, ("Finder のダイアログはこの環境では使えません. "
                                   "一覧かパスで選んでください"))
@@ -2055,7 +2056,8 @@ def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
 @router.delete("/finder")
 def finder_stop(request: Request) -> dict[str, Any]:
     """
-    開いている Finder の対話を閉じる関数 (待っている POST は path が None)
+    開いている Finder のダイアログを閉じる関数 (待っている POST は path が
+    None)
 
     Parameters
     ----------
@@ -2065,7 +2067,7 @@ def finder_stop(request: Request) -> dict[str, Any]:
     Returns
     ----------
     result: dict[str, Any]
-        stopped (閉じた対話があれば True)
+        stopped (閉じたダイアログがあれば True)
 
     Raises
     ----------
@@ -2099,7 +2101,7 @@ def delete_problem(request: Request, problem_id: str) -> Response:
         204
     """
     # 無ければ 404 (壊れたファイルも消せるように中身は読まない)
-    # (大きな写しを消す間も他の保存を止めないように, 消すのは鍵の外)
+    # (大きなコピーを消す間も他の保存を止めないように, 消すのは鍵の外)
     store = get_store(request)
     with EDIT_LOCK:
         exists_or_404(store, problem_id)

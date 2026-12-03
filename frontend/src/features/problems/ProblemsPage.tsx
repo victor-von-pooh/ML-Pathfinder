@@ -33,7 +33,7 @@ export function ProblemsPage() {
   const api = useApi()
   const navigate = useNavigate()
   const { embedded, onProjectsChange, onProgressChange, prepareSampleData } = useStage()
-  // 作るか取り込んだら, 殻に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す).
+  // 作るか取り込んだら, ML-Studio に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す).
   // 見本のデータを入れられなかった理由は, 問題の設定の画面に移動の state で渡す
   const opened = (view: Problem, sampleDataError?: string) => {
     onProjectsChange()
@@ -51,7 +51,7 @@ export function ProblemsPage() {
     mutationFn: api.create,
     onSuccess: (view) => opened(view),
   })
-  // 見本を開く. 殻が見本のデータを用意する関数を渡していれば, 作った後に呼び, 返った場所を
+  // 見本を開く. ML-Studio が見本のデータを用意する関数を渡していれば, 作った後に呼び, 返った場所を
   // 手元のデータとして入れる (失敗しても作った問題は開き, 理由を出す). 開くのは呼び出しの
   // callback (別の画面に移った後は開かない)
   const openExample = useMutation({

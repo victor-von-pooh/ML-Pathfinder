@@ -102,7 +102,7 @@ function stubApi(status: { answers?: number; remove?: number } = {}) {
   return fetchMock
 }
 
-/** 殻の下の形 (経路の頭 `/problem`, API の頭 `/api/problem`) で描く */
+/** ML-Studio に載せたときの形 (経路の頭 `/problem`, API の頭 `/api/problem`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()

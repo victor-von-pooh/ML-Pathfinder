@@ -9,16 +9,16 @@ from typing import Any, Optional
 import ml_quest
 import yaml
 
-# 問題の設定の識別子の形 (置き場の外を指せないように)
+# 問題の設定の識別子の形 (保存場所の外を指せないように)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
-# 読めない問題の設定のファイルの誤り
+# 読めない問題の設定のファイルのエラー
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 
 class Store:
     def __init__(self, problems_dir: Path):
-        # 問題の設定の置き場を保存
+        # 問題の設定の保存場所を保存
         self.problems_dir = problems_dir
         self.lock = threading.Lock()
 
@@ -64,7 +64,7 @@ class Store:
             識別子と問題の設定の組 (読めないファイルは問題の設定の代わりに
             読めない理由の例外)
         """
-        # 置き場が無ければ空
+        # 保存場所が無ければ空
         items: list[tuple[str, Any]] = []
         if not self.problems_dir.is_dir():
             return items
@@ -95,7 +95,7 @@ class Store:
         problem: dict[str, Any]
             問題の設定
         """
-        # 場所の確かめと読み込み
+        # 場所の確認と読み込み
         problem: dict[str, Any] = ml_quest.load_problem(
             self.place(problem_id)
         )
@@ -106,11 +106,12 @@ class Store:
         self, problem_id: str
     ) -> tuple[dict[str, Any], str, Optional[int]]:
         """
-        問題の設定と, 同じ中身の印と, ファイルに書いてある版を読む関数
+        問題の設定と, 同じ中身のハッシュ値と, ファイルに書いてあるバージョンを
+        読む関数
 
-        他のアプリが読む間に書き換えても, 中身と印がずれないように, 読む
-        前と後の印が同じになるまで読み直す (保存は置き換えなので, 書きかけ
-        は読まない)
+        他のアプリが読む間に書き換えても, 中身とハッシュ値がずれないように,
+        読む前と後のハッシュ値が同じになるまで読み直す (保存は置き換えなので,
+        書きかけは読まない)
 
         Parameters
         ----------
@@ -120,10 +121,10 @@ class Store:
         Returns
         ----------
         loaded: tuple[dict[str, Any], str, Optional[int]]
-            問題の設定 (版 1 は ML-Quest が版 2 に移したもの), 中身の
-            sha256 の 16 進, ファイルに書いてある版
+            問題の設定 (バージョン 1 は ML-Quest がバージョン 2 に移したもの),
+            中身の sha256 の 16 進, ファイルに書いてあるバージョン
         """
-        # 前後の印が同じ読み込み (書き換えが続けば最後の読み込み)
+        # 前後のハッシュ値が同じ読み込み (書き換えが続けば最後の読み込み)
         before = self.version(problem_id)
         for _ in range(3):
             problem = self.load(problem_id)
@@ -138,10 +139,10 @@ class Store:
 
     def file_version(self, problem_id: str) -> Optional[int]:
         """
-        問題の設定のファイルに書いてある版を返す関数
+        問題の設定のファイルに書いてあるバージョンを返す関数
 
-        ML-Quest は版 1 を読むと版 2 に移すので, ファイルがまだ版 1 かを
-        画面に出すため
+        ML-Quest はバージョン 1 を読むとバージョン 2 に移すので,
+        ファイルがまだバージョン 1 かを画面に出すため
 
         Parameters
         ----------
@@ -153,7 +154,7 @@ class Store:
         written: Optional[int]
             format_version の値 (数でなければ None)
         """
-        # 移す前の YAML の版の欄
+        # 移す前の YAML のバージョンの欄
         path = self.place(problem_id) / "problem.yaml"
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         value = raw.get("format_version") if isinstance(raw, dict) else None
@@ -165,7 +166,7 @@ class Store:
 
     def version(self, problem_id: str) -> str:
         """
-        問題の設定のファイルの中身の印を返す関数
+        問題の設定のファイルの中身のハッシュ値を返す関数
 
         他のアプリ (ML-Fathom の反映など) が書き換えたことに画面が
         気付くため. 更新の時刻は秒の単位なので中身で
@@ -197,7 +198,7 @@ class Store:
         problem: dict[str, Any]
             問題の設定
         numbered: bool
-            一覧に同じ名前があれば, 名前に番号を付けるか (見本の写し)
+            一覧に同じ名前があれば, 名前に番号を付けるか (見本のコピー)
 
         Returns
         ----------
@@ -232,7 +233,7 @@ class Store:
         names: set[str]
             名前 (読めないファイルと, 名前が文字列でないものは除く)
         """
-        # 置き場の全ての名前
+        # 保存場所の全ての名前
         names = {
             problem["name"]
             for _, problem in self.list_all()
@@ -271,7 +272,7 @@ class Store:
         """
         問題の設定を消す関数
 
-        大きな写しを消す間も他の保存を止めないように, ここでは識別子の形に
+        大きなコピーを消す間も他の保存を止めないように, ここでは識別子の形に
         合わない名前に変えるだけ. 返した場所は呼び出し側が鍵の外で消す
 
         Parameters

@@ -2,7 +2,7 @@ import type { Choice, Decision, Problem } from '../../api/types'
 import { Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
 
-/** 受け持ちの問いの識別子の頭 (ML-Quest の版 2. 受け持ちは今は 1 つ) */
+/** 役割の問いの識別子の頭 (ML-Quest のバージョン 2. 役割は今は 1 つ) */
 const PART = 'ml.parts.0'
 
 /** 問いの選択肢 (ML-Quest が返すもの) */
@@ -22,7 +22,7 @@ function groupRole(splits: Choice[], split: string | null): string | null {
   return grouped ? '同じ値を同じ分割に' : '分割をまたぐ重なりを確かめる'
 }
 
-/** 受け持ちの問いの答えの短い名前 (答えが無ければ null) */
+/** 役割の問いの答えの短い名前 (答えが無ければ null) */
 function partLabel(problem: Problem, key: string, value: string | null): string | null {
   return value === null ? null : shortLabel(choicesOf(problem, `${PART}.${key}`), value)
 }
@@ -81,7 +81,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
   const other = metric?.value === 'other'
   // 指標の名前を言葉でも添える (選択肢の説明の括弧の前まで. その他は書いた名前なので添えない).
-  // 同じ値 (loss など) でも受け持ちごとに説明が違うので, 今の答えに合う選択肢 (ML-Quest の
+  // 同じ値 (loss など) でも役割ごとに説明が違うので, 今の答えに合う選択肢 (ML-Quest の
   // choices_of が絞ったもの) から, 問いが要り, 答えが渡す指標と同じときだけ探す
   const words =
     other || !metric?.applies || metric.value !== training.metric
@@ -114,7 +114,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
 }
 
 /**
- * モデルの作成・選定の雛形 (受け持ちに合う ML-ModelControl の同梱の例の名前). 無ければ理由を言葉で出す
+ * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 無ければ理由を言葉で出す
  * (雛形は学習前の定義なので, 一から学習するときだけ渡る)
  */
 function ModelExample({ problem }: { problem: Problem }) {
@@ -240,7 +240,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
 
 /**
  * 方策の守り (方策と答えたときだけ). 方策を使ってよいかと守りの範囲は人が決め,
- * 実機で動かすのは道具の外であることを添える
+ * 実機で動かすのはツールの外であることを添える
  */
 function PolicyRow({ problem }: { problem: Problem }) {
   const policy = problem.handoff?.policy
@@ -521,7 +521,7 @@ function ProjectRow({ problem }: { problem: Problem }) {
 }
 
 /**
- * 列の予測でない受け持ちの値 (目的の列と意思決定は渡さない. ファイルの組は分割とグループ, 画像と表の
+ * 列の予測でない役割の値 (目的の列と意思決定は渡さない. ファイルの組は分割とグループ, 画像と表の
  * 生成は分割, 並べるは分割と反応の時刻の列と並べ方, まとめるは分割とまとめ方を渡す)
  */
 function PartHandoff({
@@ -1006,7 +1006,7 @@ function limitText(ratio: number): string {
 }
 
 /**
- * 値段を変える判断の値 (受け渡しの price があるときだけ). 列の予測と効果の見積もりの欄と分け,
+ * 価格の最適化の値 (受け渡しの price があるときだけ). 列の予測と効果の見積もりの欄と分け,
  * 値段, 売れた数, 原価の列, 今の値段の決め方, 値段の候補と変える幅の上限, 誤差と弾力性と利益の
  * 比べで数える評価と, 利益が最も大きい値段を選ぶ判断を言葉で出す (配る判断の型と違う言葉のため)
  */
@@ -1209,7 +1209,7 @@ function orderLevel(decision: Decision | null): number | null {
 }
 
 /**
- * 時間をまたぐ量の判断の値 (受け渡しの demand があるときだけ). 列の予測の欄と分け, 商品の id,
+ * 需要の予測と発注の値 (受け渡しの demand があるときだけ). 列の予測の欄と分け, 商品の id,
  * 日付, 売れた数, 在庫の数の列, 先の期間の日数と学ぶ水準, 損の比から決まる水準 τ, 分位点の誤差と
  * 損失と発注の数の損の比べで数える評価と, 発注の判断を言葉で出す (列の予測の量を決める型と違う
  * 言葉のため)
@@ -1422,11 +1422,11 @@ export function HandoffCard({
   if (handoff.anomaly) return <AnomalyHandoff problem={problem} splits={splits} />
   // 効果の見積もりも, タスクがあっても列の予測と別の欄
   if (handoff.uplift) return <UpliftHandoff problem={problem} splits={splits} />
-  // 値段を変える判断も, タスクがあっても列の予測と別の欄
+  // 価格の最適化も, タスクがあっても列の予測と別の欄
   if (handoff.price) return <PriceHandoff problem={problem} splits={splits} />
-  // 時間をまたぐ量の判断も, タスクがあっても列の予測と別の欄
+  // 需要の予測と発注も, タスクがあっても列の予測と別の欄
   if (handoff.demand) return <DemandHandoff problem={problem} splits={splits} />
-  // 列の予測でなければ, タスクが無い (受け持ちごとの表示)
+  // 列の予測でなければ, タスクが無い (役割ごとの表示)
   if (handoff.data.task === null)
     return <PartHandoff problem={problem} splits={splits} onJump={onJump} />
   const { data, model, inference } = handoff

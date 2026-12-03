@@ -40,7 +40,7 @@ function decisionDropped(errors: Finding[]): boolean {
   return errors.some((f) => f.id === 'action.decision' || f.id.startsWith('action.decision.'))
 }
 
-/** 確かめの項目の場所の問いの題 (下の項目の場所は, 持つ問いの題) */
+/** 確認の項目の場所の問いの題 (下の項目の場所は, 持つ問いの題) */
 function questionTitle(problem: Problem, finding: Finding): string | null {
   const found = problem.questions.find(
     (q) => finding.id === q.id || finding.id.startsWith(`${q.id}.`),
@@ -48,10 +48,10 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
   return found ? `${found.section}. ${found.title}` : null
 }
 
-/** 学習のプロジェクトの骨組みを書き出す対話 */
+/** 学習のプロジェクトの骨組みを書き出すダイアログ */
 export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose: () => void }) {
   const api = useApi()
-  // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 値段を変える判断, 時間をまたぐ量の判断, 方策の, 列の予測と違う既定の名前と次にすること
+  // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注, 方策の, 列の予測と違う既定の名前と次にすること
   // 骨組みの型は ML-Quest の skeleton_type (書き出せるのは機械学習を使うときだけなので, 無いか知らない型なら列の予測)
   const given = problem.skeleton_type
   const type = given !== null && Object.hasOwn(DEFAULT_NAMES, given) ? given : 'column'
@@ -68,17 +68,17 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [overwrite, setOverwrite] = useState(false)
-  // 「それでも書き出す」は確かめた一覧の印で覚える (一覧が変われば確かめ直す)
+  // 「それでも書き出す」は確かめた一覧の目印で覚える (一覧が変われば確かめ直す)
   const errors = problem.open_errors
   const signature = errors.map((f) => `${f.id}\u0000${f.message}`).join('\u0001')
   const [confirmed, setConfirmed] = useState<string | null>(null)
   const accepted = errors.length > 0 && confirmed === signature
-  // 問題の確認で出た直すところが残ると推論の段階に渡す値を作れない (入れたデータの確かめ
+  // 問題の確認で出た直すところが残ると推論の段階に渡す値を作れない (入れたデータの確認
   // だけなら作れるが, 直すまでつながない). ML-Quest の README の書き分けと同じ
   const checked = problem.handoff === null
   // ファイルの組, 画像と表の生成, 並べる, まとめる, 方策の一式は意思決定を持たないので, 損得と制約の
-  // 注意は列の予測, 効果の見積もり (配る数の上限), 値段を変える判断 (値段の候補と変える幅の上限),
-  // 時間をまたぐ量の判断 (発注の判断の損と上限) だけ
+  // 注意は列の予測, 効果の見積もり (配る数の上限), 価格の最適化 (値段の候補と変える幅の上限),
+  // 需要の予測と発注 (発注の判断の損と上限) だけ
   const dropped =
     (type === 'column' || type === 'uplift' || type === 'price' || type === 'demand') &&
     decisionDropped(errors)
@@ -87,7 +87,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
   // 書き出した後に移る段階 (ML-Studio が渡したときだけ. 単独では文だけ)
   const next = onStageChange && nextStage ? nextStage : null
   const write = useMutation({
-    // 書き出した時点の確かめ (読み直した一覧が変わっても, 次にすることはその時点のまま)
+    // 書き出した時点の確認 (読み直した一覧が変わっても, 次にすることはその時点のまま)
     mutationFn: (sent: { accept: boolean; dropped: boolean }) =>
       api.writeProject(problem.id, {
         path: path.trim(),
@@ -97,12 +97,12 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
         accept_errors: sent.accept || undefined,
       }),
     // 書き出した場所は問題の設定に保存されるので, 読み直して受け渡しの値に出す (読み直した
-    // 印と同じなので, 他で変わった知らせは出ない)
+    // 目印と同じなので, 他で変わった知らせは出ない)
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['problem', problem.id] })
-      // 同じ場所に書き出すと問題の印は変わらないので, 問題の画面のボタンが読む進捗も読み直す
+      // 同じ場所に書き出すと問題の目印は変わらないので, 問題の画面のボタンが読む進捗も読み直す
       void client.invalidateQueries({ queryKey: ['progress', problem.id] })
-      // 書き出した場所は後ろの段階の前提の物なので, 殻に進みを読み直してもらう
+      // 書き出した場所は後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
     },
     // 画面の一覧に無い直すところが見つかった (409) ら, 読み直して一覧を出す
@@ -112,7 +112,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
       }
     },
   })
-  // 書き出した後の, データセットとモデルの定義の置き場 (方策の骨組みはモデルの定義だけを持つ)
+  // 書き出した後の, データセットとモデルの定義の保存場所 (方策の骨組みはモデルの定義だけを持つ)
   const project = write.data?.project
   const entries: [string, string | null | undefined][] = [
     ['データセット', project?.dataset],
@@ -688,7 +688,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
             variant="primary"
             icon={FolderOutput}
             // 直すところが残っていれば, 「それでも書き出す」を確かめるまで押せない. 書き出した後は,
-            // 場所, 名前, 上書きを変えるまで押せない (同じ場所の書き出し直しは上書きの誤りになるため)
+            // 場所, 名前, 上書きを変えるまで押せない (同じ場所の書き出し直しは上書きのエラーになるため)
             disabled={
               !path.trim() || write.isPending || write.isSuccess || (errors.length > 0 && !accepted)
             }

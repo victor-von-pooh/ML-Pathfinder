@@ -26,7 +26,7 @@ export function rangeFields(decision: Decision, fields: string[]): string[] {
   })
 }
 
-/** 書いた幅を数にする (空の項目は除く. 片方だけか数でなければ誤りの文) */
+/** 書いた幅を数にする (空の項目は除く. 片方だけか数でなければエラーメッセージ) */
 export function parseRanges(
   ranges: Record<string, { low: string; high: string }>,
   labels: Record<string, string>,

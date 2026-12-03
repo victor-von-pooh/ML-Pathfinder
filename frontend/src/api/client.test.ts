@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, request } from './client'
 
-/** 誤りの応答を返す fetch を置き, 投げた誤りを返す */
+/** エラーの応答を返す fetch を置き, 投げたエラーを返す */
 async function failWith(response: Response): Promise<ApiError> {
   vi.stubGlobal(
     'fetch',

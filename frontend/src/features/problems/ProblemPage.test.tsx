@@ -120,7 +120,7 @@ function stubApi(source: { value: string | null } = { value: null }) {
   )
 }
 
-/** 画面の外から経路を替えるボタン (殻の「次の 1 手」の代わり) と, 今の移動の state */
+/** 画面の外から経路を替えるボタン (ML-Studio の「次にすること」の代わり) と, 今の移動の state */
 function Outside() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -170,7 +170,7 @@ describe('ProblemPage の経路', () => {
   it('問題をまたいで同じ節の引数へ移っても, その節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=5')
     expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
-    // 画面の中で別の節を選んでから, 殻が同じ節の引数で別の問題へ移す
+    // 画面の中で別の節を選んでから, ML-Studio が同じ節の引数で別の問題へ移す
     fireEvent.click(screen.getByRole('button', { name: '前の節' }))
     expect(await screen.findByRole('heading', { name: /^4\./ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
@@ -368,7 +368,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     stubExport(state)
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
     fireEvent.click(await enabled('書き出し直す'))
-    // 同じ場所に書き出すので問題の印 (version) は変わらない
+    // 同じ場所に書き出すので問題の目印 (version) は変わらない
     state.value = 'done'
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
     await screen.findByRole('button', { name: '書き出し済み' })
@@ -417,7 +417,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     ).toBeInTheDocument()
     fireEvent.click(await enabled('書き出して次の段階へ'))
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
-    // 押して出た誤り (alert) は消え, 一覧は対話の見出しにだけ出る
+    // 押して出たエラー (alert) は消え, 一覧はダイアログの見出しにだけ出る
     expect(screen.queryByRole('alert')).toBeNull()
     expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })

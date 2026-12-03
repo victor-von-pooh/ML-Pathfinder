@@ -35,7 +35,7 @@ TOKEN_COOKIE = "ml_pathfinder_token"
 API_PREFIX = "/api"
 AUTH_PATH = "/api/auth"
 
-# 仕様の名前と版
+# 仕様の名前とバージョン
 TITLE = "ML-Pathfinder"
 VERSION = "0.1.0"
 
@@ -200,7 +200,7 @@ def get_token(token: Optional[str]) -> str:
 
 def static_file(static_dir: Path, path: str) -> Optional[Path]:
     """
-    要求されたパスに当たる画面の置き場のファイルを探す関数
+    要求されたパスに当たる画面の保存場所のファイルを探す関数
 
     Parameters
     ----------
@@ -212,7 +212,7 @@ def static_file(static_dir: Path, path: str) -> Optional[Path]:
     Returns
     ----------
     target: Optional[Path]
-        画面の置き場の中のファイル, 無い場合は None
+        画面の保存場所の中のファイル, 無い場合は None
         (NUL の字や長すぎる名前のように調べられない場合も None)
     """
     if not path:
@@ -322,8 +322,8 @@ def authenticate(request: Request, token: str = "") -> Response:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
-    単独の起動の始まりと終わりの処理 (終わりに開いたままの Finder の対話を
-    閉じる)
+    単独の起動の始まりと終わりの処理 (終わりに開いたままの Finder の
+    ダイアログを閉じる)
 
     Parameters
     ----------
@@ -335,7 +335,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     iterator: AsyncIterator[None]
         起動の間
     """
-    # 殻に mount したときは走らないので, finder はプロセスの終わりでも止める
+    # ML-Studio に mount したときは走らないので, finder はプロセスの終わりでも
+    # 止める
     yield
     finder.stop()
 
@@ -344,17 +345,17 @@ def create_api(
     data_dir: Optional[Path] = None, *, problems_dir: Optional[Path] = None
 ) -> FastAPI:
     """
-    確かめと画面の配信を持たない, API だけのアプリを組み立てる関数
+    確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    殻 (ML-Studio) は /api/problem のような頭の下に mount し, トークン,
-    Origin, ホスト名の確かめは殻が持つ
+    ML-Studio は /api/problem のような頭の下に mount し, トークン,
+    Origin, ホスト名の確認は ML-Studio が持つ
 
     Parameters
     ----------
     data_dir: Optional[Path] = None
-        アプリのデータの置き場, None の場合は既定の場所
+        アプリのデータの保存場所, None の場合は既定の場所
     problems_dir: Optional[Path] = None
-        問題の設定の置き場, None の場合は data_dir の下の problems
+        問題の設定の保存場所, None の場合は data_dir の下の problems
         (渡した場合は data_dir を使わない)
 
     Returns
@@ -369,7 +370,7 @@ def create_api(
         docs_url=None, redoc_url=None, openapi_url=None
     )
 
-    # 問題の設定の置き場をアプリに保存 (ルートは request.app.state から)
+    # 問題の設定の保存場所をアプリに保存 (ルートは request.app.state から)
     if problems_dir is None:
         problems_dir = (data_dir or get_data_dir()) / "problems"
     app.state.problems_dir = problems_dir
@@ -412,13 +413,13 @@ def create_app(
     """
     単独で起動するアプリを組み立てる関数
 
-    トークン, Origin, ホスト名の確かめ, /api/auth, 画面の配信を持つ外側の
+    トークン, Origin, ホスト名の確認, /api/auth, 画面の配信を持つ外側の
     アプリに, API だけのアプリ (create_api) を /api で mount する
 
     Parameters
     ----------
     data_dir: Optional[Path] = None
-        アプリのデータの置き場, None の場合は既定の場所
+        アプリのデータの保存場所, None の場合は既定の場所
     token: Optional[str] = None
         API の呼び出しに求めるトークン, None か空の場合は環境変数か
         ランダムに作成
@@ -430,7 +431,7 @@ def create_app(
     app: FastAPI
         アプリ
     """
-    # 確かめと画面の配信を持つ外側のアプリ (仕様の画面は閉じる)
+    # 確認と画面の配信を持つ外側のアプリ (仕様の画面は閉じる)
     app = FastAPI(
         title=TITLE, version=VERSION, docs_url=None, redoc_url=None,
         openapi_url=None, lifespan=lifespan

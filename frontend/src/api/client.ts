@@ -26,7 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-/** 誤りの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
+/** エラーの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
 async function readError(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => undefined)
   return errorText(response.status, response.statusText, body)
@@ -52,7 +52,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 /**
- * API の頭 (単独では `/api`, 殻の下では `/api/problem` など) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/problem` など) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  */
@@ -61,10 +61,10 @@ export function createApi(base: string) {
     info: () => request<Info>(`${base}/info`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     finder: () => request<FinderInfo>(`${base}/finder`),
-    // Finder の対話を開く (選ぶか閉じるまで返らない)
+    // Finder のダイアログを開く (選ぶか閉じるまで返らない)
     chooseInFinder: (kind: FinderKind) =>
       request<FinderResult>(`${base}/finder`, json('POST', { kind })),
-    // 開いている Finder の対話を閉じる (待っている chooseInFinder は null を返す)
+    // 開いている Finder のダイアログを閉じる (待っている chooseInFinder は null を返す)
     stopFinder: () => request<{ stopped: boolean }>(`${base}/finder`, { method: 'DELETE' }),
     problems: () => request<ProblemItem[]>(`${base}/problems`),
     problem: (id: string) => request<Problem>(`${base}/problems/${id}`),
@@ -102,10 +102,10 @@ export function createApi(base: string) {
 /** 呼び出しの一式の型 */
 export type Api = ReturnType<typeof createApi>
 
-/** 根の部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
+/** ルートの部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(createApi('/api'))
 
-/** 根の部品が決めた API の頭の下に送る呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の下に送る呼び出しの一式を使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

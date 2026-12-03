@@ -19,15 +19,15 @@ export interface Listing {
   truncated: boolean
 }
 
-/** Finder の対話で選ぶ種類 */
+/** Finder のダイアログで選ぶ種類 */
 export type FinderKind = 'file' | 'folder'
 
-/** Finder の対話を使えるか (macOS で osascript があるとき) */
+/** Finder のダイアログを使えるか (macOS で osascript があるとき) */
 export interface FinderInfo {
   available: boolean
 }
 
-/** Finder の対話で選んだ場所 (選ばずに閉じたら null) */
+/** Finder のダイアログで選んだ場所 (選ばずに閉じたら null) */
 export interface FinderResult {
   path: string | null
 }
@@ -100,7 +100,7 @@ export interface Question {
   multiline: boolean
 }
 
-/** 確かめの 1 件 */
+/** 確認の 1 件 */
 export interface Finding {
   level: 'error' | 'warning' | 'info'
   id: string
@@ -122,7 +122,7 @@ export interface Progress {
   sections: SectionProgress[]
 }
 
-/** 機械学習の受け持ちの, 型に依らない答え (ML-Quest の版 2) */
+/** 機械学習の役割の, 型に依らない答え (ML-Quest のバージョン 2) */
 export interface Part {
   role: string | null
   unit: string | null
@@ -152,7 +152,7 @@ export interface Policy {
   env_id: string | null
 }
 
-/** 並べるの反応の表の列と並べる件数 (並べるで学習するときだけ. ML-Quest の rank_of) */
+/** ランキングの反応の表の列と並べる件数 (並べるで学習するときだけ. ML-Quest の rank_of) */
 export interface Rank {
   user: string | null
   item: string | null
@@ -167,7 +167,7 @@ export interface Rank {
   k: number | null
 }
 
-/** まとめるの群を作る列, 群の数と安定性の数え方 (まとめるで学習するときだけ. ML-Quest の group_of) */
+/** クラスタリングの群を作る列, 群の数と安定性の数え方 (まとめるで学習するときだけ. ML-Quest の group_of) */
 export interface Group {
   /** 群を作る列の名前の並び */
   columns: string[]
@@ -213,7 +213,7 @@ export interface Uplift {
   learner: string
 }
 
-/** 値段を変える判断の値段, 売れた数, 原価, 商品と行の id と予測に使う列 (値段を変える判断のときだけ. ML-Quest の受け渡しの price) */
+/** 価格の最適化の値段, 売れた数, 原価, 商品と行の id と予測に使う列 (価格の最適化のときだけ. ML-Quest の受け渡しの price) */
 export interface Price {
   /** 値段の列 */
   price: string | null
@@ -229,7 +229,7 @@ export interface Price {
   columns: string[]
 }
 
-/** 時間をまたぐ量の判断の列, 先の期間の日数と学ぶ水準 (時間をまたぐ量の判断のときだけ. ML-Quest の受け渡しの demand) */
+/** 需要の予測と発注の列, 先の期間の日数と学ぶ水準 (需要の予測と発注のときだけ. ML-Quest の受け渡しの demand) */
 export interface Demand {
   /** 商品の id の列 (発注の数を決める単位) */
   product: string | null
@@ -297,7 +297,7 @@ export interface Handoff {
     split: string | null
     /** 同じ相手の行をまとめる列 (分割をまたがせない) */
     group_column?: string | null
-    /** ファイルの組の受け持ちで, 件の id ごとのグループの名前 (無ければ null) */
+    /** ファイルの組の役割で, 件の id ごとのグループの名前 (無ければ null) */
     groups?: Record<string, string> | null
     /** 過去の値の列に使ってよい最も小さいずらし幅 (時系列の予測だけ) */
     min_lag: number | null
@@ -309,27 +309,27 @@ export interface Handoff {
       loader: string | null
       options: Record<string, unknown> | null
     } | null
-    /** 書き出したプロジェクトのデータセットの置き場 (絶対パス. 書き出していなければ null) */
+    /** 書き出したプロジェクトのデータセットの保存場所 (絶対パス. 書き出していなければ null) */
     project_dataset?: string | null
-    /** 行の id の列 (異常の検知, 効果の見積もり, 値段を変える判断, 時間をまたぐ量の判断だけ. 答えていなければ null) */
+    /** 行の id の列 (異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注だけ. 答えていなければ null) */
     id?: string | null
-    /** 正解の欠けた行の扱い (異常の検知で正解の列があれば normal, 効果の見積もり, 値段を変える判断, 時間をまたぐ量の判断は drop) */
+    /** 正解の欠けた行の扱い (異常の検知で正解の列があれば normal, 効果の見積もり, 価格の最適化, 需要の予測と発注は drop) */
     unlabeled?: string | null
     /** 処置の列 (効果の見積もりだけ) */
     treatment?: string | null
     /** 結果の種類 (効果の見積もりだけ. binary か amount) */
     outcome_kind?: string | null
-    /** 値段の列 (値段を変える判断だけ) */
+    /** 値段の列 (価格の最適化だけ) */
     price?: string | null
-    /** 原価の列 (値段を変える判断だけ. 答えていなければ null) */
+    /** 原価の列 (価格の最適化だけ. 答えていなければ null) */
     cost?: string | null
-    /** 商品の id の列 (値段を変える判断と時間をまたぐ量の判断だけ. 値段を変える判断では答えていなければ null) */
+    /** 商品の id の列 (価格の最適化と需要の予測と発注だけ. 価格の最適化では答えていなければ null) */
     product?: string | null
-    /** 日付の列 (時間をまたぐ量の判断だけ) */
+    /** 日付の列 (需要の予測と発注だけ) */
     date?: string | null
-    /** 在庫の数の列 (時間をまたぐ量の判断だけ. 答えていなければ null) */
+    /** 在庫の数の列 (需要の予測と発注だけ. 答えていなければ null) */
     stock?: string | null
-    /** 先の期間の日数 (時間をまたぐ量の判断だけ) */
+    /** 先の期間の日数 (需要の予測と発注だけ) */
     horizon?: number | null
   }
   model: {
@@ -337,9 +337,9 @@ export interface Handoff {
     outputs: number | null
     role: string | null
     target_kind: string | null
-    /** 受け持ちに合うモデルの作成・選定の雛形 (ML-ModelControl の同梱の例の名前. 一から学習しないか, 合う例が無ければ null) */
+    /** 役割に合うモデルの作成・選定の雛形 (ML-ModelControl の同梱の例の名前. 一から学習しないか, 合う例が無ければ null) */
     example: string | null
-    /** 書き出したプロジェクトのモデルの定義の置き場 (絶対パス. 書き出していなければ null) */
+    /** 書き出したプロジェクトのモデルの定義の保存場所 (絶対パス. 書き出していなければ null) */
     project_model_spec?: string | null
   }
   /** metric は最良を選ぶ指標 (その他なら書いた名前). 既製のモデルをそのまま使う (学習しない) なら 3 つとも null */
@@ -363,17 +363,17 @@ export interface Handoff {
   requires: string[]
   /** 方策の守り (方策でなければ null) */
   policy: Policy | null
-  /** 並べるの反応の表の列と件数 (並べるで学習しなければ null) */
+  /** ランキングの反応の表の列と件数 (並べるで学習しなければ null) */
   rank?: Rank | null
-  /** まとめるの群を作る列, 群の数と安定性の数え方 (まとめるで学習しなければ null) */
+  /** クラスタリングの群を作る列, 群の数と安定性の数え方 (まとめるで学習しなければ null) */
   group?: Group | null
   /** 異常の検知の列と度合い (異常の検知でなければ null) */
   anomaly?: Anomaly | null
   /** 効果の見積もりの処置, 結果, 列と上位の割合 (効果の見積もりでなければ null) */
   uplift?: Uplift | null
-  /** 値段を変える判断の列 (値段を変える判断でなければ null) */
+  /** 価格の最適化の列 (価格の最適化でなければ null) */
   price?: Price | null
-  /** 時間をまたぐ量の判断の列, 期間と水準 (時間をまたぐ量の判断でなければ null) */
+  /** 需要の予測と発注の列, 期間と水準 (需要の予測と発注でなければ null) */
   demand?: Demand | null
   /** 書き出したプロジェクト (書き出していなければ path は null) */
   project?: { path: string | null }
@@ -431,7 +431,7 @@ export interface Problem {
   ready: boolean
   /**
    * 学習のプロジェクトの骨組みを組めるか (機械学習を使い, 骨組みを組めない直すところが無く,
-   * ML-Quest が骨組みを書ける受け持ちと答え. 決まりは ML-Quest の project_error だけが持ち,
+   * ML-Quest が骨組みを書ける役割と答え. 決まりは ML-Quest の project_error だけが持ち,
    * 画面は写さない. 受け渡せるかは条件にしない)
    */
   exportable: boolean
@@ -439,22 +439,22 @@ export interface Problem {
   export_error: string | null
   /**
    * 書き出す骨組みの型 (ML-Quest の skeleton_type. 機械学習を使わないときは null).
-   * 書き出す対話の説明の文の出し分けだけに使う
+   * 書き出すダイアログの説明の文の出し分けだけに使う
    */
   skeleton_type: SkeletonType | null
   /** 入れたデータが列を読める表のファイルか (ディレクトリのデータセットは false) */
   data_table: boolean
   /**
-   * 書き出すときに残っている直すところ (ML-Quest の open_errors. 問題の設定の確かめと入れた
-   * データの確かめの error. 書き出せないときは空). 残っていれば「それでも書き出す」の確かめが要る
+   * 書き出すときに残っている直すところ (ML-Quest の open_errors. 問題の設定の確認と入れた
+   * データの確認の error. 書き出せないときは空). 残っていれば「それでも書き出す」の確認が要る
    */
   open_errors: Finding[]
   /** 書き出した学習のプロジェクト (書き出していなければ null) */
   project?: ProjectRecord | null
   finished: boolean
-  /** ファイルに書いてある版 (古い版は ML-Quest が移して読み, 次の保存で今の版に) */
+  /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
   file_version: number | null
-  /** 問題のファイルの中身の印 (他のアプリが書き換えたことに気付くため) */
+  /** 問題のファイルの中身のハッシュ値 (他のアプリが書き換えたことに気付くため) */
   version: string
 }
 
@@ -499,8 +499,8 @@ export interface Suggestion {
 }
 
 /**
- * 入れたデータからの概要, 答えの候補, 確かめ (ML-EDA の版 2 のデータセットは表でないので,
- * 概要は null で, 件数と正解の種類, 合わない理由, 検証用の分割が無いことを確かめで知らせる)
+ * 入れたデータからの概要, 答えの候補, 確認 (ML-EDA のバージョン 2 のデータセットは表でないので,
+ * 概要は null で, 件数と正解の種類, 合わない理由, 検証用の分割が無いことを確認で知らせる)
  */
 export interface Insight {
   overview: {
