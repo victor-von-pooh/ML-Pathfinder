@@ -284,7 +284,7 @@ function PolicyRow({ problem }: { problem: Problem }) {
   const fallback = partLabel(problem, 'policy.fallback', policy.fallback)
   const action = policy.fallback_action
   const rows: [string, string | null][] = [
-    ['行動の上限', policy.action_limits],
+    ['行動の範囲', policy.action_limits],
     ['止める条件', policy.stop],
     ['外れたときの動き', fallback],
     [
