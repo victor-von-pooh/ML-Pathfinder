@@ -354,6 +354,8 @@ export interface Handoff {
     decision: Decision | null
     conclusion: Record<string, unknown>
     horizon: number | null
+    /** 何期先の当て方 (point は N 期先だけ, range は 1〜N 期先の全て. 時系列の予測でなければ null. 古い受け渡しには無い) */
+    horizon_mode?: 'point' | 'range' | null
     /** 守る指標 (列の予測でなければ null) */
     guard?: Guard | null
     /** 既製のモデルをそのまま使うときの一式づくりの値 (使わなければ null) */
