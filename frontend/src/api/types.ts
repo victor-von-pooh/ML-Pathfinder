@@ -445,6 +445,12 @@ export interface Problem {
   /** 入れたデータが列を読める表のファイルか (ディレクトリのデータセットは false) */
   data_table: boolean
   /**
+   * 一から学習する列の予測 (分類か回帰) で, データセットの入力の種類 (table か image) ごとの
+   * モデルの作成・選定の雛形 (ML-Quest の column_model_example. 当たらなければ空).
+   * 雛形はモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
+   */
+  column_examples?: Record<string, string>
+  /**
    * 書き出すときに残っている直すところ (ML-Quest の open_errors. 問題の設定の確認と入れた
    * データの確認の error. 書き出せないときは空). 残っていれば「それでも書き出す」の確認が要る
    */

@@ -1,3 +1,5 @@
+import { Fragment } from 'react'
+
 import type { Choice, Decision, Problem } from '../../api/types'
 import { Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
@@ -113,9 +115,17 @@ function TrainingRow({ problem }: { problem: Problem }) {
   )
 }
 
+/** 列の予測の雛形の候補を出す入力の種類の順と言葉 */
+const INPUT_KINDS = [
+  ['table', '表'],
+  ['image', '画像'],
+] as const
+
 /**
- * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 無ければ理由を言葉で出す
- * (雛形は学習前の定義なので, 一から学習するときだけ渡る)
+ * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習する列の
+ * 予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の段階が書き出した
+ * データセットから選ぶため). 無ければ理由を言葉で出す (雛形は学習前の定義なので,
+ * 一から学習するときだけ渡る)
  */
 function ModelExample({ problem }: { problem: Problem }) {
   const handoff = problem.handoff
@@ -125,6 +135,32 @@ function ModelExample({ problem }: { problem: Problem }) {
     return (
       <span className="flex flex-wrap items-center gap-1">
         モデルの作成・選定の雛形: <Code>{example}</Code> (モデルの作成・選定の段階で開ける例)
+      </span>
+    )
+  const candidates = INPUT_KINDS.flatMap(([kind, label]) => {
+    const name = problem.column_examples?.[kind]
+    return name ? [{ kind, label, name }] : []
+  })
+  const table = candidates.find((item) => item.kind === 'table')
+  // 入れたデータが表のファイルなら, 表の雛形を開く
+  if (problem.data_table && table)
+    return (
+      <span className="flex flex-wrap items-center gap-1">
+        モデルの作成・選定の雛形: <Code>{table.name}</Code>{' '}
+        (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます)
+      </span>
+    )
+  if (candidates.length > 0)
+    return (
+      <span>
+        モデルの作成・選定の雛形: データセットの入力の種類で決まります (
+        {candidates.map((item, index) => (
+          <Fragment key={item.kind}>
+            {index > 0 && '、'}
+            {item.label}なら <Code>{item.name}</Code>
+          </Fragment>
+        ))}
+        )
       </span>
     )
   return (

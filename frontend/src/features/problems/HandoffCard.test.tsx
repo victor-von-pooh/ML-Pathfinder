@@ -1205,15 +1205,31 @@ describe('HandoffCard', () => {
       choice('ml.parts.0.task', 'regression', [['regression', '回帰 (値)']]),
       choice('ml.parts.0.evaluation.metric', 'other', [['other', 'その他']]),
     ]
-    render(<HandoffCard problem={problemWith(handoff, questions)} />)
+    const { rerender } = render(<HandoffCard problem={problemWith(handoff, questions)} />)
     expect(screen.getByText('sales')).toBeInTheDocument()
     expect(screen.getByText(/回帰, 分割は/)).toBeInTheDocument()
     expect(screen.getByText(/その他の指標です/)).toBeInTheDocument()
     expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
-    // 列の予測は合う雛形が無い (一から学習)
+    // 入力の種類ごとの候補も無ければ, 合う雛形が無い (一から学習)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
       '役割に合う雛形はありません',
     )
+
+    // 入力の種類ごとの候補があれば, データセットの入力の種類で決まると出す
+    const examples = { table: 'mlp', image: 'cnn_classifier' }
+    const candidates = { ...problemWith(handoff, questions), column_examples: examples }
+    rerender(<HandoffCard problem={candidates} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp、画像なら cnn_classifier)',
+    )
+    expect(screen.queryByText(/役割に合う雛形はありません/)).not.toBeInTheDocument()
+
+    // 入れたデータが表のファイルなら, 表の雛形を開くと出す
+    rerender(<HandoffCard problem={{ ...candidates, data_table: true }} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      'モデルの作成・選定の雛形: mlp (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます)',
+    )
+    expect(screen.queryByText('cnn_classifier')).not.toBeInTheDocument()
   })
 
   it('既製のモデルは学習の欄を出さず, 推論に出どころとモデルと重みと hash を出す', () => {

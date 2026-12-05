@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import { toLevers } from '../../lib/draft'
 import { formatTime } from '../../lib/format'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -25,6 +26,35 @@ const SECTION_COUNT = 10
 function askedSection(text: string | null): number | null {
   const number = Number(text)
   return text && Number.isInteger(number) && number >= 1 && number <= SECTION_COUNT ? number : null
+}
+
+/**
+ * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 役割の問いの下の案内.
+ * 1 つの問題に書ける機械学習の役割は 1 つなので, 残りの行は別の問題で書くよう案内する
+ */
+function ExtraMlRows({ problem }: { problem: Problem }) {
+  const decomposition = problem.questions.find((q) => q.id === 'decomposition')
+  const rows = toLevers(decomposition?.value).filter((row) => row.ml)
+  if (rows.length < 2) return null
+  return (
+    <div
+      role="note"
+      className="mt-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2"
+    >
+      <p className="mb-1">
+        {`3 の節で「機械学習で手伝う」に印を付けた行が ${rows.length} つあります。` +
+          '今は 1 つの問題に機械学習の役割を 1 つだけ書けます。' +
+          'この問題ではどれか 1 つの行の役割を書き、残りの行は新しい問題を作って書いてください。'}
+      </p>
+      <ul className="list-disc pl-5">
+        {rows.map((row, index) => (
+          <li key={index} className="break-words">
+            {row.lever || row.cause}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
 
 /** 見本を開いたときに, 見本のデータを入れられなかった理由 (一覧の画面が移動の state で渡す) */
@@ -690,6 +720,7 @@ export function ProblemPage() {
                 }
                 dataAttached={attached}
               />
+              {question.id === 'ml.parts.0.role' && <ExtraMlRows problem={problem} />}
               {question.id === 'action.decision' && (
                 <SensitivityPanel
                   problemId={id}

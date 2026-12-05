@@ -112,6 +112,14 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
       }
     },
   })
+  // 前に書き出した場所への書き出し直し (上書きの印が無いと既にあるファイルで断られる)
+  const again = !!problem.project?.path && path.trim() === problem.project.path
+  // 上書きしないで既にあるファイルに当たった (ML-Quest の 400 の文) ときの案内
+  const exists =
+    !overwrite &&
+    write.error instanceof ApiError &&
+    write.error.status === 400 &&
+    write.error.message.includes('が既にあります')
   // 書き出した後の, データセットとモデルの定義の保存場所 (方策の骨組みはモデルの定義だけを持つ)
   const project = write.data?.project
   const entries: [string, string | null | undefined][] = [
@@ -205,6 +213,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
           <input
             type="checkbox"
             checked={overwrite}
+            aria-describedby={again && !overwrite ? 'overwrite-note' : undefined}
             onChange={(event) => {
               setOverwrite(event.target.checked)
               write.reset()
@@ -217,6 +226,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
           {type === 'policy' ? ', model.py, env.py' : ''}, 入れたデータをコピーした data/)
           を上書きする
         </label>
+        {again && !overwrite && (
+          <p id="overwrite-note" className="-mt-2 pl-6 text-xs text-ink-2">
+            この場所には前に書き出したファイルがあります。書き出し直すには「上書きする」に印を付けてください。手で書き換えたファイルも、新しく書き出す中身に置き換わります。
+          </p>
+        )}
         {errors.length > 0 && !write.data && (
           <section
             aria-labelledby="open-errors-title"
@@ -267,6 +281,11 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
           </section>
         )}
         {write.error && <ErrorBox error={write.error} />}
+        {exists && (
+          <p className="text-xs text-ink-2">
+            同じ名前のファイルがあるので書き出せませんでした。上書きしてよければ「上書きする」に印を付けてから、もう一度書き出してください。
+          </p>
+        )}
         {write.data && (
           <div
             role="status"

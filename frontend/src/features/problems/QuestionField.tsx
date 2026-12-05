@@ -284,6 +284,12 @@ function ListInput({
   )
 }
 
+/**
+ * 要因と打てる手の欄. 書いた文を全て読めるように, 折り返して書いた分だけ高くする
+ * (field-sizing の無いブラウザは縦に広げられる)
+ */
+const LEVER_TEXT = clsx(INPUT, 'min-h-8 resize-y py-1.5 [field-sizing:content]')
+
 /** 要因と打てる手: 行を足して書き, 保存を押す */
 function LeversInput({ question, onAnswer, saving }: InputState) {
   const saved = toLevers(question.value)
@@ -298,56 +304,52 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   return (
     <div className="flex flex-col gap-2">
-      <table className="w-full text-sm" aria-labelledby={`t-${question.id}`}>
-        <thead>
-          <tr className="text-left text-xs text-ink-3">
-            <th className="pb-1 font-medium">要因</th>
-            <th className="pb-1 font-medium">打てる手</th>
-            <th className="pb-1 font-medium">機械学習で手伝う</th>
-            <th className="sr-only">消す</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index}>
-              <td className="pr-2 pb-1">
-                <input
-                  id={index === 0 ? `q-${question.id}` : undefined}
-                  aria-label={`要因 ${index + 1}`}
-                  value={row.cause}
-                  onChange={(event) => update(index, { cause: event.target.value })}
-                  className={clsx(INPUT, 'h-8')}
-                />
-              </td>
-              <td className="pr-2 pb-1">
-                <input
-                  aria-label={`打てる手 ${index + 1}`}
-                  value={row.lever}
-                  onChange={(event) => update(index, { lever: event.target.value })}
-                  className={clsx(INPUT, 'h-8')}
-                />
-              </td>
-              <td className="pb-1 text-center">
+      {/* 1 行ずつ, 要因と打てる手を縦に並べる (狭い列に横に並べると文が細く切れるため) */}
+      <ol className="flex flex-col gap-2" aria-labelledby={`t-${question.id}`}>
+        {rows.map((row, index) => (
+          <li key={index} className="flex flex-col gap-1 rounded-lg border border-line p-2">
+            <span aria-hidden className="text-xs text-ink-3">
+              要因
+            </span>
+            <textarea
+              id={index === 0 ? `q-${question.id}` : undefined}
+              aria-label={`要因 ${index + 1}`}
+              value={row.cause}
+              onChange={(event) => update(index, { cause: event.target.value })}
+              rows={1}
+              className={LEVER_TEXT}
+            />
+            <span aria-hidden className="text-xs text-ink-3">
+              打てる手
+            </span>
+            <textarea
+              aria-label={`打てる手 ${index + 1}`}
+              value={row.lever}
+              onChange={(event) => update(index, { lever: event.target.value })}
+              rows={1}
+              className={LEVER_TEXT}
+            />
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   aria-label={`${index + 1} 行目を機械学習で手伝う`}
                   checked={row.ml}
                   onChange={(event) => update(index, { ml: event.target.checked })}
                 />
-              </td>
-              <td className="pb-1">
-                <Button
-                  variant="ghost"
-                  icon={Trash2}
-                  aria-label={`${index + 1} 行目を消す`}
-                  disabled={rows.length === 1}
-                  onClick={() => setRows(rows.filter((_, i) => i !== index))}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                機械学習で手伝う
+              </label>
+              <Button
+                variant="ghost"
+                icon={Trash2}
+                aria-label={`${index + 1} 行目を消す`}
+                disabled={rows.length === 1}
+                onClick={() => setRows(rows.filter((_, i) => i !== index))}
+              />
+            </div>
+          </li>
+        ))}
+      </ol>
       <div className="flex gap-2">
         <Button icon={Plus} onClick={() => setRows([...rows, { cause: '', lever: '', ml: false }])}>
           行を足す
