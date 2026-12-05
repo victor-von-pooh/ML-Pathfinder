@@ -411,7 +411,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
                   </li>
                   <li>
                     安全上の制約: config の guards に, 問題の安全上の制約
-                    (行動の上限と止める条件の文) を観測と行動の空間に合わせた数で書きます.
+                    (行動の範囲と止める条件の文) を観測と行動の空間に合わせた数で書きます.
                     範囲と方策を使ってよいかは決める人が決めます
                   </li>
                   <li>

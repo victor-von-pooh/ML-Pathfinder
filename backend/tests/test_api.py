@@ -2174,7 +2174,8 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["drop"] == ["memo"]
     assert handoff["inference"]["decision"] == {"type": "triage",
                                                 "capacity": 5}
-    assert handoff["inference"]["guard"] is None
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_autoencoder"
     assert handoff["training"]["monitor"] == "valid/average_precision"
 
@@ -2311,7 +2312,8 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["drop"] == ["used"]
     assert handoff["inference"]["decision"] == {"type": "treat",
                                                 "budget": 50}
-    assert handoff["inference"]["guard"] is None
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_uplift"
     assert handoff["model"]["outputs"] == 1
     assert handoff["training"]["monitor"] == "valid/qini"
@@ -2480,7 +2482,8 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     assert handoff["inference"]["decision"] == {
         "type": "price", "candidates": [-0.1, -0.05, 0, 0.05, 0.1],
         "max_change": 0.1}
-    assert handoff["inference"]["guard"] is None
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_price"
     assert handoff["model"]["outputs"] == 1
     assert handoff["training"]["monitor"] == "valid/mae"
@@ -2636,7 +2639,8 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert handoff["inference"]["decision"] == {
         "type": "order", "shortage_cost": 3, "holding_cost": 1,
         "max_order": 60}
-    assert handoff["inference"]["guard"] is None
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_demand"
     assert handoff["model"]["outputs"] == 4
     assert handoff["training"]["monitor"] == "valid/loss"
@@ -2891,15 +2895,19 @@ def test_requires_and_policy(
     assert first["source"] == "ml_quest" and first["install"] is None
     assert "Gymnasium" in first["label"] and "ML-Found" in first["note"]
 
-    # 残りに答えると, 受け渡しに要る機能と守りが乗る
+    # 残りに答えると, 受け渡しに要る機能と守りが乗る (行動の範囲と止める
+    # 条件は名前と数の並び)
+    limits = ("# 各関節の速さは毎秒 0.5 rad まで\n行動の下限: -0.5, -0.5\n"
+              "行動の上限: 0.5, 0.5")
+    stop = "# 腕の先が台の上 0 から 0.3 m を出たら\n観測の上限: , 0.3"
     answers: list[tuple[str, Any]] = [("unit", "row"), ("output", "effect"),
                ("target.source", "intervention"), ("method", "scratch"),
                ("what", "試しの出力"), ("item", "1 件"),
                ("baseline", "今のやり方"), ("evaluation.metric", "qini"),
                ("evaluation.link", "良くなると損が減る"),
                ("autonomous", True),
-               ("policy.action_limits", "各関節の速さは毎秒 0.5 rad まで"),
-               ("policy.stop", "腕の先が台の上 0 から 0.3 m を出たら"),
+               ("policy.action_limits", limits),
+               ("policy.stop", stop),
                ("policy.fallback", "handover"),
                ("policy.approver", "設備の責任者")]
     for key, value in answers:
@@ -2910,8 +2918,7 @@ def test_requires_and_policy(
     assert view["ready"] is True, view["handoff_error"]
     assert view["handoff"]["requires"] == ["rl", "mujoco"]
     assert view["handoff"]["policy"] == {
-        "action_limits": "各関節の速さは毎秒 0.5 rad まで",
-        "stop": "腕の先が台の上 0 から 0.3 m を出たら",
+        "action_limits": limits, "stop": stop,
         "fallback": "handover", "fallback_action": None,
         "safety_key": "cost", "approver": "設備の責任者", "env_id": None,
     }

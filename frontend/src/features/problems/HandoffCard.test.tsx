@@ -1404,7 +1404,7 @@ describe('HandoffCard', () => {
       ],
     }
     render(<HandoffCard problem={problem} />)
-    expect(screen.getByText('行動の上限: 各関節の速さは毎秒 0.5 rad まで')).toBeInTheDocument()
+    expect(screen.getByText('行動の範囲: 各関節の速さは毎秒 0.5 rad まで')).toBeInTheDocument()
     expect(screen.getByText('外れたときの動き: 元の制御に戻す')).toBeInTheDocument()
     expect(screen.getByText('安全の違反の信号: cost')).toBeInTheDocument()
     expect(screen.queryByText(/決めた行動:/)).not.toBeInTheDocument()

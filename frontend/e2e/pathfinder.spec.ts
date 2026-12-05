@@ -39,6 +39,20 @@ async function write(page: Page, title: string, text: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
+// 見本で出るお知らせ (直すところではない. 時系列の予測で決める時点の値として使う列,
+// 介入の記録の割り当て方の偏り)
+const FORECAST_NOTICE = '目的の値は決める時点で 2 期前の分までしか分からないのに'
+const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
+
+/** 確認がお知らせ 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
+async function expectOnlyNotice(page: Page, text: string) {
+  const checks = page.getByRole('region', { name: '確認' })
+  await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
+  const item = page.getByRole('list', { name: '確認', exact: true }).getByRole('listitem')
+  await expect(item).toContainText('お知らせ')
+  await expect(item).toContainText(text)
+}
+
 /**
  * 学習のプロジェクトを書き出し, ダイアログの知らせに文があるかを確かめて閉じ, 書き出した場所を返す
  * (直すところが無いとき)
@@ -77,7 +91,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
-  await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+  await expectOnlyNotice(page, FORECAST_NOTICE)
 
   // タスクを分類に変えると, 量を決める行動と食い違う
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
@@ -91,7 +105,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
   await page
     .getByRole('radio', { name: contains(choiceLabel('ml.parts.0.task', 'forecasting')) })
     .check()
-  await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+  await expectOnlyNotice(page, FORECAST_NOTICE)
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   await dialog
@@ -805,7 +819,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
     questionTitle('ml.parts.0.evaluation.better'),
     choiceLabel('issue.kpi.better', 'lower'),
   )
-  await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+  await expectOnlyNotice(page, FORECAST_NOTICE)
 
   // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
   const card = page
@@ -910,8 +924,12 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     ['baseline', '今のやり方'],
     ['evaluation.metric', 'loss'],
     ['evaluation.link', '良くなると損が減る'],
-    ['policy.action_limits', '各関節の速さは毎秒 0.5 rad まで'],
-    ['policy.stop', '腕の先が台の上 0 から 0.3 m を出たら'],
+    // 行動の範囲と止める条件は名前と数の並び
+    [
+      'policy.action_limits',
+      '# 各関節の速さは毎秒 0.5 rad まで\n行動の下限: -0.5, -0.5\n行動の上限: 0.5, 0.5',
+    ],
+    ['policy.stop', '# 腕の先が台の上 0 から 0.3 m を出たら\n観測の上限: , 0.3'],
     ['policy.approver', '設備の責任者'],
   ]
   for (const [key, value] of answers) {
@@ -948,14 +966,15 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   })
   await expect(approver).toHaveValue('設備の責任者')
   expect(await approver.evaluate((node) => node.tagName)).toBe('INPUT')
-  await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+  await expectOnlyNotice(page, EFFECT_NOTICE)
 
   // 後ろの段階に渡す値に, 要る機能と方策の守り, 人が決めることが出る
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await expect(card).toContainText('方策の安全上の制約')
-  await expect(card).toContainText('行動の上限: 各関節の速さは毎秒 0.5 rad まで')
+  await expect(card).toContainText('各関節の速さは毎秒 0.5 rad まで')
+  await expect(card).toContainText('行動の上限: 0.5, 0.5')
   await expect(card).toContainText('外れたときの動き: 元の制御')
   await expect(card).toContainText('安全の違反の信号: cost')
   await expect(card).toContainText('人 (設備の責任者) が決めます')
@@ -1002,7 +1021,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     questionTitle('ml.parts.0.evaluation.metric'),
     /^評価のエピソードの報酬の和の平均 \(/,
   )
-  await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+  await expectOnlyNotice(page, EFFECT_NOTICE)
   const reward = await exportProject(page, 'policy-reward')
   const rewardConfig = readFileSync(`${reward}/configs/default/train.yaml`, 'utf8')
   expect(rewardConfig).toMatch(/^ {2}monitor: valid\/reward$/m)
@@ -2524,11 +2543,8 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: EFFECT_SAMPLE }).click()
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
-  // 確認の欄が描かれ, 食い違いも足りない答えも無い
-  const checks = page.getByRole('region', { name: '確認' })
-  await expect(checks.getByRole('heading', { name: '確認 (0)' })).toBeVisible()
-  await expect(checks).toContainText('食い違いや足りない答えはありません')
-  await expect(page.getByRole('list', { name: '確認', exact: true })).toHaveCount(0)
+  // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りのお知らせだけ)
+  await expectOnlyNotice(page, EFFECT_NOTICE)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')
 })

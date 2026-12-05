@@ -136,7 +136,7 @@ export interface Part {
 
 /** 方策の守り (効果の見積もりで方策と答えたときだけ. ML-Found の make_guards と同じ名前) */
 export interface Policy {
-  /** 行動の上限 (文. 学習・評価の段階で数にする) */
+  /** 行動の範囲 (行動の下限と上限か, 選んでよい行動の番号を数で答えた文) */
   action_limits: string | null
   /** 1 歩ごとに方策の出力を止める条件 (文) */
   stop: string | null
