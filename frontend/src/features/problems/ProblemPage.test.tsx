@@ -421,4 +421,58 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })
+
+  it('分解で機械学習で手伝う行が 2 つ以上なら, 役割の問いの下で残りの行を別の問題で書くよう案内する', async () => {
+    const levers = (ml: boolean[]): Question => ({
+      ...questionOf('decomposition', 3, '課題を生んでいる要因と, 打てる手は何ですか'),
+      kind: 'levers',
+      value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
+      answered: true,
+    })
+    const role: Question = {
+      ...questionOf('ml.parts.0.role', 5, '機械学習はどの役割を担いますか'),
+      kind: 'choice',
+    }
+    const answer = { flags: [true, false, true] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/insight'))
+          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        const problem = problemOf('aaaaaaaaaaaa')
+        return Promise.resolve(
+          Response.json({
+            ...problem,
+            uses_ml: true,
+            questions: [...problem.questions, levers(answer.flags), role],
+          }),
+        )
+      }),
+    )
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const note = await screen.findByRole('note')
+    expect(note).toHaveTextContent(
+      '3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。今は 1 つの問題に機械学習の役割を 1 つだけ書けます。',
+    )
+    expect(note).toHaveTextContent('手 0')
+    expect(note).toHaveTextContent('手 2')
+    expect(note).not.toHaveTextContent('手 1')
+
+    // 1 つだけなら出さない
+    answer.flags = [true, false]
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(screen.queryByRole('note')).toBeNull())
+  })
 })

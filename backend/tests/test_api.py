@@ -1157,8 +1157,23 @@ def test_example_handoff_and_project(
                        json={"example": examples[0]}).json()
     assert view["ready"] is True
     assert view["handoff"]["training"]["monitor"] == "valid/mae"
-    # 列の予測には合う雛形が無い
+    # 列の予測には問題の設定だけで決まる雛形が無い. 時系列の予測には入力の
+    # 種類ごとの候補も無い
     assert view["handoff"]["model"]["example"] is None
+    assert view["column_examples"] == {}
+    # 分類は, 入力の種類ごとの候補を出す (決めるのはモデルの作成・選定の
+    # 段階で, ML-Quest の column_model_example と同じ名前)
+    classify = client.post("/api/problems",
+                           json={"example": examples[1]}).json()
+    assert classify["handoff"]["model"]["example"] is None
+    assert classify["column_examples"] == {
+        kind: ml_quest.column_model_example(
+            ml_quest.load_problem(
+                tmp_path / "home" / "problems" / classify["id"]
+                / "problem.yaml"
+            ), kind
+        ) for kind in ("table", "image")
+    } == {"table": "mlp", "image": "cnn_classifier"}
     assert view["progress"]["answered"] == view["progress"]["required"]
     assert view["summary"]
 
@@ -1853,6 +1868,8 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     assert ids.index("information.columns") < ids.index(f"{part}.rank.user")
     assert f"{part}.target.column" not in ids and f"{part}.task" not in ids
     assert view["exportable"] is False and view["handoff"] is None
+    # 列の予測でなければ, 入力の種類ごとの雛形の候補は無い
+    assert view["column_examples"] == {}
 
     # 反応の表を入れると列が読め, 列と件数 (画面は文で送る) に答えられる
     rows = [{"member": f"m{i % 7}", "item_id": f"i{i % 11}", "ts": i,

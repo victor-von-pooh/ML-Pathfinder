@@ -251,6 +251,50 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
   await expect(known).toHaveValue('promo\nweather')
 })
 
+test('分解の欄は長い文を折り返して全て見せ, 機械学習の行が 2 つなら役割の問いの下に案内が出る', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('分解の行')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '分解の行' })).toBeVisible()
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^3\b/ })
+    .click()
+
+  // 長い文は折り返し, 欄が文の分だけ高くなる (横にはみ出さない)
+  const long =
+    '3 日後の天気が分からないので、出かける前に傘を持っていくかを決められない。' +
+    '天気予報の降水確率だけでは、自分にとって傘が要るほどの雨かが分からない'
+  const cause = page.getByLabel('要因 1')
+  await expect(cause).toBeVisible()
+  const before = await cause.boundingBox()
+  await cause.fill(long)
+  const after = await cause.boundingBox()
+  expect(after!.height).toBeGreaterThan(before!.height)
+  expect(await cause.evaluate((box) => box.scrollHeight <= box.clientHeight + 1)).toBe(true)
+  await page.getByLabel('打てる手 1').fill('3 日後の状態を予測する')
+  await page.getByLabel('1 行目を機械学習で手伝う').check()
+  await page.getByRole('button', { name: '行を足す' }).click()
+  await page.getByLabel('要因 2').fill('状態から傘が要るかを決める決まりが無い')
+  await page.getByLabel('打てる手 2').fill('状態から傘が要るかを決める')
+  await page.getByLabel('2 行目を機械学習で手伝う').check()
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
+
+  // 5 の節で機械学習を使うと, 役割の問いの下に 2 つの行と案内が出る
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^5\b/ })
+    .click()
+  await choose(page, questionTitle('ml.use'), 'はい')
+  const note = page.getByRole('note')
+  await expect(note).toContainText('印を付けた行が 2 つあります')
+  await expect(note).toContainText('3 日後の状態を予測する')
+  await expect(note).toContainText('状態から傘が要るかを決める')
+})
+
 test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄になる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByRole('button', { name: FORECAST_SAMPLE }).click()

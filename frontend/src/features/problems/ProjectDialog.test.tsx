@@ -101,6 +101,44 @@ describe('ProjectDialog', () => {
     expect(screen.getByLabelText(/書き出すフォルダ/)).toHaveValue('/data/out')
   })
 
+  it('前に書き出した場所では, 書き出し直すには上書きの印が要ると出す', () => {
+    const problem = {
+      ...problemWith([]),
+      project: { path: '/data/out', dataset: null, model_spec: null },
+    }
+    renderDialog(problem)
+    const note = /前に書き出したファイルがあります。書き出し直すには「上書きする」に印を付けて/
+    const overwrite = screen.getByRole('checkbox', { name: /を上書きする/ })
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(overwrite).toHaveAccessibleDescription(note)
+
+    // 印を付けるか, 別の場所にすると消える
+    fireEvent.click(overwrite)
+    expect(screen.queryByText(note)).toBeNull()
+    fireEvent.click(overwrite)
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/data/new' } })
+    expect(screen.queryByText(note)).toBeNull()
+  })
+
+  it('既にあるファイルで断られたら, 上書きの印を付けるよう案内する', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json(
+        { detail: 'train.py が既にあります (上書きするなら overwrite)' },
+        { status: 400 },
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderDialog(problemWith([]))
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
+    fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
+    const note = /同じ名前のファイルがあるので書き出せませんでした。上書きしてよければ/
+    expect(await screen.findByText(note)).toBeInTheDocument()
+
+    // 印を付けると案内は消える
+    fireEvent.click(screen.getByRole('checkbox', { name: /を上書きする/ }))
+    expect(screen.queryByText(note)).toBeNull()
+  })
+
   it('フォルダ名は安全な文字だけにし, 長さを抑える', () => {
     expect(projectFolderName('あ'.repeat(100))).toHaveLength(60)
     expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')

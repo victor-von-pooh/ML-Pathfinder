@@ -455,7 +455,8 @@ def problem_view(
     problem: dict[str, Any]
         問題の設定
     with_requires: bool = True
-        要る機能と入れ方と, 残っている直すところを含める場合は True (一覧
+        要る機能と入れ方, 残っている直すところ, 列の予測の雛形の候補を含める
+        場合は True (一覧
         では使わないので False. ML-Found の読み込みとデータの分析を一覧で
         起こさないため)
 
@@ -499,6 +500,8 @@ def problem_view(
         "export_error": export_error,
         "skeleton_type": ml_quest.skeleton_type(problem),
         "data_table": data_table_of(problem),
+        "column_examples": (column_examples_of(problem)
+                            if with_requires else {}),
         "open_errors": remaining,
         "project": project_of(problem),
         "finished": uses is False and not any(
@@ -533,6 +536,42 @@ def data_table_of(problem: dict[str, Any]) -> bool:
         return Path(source).is_file()
     except OSError:
         return False
+
+
+def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
+    """
+    一から学習する列の予測 (分類か回帰) で, データセットの入力の種類ごとの
+    モデルの作成の雛形の名前を返す関数
+
+    列の予測の雛形は, 入力の種類 (表か画像) が決まる書き出したデータセット
+    から, モデルの作成・選定の段階が選ぶ (ML-Quest の column_model_example).
+    問題の設定の画面は, 入力の種類ごとの候補を出す
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    examples: dict[str, str]
+        入力の種類 (table か image) から同梱の例の名前 (当たらないか,
+        答えが崩れていて求められなければ空)
+    """
+    # 当たるかの判定と名前は ML-Quest だけが持つ. 手で崩した答え (数の並び
+    # のタスクなど) では求められないので空
+    examples: dict[str, str] = {}
+    try:
+        if not ml_quest.column_model_applies(problem):
+            return examples
+        for kind in ("table", "image"):
+            name = ml_quest.column_model_example(problem, kind)
+            if name is not None:
+                examples[kind] = name
+    except (TypeError, ValueError, AttributeError):
+        examples = {}
+
+    return examples
 
 
 def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
