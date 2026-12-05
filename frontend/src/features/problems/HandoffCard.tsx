@@ -1564,7 +1564,11 @@ export function HandoffCard({
               </span>
             )}
             {inference.horizon !== null && inference.horizon !== undefined && (
-              <span>{inference.horizon} 期先まで予測します</span>
+              <span>
+                {inference.horizon_mode === 'range'
+                  ? `1〜${inference.horizon} 期先を全て予測します`
+                  : `${inference.horizon} 期先だけを予測します`}
+              </span>
             )}
             <GuardRow problem={problem} />
           </dd>

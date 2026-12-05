@@ -123,6 +123,31 @@ const SPLITS: Choice[] = [
 ]
 
 describe('HandoffCard', () => {
+  it('何期先の予測かを, 当て方に合わせて書く', () => {
+    const forecast = (mode: 'point' | 'range' | undefined): Handoff => ({
+      ...POINT_CLOUD,
+      part: { ...POINT_CLOUD.part, target_kind: 'column', target_process: null },
+      data: { ...POINT_CLOUD.data, target: 'rain', task: 'forecasting', split: 'time' },
+      model: {
+        task: 'forecasting',
+        outputs: 1,
+        role: 'predict',
+        target_kind: 'column',
+        example: null,
+      },
+      inference: { ...POINT_CLOUD.inference, horizon: 3, horizon_mode: mode },
+    })
+    const { unmount } = render(<HandoffCard problem={problemWith(forecast('point'), [])} />)
+    expect(screen.getByText('3 期先だけを予測します')).toBeInTheDocument()
+    unmount()
+    const ranged = render(<HandoffCard problem={problemWith(forecast('range'), [])} />)
+    expect(screen.getByText('1〜3 期先を全て予測します')).toBeInTheDocument()
+    ranged.unmount()
+    // 当て方の無い古い受け渡しは, 既定の N 期先だけ
+    render(<HandoffCard problem={problemWith(forecast(undefined), [])} />)
+    expect(screen.getByText('3 期先だけを予測します')).toBeInTheDocument()
+  })
+
   it('列の予測でなければ, 役割と正解の出どころの処理を出す', () => {
     const questions = [
       choice('ml.parts.0.role', 'predict', [['predict', '予測する (当てる)']]),
