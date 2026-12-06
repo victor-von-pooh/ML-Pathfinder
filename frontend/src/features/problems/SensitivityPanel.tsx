@@ -128,12 +128,12 @@ function SensitivityResult({ result }: { result: Sensitivity }) {
   return (
     <div role="group" className="flex flex-col gap-3" aria-label="値を変えたときの結論">
       <p className="text-xs">
-        保存した値では、{result.rule}は {ruleText(result.base.rule)}
+        保存した値では、{result.rule}は {ruleText(result.base.rule)}。
         {result.base.limit !== undefined &&
           (result.base.limit === null
-            ? '、件数の上限なし'
-            : `、件数の上限は ${limitText(result.base.limit)}`)}
-        {result.base.acts === false && '、どの対象も選ばない'}。
+            ? '件数の上限はない。'
+            : `件数の上限は ${limitText(result.base.limit)}。`)}
+        {result.base.acts === false && 'どの対象も選ばない。'}
         {result.data &&
           `今のやり方の損は ${result.data.rows.toLocaleString('ja-JP')} 行から求めた。`}
       </p>
