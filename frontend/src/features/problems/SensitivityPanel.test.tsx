@@ -101,13 +101,13 @@ describe('SensitivityPanel', () => {
     // 列で書いた項目は幅を渡せない
     expect(screen.queryByLabelText('見逃しの損の下')).not.toBeInTheDocument()
     expect(
-      screen.getByText(/行動の件数と量そのものは予測が必要なので出しません/),
+      screen.getByText(/行動の件数と量そのものは、予測が要るので出さない。/),
     ).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('空振りの損の下'), { target: { value: '10' } })
     fireEvent.change(screen.getByLabelText('空振りの損の上'), { target: { value: '90' } })
     fireEvent.change(screen.getByLabelText('回せる件数の下'), { target: { value: '10' } })
     fireEvent.change(screen.getByLabelText('回せる件数の上'), { target: { value: '30' } })
-    fireEvent.change(screen.getByLabelText('点の数 (両端を含む)'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('点の数（両端を含む）'), { target: { value: '3' } })
     expect(fetchMock).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '求める' }))
 
@@ -144,7 +144,7 @@ describe('SensitivityPanel', () => {
     // 入力の確認のエラーは欄の下に出し, エラーの項目の欄に結ぶ
     const low = screen.getByLabelText('回せる件数の下')
     expect(low).toHaveAttribute('aria-invalid', 'true')
-    expect(low).toHaveAccessibleDescription('回せる件数の幅は下と上の両方を書いてください')
+    expect(low).toHaveAccessibleDescription('回せる件数の幅は、下と上の両方を書いてください。')
     expect(screen.queryByRole('alert')).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
 

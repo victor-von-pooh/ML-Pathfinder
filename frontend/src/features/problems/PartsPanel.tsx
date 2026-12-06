@@ -5,7 +5,7 @@ import { useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
-import { Button, ErrorBox } from '../../components/common'
+import { Badge, Button, ErrorBox } from '../../components/common'
 import { isChained, partLabel } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -55,11 +55,17 @@ export function PartsPanel({
       <h3 id="parts-title" className="text-sm font-medium">
         段
       </h3>
-      <p className="mb-2 text-xs text-ink-2">
-        1 回の予測で答えが出ない課題は、段に分けて前の段の出力を次の段の入力につなぎます。例: 1
-        段目で 3 日後の天気を予測し、2 段目でその天気から傘が要るかを決める。学習は段ごとにし、
-        最終の答えは最後の段の出力から決めます。
+      <p className="text-xs text-ink-2">
+        1 回の予測で答えが出ない課題は、段に分けます。前の段の出力を、次の段の入力につなぎます。
       </p>
+      <details className="mb-2 text-xs text-ink-2">
+        <summary className="cursor-pointer">詳しく</summary>
+        <ul className="mt-1 list-disc pl-5">
+          <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
+          <li>学習は段ごとにする。</li>
+          <li>最終の答えは、最後の段の出力から決める。</li>
+        </ul>
+      </details>
       {chained && (
         <ol aria-label="段の並び" className="mb-2 flex flex-col gap-1.5">
           {problem.parts.map((part) => {
@@ -80,13 +86,20 @@ export function PartsPanel({
                 >
                   <span className="mr-1 text-xs text-ink-3 tabular-nums">{part.index + 1}.</span>
                   {label}
-                  {part.final && <span className="ml-1 text-xs text-ink-3">(最終の答え)</span>}
-                  <span className="ml-2 text-xs text-ink-3" title={part.project?.path ?? undefined}>
-                    {part.project?.path
-                      ? `書き出し済み: ${short(part.project.path)}`
-                      : part.exportable
-                        ? 'まだ書き出していません'
-                        : '答えがそろうと書き出せます'}
+                  {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
+                  <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
+                    {part.project?.path ? (
+                      <>
+                        <Badge tone="done">書き出し済み</Badge>
+                        <span className="text-xs text-ink-3" title={part.project.path}>
+                          {short(part.project.path)}
+                        </span>
+                      </>
+                    ) : part.exportable ? (
+                      <Badge tone="todo">まだ書き出していない</Badge>
+                    ) : (
+                      <Badge tone="todo">答えがそろうと書き出せる</Badge>
+                    )}
                   </span>
                 </button>
                 <Button
