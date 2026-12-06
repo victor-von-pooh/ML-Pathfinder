@@ -20,7 +20,56 @@ const OUTPUT: Question = {
   multiline: false,
 }
 
+/** まとめて予測する列の問い (保存した答えに候補でない列がある) */
+const EXTRA: Question = {
+  ...OUTPUT,
+  id: 'ml.parts.0.target.extra',
+  kind: 'columns',
+  title: '目的変数の他にまとめて予測する列はありますか',
+  required: false,
+  choices: [],
+  value: ['date'],
+}
+
 describe('QuestionField', () => {
+  it('候補を渡すと, 使える列のうち候補だけを選ばせ, 候補でない答えは印を付けて出す', () => {
+    render(
+      <QuestionField
+        question={EXTRA}
+        columns={['date', 'temperature', 'humidity', 'weather']}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={vi.fn()}
+        candidates={['temperature', 'humidity']}
+      />,
+    )
+    const boxes = screen.getAllByRole('checkbox')
+    expect(boxes.map((box) => box.parentElement?.textContent)).toEqual([
+      'temperature',
+      'humidity',
+      'date(候補にありません)',
+    ])
+  })
+
+  it('候補が空なら, 列を選ばせずに選べる列が無いと出す', () => {
+    render(
+      <QuestionField
+        question={{ ...EXTRA, value: null, answered: false }}
+        columns={['date', 'weather']}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={vi.fn()}
+        candidates={[]}
+      />,
+    )
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(
+      screen.getByText('入れたデータには、この問いで選べる列がありません。'),
+    ).toBeInTheDocument()
+  })
+
   it('保存のエラーは ErrorBox で欄に結び, 読み上げの alert にしない', () => {
     const question: Question = {
       ...OUTPUT,

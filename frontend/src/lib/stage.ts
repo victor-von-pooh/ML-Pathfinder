@@ -28,8 +28,6 @@ export interface StageValue {
   nextStage?: StageKey | null
   /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
   onProgressChange: () => void
-  /** 見本のデータを用意して場所を返す (null はデータを入れない. 単独では無い) */
-  prepareSampleData?: (exampleId: string) => Promise<string | null>
 }
 
 export const StageContext = createContext<StageValue>({

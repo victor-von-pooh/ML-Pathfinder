@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Compass, FileInput, Plus, Sparkles } from 'lucide-react'
+import { CheckCircle2, Compass, FileInput, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
@@ -9,6 +9,9 @@ import { PathPicker } from '../../components/PathPicker'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
+
+/** ML-Studio のチュートリアル (初めて触る人が問題を作って 5 つの段階を通す手順) */
+const TUTORIAL_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md'
 
 /** 一覧の行の状態 (渡せる, 機械学習を使わないで終えた, 直すところ, 途中) */
 function Status({ item }: { item: ProblemItem }) {
@@ -32,40 +35,19 @@ function Status({ item }: { item: ProblemItem }) {
 export function ProblemsPage() {
   const api = useApi()
   const navigate = useNavigate()
-  const { embedded, onProjectsChange, onProgressChange, prepareSampleData } = useStage()
-  // 作るか取り込んだら, ML-Studio に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す).
-  // 見本のデータを入れられなかった理由は, 問題の設定の画面に移動の state で渡す
-  const opened = (view: Problem, sampleDataError?: string) => {
+  const { embedded, onProjectsChange, onProgressChange } = useStage()
+  // 作るか取り込んだら, ML-Studio に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す)
+  const opened = (view: Problem) => {
     onProjectsChange()
     onProgressChange()
-    void navigate(
-      `/problems/${view.id}`,
-      sampleDataError ? { state: { sampleDataError } } : undefined,
-    )
+    void navigate(`/problems/${view.id}`)
   }
   const items = useQuery({ queryKey: ['problems'], queryFn: api.problems })
-  const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const [name, setName] = useState('')
   const [importing, setImporting] = useState(false)
   const create = useMutation({
     mutationFn: api.create,
     onSuccess: (view) => opened(view),
-  })
-  // 見本を開く. ML-Studio が見本のデータを用意する関数を渡していれば, 作った後に呼び, 返った場所を
-  // 手元のデータとして入れる (失敗しても作った問題は開き, 理由を出す). 開くのは呼び出しの
-  // callback (別の画面に移った後は開かない)
-  const openExample = useMutation({
-    mutationFn: async (example: string) => {
-      const view = await api.create({ example })
-      if (!prepareSampleData) return { view }
-      try {
-        const path = await prepareSampleData(example)
-        if (path === null) return { view }
-        return { view: await api.attachData(view.id, path) }
-      } catch (error) {
-        return { view, error: error instanceof Error ? error.message : String(error) }
-      }
-    },
   })
   const importProblem = useMutation({
     mutationFn: api.importProblem,
@@ -87,27 +69,30 @@ export function ProblemsPage() {
                 {embedded ? (
                   <div className="flex flex-col gap-2 text-left">
                     <p>
-                      まず「見本を開く」から試してください.{' '}
-                      {prepareSampleData
-                        ? '見本を開くとデータも入ります.'
-                        : '見本のデータは make samples で作れます.'}
+                      初めてなら{' '}
+                      <a
+                        href={TUTORIAL_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-accent-text underline"
+                      >
+                        ML-Studio のチュートリアル
+                      </a>{' '}
+                      の順に、傘を持っていくかを決める問題を作って試してください。
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>
-                        問題の設定:{' '}
-                        {prepareSampleData
-                          ? '見本を開き, 「書き出して次の段階へ」を押す'
-                          : '見本を開き, 手元のデータを入れて「書き出して次の段階へ」を押す'}
+                        問題の設定: 問題を作り、手元のデータを入れて「書き出して次の段階へ」を押す
                       </li>
                       <li>データの分析</li>
                       <li>モデルの作成・選定</li>
                       <li>学習・評価</li>
                       <li>推論</li>
                     </ol>
-                    <p>自分の課題なら, 右の欄で名前を書いて作ります.</p>
+                    <p>自分の課題なら、右の欄で名前を書いて作ります。</p>
                   </div>
                 ) : (
-                  '右の欄で名前を書いて作るか, 見本を開いてください.'
+                  '右の欄で名前を書いて作るか、書き出した problem.yaml を取り込んでください。'
                 )}
               </EmptyState>
             </div>
@@ -154,43 +139,12 @@ export function ProblemsPage() {
                 type="submit"
                 variant="primary"
                 icon={Plus}
-                disabled={!name.trim() || create.isPending || openExample.isPending}
+                disabled={!name.trim() || create.isPending}
               >
                 作る
               </Button>
             </form>
             {create.error && <ErrorBox error={create.error} />}
-          </Card>
-          <Card title="見本を開く">
-            <p className="mb-3 text-xs text-ink-2">
-              架空の課題で答えを埋めた見本. 開くとコピーが一覧に入る (元の見本は変わらない).
-              同じ名前が一覧にあれば「名前 (2)」のように番号を付ける.
-            </p>
-            <div className="flex flex-col gap-2">
-              {info.data?.examples.map((example) => (
-                <Button
-                  key={example}
-                  icon={Sparkles}
-                  className="h-auto min-h-8 justify-start py-1.5 text-left"
-                  disabled={create.isPending || openExample.isPending}
-                  onClick={() =>
-                    openExample.mutate(example, {
-                      onSuccess: ({ view, error }) => opened(view, error),
-                    })
-                  }
-                >
-                  {example}
-                </Button>
-              ))}
-            </div>
-            <p role="status" className="mt-2 text-xs text-ink-3">
-              {openExample.isPending && prepareSampleData ? '見本のデータを用意しています…' : ''}
-            </p>
-            {openExample.error && (
-              <div className="mt-2">
-                <ErrorBox error={openExample.error} />
-              </div>
-            )}
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">

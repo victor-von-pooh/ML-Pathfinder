@@ -71,7 +71,6 @@ const INFO: Info = {
     { number: 1, title: '課題' },
     { number: 2, title: '解けたと言える指標' },
   ],
-  examples: [],
   home: '/Users/alice',
   splits: [],
   sensitivity_fields: {},
@@ -191,20 +190,6 @@ describe('ProblemPage の経路', () => {
   it('section が無いか範囲の外なら 1 の節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=11')
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
-  })
-
-  it('見本のデータを入れられなかった理由を読み上げて出し, state を消し, データが入れば消す', async () => {
-    const source = { value: null as string | null }
-    const client = renderAt(
-      { pathname: '/problems/aaaaaaaaaaaa', state: { sampleDataError: 'データを読めません' } },
-      source,
-    )
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(/見本のデータを入れられませんでした: データを読めません/)
-    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('null'))
-    source.value = '/data/churn.csv'
-    await act(() => client.invalidateQueries({ queryKey: ['problem', 'aaaaaaaaaaaa'] }))
-    await waitFor(() => expect(screen.queryByText(/見本のデータを入れられませんでした/)).toBeNull())
   })
 })
 

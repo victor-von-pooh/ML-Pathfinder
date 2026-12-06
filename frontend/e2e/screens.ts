@@ -66,8 +66,11 @@ async function create(page: Page, name: string) {
 }
 
 async function openSample(page: Page, name: string) {
-  await page.goto('/')
-  await page.getByRole('button', { name }).click()
+  // 画面には一覧を出さないので, テスト用の問題の設定を API で作って開く
+  const response = await page.request.post('/api/problems', { data: { example: name } })
+  expect(response.status()).toBe(201)
+  const view = (await response.json()) as { id: string }
+  await page.goto(`/problems/${view.id}`)
   await expect(page.getByRole('heading', { name })).toBeVisible()
 }
 
@@ -103,7 +106,7 @@ await context.addInitScript(hideHome, home)
 const page = await context.newPage()
 await page.goto('/api/auth?token=screens-token')
 
-// 見本 2 つと, 画面で答える問題 (売れる数の予測, 腕の制御, 撮影から形の点群)
+// テスト用の問題の設定 2 つと, 画面で答える問題 (売れる数の予測, 腕の制御, 撮影から形の点群)
 await openSample(page, '解約の引き止め')
 await section(page, 7)
 await shot(page, 'decision')
