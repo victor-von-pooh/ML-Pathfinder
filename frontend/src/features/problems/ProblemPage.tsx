@@ -693,7 +693,7 @@ export function ProblemPage() {
                 title={go.writes ? go.path : undefined}
               >
                 {go.writes
-                  ? `押すと ${short(go.path)} に書き出し、${STAGE_NAMES[go.stage]}の段階へ移ります。場所を変えるときは「場所を選んで書き出す」を使います。`
+                  ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
                   : go.choose
                     ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
                     : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
