@@ -53,9 +53,9 @@ FOUND: dict[str, Optional[Callable[..., list[dict[str, Any]]]]] = {}
 
 # ML-Found が入っていない場合の入れ方の補足
 FEATURE_NOTE = (
-    "入れ方と足りないかの確認は, 学習・評価の段階が使う ML-Found の登録簿が"
-    "持つ. 学習の環境で ML-Found の describe_requirements を呼ぶと, 入れ方の"
-    "コマンドか公式の手順が分かる"
+    "入れ方と足りないかの確認は、学習・評価の段階が使う ML-Found の登録簿が"
+    "持ちます。学習の環境で ML-Found の describe_requirements を呼ぶと、"
+    "入れ方のコマンドか公式の手順が分かります。"
 )
 
 
@@ -150,20 +150,20 @@ def user_error(error: Exception) -> HTTPException:
     # 手元のファイルのエラーは日本語に, 他はエラーメッセージをそのまま
     name = Path(str(getattr(error, "filename", "") or "")).name or "ファイル"
     if isinstance(error, FileNotFoundError):
-        message = f"{name} が見つかりません"
+        message = f"{name} が見つかりません。"
     elif isinstance(error, PermissionError):
-        message = f"{name} を読み書きする権限がありません"
+        message = f"{name} を読み書きする権限がありません。"
     elif isinstance(error, IsADirectoryError):
-        message = f"{name} はフォルダです"
+        message = f"{name} はフォルダです。"
     elif isinstance(error, UnicodeDecodeError):
-        message = "文字コードを読めません (UTF-8 で保存してください)"
+        message = "文字コードを読めません。UTF-8 で保存してください。"
     elif isinstance(error, ImportError):
         message = ("このデータを読むには足りない部品があります "
-                   f"({getattr(error, 'name', None) or error})")
+                   f"({getattr(error, 'name', None) or error})。")
     elif isinstance(error, yaml.YAMLError):
-        message = "YAML として読めません"
+        message = "YAML として読めません。"
     elif isinstance(error, OSError):
-        message = f"{name} を読み書きできません"
+        message = f"{name} を読み書きできません。"
     else:
         message = str(error) or type(error).__name__
     exception = HTTPException(400, message)
@@ -198,8 +198,8 @@ def load_or_404(store: Store, problem_id: str) -> dict[str, Any]:
     except KeyError as error:
         raise HTTPException(
             404,
-            f"問題 {problem_id} が見つかりません. "
-            "問題の一覧から開き直してください",
+            f"問題 {problem_id} が見つかりません。"
+            "問題の一覧から開き直してください。",
         ) from error
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
@@ -234,10 +234,10 @@ def scoped(problem: dict[str, Any], part: Optional[int]) -> dict[str, Any]:
     if not ml_quest.is_chained(problem):
         return problem
     if part is None:
-        raise HTTPException(400, "段に分けた問題です. 段を選んでください")
+        raise HTTPException(400, "段に分けた問題です。段を選んでください。")
     if part >= len(problem["ml"]["parts"]):
         raise HTTPException(
-            404, "その段はありません. 問題を開き直してください"
+            404, "その段はありません。問題を開き直してください。"
         )
     projected: dict[str, Any] = ml_quest.part_problem(problem, part)
 
@@ -333,15 +333,15 @@ def read_failure(
         written = None
     if written is not None and written > ml_quest.FORMAT_VERSION:
         failure = HTTPException(
-            422, f"新しいバージョン (format_version: {written}) の問題のファイルです. "
-            f"このアプリが読めるのはバージョン {ml_quest.FORMAT_VERSION} までです. "
-            "ファイルは壊れていないので消さずに, このアプリを新しく"
-            "してから開いてください"
+            422, f"新しいバージョン (format_version: {written}) の問題のファイルです。"
+            f"このアプリが読めるのはバージョン {ml_quest.FORMAT_VERSION} までです。"
+            "ファイルは壊れていないので、消さずにこのアプリを新しくして"
+            "から開いてください。"
         )
     else:
         failure = HTTPException(
             422, "問題のファイルが壊れています "
-            f"({user_error(error).detail}). 消すか, ファイルを直してください"
+            f"({user_error(error).detail.rstrip('。')})。消すか、ファイルを直してください。"
         )
 
     return failure
@@ -373,8 +373,8 @@ def exists_or_404(store: Store, problem_id: str) -> None:
     except KeyError as error:
         raise HTTPException(
             404,
-            f"問題 {problem_id} が見つかりません. "
-            "問題の一覧から開き直してください",
+            f"問題 {problem_id} が見つかりません。"
+            "問題の一覧から開き直してください。",
         ) from error
 
 
@@ -400,7 +400,7 @@ def local_path(text: str) -> Path:
     # ~ を展開した後に絶対パスであること
     path = Path(text.strip()).expanduser()
     if not path.is_absolute():
-        raise HTTPException(400, f"{text} は絶対パスで書いてください")
+        raise HTTPException(400, f"{text} は絶対パスで書いてください。")
 
     return path
 
@@ -588,11 +588,11 @@ def problem_view(
     if chained:
         whole: dict[str, Any] = {
             "handoff": None,
-            "handoff_error": ("段に分けた問題です. 後続の段階に渡す値は"
-                              "段ごとに見ます"),
+            "handoff_error": ("段に分けた問題です。後続の段階に渡す値は"
+                              "段ごとに見ます。"),
             "exportable": False,
-            "export_error": ("段に分けた問題です. 学習のプロジェクトは段ごとに"
-                             "書き出します"),
+            "export_error": ("段に分けた問題です。学習のプロジェクトは段ごとに"
+                             "書き出します。"),
             "skeleton_type": None, "data_table": False,
             "column_examples": {}, "open_errors": [], "project": None,
             "requires": (merged_requires(parts) if with_requires else []),
@@ -844,14 +844,14 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     except KeyError as error:
         raise HTTPException(
             404,
-            f"問題 {problem_id} が見つかりません. "
-            "問題の一覧から開き直してください",
+            f"問題 {problem_id} が見つかりません。"
+            "問題の一覧から開き直してください。",
         ) from error
     except FileNotFoundError as error:
         raise HTTPException(
             404,
-            f"問題 {problem_id} が見つかりません. "
-            "問題の一覧から開き直してください",
+            f"問題 {problem_id} が見つかりません。"
+            "問題の一覧から開き直してください。",
         ) from error
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
@@ -980,17 +980,17 @@ def browse(path: str = "~") -> dict[str, Any]:
     if not target.exists():
         raise HTTPException(
             404,
-            f"フォルダ {target} が見つかりません. "
-            "場所を選び直してください",
+            f"フォルダ {target} が見つかりません。"
+            "場所を選び直してください。",
         )
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はフォルダではありません. 場所を選び直してください")
+        raise HTTPException(404, f"{target} はフォルダではありません。場所を選び直してください。")
     try:
         children = [entry_of(c) for c in target.iterdir()
                     if not c.name.startswith(".")]
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません. 読める場所を選び直すか, "
-            "その場所の権限を確認してください") from error
+        raise HTTPException(403, "読む権限がありません。読める場所を選び直すか、"
+            "その場所の権限を確認してください。") from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]
@@ -1198,7 +1198,7 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
         raise user_error(error) from error
     except (TypeError, KeyError, AttributeError) as error:
         raise HTTPException(
-            400, f"問題の形が崩れていて取り込めません ({error})"
+            400, f"問題の形が崩れていて取り込めません ({error})。"
         ) from error
     store = get_store(request)
     problem_id = store.create(problem)
@@ -1394,18 +1394,18 @@ def progress_state(
     record = project_of(current)
     path = record["path"] if record is not None else None
     if path is None:
-        return "none", "学習のプロジェクトをまだ書き出していません"
+        return "none", "学習のプロジェクトをまだ書き出していません。"
     if not path or not Path(path).is_absolute():
-        return "none", ("書き出した場所の記録が壊れているので, 書き出して"
-                        "ください")
+        return "none", ("書き出した場所の記録が壊れているので、書き出して"
+                        "ください。")
     try:
         exists = is_project(Path(path))
     except OSError as error:
         LOGGER.warning("学習のプロジェクトを調べられません", exc_info=error)
         return "done", UNKNOWN
     if not exists:
-        return "none", ("記録した場所に学習のプロジェクトが無いので, "
-                        "書き出してください")
+        return "none", ("記録した場所に学習のプロジェクトが無いので、"
+                        "書き出してください。")
     result = copy_state(store, problem_id, current, Path(path))
 
     return result
@@ -1454,16 +1454,16 @@ def next_step(
         number = item["section"]
         title = ml_quest.SECTIONS[number]
         return {"label": "問いに答える",
-                "detail": f"「{number}. {title}」に答えていない問いがあります",
+                "detail": f"「{number}. {title}」に答えていない問いがあります。",
                 "path": f"{base}?section={number}"}
 
     if left is not None and (data is None
                              or left["section"] < data["section"]):
         return answer_step(left)
     if data is not None:
-        detail = ("課題は答え済み. 足りないのはデータだけです"
+        detail = ("課題は答え済みです。足りないのはデータだけです。"
                   if left is None
-                  else "データを入れると, 残りの問いの答えの候補が出ます")
+                  else "データを入れると、残りの問いの答えの候補が出ます。")
         return {"label": "データを選ぶ", "detail": detail,
                 "path": f"{base}?section={data['section']}"}
     if left is not None:
@@ -1474,7 +1474,7 @@ def next_step(
         current if part is None else scoped(current, part)
     ) is not None:
         return {"label": "直すところを直す",
-                "detail": "確認で出た直すところを直すと書き出せます",
+                "detail": "確認で出た直すところを直すと書き出せます。",
                 "path": error_path(base, current, items)}
     # 書き出していなければ, 問題の画面の「書き出して次の段階へ」の 1 回で
     # 既定の場所 (記録があればその場所) に書き出して次の段階へ移る
@@ -1482,25 +1482,25 @@ def next_step(
         if recorded is not None:
             broken = not recorded or not Path(recorded).is_absolute()
             return {"label": "書き出して次の段階へ",
-                    "detail": ("書き出した場所の記録が壊れています"
+                    "detail": ("書き出した場所の記録が壊れています。"
                                if broken else
-                               "記録した場所に学習のプロジェクトがありません"),
+                               "記録した場所に学習のプロジェクトがありません。"),
                     "path": base}
         return {"label": "書き出して次の段階へ",
-                "detail": ("答えがそろったので, 学習のプロジェクトを書き出して"
-                           "次の段階へ進めます"),
+                "detail": ("答えがそろったので、学習のプロジェクトを書き出して"
+                           "次の段階へ進めます。"),
                 "path": base}
     if state == "stale":
         return {"label": "書き出し直す",
-                "detail": "書き出した後に問題の答えが変わりました",
+                "detail": "書き出した後に問題の答えが変わりました。",
                 "path": base}
 
     return None
 
 
 # コピーが使えず, 問題の答えが変わったか分からないときの文
-UNKNOWN = ("学習のプロジェクトを書き出し済みです (問題の答えが変わったかは, "
-           "コピーが使えず分かりません)")
+UNKNOWN = ("学習のプロジェクトを書き出し済みです。"
+           "問題の答えが変わったかは、コピーが使えず分かりません。")
 
 
 def copy_state(
@@ -1545,10 +1545,10 @@ def copy_state(
     except (*READ_ERRORS, KeyError, TypeError, AttributeError, RuntimeError):
         return unknown
     if same:
-        return "done", "学習のプロジェクトを書き出し済みです"
+        return "done", "学習のプロジェクトを書き出し済みです。"
 
     return "stale", ("学習のプロジェクトを書き出した後に問題の答えが"
-                     "変わりました")
+                     "変わりました。")
 
 
 @router.get("/problems/{problem_id}/version")
@@ -1576,8 +1576,8 @@ def get_version(request: Request, problem_id: str) -> dict[str, Any]:
     except (KeyError, OSError) as error:
         raise HTTPException(
             404,
-            f"問題 {problem_id} が見つかりません. "
-            "問題の一覧から開き直してください",
+            f"問題 {problem_id} が見つかりません。"
+            "問題の一覧から開き直してください。",
         ) from error
 
     return version
@@ -1610,7 +1610,7 @@ def put_answer(
         body.id.startswith("ml.parts.") and body.id.endswith(".data.source")
     ):
         raise HTTPException(400, "手元のデータは「データを入れる」で入れて"
-                                 "ください")
+                                 "ください。")
     store = get_store(request)
     with EDIT_LOCK:
         problem = load_or_404(store, problem_id)
@@ -1733,7 +1733,7 @@ def rename_problem(
     # 空の名前はエラー
     name = body.name.strip()
     if not name:
-        raise HTTPException(400, "問題の名前を書いてください")
+        raise HTTPException(400, "問題の名前を書いてください。")
     store = get_store(request)
     with EDIT_LOCK:
         problem = load_or_404(store, problem_id)
@@ -1776,7 +1776,7 @@ def read_columns(
                 "data.source"
             )
         if not isinstance(source, str) or not source:
-            raise HTTPException(400, "手元のデータが入っていません")
+            raise HTTPException(400, "手元のデータが入っていません。")
         path = local_path(source)
     else:
         exists_or_404(store, problem_id)
@@ -2012,8 +2012,8 @@ def load_attached(
     source = ml_quest.get_value(attached, "data.source")
     if not (isinstance(source, str) and Path(source).exists()):
         raise HTTPException(
-            409, "データを入れている間に, 外されたか別のデータが入れられ"
-            "ました. もう一度入れてください"
+            409, "データを入れている間に、外されたか別のデータが入れられ"
+            "ました。もう一度入れてください。"
         )
 
     return problem
@@ -2200,7 +2200,7 @@ def unreadable(error: OSError) -> dict[str, Any]:
     # 画面の文 (権限なら日本語の文) と, 調べるための記録
     LOGGER.warning("データの場所を調べられません", exc_info=error)
     finding = {"level": "error", "id": "data.source",
-               "message": f"データを読めません: {user_error(error).detail}"}
+               "message": f"データを読めません ({user_error(error).detail.rstrip('。')})。"}
 
     return finding
 
@@ -2389,9 +2389,9 @@ def refuse_open_errors(
     errors = open_errors_of(problem, inspected)
     if errors:
         raise HTTPException(409, {
-            "message": (f"直すところが {len(errors)} 件残っています. 直して"
-                        "から書き出すか, 残ったまま書き出すかを確認して"
-                        "ください"),
+            "message": (f"直すところが {len(errors)} 件残っています。直して"
+                        "から書き出すか、残ったまま書き出すかを確認して"
+                        "ください。"),
             "open_errors": errors,
         })
 
@@ -2498,16 +2498,16 @@ def finder_choose(request: Request, body: FinderRequest) -> dict[str, Any]:
     """
     # ダイアログは 1 つずつ (待たずに断る)
     if not finder.available() or not local_screen(request):
-        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません. "
-                                  "一覧かパスで選んでください"))
+        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません。"
+                                  "一覧かパスで選んでください。"))
     if not FINDER_LOCK.acquire(blocking=False):
-        raise HTTPException(409, ("Finder のダイアログがもう開いています. 先に"
-                                  "そちらで選ぶか閉じてください"))
+        raise HTTPException(409, ("Finder のダイアログがもう開いています。先に"
+                                  "そちらで選ぶか閉じてください。"))
     try:
         path = finder.choose(body.kind)
     except finder.FinderTimeout as error:
         raise HTTPException(
-            504, "時間内に選ばれなかったので, Finder のダイアログを閉じました"
+            504, "時間内に選ばれなかったので、Finder のダイアログを閉じました。"
         ) from error
     except OSError as error:
         LOGGER.warning("Finder のダイアログを開けません", exc_info=error)
@@ -2544,8 +2544,8 @@ def finder_stop(request: Request) -> dict[str, Any]:
     """
     # 手元の画面からでなければ断る. 開いていなければ何もしない
     if not local_screen(request):
-        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません. "
-                                  "一覧かパスで選んでください"))
+        raise HTTPException(501, ("Finder のダイアログはこの環境では使えません。"
+                                  "一覧かパスで選んでください。"))
     result = {"stopped": finder.stop()}
 
     return result
