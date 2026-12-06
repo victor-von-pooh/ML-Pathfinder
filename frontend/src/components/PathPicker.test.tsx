@@ -98,7 +98,7 @@ describe('PathPicker の Finder で選ぶ', () => {
     button.focus()
     fireEvent.click(button)
     expect(
-      await screen.findByText('Finder のダイアログが開いています. 選ぶか閉じてください'),
+      await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。'),
     ).toBeInTheDocument()
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toBeEnabled()
@@ -120,7 +120,7 @@ describe('PathPicker の Finder で選ぶ', () => {
     const sent = stubFinder(true, pending.answer)
     const { onPick, unmount } = renderPicker({ pickDirs: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ' }))
-    await screen.findByText('Finder のダイアログが開いています. 選ぶか閉じてください')
+    await screen.findByText('Finder のダイアログが開いています。選ぶか閉じてください。')
     unmount()
     expect(sent.deletes).toBe(1)
     await act(async () => pending.finish('/Users/u/late.csv'))

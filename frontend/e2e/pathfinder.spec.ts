@@ -979,8 +979,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     '観測と行動の空間に合わせた',
     'policy/ に安全上の制約と一緒に',
     '安全上の制約をかけたまま環境で',
-    'この場所を問題に記録しました. モデルの定義は',
-    '(後続の段階はこの記録から場所を読みます)',
+    'この記録から場所を読みます。モデルの定義は',
   ])
   expect(readFileSync(`${named}/configs/default/train.yaml`, 'utf8')).toContain('id: "Hopper-v5"')
   expect(existsSync(`${named}/env.py`)).toBe(false)

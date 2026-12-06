@@ -1,12 +1,20 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { CheckCircle2, Compass, FileInput, Plus } from 'lucide-react'
+import { Compass, FileInput, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Problem, ProblemItem } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
-import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBox,
+  PageHeader,
+  Spinner,
+} from '../../components/common'
 import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 
@@ -15,18 +23,12 @@ const TUTORIAL_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/doc
 
 /** 一覧の行の状態 (渡せる, 機械学習を使わないで終えた, 直すところ, 途中) */
 function Status({ item }: { item: ProblemItem }) {
-  if (item.ready)
-    return (
-      <span className="inline-flex items-center gap-1 text-good-text">
-        <CheckCircle2 size={14} aria-hidden />
-        後続の段階に渡せる
-      </span>
-    )
-  if (item.finished) return <span className="text-ink-2">機械学習を使わないで終えた</span>
+  if (item.ready) return <Badge tone="done">後続の段階に渡せる</Badge>
+  if (item.finished) return <Badge tone="todo">機械学習を使わないで終えた</Badge>
   return (
-    <span className="text-ink-3">
+    <span className="inline-flex flex-wrap items-center gap-2 text-ink-3">
       答えた問い {item.progress.answered} / {item.progress.required}
-      {item.errors > 0 && ` (直すところ ${item.errors})`}
+      {item.errors > 0 && <Badge tone="fail">直すところ {item.errors}</Badge>}
     </span>
   )
 }
@@ -55,10 +57,7 @@ export function ProblemsPage() {
   })
   return (
     <>
-      <PageHeader
-        title="問題の設定"
-        subtitle="課題から始めて, どの部分を機械学習に任せると課題が解けるかを決める"
-      />
+      <PageHeader title="問題の設定" subtitle="課題から始めて、機械学習に任せる所を決める。" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card title="問題の一覧" padded={false}>
           {items.isPending && <Spinner />}
@@ -82,7 +81,7 @@ export function ProblemsPage() {
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>
-                        問題の設定: 問題を作り、手元のデータを入れて「書き出して次の段階へ」を押す
+                        問題の設定: 問題を作り、手元のデータを入れて「書き出して次の段階へ」を押す。
                       </li>
                       <li>データの分析</li>
                       <li>モデルの作成・選定</li>
@@ -126,7 +125,7 @@ export function ProblemsPage() {
               className="flex flex-col gap-2"
             >
               <label htmlFor="new-name" className="text-xs font-medium text-ink-2">
-                問題の名前 (課題の言葉で. 例: 総菜を作る量, 計測からの形の再構成, 遊び続ける時間)
+                問題の名前 (課題の言葉で。例: 総菜を作る量、計測からの形の再構成、遊び続ける時間)
               </label>
               <input
                 id="new-name"
@@ -148,7 +147,7 @@ export function ProblemsPage() {
           </Card>
           <Card title="ファイルから取り込む">
             <p className="mb-3 text-xs text-ink-2">
-              書き出した problem.yaml (かそれが入ったフォルダ) をコピーして取り込む.
+              書き出した problem.yaml (かそれが入ったフォルダ) を、コピーして取り込みます。
             </p>
             <Button icon={FileInput} onClick={() => setImporting(true)}>
               problem.yaml を選ぶ

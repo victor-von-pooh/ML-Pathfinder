@@ -84,7 +84,7 @@ describe('ProjectDialog', () => {
     const path = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
     expect(path.value).toMatch(/^~\/ml-projects\/[^/]+$/)
     expect(
-      screen.getByText(/後続の段階はこの場所を問題の記録から読むので, 入力し直す必要はありません/),
+      screen.getByText(/後続の段階は問題の記録から場所を読むので、入力し直す必要はありません/),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
   })
@@ -517,7 +517,7 @@ describe('ProjectDialog', () => {
     )
     expect(screen.getByText(/tabular_uplift_s/)).toHaveTextContent('列の数 + 1')
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. 仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '配る相手を無作為に分けて試して確かめます',
@@ -802,11 +802,12 @@ describe('ProjectDialog', () => {
       questions: [role, autonomous, env('CartPole-v1'), OWNER],
     })
     expect(screen.getByText(/環境の登録名か env から/)).toBeInTheDocument()
-    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toHaveTextContent(
-      'model.py, 登録名が無ければ自作の環境の env.py',
-    )
+    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toBeInTheDocument()
+    // 書き出すファイルの一覧に, 方策のモデルと自作の環境を出す
+    expect(screen.getByText('model.py')).toBeInTheDocument()
+    expect(screen.getByText('env.py (登録名が無いとき)')).toBeInTheDocument()
     expect(screen.getByText(/を上書きする/)).toHaveTextContent(
-      'train.py, model.py, env.py, 入れたデータをコピーした data/)',
+      'train.py、model.py、env.py、入れたデータをコピーした data/)',
     )
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
     await write()
@@ -814,7 +815,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/config の guards に/)).toBeInTheDocument()
     // 方策の骨組みはデータセットとモデルの定義の保存場所を持たない (空の場所を出さない)
     expect(screen.getByText(/この場所を問題に記録しました/)).toHaveTextContent(
-      'この場所を問題に記録しました (後続の段階は',
+      'この場所を問題に記録しました。後続の段階は、この記録から場所を読みます。',
     )
     expect(screen.queryByText(/データセットは/)).toBeNull()
     expect(screen.getByText(/policy\/ に安全上の制約と一緒に/)).toHaveTextContent(
@@ -850,8 +851,8 @@ describe('ProjectDialog', () => {
       handoff: {} as Problem['handoff'],
       ready: true,
     })
-    const note = screen.getByText(/渡す値は作れますが/)
-    expect(note).toHaveTextContent('既定値を付けずに作ります')
+    expect(screen.getByText(/渡す値は作れます/)).toBeInTheDocument()
+    expect(screen.getByText(/既定値を付けずに作ります/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
