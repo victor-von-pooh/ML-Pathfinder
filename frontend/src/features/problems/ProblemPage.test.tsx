@@ -207,8 +207,19 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     await waitFor(() => expect(button).toBeEnabled())
     return button
   }
-  /** 答えがそろって雛形を組める問題 */
-  const READY: Problem = { ...PROBLEM, exportable: true, skeleton_type: 'column' }
+  /**
+   * 答えがそろって雛形を組める問題. 1 の節に「保存」のボタンを持つ問い (要因と打てる手) を置く
+   * (緑のボタンを数えるときに, 問いの保存のボタンも数えるため)
+   */
+  const READY: Problem = {
+    ...PROBLEM,
+    exportable: true,
+    skeleton_type: 'column',
+    questions: [
+      ...PROBLEM.questions,
+      { ...questionOf('decomposition', 1, '課題の分解'), kind: 'levers', required: false },
+    ],
+  }
 
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
   function stubExport(
@@ -291,6 +302,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     })
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
     await enabled('書き出して次の段階へ')
+    // 問いの保存のボタンは出ているが, 緑でない
+    expect(screen.getByRole('button', { name: '保存' }).className).not.toContain('bg-primary-bg')
     const summary = screen.getByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('まだ書き出していない')
     expect(summary).toHaveTextContent('0 / 2')

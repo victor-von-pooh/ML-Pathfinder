@@ -114,7 +114,7 @@ ML-Pathfinder の今の設計と決まりをまとめる. まだやっていな�
 
 ### 共通の部品
 
-- 画面の骨組み (ML-Studio の設計案): 見出し (`PageHeader` の 28px) と 1 行の説明 (15px) の下に, 左の広い列と右の狭い補足の欄を並べる (`flex-wrap` で, 狭い画面では縦に並ぶ). 左の列の頭に「要点」のカードを置き, 状態は色の付いたラベル (`Badge`) で見せる. 緑のボタン (`Button` の `primary`) は 1 画面に 1 つで, 問題の画面では書き出しのボタンだけにする (段の選択や名前の変更はほかの操作). 長い説明は「詳しく」(`details`) に畳む
+- 画面の骨組み (ML-Studio の設計案): 見出し (`PageHeader` の 28px) と 1 行の説明 (15px) の下に, 左の広い列と右の狭い補足の欄を並べる (`flex-wrap` で, 狭い画面では縦に並ぶ). 左の列の頭に「要点」のカードを置き, 状態は色の付いたラベル (`Badge`) で見せる. 緑のボタン (`Button` の `primary`) は 1 画面に 1 つで, 問題の画面では書き出しのボタンだけにする (問いの「保存」, 段の選択, 名前の変更はほかの操作). 長い説明は「詳しく」(`details`) に畳む
 - 問題の画面の要点のラベル: 確認は「直す <件数> 件」(失敗の色), 「見直す <件数> 件」(注意の色), どちらも無ければ「直すところなし」. 学習のプロジェクトは, ML-Studio の下では進捗の `state` から「まだ書き出していない」「書き出し済み」「書き出し直す」, 単独では「書き出せる」か「まだ書き出せない」. 段に分けた問題は「段ごとに書き出す」, 機械学習を使わない問題は「機械学習を使わない」. 節の一覧と確認の一覧の重大度 (直す, 見直す, お知らせ) もラベルにする
 - 共通の部品 (Card, Button, Spinner, ErrorBox, FieldError, EmptyState, StatTile, Tabs, PageHeader, Dialog) と, API のエラーの文を作る `errorText`, 欄の説明を結ぶ `describedBy`, タブの中身を結び付ける `tabPanelProps` は, ML-Studio (ML-Studio) の正のファイル `parts/common.tsx` と `parts/common-utils.ts` のコピーを `src/components/common.tsx` と `src/components/common-utils.ts` に置いて使う. コピーは 1 字も直さない (ML-Studio の CI の `scripts/check_parts.py` が SHA-256 で正と比べ, 5 つの段階の部品の見た目と動きをそろえるため). 形を変えたいときは先に ML-Studio の正を直し, コピー直す
 - 同じ役目の部品 (自分のダイアログ, 自分のエラーの表示, 色違いの枠など) を段階の中に作らない. 段階に固有の部品 (ファイルを選ぶダイアログ `PathPicker` など) は `src/components/` の別のファイルに置き, 部品は `common` から import する

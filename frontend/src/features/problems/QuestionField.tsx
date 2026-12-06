@@ -363,7 +363,6 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
           行を足す
         </Button>
         <Button
-          variant="primary"
           icon={Save}
           disabled={saving || !dirty}
           onClick={() => onAnswer(kept.length ? kept : null)}
@@ -473,7 +472,6 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
       </ul>
       <div className="flex gap-2">
         <Button
-          variant="primary"
           icon={Save}
           disabled={saving || !dirty}
           onClick={() => onAnswer(links.length ? links : null)}
@@ -580,12 +578,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
         </p>
       )}
       <div className="flex gap-2">
-        <Button
-          variant="primary"
-          icon={Save}
-          disabled={saving || !dirty}
-          onClick={() => onAnswer(draft)}
-        >
+        <Button icon={Save} disabled={saving || !dirty} onClick={() => onAnswer(draft)}>
           保存
         </Button>
         {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
@@ -825,12 +818,7 @@ function BaselineInput({
         </FieldError>
       )}
       <div className="flex gap-2">
-        <Button
-          variant="primary"
-          icon={Save}
-          disabled={saving || !dirty || !valid}
-          onClick={() => onAnswer(draft)}
-        >
+        <Button icon={Save} disabled={saving || !dirty || !valid} onClick={() => onAnswer(draft)}>
           保存
         </Button>
         {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
