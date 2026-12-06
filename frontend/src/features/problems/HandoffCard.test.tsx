@@ -737,6 +737,10 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
       '上位 K 割の効果の差 (処置群と対照群の結果の平均の差)',
     )
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent('Qini の曲線')
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
+      'Qini の係数 (でたらめに配るよりどれだけ良いか)',
+    )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift')
     expect(screen.getByText(/^出力は処置したとき/)).toHaveTextContent('それぞれの大きさ 1')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/qini')
@@ -922,7 +926,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('ガードレール指標')
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した販売数')
-    expect(screen.getByText(/弾力性 \(値段を 1 %/)).toHaveTextContent('見込みの利益の比べ')
+    expect(screen.getByText(/弾力性も数えます/)).toHaveTextContent('見込みの利益を比べて数えます')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_price')
     expect(screen.getByText(/^入力の最後の列が値段/)).toHaveTextContent(
       '販売数の予測 units (大きさ 1)',
@@ -1084,7 +1088,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^発注の数は τ の分位点/)).toHaveTextContent(
       '切り捨てと切り上げ (0 より下は 0) のうち見込みの損の小さい方',
     )
-    expect(screen.getByText(/^評価は 0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
+    expect(screen.getByText(/^評価は、0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_demand')
     expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4。学ぶ水準の数)')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/loss')
@@ -1340,7 +1344,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText('resnet18')).toBeInTheDocument()
     expect(screen.getByText('IMAGENET1K_V1')).toBeInTheDocument()
     expect(screen.getByText('ab12cd')).toBeInTheDocument()
-    expect(screen.queryByText(/重みの版を固定していません/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/重みのバージョンを固定していません/)).not.toBeInTheDocument()
   })
 
   it('似た写真を探すは, 推論に検索の判断の件数と待ち時間の上限と評価の正解を出す', () => {
@@ -1439,7 +1443,7 @@ describe('HandoffCard', () => {
     }
     render(<HandoffCard problem={problemWith(handoff, [])} />)
     expect(screen.getByText('(決めていません)')).toBeInTheDocument()
-    expect(screen.getByText(/重みの版を固定していません/)).toBeInTheDocument()
+    expect(screen.getByText(/重みのバージョンを固定していません/)).toBeInTheDocument()
   })
 
   it('方策の守りと, 人が決めることと実機はツールの外であることを出す', () => {

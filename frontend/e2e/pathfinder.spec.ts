@@ -1924,6 +1924,8 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText(
     '上位 K 割の効果の差',
   )
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の曲線')
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の係数')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)
   await expect(card.getByText(/^意思決定:/)).toContainText('効果の上位から配る')
@@ -2121,7 +2123,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card.getByText(/^今の値段は/)).toContainText('中央値')
   await expect(card.getByText(/^値段の候補 \(/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
   await expect(card.getByText(/^値段を変える幅の上限 \(/)).toContainText('は 10 %')
-  await expect(card.getByText(/弾力性 \(値段を 1 %/)).toBeVisible()
+  await expect(card.getByText(/弾力性も数えます/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_price/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/mae/)
   await expect(card.getByText(/^意思決定:/)).toContainText('利益が最も大きい値段を選ぶ')

@@ -254,9 +254,8 @@ function ReadyRow({ problem }: { problem: Problem }) {
         ))}
         {!ready.sha256 && (
           <span className="text-xs text-ink-2">
-            hash (重みのファイルの指紋)
-            が無いので、重みの版を固定していません。推論パッケージを作ると hash
-            が出るので、問題に書くと固定できます。
+            {'hash (重みのファイルの指紋) が無いので、重みのバージョンを固定していません。'}
+            {'推論パッケージを作ると hash が出るので、問題に書くと固定できます。'}
           </span>
         )}
         {readyGroup && (
@@ -272,9 +271,9 @@ function ReadyRow({ problem }: { problem: Problem }) {
               {stabilityLabel && ` (グループの安定性: ${stabilityLabel})`}
             </span>
             <span className="text-xs text-ink-2">
-              写真を既製のモデルの埋め込みにし、k-means でグループに分けます。グループの安定性と要約
-              (写真の幅と高さ)
-              を残し、推論パッケージを作ります。写真を縮めた画素をそのまま分けたグループと比べます。
+              {'写真を既製のモデルの埋め込みにし、k-means でグループに分けます。'}
+              {'グループの安定性と要約 (写真の幅と高さ) を残し、推論パッケージを作ります。'}
+              {'写真を縮めた画素をそのまま分けたグループと比べます。'}
             </span>
           </>
         )}
@@ -406,7 +405,7 @@ function RankRow({ problem }: { problem: Problem }) {
     [
       '表示だけのフラグの列',
       rank.shown,
-      '表示だけのアイテムを負の例にし、選んだアイテムを上に並べたかも確かめる',
+      '表示だけのアイテムを負の例にし、1 回の提示の中で選んだアイテムを上に並べたかも確かめる',
     ],
     ['提示の列', rank.presentation, '同じ利用者と提示の行を 1 回の提示とみなす'],
   ]
@@ -463,7 +462,7 @@ function GroupRow({ problem }: { problem: Problem }) {
       <dd className="flex flex-col gap-1">
         <span>
           {group.k !== null
-            ? `${group.k} つのグループに分ける (グループの数。学習・評価の段階で、数を変えた実験どうしを比べられる)`
+            ? `${group.k} つのグループに分ける (グループの数。学習・評価の段階で、数を変えた実験どうしのまとまりと安定性を比べられる)`
             : 'グループの数はまだ答えていません'}
         </span>
         <span className="flex flex-wrap items-center gap-1">
@@ -482,8 +481,9 @@ function GroupRow({ problem }: { problem: Problem }) {
         )}
         <span>グループの安定性の測り方: {stability ?? <Absent reason="まだ答えていません" />}</span>
         <span className="text-xs text-ink-2">
-          評価は、グループの安定性 (作り直したときの一致)
-          とグループの要約で見ます。正解が無いので、列をそのままグループに分けたものと比べます。
+          {'評価は、グループの安定性 (作り直したときの一致) とグループの要約で見ます。'}
+          {'要約は、グループごとの行の数、割合と、列の平均か最も多い値です。'}
+          {'正解が無いので、列をそのままグループに分けたものと比べます。'}
         </span>
       </dd>
     </div>
@@ -817,8 +817,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           <span className="text-xs text-ink-2">
             {labeled
-              ? '評価は、上位 K 件の適合率と PR-AUC を数えます。異常の割合が小さいと、適合率は低く出ます。'
-              : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約で見ます。'}
+              ? '評価は、異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます。異常の割合が小さいと、適合率は低く出ます。'
+              : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
           </span>
         </dd>
       </div>
@@ -1183,8 +1183,11 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             予測した販売数。商品ごとに、候補の中で利益が最も大きい値段を選びます。
           </span>
           <span className="text-xs text-ink-2">
-            評価は記録の値段での販売数の誤差、弾力性 (値段を 1 % 上げたときに販売数が何 %
-            変わるか。負なら値上げで売れる数が減る)、選んだ値段と今の値段での見込みの利益の比べで数えます。
+            {'評価は、記録の値段での販売数の誤差を数えます。'}
+            {
+              '弾力性も数えます。値段を 1 % 上げたときに、販売数が何 % 変わるかです (負なら値上げで売れる数が減る)。'
+            }
+            {'選んだ値段と今の値段で、見込みの利益を比べて数えます。'}
           </span>
         </dd>
       </div>
@@ -1383,8 +1386,8 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             つの損は、商品 1 つあたりの同じお金の単位で書く。
           </span>
           <span className="text-xs text-ink-2">
-            評価は 0.5 の分位点の誤差、分位点の損失と、実際の需要での発注の数の損
-            (前の期間と同じ数を発注した損との比べ) で数えます。
+            {'評価は、0.5 の分位点の誤差と分位点の損失を数えます。'}
+            {'実際の需要での発注の数の損は、前の期間と同じ数を発注した損と比べて数えます。'}
           </span>
         </dd>
       </div>
@@ -1418,8 +1421,8 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             </span>
           )}
           <span>
-            新しい日ごとの記録の商品ごとに、最も遅い日を発注を決める日とし、先の {demand.horizon}{' '}
-            日の需要の τ の分位点から在庫を引いて、{maxName}の中で発注します。
+            {'新しい日ごとの記録で、商品ごとの最も遅い日を発注を決める日とします。'}
+            {`先の ${demand.horizon} 日の需要の τ の分位点から在庫を引き、${maxName}の中で発注します。`}
           </span>
           <span>
             学習の後に、需要の決め方 (demand_estimator.json) と発注の数 (demand_orders.csv)
