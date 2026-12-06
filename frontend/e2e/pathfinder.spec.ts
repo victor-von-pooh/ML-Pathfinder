@@ -513,7 +513,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await expect(sections).toHaveCount(2, { timeout: 20_000 })
   await expect(sections.first()).toHaveAccessibleName('足りないときの損の幅')
   await expect(sections.first()).toContainText('決め手')
-  await expect(sections.first()).toContainText('今のやり方の損 (30 日あたり)')
+  await expect(sections.first()).toContainText('今のやり方の損（30 日あたり）')
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
   await expect(page.getByRole('list', { name: 'お知らせ' })).toContainText('予測')
 

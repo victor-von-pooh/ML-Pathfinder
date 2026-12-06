@@ -11,7 +11,7 @@ import type {
   SensitivityField,
   SensitivityOutcome,
 } from '../../api/types'
-import { Button, ErrorBox, FieldError } from '../../components/common'
+import { Badge, Button, ErrorBox, FieldError } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { bySwing, parseRanges, rangeFields } from '../../lib/sensitivity'
 
@@ -64,12 +64,10 @@ function FieldTable({
     <div role="group" aria-label={`${field.label}の幅`} className="flex flex-col gap-1">
       <h4 className="flex flex-wrap items-baseline gap-2 text-sm font-medium">
         {field.label}
-        {lead && (
-          <span className="rounded bg-accent-soft px-1.5 text-xs text-accent-text">決め手</span>
-        )}
+        {lead && <Badge tone="running">決め手</Badge>}
         <span className="text-xs font-normal text-ink-3">
           振れ幅: {result.rule} {ruleText(field.swing.rule)}
-          {field.swing.loss !== null && `, 今のやり方の損 ${lossText(field.swing.loss)}`}
+          {field.swing.loss !== null && `、今のやり方の損 ${lossText(field.swing.loss)}`}
         </span>
       </h4>
       <p className="text-xs text-ink-2">{field.sentence}</p>
@@ -83,7 +81,7 @@ function FieldTable({
               {withActs && <th className="pr-4 font-normal">選ぶか</th>}
               {withLoss && (
                 <th className="pr-4 font-normal">
-                  今のやり方の損{monthly ? ' (30 日あたり)' : ''}
+                  今のやり方の損{monthly ? '（30 日あたり）' : ''}
                 </th>
               )}
               {withBest && <th className="font-normal">最も損の小さいやり方</th>}
@@ -130,14 +128,14 @@ function SensitivityResult({ result }: { result: Sensitivity }) {
   return (
     <div role="group" className="flex flex-col gap-3" aria-label="値を変えたときの結論">
       <p className="text-xs">
-        保存した値では, {result.rule}は {ruleText(result.base.rule)}
+        保存した値では、{result.rule}は {ruleText(result.base.rule)}
         {result.base.limit !== undefined &&
           (result.base.limit === null
-            ? ', 件数の上限なし'
-            : `, 件数の上限は ${limitText(result.base.limit)}`)}
-        {result.base.acts === false && ', どの対象も選ばない'}
+            ? '、件数の上限なし'
+            : `、件数の上限は ${limitText(result.base.limit)}`)}
+        {result.base.acts === false && '、どの対象も選ばない'}。
         {result.data &&
-          ` (今のやり方の損は ${result.data.rows.toLocaleString('ja-JP')} 行から求めた)`}
+          `今のやり方の損は ${result.data.rows.toLocaleString('ja-JP')} 行から求めた。`}
       </p>
       {result.notes.length > 0 && (
         <ul aria-label="お知らせ" className="flex list-disc flex-col gap-1 pl-5 text-xs text-ink-2">
@@ -239,14 +237,20 @@ export function SensitivityPanel({
       {open && (
         <div id={panel} className="flex flex-col gap-3 border-t border-line p-3">
           <p className="text-xs text-ink-2">
-            値に自信の無い項目に幅を書くと, 値を 1 つずつ幅の中で変えたときの,
-            決め方の値と件数の上限を求めます. データと今のやり方があれば,
-            データで求めた今のやり方の損も求めます. 他の値は保存した値のままにします.
-            行動の件数と量そのものは予測が必要なので出しません.
+            値に自信の無い項目に、幅を書きます。値を幅の中で変えたときの結論を求めます。
           </p>
+          <details className="text-xs text-ink-2">
+            <summary className="cursor-pointer">詳しく</summary>
+            <ul className="mt-1 list-disc pl-5">
+              <li>値を 1 つずつ変え、決め方の値と件数の上限を求める。</li>
+              <li>データと今のやり方があれば、今のやり方の損も求める。</li>
+              <li>他の値は、保存した値のままにする。</li>
+              <li>行動の件数と量そのものは、予測が要るので出さない。</li>
+            </ul>
+          </details>
           {usable.length === 0 ? (
             <p className="text-xs text-ink-3">
-              幅を指定できる項目がありません (列で書いた値は行ごとに違うので, 幅を指定できません).
+              幅を指定できる項目がありません。列で書いた値は行ごとに違うので、幅を指定できません。
             </p>
           ) : (
             <table className="text-sm">
@@ -303,7 +307,7 @@ export function SensitivityPanel({
           {usable.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor={`${id}-points`} className="text-xs text-ink-2">
-                点の数 (両端を含む)
+                点の数（両端を含む）
               </label>
               <select
                 id={`${id}-points`}
@@ -331,7 +335,7 @@ export function SensitivityPanel({
           {run.error && !stale && <ErrorBox error={run.error} />}
           {stale && run.data && (
             <p className="text-xs text-warning-text">
-              保存した値が変わりました. もう一度求めてください.
+              保存した値が変わりました。もう一度求めてください。
             </p>
           )}
           {run.data && !stale && <SensitivityResult result={run.data} />}

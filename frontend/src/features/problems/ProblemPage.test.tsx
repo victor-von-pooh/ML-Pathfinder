@@ -590,7 +590,7 @@ describe('段に分けた問題', () => {
     // 段の一覧と段の見出し. 書き出しは段ごと
     const list = await screen.findByRole('list', { name: '段の並び' })
     expect(list).toHaveTextContent('天気')
-    expect(list).toHaveTextContent('(最終の答え)')
+    expect(list).toHaveTextContent('（最終の答え）')
     expect(screen.getByRole('heading', { name: '「傘」の段' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeNull()
 
