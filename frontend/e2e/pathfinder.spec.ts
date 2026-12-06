@@ -386,7 +386,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   await dialog.getByLabel('パス').fill(file)
   await dialog.getByRole('button', { name: '移動' }).click()
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
-  await expect(page.getByText('120 行, 4 列')).toBeVisible()
+  await expect(page.getByText('120 行、4 列')).toBeVisible()
 
   // 列を書き換えた後でも, 「データのファイルから読む」は窓を開かず入れたデータの列に戻す
   await write(page, questionTitle('information.columns'), 'x')
@@ -459,7 +459,7 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
   await dialog.getByLabel('パス').fill(file)
   await dialog.getByRole('button', { name: '移動' }).click()
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
-  await expect(page.getByText('160 行, 7 列')).toBeVisible()
+  await expect(page.getByText('160 行、7 列')).toBeVisible()
 
   // 7 の節で「1 日前と同じ」と書くと, 曜日の差の分の損が出る
   await nav.getByRole('button', { name: /^7\b/ }).click()
@@ -494,7 +494,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await dialog.getByLabel('パス').fill(file)
   await dialog.getByRole('button', { name: '移動' }).click()
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
-  await expect(page.getByText('40 行, 7 列')).toBeVisible()
+  await expect(page.getByText('40 行、7 列')).toBeVisible()
   await nav.getByRole('button', { name: /^7\b/ }).click()
   await page.getByLabel(questionTitle('action.current')).selectOption('lag')
   await page.getByLabel(/期の数 k/).fill('1')
@@ -762,7 +762,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   // 文は ML-Quest が決めるので写さず, 確認の項目が出たことと正解の種類を見る
   await expect(checks.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 })
   await expect(checks).toContainText('point_cloud')
-  await expect(page.getByText(/\d+ 行, \d+ 列/)).toHaveCount(0)
+  await expect(page.getByText(/\d+ 行、\d+ 列/)).toHaveCount(0)
 
   // 書き出すとスクリプト, config, README とデータセットのコピーができる (学習はしない)
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
@@ -1182,7 +1182,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('60 行, 3 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('60 行、3 列')).toBeVisible({ timeout: 20_000 })
 
   // 8 の節の指標の候補に列ごとの分布の近さが言葉と向きの付いた名前で出て, 画像の FID は出ない
   await nav.getByRole('button', { name: /^8\b/ }).click()
@@ -1321,7 +1321,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('200 行, 4 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('200 行、4 列')).toBeVisible({ timeout: 20_000 })
 
   // 列の問い 4 つは入れた表の列から選び, 件数は数で書く
   for (const [title, column] of [
@@ -1462,7 +1462,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('240 行, 4 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('240 行、4 列')).toBeVisible({ timeout: 20_000 })
 
   // 群を作る列は入れた表の列から選び, 行を見分ける列, 群の数, 数え方を答える
   const columns = page.getByRole('group', {
@@ -1638,7 +1638,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('200 行, 4 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('200 行、4 列')).toBeVisible({ timeout: 20_000 })
 
   // 正解の列, 行の id の列, 度合いに使う列, 度合いの決め方を答える
   await page
@@ -1835,7 +1835,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('240 行, 6 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('240 行、6 列')).toBeVisible({ timeout: 20_000 })
 
   // 処置の列, 結果の列と種類, 行の id の列, 見積もりに使う列を答える
   await page
@@ -2036,7 +2036,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('240 行, 8 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('240 行、8 列')).toBeVisible({ timeout: 20_000 })
 
   // 値段, 売れた数, 原価, 商品の id, 行の id の列と, 予測に使う列を答える
   for (const [title, column] of [
@@ -2064,7 +2064,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await page.getByLabel(/^値段の候補 \(/).fill('-0.1, -0.05, 0, 0.05, 0.1')
   await page.getByLabel(/^値段を変える幅の上限 \(/).fill('0.1')
   // 欄の下の, 割合の小数で書く案内
-  await expect(page.getByText('割合は小数で書く (0.1 は 10 %)')).toBeVisible()
+  await expect(page.getByText('割合は小数で書く（0.1 は 10 %）。')).toBeVisible()
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(
     page.getByText(`「${questionTitle('action.decision')}」を保存しました`),
@@ -2230,7 +2230,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await picker.getByRole('button', { name: '移動' }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText('112 行, 7 列')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('112 行、7 列')).toBeVisible({ timeout: 20_000 })
 
   // 商品の id, 日付, 売れた数, 在庫の数, 行の id の列と, 商品の特徴の列を答える
   for (const [title, column] of [

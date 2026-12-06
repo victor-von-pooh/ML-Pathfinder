@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowUp, Database, File, Folder, FolderSearch, Home, Package } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 
 import { useApi } from '../api/client'
 import type { FinderKind } from '../api/types'
@@ -80,7 +80,7 @@ export function PathPicker({
   onPick,
 }: {
   title: string
-  description?: string
+  description?: ReactNode
   pickDirs?: boolean
   pickFiles?: boolean
   start?: string
@@ -122,7 +122,7 @@ export function PathPicker({
   )
   return (
     <Dialog title={title} onClose={onClose} initialFocus={pathInput}>
-      {description && <p className="mb-3 text-xs text-ink-2">{description}</p>}
+      {description && <div className="mb-3 text-xs text-ink-2">{description}</div>}
       <form
         className="mb-3 flex gap-2"
         onSubmit={(event) => {
