@@ -52,6 +52,7 @@ async function section(page: Page, n: number) {
 }
 
 async function shot(page: Page, name: string) {
+  await openHandoff(page)
   // 保存の知らせが消え, 場所の置き換えが済むのを待つ
   await page.waitForTimeout(4500)
   await page.mouse.move(0, 0)
@@ -72,6 +73,14 @@ async function openSample(page: Page, name: string) {
   const view = (await response.json()) as { id: string }
   await page.goto(`/problems/${view.id}`)
   await expect(page.getByRole('heading', { name })).toBeVisible()
+}
+
+/** 後続の段階に渡す値の「詳しく」を開く (画面の例で渡す値を見せるため) */
+async function openHandoff(page: Page) {
+  const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')
+  if ((await details.count()) === 0) return
+  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open)))
+    await details.locator('summary').click()
 }
 
 /** ホームの下のディレクトリを選ぶダイアログで, 1 つを選んで入れる */

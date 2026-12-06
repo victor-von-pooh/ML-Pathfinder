@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render as plainRender, screen } from '@testing-library/react'
+import { act, fireEvent, render as plainRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -122,6 +122,52 @@ const SPLITS: Choice[] = [
   },
   { value: 'none', label: '分けない (全て学習用)', grouped: false },
 ]
+
+describe('HandoffCard の要点と詳しく', () => {
+  /** 列の予測の受け渡し (点群の受け渡しと欄の形が違う) */
+  const COLUMN: Handoff = {
+    ...POINT_CLOUD,
+    part: { ...POINT_CLOUD.part, target_kind: 'column', target_process: null },
+    data: { ...POINT_CLOUD.data, target: 'rain', task: 'forecasting', split: 'time' },
+    model: {
+      task: 'forecasting',
+      outputs: 1,
+      role: 'predict',
+      target_kind: 'column',
+      example: null,
+    },
+    inference: { ...POINT_CLOUD.inference, horizon: 3, horizon_mode: 'point' },
+  }
+
+  it('渡せるときは状態のラベルを出し, 値は閉じた「詳しく」に畳む', () => {
+    render(<HandoffCard problem={problemWith(COLUMN, [])} />)
+    expect(screen.getByText('渡せる')).toBeVisible()
+    expect(screen.getByText('3 期先だけを予測します')).not.toBeVisible()
+    fireEvent.click(screen.getByText('詳しく'))
+    expect(screen.getByText('3 期先だけを予測します')).toBeVisible()
+  })
+
+  it('開いた「詳しく」は, 答えで欄の形が替わっても開いたまま', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    client.setQueryData(['info'], { home: '/Users/alice' } as Info)
+    const wrap = (problem: Problem) => (
+      <QueryClientProvider client={client}>
+        <HandoffCard problem={problem} />
+      </QueryClientProvider>
+    )
+    const { rerender } = plainRender(wrap(problemWith(COLUMN, [])))
+    fireEvent.click(screen.getByText('詳しく'))
+    // 開いた知らせ (toggle) はブラウザが後で送る
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    rerender(wrap(problemWith(POINT_CLOUD, [])))
+    expect(screen.getByText(/^役割:/)).toBeVisible()
+  })
+
+  it('渡せないときは「まだ渡せない」のラベルと理由を出す', () => {
+    render(<HandoffCard problem={{ ...problemWith(COLUMN, []), handoff: null, uses_ml: true }} />)
+    expect(screen.getByText('まだ渡せない')).toBeVisible()
+  })
+})
 
 describe('HandoffCard', () => {
   it('何期先の予測かを, 当て方に合わせて書く', () => {
