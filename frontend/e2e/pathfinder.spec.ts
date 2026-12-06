@@ -2530,19 +2530,18 @@ test('クーポンを配る相手の問題は, 全て答えた状態で開き, �
   await exportProject(page, 'uplift-sample-project')
 })
 
-// 節の問いの欄は, 右の欄が長くても中身の高さで終わる (下に空の余白を作らない)
+// 節の問いの欄は, 右の補足の欄が長くても中身の高さで終わる (下に空の余白を作らない)
 test('問題の画面の節の問いの欄は中身の下に余白を作らない', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   const card = page.getByRole('region', { name: '節の問い' })
   await expect(card).toBeVisible()
-  // 右の欄が節の問いより長い (余白が出る条件) ことを先に確かめる
-  const taller = await card.evaluate((el) => {
-    const right = el.parentElement?.lastElementChild as Element
-    return right.getBoundingClientRect().height > el.getBoundingClientRect().height
-  })
-  expect(taller).toBe(true)
+  // 右の補足の欄が節の問いより長い (余白が出る条件) ことを先に確かめる
+  const aside = page.getByRole('complementary', { name: 'この問題の補足' })
+  const asideHeight = (await aside.boundingBox())?.height ?? 0
+  const cardHeight = (await card.boundingBox())?.height ?? 0
+  expect(asideHeight).toBeGreaterThan(cardHeight)
   // 枠の余白だけ (中身の下に右の欄の高さまでの空きがない)
   await expect
     .poll(() =>

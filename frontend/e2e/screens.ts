@@ -123,7 +123,7 @@ await page
   .evaluate((list) => list.scrollIntoView({ block: 'center' }))
 await shot(page, 'conflict')
 await page.getByRole('radio', { name: /時系列の予測/ }).check()
-await expect(page.getByText('食い違いや足りない答えはありません.')).toBeVisible()
+await expect(page.getByRole('region', { name: '要点' }).getByText('直すところなし')).toBeVisible()
 await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
 const dialog = page.getByRole('dialog')
 await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill('~/projects/souzai')

@@ -6,13 +6,21 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowRight, CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRight, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Finding, Insight, Problem } from '../../api/types'
-import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBox,
+  PageHeader,
+  Spinner,
+  type BadgeTone,
+} from '../../components/common'
 import { toLevers } from '../../lib/draft'
 import { formatTime } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -85,11 +93,11 @@ function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
 
-/** 確認の重大度の見た目 */
-const LEVEL_STYLE: Record<Finding['level'], string> = {
-  error: 'border-critical/30 bg-critical/5',
-  warning: 'border-warning/40 bg-warning/5',
-  info: 'border-line bg-surface-2',
+/** 確認の重大度のラベルの色 */
+const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
+  error: 'fail',
+  warning: 'warn',
+  info: 'todo',
 }
 
 /** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある) */
@@ -202,12 +210,9 @@ function SectionList({
                   {empty ? (
                     <span className="text-xs text-ink-3">問いなし</span>
                   ) : count > 0 ? (
-                    <span className="text-xs text-critical-text">直す {count}</span>
+                    <Badge tone="fail">直す {count}</Badge>
                   ) : done ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-good-text">
-                      <CheckCircle2 size={14} aria-hidden />
-                      答えた
-                    </span>
+                    <Badge tone="done">答えた</Badge>
                   ) : (
                     section.required > 0 && (
                       <span className="tabular-nums text-xs text-ink-3">
@@ -262,10 +267,10 @@ function FindingsCard({
             return (
               <li
                 key={`${finding.id}:${finding.message}`}
-                className={clsx('rounded-lg border px-3 py-2 text-sm', LEVEL_STYLE[finding.level])}
+                className="rounded-lg border border-line px-3 py-2 text-sm"
               >
-                <span className="mr-1 text-xs font-medium text-ink-2">
-                  {LEVEL_NAMES[finding.level]}
+                <span className="mr-1.5 align-middle">
+                  <Badge tone={LEVEL_TONE[finding.level]}>{LEVEL_NAMES[finding.level]}</Badge>
                 </span>
                 {target && <span className="mr-1 text-xs text-ink-2">「{target.title}」</span>}
                 {finding.message}
@@ -560,288 +565,355 @@ export function ProblemPage() {
     setRenaming(null)
     rename.reset()
   }
+  // 確認の数 (要点のラベル. データからの確認も含める)
+  const allFindings = joinFindings(problem.findings, insight.data?.findings ?? [])
+  const errorCount = allFindings.filter((f) => f.level === 'error').length
+  const warningCount = allFindings.filter((f) => f.level === 'warning').length
+  const { answered, required } = problem.progress
+  // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
+  const projectBadge: [BadgeTone, string] = problem.finished
+    ? ['todo', '機械学習を使わない']
+    : chained
+      ? ['todo', '段ごとに書き出す']
+      : go
+        ? go.writes
+          ? ['todo', 'まだ書き出していない']
+          : go.choose
+            ? ['done', '書き出し済み']
+            : ['warn', '書き出し直す']
+        : problem.exportable
+          ? ['done', '書き出せる']
+          : ['todo', 'まだ書き出せない']
   return (
     <>
       <PageHeader
         breadcrumb={<Link to="/">問題の設定</Link>}
         title={problem.name}
-        subtitle={`更新 ${formatTime(problem.updated_at)}. 答えた問い ${problem.progress.answered} / ${problem.progress.required}`}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button icon={Pencil} onClick={() => setRenaming(problem.name)}>
-              名前を変える
-            </Button>
-            <a
-              href={api.downloadUrl(id)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
-            >
-              <Download className="size-4" aria-hidden />
-              problem.yaml
-            </a>
-            {chained ? null : go ? (
-              <>
-                {go.choose && (
+        subtitle="問いに答え、機械学習に任せる所を決める。"
+      />
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          <Card title="要点">
+            <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-3">
+              <div>
+                <dt className="text-[13px] text-ink-2">答えた問い</dt>
+                <dd className="flex items-center gap-2 pt-1">
+                  <span className="text-xl font-semibold tabular-nums">
+                    {answered} / {required}
+                  </span>
+                  {required > 0 && answered === required && <Badge tone="done">そろった</Badge>}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">確認</dt>
+                <dd className="flex flex-wrap gap-1.5 pt-1">
+                  {errorCount > 0 && <Badge tone="fail">直す {errorCount} 件</Badge>}
+                  {warningCount > 0 && <Badge tone="warn">見直す {warningCount} 件</Badge>}
+                  {errorCount === 0 && warningCount === 0 && (
+                    <Badge tone="done">直すところなし</Badge>
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-ink-2">学習のプロジェクト</dt>
+                <dd className="pt-1">
+                  <Badge tone={projectBadge[0]}>{projectBadge[1]}</Badge>
+                </dd>
+              </div>
+            </dl>
+            {!chained && !problem.finished && (
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {go ? (
+                  <>
+                    <Button
+                      variant="primary"
+                      icon={go.writes || go.choose ? ArrowRight : FolderOutput}
+                      disabled={go.busy}
+                      aria-describedby="export-reason"
+                      onClick={go.run}
+                    >
+                      {go.label}
+                    </Button>
+                    {go.choose && (
+                      <Button
+                        icon={FolderOutput}
+                        onClick={() => {
+                          // ダイアログで書き出すので, 押して出たエラーは消す
+                          goWrite.reset()
+                          setExporting(true)
+                        }}
+                      >
+                        場所を選んで書き出す
+                      </Button>
+                    )}
+                  </>
+                ) : (
                   <Button
+                    variant="primary"
                     icon={FolderOutput}
-                    onClick={() => {
-                      // ダイアログで書き出すので, 押して出たエラーは消す
-                      goWrite.reset()
-                      setExporting(true)
-                    }}
+                    // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
+                    disabled={!problem.exportable}
+                    aria-describedby={
+                      !problem.exportable || problem.open_errors.length > 0
+                        ? 'export-reason'
+                        : undefined
+                    }
+                    onClick={() => setExporting(true)}
                   >
-                    場所を選んで書き出す
+                    学習のプロジェクトを書き出す
                   </Button>
                 )}
-                <Button
-                  variant="primary"
-                  icon={go.writes || go.choose ? ArrowRight : FolderOutput}
-                  disabled={go.busy}
-                  aria-describedby="export-reason"
-                  onClick={go.run}
-                >
-                  {go.label}
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="primary"
-                icon={FolderOutput}
-                // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
-                disabled={!problem.exportable}
-                aria-describedby={
-                  !problem.exportable || problem.open_errors.length > 0
-                    ? 'export-reason'
-                    : undefined
-                }
-                onClick={() => setExporting(true)}
-              >
-                学習のプロジェクトを書き出す
-              </Button>
-            )}
-            <Button
-              variant="danger"
-              icon={Trash2}
-              aria-label="消す"
-              disabled={remove.isPending}
-              onClick={() => window.confirm(`「${problem.name}」を消しますか`) && remove.mutate()}
-            />
-          </div>
-        }
-      />
-      {chained && (
-        <p className="-mt-4 mb-4 text-xs text-ink-3">
-          段に分けた問題です. 学習のプロジェクトは, 5 の節の「段」の欄で段ごとに書き出します.
-        </p>
-      )}
-      {!chained && !problem.exportable && !problem.finished && (
-        <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
-          {problem.export_error
-            ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
-            : '機械学習を使うと決め, 雛形を組むのに必要な答えがそろうと, 学習のプロジェクトを書き出せます.'}
-          {problem.ready && ' 後続の段階に渡す値は「後続の段階に渡す値」の欄で見られます.'}
-        </p>
-      )}
-      {!chained && problem.exportable && problem.open_errors.length > 0 && (
-        <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
-          直すところが {problem.open_errors.length} 件残っています. 書き出すときに一覧を確認し,
-          それでも書き出すかを選べます.
-        </p>
-      )}
-      {!chained && go && problem.open_errors.length === 0 && (
-        <p
-          id="export-reason"
-          className="-mt-4 mb-4 text-xs text-ink-3"
-          title={go.writes ? go.path : undefined}
-        >
-          {go.writes
-            ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${short(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
-            : go.choose
-              ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
-              : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}
-        </p>
-      )}
-      {goWrite.error && (
-        <div className="mb-4">
-          <ErrorBox error={goWrite.error}>
-            <p className="mt-1 text-xs text-ink-2">
-              「場所を選んで書き出す」で, 場所や上書きを選んで書き出せます.
-            </p>
-          </ErrorBox>
-        </div>
-      )}
-      {formatVersion !== undefined &&
-        problem.file_version !== null &&
-        problem.file_version < formatVersion && (
-          <p
-            role="note"
-            className="mb-4 rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
-          >
-            バージョン {problem.file_version} の問題のファイルです. 今のバージョン ({formatVersion})
-            に移して開いています. 次にこの問題を変えると (答え, 名前, データ), バージョン{' '}
-            {formatVersion} で書きます.
-          </p>
-        )}
-      {renaming !== null && (
-        <form
-          className="mb-4 flex flex-wrap items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (renaming.trim()) rename.mutate(renaming.trim())
-          }}
-          onKeyDown={(event) => event.key === 'Escape' && closeRename()}
-        >
-          <label htmlFor="rename" className="text-sm">
-            新しい名前
-          </label>
-          <input
-            id="rename"
-            value={renaming}
-            maxLength={80}
-            autoFocus
-            onChange={(event) => setRenaming(event.target.value)}
-            className="h-8 w-80 max-w-full rounded-lg border border-line bg-surface px-2 text-sm"
-          />
-          <Button type="submit" variant="primary" disabled={!renaming.trim() || rename.isPending}>
-            変える
-          </Button>
-          <Button variant="ghost" onClick={closeRename}>
-            やめる
-          </Button>
-          {rename.error && <ErrorBox error={rename.error} />}
-        </form>
-      )}
-      {problem.finished && (
-        <div className="mb-4 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
-          機械学習を使わないと決めて終えました. 後続の段階に渡すものはありません (5
-          の「機械学習を使いますか」を変えると続けられます).
-        </div>
-      )}
-      <RequiresCard requires={problem.requires} />
-      <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
-        <SectionList problem={problem} current={section} onSelect={select} />
-        <Card
-          title={`${section}. ${title}`}
-          // 見出しは節で変わるので, 区域の名前は変わらない「節の問い」にする
-          name="節の問い"
-          actions={
-            <div className="flex gap-2">
-              <Button disabled={section <= 1} onClick={() => select(section - 1)}>
-                前の節
-              </Button>
-              <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
-                次の節
-              </Button>
-            </div>
-          }
-        >
-          {columns.error && <ErrorBox error={columns.error} />}
-          {attach.error && <ErrorBox error={attach.error} />}
-          {detach.error && <ErrorBox error={detach.error} />}
-          {insight.isFetching && (
-            <p role="status" className="mb-2 text-xs text-ink-3">
-              入れたデータから答えの候補を出しています…
-            </p>
-          )}
-          {here.length === 0 && (
-            <p className="text-sm text-ink-3">
-              {problem.uses_ml === false
-                ? '機械学習を使わないので, この節の問いはありません.'
-                : problem.uses_ml === null
-                  ? '5 の「機械学習を使いますか」に答えると, この節の問いが出ます.'
-                  : 'この節の問いは前の節の答え (タスクなど) で必要なくなりました.'}
-            </p>
-          )}
-          {section === 5 && problem.uses_ml === true && (
-            <PartsPanel
-              problem={problem}
-              selected={shownPart?.index ?? 0}
-              onSelect={selectPart}
-              onSaved={(view) => {
-                store(view)
-                setSaved('段')
-              }}
-              onExport={(index) => setExporting(index)}
-            />
-          )}
-          {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
-          {visible.map((question, index) => {
-            const part = partOf(question.id)
-            const before = visible
-              .slice(0, index)
-              .filter((q) => q.section === question.section)
-              .at(-1)
-            // 段に分けた問題では, 段の問いの頭に段の名前を出す
-            const heading =
-              part !== null && (before === undefined || partOf(before.id) !== part)
-                ? problem.parts[part]
-                : undefined
-            return (
-              <div key={question.id} hidden={question.section !== section}>
-                {heading && (
-                  <h3 className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text">
-                    「{partLabel(heading)}」の段
-                  </h3>
-                )}
-                <QuestionField
-                  question={question}
-                  columns={columnNamesOf(part)}
-                  findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
-                    // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
-                    (f) => findingQuestion(problem, f.id)?.id === question.id,
-                  )}
-                  saving={
-                    savingId === question.id ||
-                    (isColumns(question.id) && columns.isPending) ||
-                    (isSource(question.id) && (attach.isPending || detach.isPending))
-                  }
-                  suggestion={
-                    insight.isFetching
-                      ? undefined
-                      : insight.data?.suggestions.find((s) => s.id === question.id)
-                  }
-                  overview={isSource(question.id) ? overviewOf(question.id) : undefined}
-                  candidates={candidatesOf(question.id)}
-                  onAttach={
-                    isSource(question.id) ? (path) => attach.mutate({ path, part }) : undefined
-                  }
-                  onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
-                  error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                  onAnswer={(value) => answer.mutate({ question: question.id, value })}
-                  onReadColumns={
-                    isColumns(question.id) ? (path) => columns.mutate({ path, part }) : undefined
-                  }
-                  dataAttached={
-                    part === null
-                      ? attached
-                      : sources.some(
-                          (q) =>
-                            localOf(q.id).part === part &&
-                            typeof q.value === 'string' &&
-                            q.value !== '',
-                        )
-                  }
-                />
-                {question.id === 'ml.parts.0.role' && !chained && <ExtraMlRows problem={problem} />}
-                {question.id === 'action.decision' && (
-                  <SensitivityPanel
-                    problemId={id}
-                    question={question}
-                    fields={info.data?.sensitivity_fields}
-                  />
-                )}
               </div>
-            )
-          })}
-          <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
-            {saved && !answer.isPending && !columns.isPending ? `「${saved}」を保存しました` : ''}
-          </p>
-          <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
-            {reloaded
-              ? '問題のファイルが他の段階 (データの分析の段階からの反映など) で書き換えられたので, 読み込み直しました'
-              : ''}
-          </p>
-        </Card>
-        <div className="flex flex-col gap-6">
+            )}
+            {chained && (
+              <p className="mt-4 text-[13px] text-ink-2">
+                段に分けた問題です. 学習のプロジェクトは, 5 の節の「段」の欄で段ごとに書き出します.
+              </p>
+            )}
+            {!chained && !problem.exportable && !problem.finished && (
+              <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
+                {problem.export_error
+                  ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
+                  : '機械学習を使うと決め, 雛形を組むのに必要な答えがそろうと, 学習のプロジェクトを書き出せます.'}
+                {problem.ready && ' 後続の段階に渡す値は「後続の段階に渡す値」の欄で見られます.'}
+              </p>
+            )}
+            {!chained && problem.exportable && problem.open_errors.length > 0 && (
+              <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
+                直すところが {problem.open_errors.length} 件残っています.
+                書き出すときに一覧を確認し, それでも書き出すかを選べます.
+              </p>
+            )}
+            {!chained && go && problem.open_errors.length === 0 && (
+              <p
+                id="export-reason"
+                className="mt-3 text-[13px] text-ink-2"
+                title={go.writes ? go.path : undefined}
+              >
+                {go.writes
+                  ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${short(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
+                  : go.choose
+                    ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
+                    : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}
+              </p>
+            )}
+            {goWrite.error && (
+              <div className="mt-3">
+                <ErrorBox error={goWrite.error}>
+                  <p className="mt-1 text-xs text-ink-2">
+                    「場所を選んで書き出す」で, 場所や上書きを選んで書き出せます.
+                  </p>
+                </ErrorBox>
+              </div>
+            )}
+            {problem.finished && (
+              <p className="mt-4 text-[15px]">
+                機械学習を使わないと決めて終えました. 後続の段階に渡すものはありません (5
+                の「機械学習を使いますか」を変えると続けられます).
+              </p>
+            )}
+          </Card>
+          {formatVersion !== undefined &&
+            problem.file_version !== null &&
+            problem.file_version < formatVersion && (
+              <p
+                role="note"
+                className="rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
+              >
+                バージョン {problem.file_version} の問題のファイルです. 今のバージョン (
+                {formatVersion}) に移して開いています. 次にこの問題を変えると (答え, 名前, データ),
+                バージョン {formatVersion} で書きます.
+              </p>
+            )}
+          <RequiresCard requires={problem.requires} />
+          <div className="grid items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
+            <SectionList problem={problem} current={section} onSelect={select} />
+            <Card
+              title={`${section}. ${title}`}
+              // 見出しは節で変わるので, 区域の名前は変わらない「節の問い」にする
+              name="節の問い"
+              actions={
+                <div className="flex gap-2">
+                  <Button disabled={section <= 1} onClick={() => select(section - 1)}>
+                    前の節
+                  </Button>
+                  <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
+                    次の節
+                  </Button>
+                </div>
+              }
+            >
+              {columns.error && <ErrorBox error={columns.error} />}
+              {attach.error && <ErrorBox error={attach.error} />}
+              {detach.error && <ErrorBox error={detach.error} />}
+              {insight.isFetching && (
+                <p role="status" className="mb-2 text-xs text-ink-3">
+                  入れたデータから答えの候補を出しています…
+                </p>
+              )}
+              {here.length === 0 && (
+                <p className="text-sm text-ink-3">
+                  {problem.uses_ml === false
+                    ? '機械学習を使わないので, この節の問いはありません.'
+                    : problem.uses_ml === null
+                      ? '5 の「機械学習を使いますか」に答えると, この節の問いが出ます.'
+                      : 'この節の問いは前の節の答え (タスクなど) で必要なくなりました.'}
+                </p>
+              )}
+              {section === 5 && problem.uses_ml === true && (
+                <PartsPanel
+                  problem={problem}
+                  selected={shownPart?.index ?? 0}
+                  onSelect={selectPart}
+                  onSaved={(view) => {
+                    store(view)
+                    setSaved('段')
+                  }}
+                  onExport={(index) => setExporting(index)}
+                />
+              )}
+              {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
+              {visible.map((question, index) => {
+                const part = partOf(question.id)
+                const before = visible
+                  .slice(0, index)
+                  .filter((q) => q.section === question.section)
+                  .at(-1)
+                // 段に分けた問題では, 段の問いの頭に段の名前を出す
+                const heading =
+                  part !== null && (before === undefined || partOf(before.id) !== part)
+                    ? problem.parts[part]
+                    : undefined
+                return (
+                  <div key={question.id} hidden={question.section !== section}>
+                    {heading && (
+                      <h3 className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text">
+                        「{partLabel(heading)}」の段
+                      </h3>
+                    )}
+                    <QuestionField
+                      question={question}
+                      columns={columnNamesOf(part)}
+                      findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
+                        // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
+                        (f) => findingQuestion(problem, f.id)?.id === question.id,
+                      )}
+                      saving={
+                        savingId === question.id ||
+                        (isColumns(question.id) && columns.isPending) ||
+                        (isSource(question.id) && (attach.isPending || detach.isPending))
+                      }
+                      suggestion={
+                        insight.isFetching
+                          ? undefined
+                          : insight.data?.suggestions.find((s) => s.id === question.id)
+                      }
+                      overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+                      candidates={candidatesOf(question.id)}
+                      onAttach={
+                        isSource(question.id) ? (path) => attach.mutate({ path, part }) : undefined
+                      }
+                      onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+                      error={failedId === question.id ? (answer.error?.message ?? null) : null}
+                      onAnswer={(value) => answer.mutate({ question: question.id, value })}
+                      onReadColumns={
+                        isColumns(question.id)
+                          ? (path) => columns.mutate({ path, part })
+                          : undefined
+                      }
+                      dataAttached={
+                        part === null
+                          ? attached
+                          : sources.some(
+                              (q) =>
+                                localOf(q.id).part === part &&
+                                typeof q.value === 'string' &&
+                                q.value !== '',
+                            )
+                      }
+                    />
+                    {question.id === 'ml.parts.0.role' && !chained && (
+                      <ExtraMlRows problem={problem} />
+                    )}
+                    {question.id === 'action.decision' && (
+                      <SensitivityPanel
+                        problemId={id}
+                        question={question}
+                        fields={info.data?.sensitivity_fields}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+              <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
+                {saved && !answer.isPending && !columns.isPending
+                  ? `「${saved}」を保存しました`
+                  : ''}
+              </p>
+              <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
+                {reloaded
+                  ? '問題のファイルが他の段階 (データの分析の段階からの反映など) で書き換えられたので, 読み込み直しました'
+                  : ''}
+              </p>
+            </Card>
+          </div>
+        </div>
+        <aside
+          aria-label="この問題の補足"
+          className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 text-[15px]"
+        >
+          <div className="flex flex-col gap-2 border-b border-line pb-5">
+            <h2 className="text-[15px] font-bold">この問題</h2>
+            <p className="text-ink-2">更新 {formatTime(problem.updated_at)}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button icon={Pencil} onClick={() => setRenaming(problem.name)}>
+                名前を変える
+              </Button>
+              <a
+                href={api.downloadUrl(id)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-[15px] font-medium hover:bg-line/40"
+              >
+                <Download className="size-4" aria-hidden />
+                problem.yaml
+              </a>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                aria-label="消す"
+                disabled={remove.isPending}
+                onClick={() => window.confirm(`「${problem.name}」を消しますか`) && remove.mutate()}
+              />
+            </div>
+            {renaming !== null && (
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  if (renaming.trim()) rename.mutate(renaming.trim())
+                }}
+                onKeyDown={(event) => event.key === 'Escape' && closeRename()}
+              >
+                <label htmlFor="rename" className="text-sm">
+                  新しい名前
+                </label>
+                <input
+                  id="rename"
+                  value={renaming}
+                  maxLength={80}
+                  autoFocus
+                  onChange={(event) => setRenaming(event.target.value)}
+                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+                />
+                <Button type="submit" disabled={!renaming.trim() || rename.isPending}>
+                  変える
+                </Button>
+                <Button variant="ghost" onClick={closeRename}>
+                  やめる
+                </Button>
+                {rename.error && <ErrorBox error={rename.error} />}
+              </form>
+            )}
+          </div>
           <Card title="課題から行動までの筋道">
             {problem.summary.length === 0 ? (
               <p className="text-sm text-ink-3">答えると, ここに筋道がまとまります.</p>
@@ -863,8 +935,11 @@ export function ProblemPage() {
                 {problem.parts.map((part) => (
                   <Button
                     key={part.index}
-                    variant={part.index === shownPart.index ? 'primary' : 'secondary'}
                     aria-pressed={part.index === shownPart.index}
+                    className={clsx(
+                      part.index === shownPart.index &&
+                        'border-accent bg-accent-soft text-accent-text',
+                    )}
                     onClick={() => selectPart(part.index)}
                   >
                     {partLabel(part)}
@@ -880,7 +955,7 @@ export function ProblemPage() {
           ) : (
             <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
           )}
-        </div>
+        </aside>
       </div>
       {exporting !== false &&
         (typeof exporting === 'number' && problem.parts[exporting] ? (
