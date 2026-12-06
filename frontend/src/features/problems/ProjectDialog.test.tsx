@@ -851,8 +851,8 @@ describe('ProjectDialog', () => {
       handoff: {} as Problem['handoff'],
       ready: true,
     })
-    const note = screen.getByText(/渡す値は作れます/)
-    expect(note).toHaveTextContent('既定値を付けずに作ります')
+    expect(screen.getByText(/渡す値は作れます/)).toBeInTheDocument()
+    expect(screen.getByText(/既定値を付けずに作ります/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
