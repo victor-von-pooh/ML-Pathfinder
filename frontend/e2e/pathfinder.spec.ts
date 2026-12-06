@@ -137,7 +137,7 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
 
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる
   await write(page, questionTitle('issue.owner'), '')
-  await expect(page.getByText(/直すところが 1 件残っています. 書き出すときに/)).toBeVisible()
+  await expect(page.getByText(/直すところが 1 件残っています。書き出すときに/)).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await expect(open).toBeEnabled()
   await open.click()
@@ -543,9 +543,7 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, readFileSync(file, 'utf-8').replace('問い合わせが多い', '欠品が多い'))
-  await expect(
-    page.getByText(/他の段階 \(データの分析の段階からの反映など\) で書き換えられたので/),
-  ).toBeVisible({
+  await expect(page.getByText(/他の段階で書き換えられたので/)).toBeVisible({
     timeout: 15_000,
   })
   await expect(pain).toHaveValue('欠品が多い')
@@ -834,7 +832,7 @@ test('バージョン 1 のファイルを開くと今のバージョンに移�
     'format_version: 1\nname: 古いバージョン\nml: {use: true, task: regression, target: sales}\n',
   )
   await page.reload()
-  await expect(page.getByRole('note')).toContainText('バージョン 1 の問題のファイルです')
+  await expect(page.getByRole('note')).toContainText('バージョン 1 のファイルを、今のバージョン')
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })

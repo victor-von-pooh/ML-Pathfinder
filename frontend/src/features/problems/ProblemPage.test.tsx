@@ -444,7 +444,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(onStageChange).not.toHaveBeenCalled()
     // 読み直した一覧で, ボタンの下の文が直すところの数に替わる
     expect(
-      await screen.findByText(/直すところが 1 件残っています. 書き出すときに/),
+      await screen.findByText(/直すところが 1 件残っています。書き出すときに/),
     ).toBeInTheDocument()
     fireEvent.click(await enabled('書き出して次の段階へ'))
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
@@ -494,9 +494,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
       </QueryClientProvider>,
     )
     const note = await screen.findByRole('note')
-    expect(note).toHaveTextContent(
-      '3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。前の行の出力を次の行で使うなら、上の「段を足す」で段に分けて 1 つの問題に書けます。',
-    )
+    expect(note).toHaveTextContent('3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。')
+    expect(note).toHaveTextContent('前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。')
     expect(note).toHaveTextContent('手 0')
     expect(note).toHaveTextContent('手 2')
     expect(note).not.toHaveTextContent('手 1')

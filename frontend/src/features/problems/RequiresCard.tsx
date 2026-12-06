@@ -29,22 +29,22 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
       {item.description && <p className="text-xs text-ink-2">{item.description}</p>}
       {install?.kind === 'pip' && install.command && (
         <div className="flex flex-col gap-1">
-          <p className="text-xs">次にすること: 学習の環境で入れる</p>
+          <p className="text-xs">次にすること: 学習の環境で入れる。</p>
           <Command>{install.command}</Command>
           {install.extra_command && (
             <>
-              <p className="text-xs text-ink-2">ML-Found に足す依存としても入れられます</p>
+              <p className="text-xs text-ink-2">ML-Found に足す依存としても入れられます。</p>
               <Command>{install.extra_command}</Command>
             </>
           )}
         </div>
       )}
       {(!install || install.kind === null || (install.kind === 'pip' && !install.command)) && (
-        <p className="text-xs">次にすること: 学習を始める前に, 学習の環境に入れる</p>
+        <p className="text-xs">次にすること: 学習を始める前に、学習の環境に入れる。</p>
       )}
       {install?.kind === 'guide' && (
         <p className="text-xs">
-          次にすること: pip では入らないので, 公式の手順に従って学習の環境に入れる
+          次にすること: pip では入らないので、公式の手順で学習の環境に入れる。
         </p>
       )}
       {url && (
@@ -56,7 +56,7 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
         >
           {install?.kind === 'guide' ? '公式の手順' : '説明'}
           <ExternalLink className="size-3" aria-hidden />
-          <span className="sr-only">(新しいタブで開く)</span>
+          <span className="sr-only">（新しいタブで開く）</span>
         </a>
       )}
       {item.note && <p className="text-xs text-ink-2">{item.note}</p>}
@@ -82,8 +82,7 @@ export function RequiresCard({ requires }: { requires: FeatureRequirement[] }) {
       }
     >
       <p className="mb-3 text-xs text-ink-2">
-        今の答えから分かったものです. この段階はこのまま続けられます.
-        学習・評価の段階で学習を始める前に, 学習の環境に入れてください.
+        この段階はこのまま続けられます。学習を始める前に、学習の環境に入れてください。
       </p>
       <ul className="grid gap-3 md:grid-cols-2">
         {requires.map((item) => (

@@ -58,16 +58,18 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
       className="mt-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs text-ink-2"
     >
       <p className="mb-1">
-        {`3 の節で「機械学習で手伝う」に印を付けた行が ${rows.length} つあります。` +
-          '前の行の出力を次の行で使うなら、上の「段を足す」で段に分けて 1 つの問題に書けます。' +
-          'つながらない行は、新しい問題を作って書いてください。'}
+        {`3 の節で「機械学習で手伝う」に印を付けた行が ${rows.length} つあります。`}
       </p>
-      <ul className="list-disc pl-5">
+      <ul className="mb-1 list-disc pl-5">
         {rows.map((row, index) => (
           <li key={index} className="break-words">
             {row.lever || row.cause}
           </li>
         ))}
+      </ul>
+      <ul aria-label="書き方" className="list-disc pl-5">
+        <li>前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。</li>
+        <li>つながらない行は、新しい問題を作って書く。</li>
       </ul>
     </div>
   )
@@ -100,9 +102,9 @@ const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
   info: 'todo',
 }
 
-/** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある) */
+/** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある. 既にあれば重ねない) */
 function withPeriod(text: string): string {
-  return text.endsWith('.') ? text : `${text}.`
+  return text.endsWith('.') || text.endsWith('。') ? text : `${text}。`
 }
 
 /**
@@ -172,10 +174,10 @@ function SectionList({
             <option key={s.number} value={s.number}>
               {s.number}. {s.title}
               {isEmpty(s.number)
-                ? ' (今は問いなし)'
+                ? '（今は問いなし）'
                 : errors[s.number]
-                  ? ` (直す ${errors[s.number]})`
-                  : ` (${s.answered}/${s.required})`}
+                  ? `（直す ${errors[s.number]}）`
+                  : `（${s.answered}/${s.required}）`}
             </option>
           ))}
         </select>
@@ -259,7 +261,7 @@ function FindingsCard({
     // 件数で見出しが変わるので, 区域の名前は変わらない「確認」にする
     <Card title={`確認 (${findings.length})`} name="確認">
       {findings.length === 0 ? (
-        <p className="text-sm text-good-text">食い違いや足りない答えはありません.</p>
+        <p className="text-sm text-good-text">食い違いや足りない答えはありません。</p>
       ) : (
         <ul aria-label="確認" className="flex flex-col gap-2">
           {findings.map((finding) => {
@@ -667,21 +669,21 @@ export function ProblemPage() {
             )}
             {chained && (
               <p className="mt-4 text-[13px] text-ink-2">
-                段に分けた問題です. 学習のプロジェクトは, 5 の節の「段」の欄で段ごとに書き出します.
+                段に分けた問題です。学習のプロジェクトは、5 の節の「段」の欄で段ごとに書き出します。
               </p>
             )}
             {!chained && !problem.exportable && !problem.finished && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                 {problem.export_error
-                  ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
-                  : '機械学習を使うと決め, 雛形を組むのに必要な答えがそろうと, 学習のプロジェクトを書き出せます.'}
-                {problem.ready && ' 後続の段階に渡す値は「後続の段階に渡す値」の欄で見られます.'}
+                  ? withPeriod(problem.export_error)
+                  : '機械学習を使うと決めて答えがそろうと、書き出せます。'}
+                {problem.ready && '渡す値は「後続の段階に渡す値」の欄で見られます。'}
               </p>
             )}
             {!chained && problem.exportable && problem.open_errors.length > 0 && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                直すところが {problem.open_errors.length} 件残っています.
-                書き出すときに一覧を確認し, それでも書き出すかを選べます.
+                直すところが {problem.open_errors.length}{' '}
+                件残っています。書き出すときに一覧を見て、続けるかを選べます。
               </p>
             )}
             {!chained && go && problem.open_errors.length === 0 && (
@@ -691,25 +693,25 @@ export function ProblemPage() {
                 title={go.writes ? go.path : undefined}
               >
                 {go.writes
-                  ? `押すと学習のプロジェクト (学習のスクリプトと設定の雛形) を ${short(go.path)} に書き出し, ${STAGE_NAMES[go.stage]}の段階へ移ります. 書き出す場所を変えるときは「場所を選んで書き出す」を使います.`
+                  ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
                   : go.choose
-                    ? '学習のプロジェクトは書き出し済みです. 後続の段階は問題の記録から場所を読みます.'
-                    : '学習のプロジェクトを書き出した後に答えが変わりました. 書き出し直すと, 後続の段階が新しい答えを使えます.'}
+                    ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
+                    : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
               </p>
             )}
             {goWrite.error && (
               <div className="mt-3">
                 <ErrorBox error={goWrite.error}>
                   <p className="mt-1 text-xs text-ink-2">
-                    「場所を選んで書き出す」で, 場所や上書きを選んで書き出せます.
+                    「場所を選んで書き出す」で、場所や上書きを選べます。
                   </p>
                 </ErrorBox>
               </div>
             )}
             {problem.finished && (
               <p className="mt-4 text-[15px]">
-                機械学習を使わないと決めて終えました. 後続の段階に渡すものはありません (5
-                の「機械学習を使いますか」を変えると続けられます).
+                機械学習を使わないと決めて終えました。続けるときは、5
+                の「機械学習を使いますか」を変えます。
               </p>
             )}
           </Card>
@@ -720,9 +722,8 @@ export function ProblemPage() {
                 role="note"
                 className="rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
               >
-                バージョン {problem.file_version} の問題のファイルです. 今のバージョン (
-                {formatVersion}) に移して開いています. 次にこの問題を変えると (答え, 名前, データ),
-                バージョン {formatVersion} で書きます.
+                {`バージョン ${problem.file_version} のファイルを、今のバージョン ${formatVersion} に移して開きました。`}
+                {`次に変えると、バージョン ${formatVersion} で書きます。`}
               </p>
             )}
           <RequiresCard requires={problem.requires} />
@@ -754,10 +755,10 @@ export function ProblemPage() {
               {here.length === 0 && (
                 <p className="text-sm text-ink-3">
                   {problem.uses_ml === false
-                    ? '機械学習を使わないので, この節の問いはありません.'
+                    ? '機械学習を使わないので、この節の問いはありません。'
                     : problem.uses_ml === null
-                      ? '5 の「機械学習を使いますか」に答えると, この節の問いが出ます.'
-                      : 'この節の問いは前の節の答え (タスクなど) で必要なくなりました.'}
+                      ? '5 の「機械学習を使いますか」に答えると、この節の問いが出ます。'
+                      : 'この節の問いは、前の節の答え（タスクなど）で必要なくなりました。'}
                 </p>
               )}
               {section === 5 && problem.uses_ml === true && (
@@ -847,12 +848,12 @@ export function ProblemPage() {
               })}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
                 {saved && !answer.isPending && !columns.isPending
-                  ? `「${saved}」を保存しました`
+                  ? `「${saved}」を保存しました。`
                   : ''}
               </p>
               <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
                 {reloaded
-                  ? '問題のファイルが他の段階 (データの分析の段階からの反映など) で書き換えられたので, 読み込み直しました'
+                  ? '問題のファイルが他の段階で書き換えられたので、読み込み直しました。'
                   : ''}
               </p>
             </Card>
@@ -881,7 +882,9 @@ export function ProblemPage() {
                 icon={Trash2}
                 aria-label="消す"
                 disabled={remove.isPending}
-                onClick={() => window.confirm(`「${problem.name}」を消しますか`) && remove.mutate()}
+                onClick={() =>
+                  window.confirm(`「${problem.name}」を消しますか。`) && remove.mutate()
+                }
               />
             </div>
             {renaming !== null && (
@@ -916,7 +919,7 @@ export function ProblemPage() {
           </div>
           <Card title="課題から行動までの筋道">
             {problem.summary.length === 0 ? (
-              <p className="text-sm text-ink-3">答えると, ここに筋道がまとまります.</p>
+              <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
             ) : (
               <ul aria-label="筋道" className="flex list-disc flex-col gap-1 pl-5 text-sm">
                 {problem.summary.map((sentence) => (
