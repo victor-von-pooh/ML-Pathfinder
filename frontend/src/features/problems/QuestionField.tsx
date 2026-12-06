@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import type { Decision, Finding, Insight, Lever, Question, Suggestion } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
-import { Button, ErrorBox, FieldError } from '../../components/common'
+import { Badge, Button, ErrorBox, FieldError, type BadgeTone } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import {
   decisionDraft,
@@ -104,7 +104,7 @@ function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
       : question.choices
   const stale = saved !== '' && !offered.some((choice) => choice.value === saved)
   const choices = stale
-    ? [...offered, { value: saved, label: `${saved} (今の答えに合いません. 選び直してください)` }]
+    ? [...offered, { value: saved, label: `${saved}（今の答えに合いません。選び直してください）` }]
     : offered
   // 保存した値が変わったら, 選んだだけの値を捨てる (前の値と比べて描画の中で)
   const [picked, setPicked] = useState<string | null>(null)
@@ -173,7 +173,7 @@ function ColumnInput({
         className={clsx(INPUT, 'h-8 max-w-72')}
       >
         <option value="">選ぶ</option>
-        {stale && <option value={value}>{value} (使えるデータの列にありません)</option>}
+        {stale && <option value={value}>{value}（使えるデータの列にありません）</option>}
         {columns.map((column) => (
           <option key={column} value={column}>
             {column}
@@ -206,7 +206,7 @@ function ColumnInput({
           {column}
           {stale.includes(column) && (
             <span className="font-sans text-xs text-critical-text">
-              {known.includes(column) ? '(候補にありません)' : '(列にありません)'}
+              {known.includes(column) ? '（候補にありません）' : '（列にありません）'}
             </span>
           )}
         </label>
@@ -269,7 +269,7 @@ function ListInput({
                   別のファイルから読む
                 </Button>
                 <span id={`other-${question.id}`} className="sr-only">
-                  入れたデータとは別の表のファイルを選び, 1 行目から列を読みます
+                  入れたデータとは別の表のファイルを選び、1 行目から列を読みます。
                 </span>
               </>
             )}
@@ -279,7 +279,7 @@ function ListInput({
       {picking && onReadColumns && (
         <PathPicker
           title="データのファイルを選ぶ"
-          description="csv, tsv, Excel, parquet の先頭の行から列の名前を読みます (中身は読みません)."
+          description="csv、tsv、Excel、parquet の先頭の行から列の名前を読みます。中身は読みません。"
           pickDirs={false}
           onClose={() => setPicking(false)}
           onPick={(path) => {
@@ -369,8 +369,8 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
         >
           保存
         </Button>
-        <span role="status" className="self-center text-xs text-warning-text">
-          {dirty ? '未保存' : ''}
+        <span role="status" className="self-center">
+          {dirty && <Badge tone="warn">未保存</Badge>}
         </span>
       </div>
     </div>
@@ -423,7 +423,7 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
   if (outputs.length === 0)
     return (
       <p className="text-xs text-ink-3">
-        前の段の目的変数に答えると, その出力の列をこの段の入力につなげます.
+        前の段の目的変数に答えると、その出力の列をこの段の入力につなげます。
       </p>
     )
   return (
@@ -461,7 +461,7 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
                 <input
                   id={id}
                   value={value}
-                  placeholder="列の名前 (空はつながない)"
+                  placeholder="列の名前（空はつながない）"
                   onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
                   className={clsx(INPUT, 'h-8')}
                 />
@@ -478,8 +478,8 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
         >
           保存
         </Button>
-        <span role="status" className="self-center text-xs text-warning-text">
-          {dirty ? '未保存' : ''}
+        <span role="status" className="self-center">
+          {dirty && <Badge tone="warn">未保存</Badge>}
         </span>
       </div>
     </div>
@@ -516,10 +516,10 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
         onChange={(event) => setKind(event.target.value as Decision['type'] | '')}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
-        <option value="">型を選ぶ (選ばずに保存すると答えが消えます)</option>
+        <option value="">型を選ぶ（選ばずに保存すると答えが消えます）</option>
         {/* 手で書いた知らない型も出す (保存で黙って欄を消さないように) */}
         {kind && !types.some((type) => type.value === kind) && (
-          <option value={kind}>{kind} (知らない型)</option>
+          <option value={kind}>{kind}（知らない型）</option>
         )}
         {types.map((type) => (
           <option key={type.value} value={type.value}>
@@ -548,7 +548,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
                   {/* 手で書いた知らない値も出す (選び直せるように) */}
                   {values[field.key] &&
                     !field.choices.some((choice) => choice.value === values[field.key]) && (
-                      <option value={values[field.key]}>{values[field.key]} (知らない値)</option>
+                      <option value={values[field.key]}>{values[field.key]}（知らない値）</option>
                     )}
                   {field.choices.map((choice) => (
                     <option key={choice.value} value={choice.value}>
@@ -574,14 +574,18 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
       {/* 値段の判断の欄の, 割合の小数で答える案内 (ML-Quest の答えの形. 画面の表示は %) */}
       {kind === 'price' && (
         <p id={`d-${question.id}-ratio`} className="text-xs text-ink-2">
-          割合は小数で書く (0.1 は 10 %)
+          割合は小数で書く（0.1 は 10 %）。
         </p>
       )}
       <div className="flex gap-2">
         <Button icon={Save} disabled={saving || !dirty} onClick={() => onAnswer(draft)}>
           保存
         </Button>
-        {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
+        {dirty && (
+          <span className="self-center">
+            <Badge tone="warn">未保存</Badge>
+          </span>
+        )}
       </div>
     </div>
   )
@@ -621,7 +625,7 @@ function SourceInput({
           tabIndex={-1}
           className="font-mono text-sm break-all"
         >
-          {value || (broken ? '場所が誤っています (下の確認)' : '-')}
+          {value || (broken ? '場所が誤っています（下の確認）' : '-')}
         </span>
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
@@ -634,7 +638,7 @@ function SourceInput({
             disabled={saving}
             onClick={() =>
               window.confirm(
-                'データを外しますか (保存先のコピーを消します. 元のデータのファイルは変わりません)',
+                'データを外しますか。保存先のコピーを消し、元のファイルは変わりません。',
               ) && onDetach()
             }
           >
@@ -644,21 +648,37 @@ function SourceInput({
       </div>
       {overview && (
         <p className="text-xs text-ink-2">
-          {overview.rows.toLocaleString()} 行, {overview.columns} 列 (
+          {overview.rows.toLocaleString()} 行、{overview.columns} 列（
           {overview.kind === 'timeseries' ? '時系列' : '表'}
           {overview.start && overview.end
-            ? `. ${overview.start.slice(0, 10)} から ${overview.end.slice(0, 10)}`
+            ? `、${overview.start.slice(0, 10)} から ${overview.end.slice(0, 10)}`
             : ''}
           {overview.sampled && overview.sample_rows
-            ? `. 分析は ${overview.sample_rows.toLocaleString()} 行の見本で`
+            ? `、分析は ${overview.sample_rows.toLocaleString()} 行の見本で`
             : ''}
-          )
+          ）
         </p>
       )}
       {picking && onAttach && (
         <PathPicker
           title="手元のデータを選ぶ"
-          description="表のファイルか, 画像のフォルダ (フォルダの行を選んで「選ぶ」), データの分析の段階が書き出したデータセットのフォルダ (dataset.yaml があるもの. 画像の領域や点群の予測に使う) を選べます. データの分析の段階と同じ読み方で読み, 問題の設定の保存先にコピーします."
+          description={
+            <>
+              <p>表のファイル、画像のフォルダ、データセットのフォルダを選べます。</p>
+              <p>選んだデータは、問題の設定の保存先にコピーします。</p>
+              <details className="mt-1">
+                <summary className="cursor-pointer">詳しく</summary>
+                <ul className="mt-1 list-disc pl-5">
+                  <li>画像のフォルダは、フォルダの行を選んで「選ぶ」を押す。</li>
+                  <li>
+                    データセットは、データの分析の段階が書き出したフォルダ（dataset.yaml がある）。
+                  </li>
+                  <li>画像の領域や点群の予測には、データセットを使う。</li>
+                  <li>データの分析の段階と同じ読み方で読む。</li>
+                </ul>
+              </details>
+            </>
+          }
           onClose={() => setPicking(false)}
           onPick={(path) => {
             setPicking(false)
@@ -750,7 +770,7 @@ function BaselineInput({
         <option value="">-</option>
         {unavailable && (
           <option value={savedType} disabled={kind !== savedType}>
-            {savedType} (使えません)
+            {savedType}（使えません）
           </option>
         )}
         {question.choices.map((item) => (
@@ -760,7 +780,7 @@ function BaselineInput({
         ))}
       </select>
       <p id={`h-${question.id}`} className="text-xs text-ink-3">
-        「-」を選んで保存すると答えが消えます
+        「-」を選んで保存すると、答えが消えます。
       </p>
       {fields.map((field) =>
         field.key === 'column' ? (
@@ -769,7 +789,7 @@ function BaselineInput({
             {columns.length === 0 ? (
               <input
                 value={texts.column ?? ''}
-                placeholder="列の名前 (5 の使えるデータの列に答えると選べます)"
+                placeholder="列の名前（5 の使えるデータの列に答えると選べます）"
                 aria-invalid={!!errorId}
                 aria-describedby={errorId}
                 onChange={(event) => setText('column', event.target.value)}
@@ -785,7 +805,7 @@ function BaselineInput({
               >
                 <option value="">選ぶ</option>
                 {texts.column && !columns.includes(texts.column) && (
-                  <option value={texts.column}>{texts.column} (列にありません)</option>
+                  <option value={texts.column}>{texts.column}（列にありません）</option>
                 )}
                 {columns.map((name) => (
                   <option key={name} value={name}>
@@ -813,15 +833,19 @@ function BaselineInput({
       )}
       {stuck && (
         <FieldError id={stuckId}>
-          保存した書き方 ({savedType}) は今の意思決定の型では使えません. 選び直すか,
-          「-」を選んで保存して消してください
+          保存した書き方（{savedType}
+          ）は、今の意思決定の型では使えません。選び直すか、「-」を選んで保存して消してください。
         </FieldError>
       )}
       <div className="flex gap-2">
         <Button icon={Save} disabled={saving || !dirty || !valid} onClick={() => onAnswer(draft)}>
           保存
         </Button>
-        {dirty && <span className="self-center text-xs text-warning-text">未保存</span>}
+        {dirty && (
+          <span className="self-center">
+            <Badge tone="warn">未保存</Badge>
+          </span>
+        )}
       </div>
     </div>
   )
@@ -892,6 +916,13 @@ function Suggestions({
       </div>
     </div>
   )
+}
+
+/** 確認の重大度のラベルの色 */
+const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
+  error: 'fail',
+  warning: 'warn',
+  info: 'todo',
 }
 
 /** 確認の重大度の見た目 */
@@ -984,14 +1015,14 @@ export function QuestionField({
           {question.title}
         </label>
         <span className="text-xs text-ink-3">{question.required ? '必須' : '任意'}</span>
-        {question.answered && <span className="text-xs text-good-text">答えた</span>}
-        {saving && <span className="text-xs text-ink-3">保存しています…</span>}
+        {question.answered && <Badge tone="done">答えた</Badge>}
+        {saving && <Badge tone="running">保存しています…</Badge>}
       </div>
       <p className="mb-2 text-xs text-ink-2">{question.help}</p>
       {usesColumns && !columns.length && (
         <p className="mb-2 text-xs text-ink-3">
-          {question.kind === 'columns' ? '1 行に 1 つ書けます. ' : ''}5
-          の「使えるデータの列はどれですか」 に答えると, 列から選べます.
+          {question.kind === 'columns' ? '1 行に 1 つ書けます。' : ''}5
+          の「使えるデータの列はどれですか」に答えると、列から選べます。
         </p>
       )}
       {input}
@@ -1006,14 +1037,18 @@ export function QuestionField({
       {/* 保存のエラー (API のエラー) は欄に結び, 欄の説明として読ませる (二度読まれないように live にしない) */}
       {error && (
         <div className="mt-2">
-          <ErrorBox id={errorId} live={false} error={`保存できませんでした: ${error}`} />
+          <ErrorBox id={errorId} live={false} error={`保存できませんでした。${error}`} />
         </div>
       )}
       {findings.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1 text-xs" aria-label={`${question.title} の確認`}>
           {findings.map((finding) => (
-            <li key={finding.message} className={LEVEL_STYLE[finding.level]}>
-              {LEVEL_NAMES[finding.level]}: {finding.message}
+            <li
+              key={finding.message}
+              className={clsx('flex items-start gap-1.5', LEVEL_STYLE[finding.level])}
+            >
+              <Badge tone={LEVEL_TONE[finding.level]}>{LEVEL_NAMES[finding.level]}</Badge>
+              <span className="pt-0.5">{finding.message}</span>
             </li>
           ))}
         </ul>

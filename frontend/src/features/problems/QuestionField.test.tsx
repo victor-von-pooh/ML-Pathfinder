@@ -48,7 +48,7 @@ describe('QuestionField', () => {
     expect(boxes.map((box) => box.parentElement?.textContent)).toEqual([
       'temperature',
       'humidity',
-      'date(候補にありません)',
+      'date（候補にありません）',
     ])
   })
 
@@ -92,7 +92,7 @@ describe('QuestionField', () => {
     )
     const box = screen.getByRole('textbox', { name: '何に困っていますか' })
     expect(box).toHaveAttribute('aria-invalid', 'true')
-    expect(box).toHaveAccessibleDescription('保存できませんでした: 書けません')
+    expect(box).toHaveAccessibleDescription('保存できませんでした。書けません')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -108,7 +108,7 @@ describe('QuestionField', () => {
         onAnswer={onAnswer}
       />,
     )
-    expect(screen.getByLabelText(/shape \(今の答えに合いません/)).toBeChecked()
+    expect(screen.getByLabelText(/shape（今の答えに合いません/)).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: '答えを外す' }))
     expect(onAnswer).toHaveBeenCalledWith(null)
   })
@@ -313,7 +313,7 @@ describe('QuestionField', () => {
     expect(select).toHaveValue('lag')
     // 選ばない選択肢は「-」で, 保存で答えが消える注意は見える文で欄につなぐ
     expect(screen.getByRole('option', { name: '-' })).toHaveValue('')
-    expect(screen.getByText('「-」を選んで保存すると答えが消えます')).toBeVisible()
+    expect(screen.getByText('「-」を選んで保存すると、答えが消えます。')).toBeVisible()
     expect(select).toHaveAccessibleDescription(/答えが消えます/)
     // 期の数の欄の名前は ML-Quest の欄から. 変えると保存できる
     const box = screen.getByLabelText('期の数 k (1 以上の整数)')
@@ -333,7 +333,7 @@ describe('QuestionField', () => {
         {...props}
       />,
     )
-    expect(screen.getByRole('option', { name: 'lag (使えません)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'lag（使えません）' })).toBeInTheDocument()
     expect(screen.getByRole('combobox')).toHaveValue('lag')
     expect(screen.getByText(/今の意思決定の型では使えません/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
