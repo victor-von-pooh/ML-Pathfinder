@@ -256,7 +256,7 @@ describe('HandoffCard', () => {
       '監視する指標 valid/column_distance (作った表と本物の表の列ごとの分布の近さ)',
     )
     expect(screen.getByText(/監視の向き/)).toHaveTextContent('監視の向き min (小さいほど良い)')
-    expect(screen.getByText(/画像と表の生成とクラスタリングは分割を,/)).toBeInTheDocument()
+    expect(screen.getByText(/画像と表の生成、クラスタリング: 分割/)).toBeInTheDocument()
   })
 
   it('指標の説明は今の答えに合う選択肢から引き, 合わなければ添えない', () => {
@@ -346,7 +346,7 @@ describe('HandoffCard', () => {
       'アイテムの列 item_id (並べるアイテム)',
     )
     expect(screen.getByText(/^反応の時刻の列/)).toHaveTextContent(
-      '反応の時刻の列 ts (古い反応で学び, 新しい反応で確かめる)',
+      '反応の時刻の列 ts (古い反応で学び、新しい反応で確かめる)',
     )
     expect(screen.getByText(/^反応の強さの列/)).toHaveTextContent(
       '反応の強さの列 qty (0 より大きい行だけを反応とみなす)',
@@ -378,7 +378,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^表示だけのフラグの列/)).toHaveTextContent(
-      '表示だけのフラグの列 shown_only (表示だけのアイテムを学習の負の例にし',
+      '表示だけのフラグの列 shown_only (表示だけのアイテムを負の例にし',
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
       '提示の列: - (同じ利用者と時刻の行を 1 回の提示とみなす)',
@@ -466,12 +466,12 @@ describe('HandoffCard', () => {
       /グループ分けに使う列\s*spendvisitsregion/,
     )
     expect(screen.getByText(/^行を見分ける列/)).toHaveTextContent(
-      '行を見分ける列 customer (グループの割り当ての表に書く. グループ分けには使わない)',
+      '行を見分ける列 customer (グループの割り当ての表に書く。グループ分けには使わない)',
     )
     expect(screen.getByText(/グループの安定性の測り方/)).toHaveTextContent(
       'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
     )
-    expect(screen.getByText(/^評価はグループの安定性/)).toHaveTextContent('グループの要約')
+    expect(screen.getByText(/^評価は、グループの安定性/)).toHaveTextContent('グループの要約')
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
@@ -592,7 +592,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/出力の大きさ 2/)).toBeInTheDocument()
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
-    expect(screen.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアの高い順に、件数の上限まで/)).toBeInTheDocument()
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
       '仮のモデルでは作りません',
     )
@@ -734,8 +734,12 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/見るか\) は 0\.3/)).toHaveTextContent(
       '配る数の上限は 500 (ガードレール指標)',
     )
-    expect(screen.getByText(/顧客ごとの正解の効果は見えない/)).toHaveTextContent(
-      'でたらめに配るよりどれだけ良いか), 上位 K 割の効果の差 (処置群と対照群の結果の平均の差)',
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
+      '上位 K 割の効果の差 (処置群と対照群の結果の平均の差)',
+    )
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent('Qini の曲線')
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
+      'Qini の係数 (でたらめに配るよりどれだけ良いか)',
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift')
     expect(screen.getByText(/^出力は処置したとき/)).toHaveTextContent('それぞれの大きさ 1')
@@ -743,7 +747,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent(
       '意思決定: 効果の上位から配る配る数の上限: 500',
     )
-    expect(screen.getByText(/効果の高い順に, 配る数の上限まで/)).toBeInTheDocument()
+    expect(screen.getByText(/効果の高い順に、配る数の上限まで/)).toBeInTheDocument()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent('uplift_effects.csv')
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)',
@@ -798,7 +802,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^出力は結果の予測 outcome/)).toHaveTextContent('列の数 + 1')
     expect(screen.queryByText(/^出力は処置したとき/)).toBeNull()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. 仮のモデルでは作りません)',
+      '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
     expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
     expect(screen.queryByText(/^推論パッケージは作りません/)).toBeNull()
@@ -922,7 +926,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('ガードレール指標')
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した販売数')
-    expect(screen.getByText(/弾力性 \(値段を 1 %/)).toHaveTextContent('見込みの利益の比べ')
+    expect(screen.getByText(/弾力性も数えます/)).toHaveTextContent('見込みの利益を比べて数えます')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_price')
     expect(screen.getByText(/^入力の最後の列が値段/)).toHaveTextContent(
       '販売数の予測 units (大きさ 1)',
@@ -931,7 +935,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent(
       '意思決定: 利益が最も大きい値段を選ぶ値段の候補: -10 %, -5 %, 0 %, +5 %, +10 %値段を変える幅の上限: 10 %',
     )
-    expect(screen.getByText(/^商品ごとに, 値段を変える幅の上限を超えない/)).toBeInTheDocument()
+    expect(screen.getByText(/^商品ごとに、値段を変える幅の上限を超えない/)).toBeInTheDocument()
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('price_choices.csv')
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段の推論パッケージ')
     // 意思決定の行も小数でなく %
@@ -956,7 +960,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^原価の列/)).toHaveTextContent('- (原価を 0 とし, 売上で選びます)')
+    expect(screen.getByText(/^原価の列/)).toHaveTextContent('- (原価を 0 とし、売上で選びます)')
     expect(screen.getByText(/^商品の id の列/)).toHaveTextContent('- (行ごとに値段を選ぶ)')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
@@ -1084,9 +1088,9 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^発注の数は τ の分位点/)).toHaveTextContent(
       '切り捨てと切り上げ (0 より下は 0) のうち見込みの損の小さい方',
     )
-    expect(screen.getByText(/^評価は 0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
+    expect(screen.getByText(/^評価は、0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_demand')
-    expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4. 学ぶ水準の数)')
+    expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4。学ぶ水準の数)')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/loss')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent(
       '意思決定: 損の比で発注の数を決める1 つ足りないときの損: 31 つ余ったときの損: 1発注の数の上限: 60水準 τ: 0.75',
@@ -1138,7 +1142,7 @@ describe('HandoffCard', () => {
         splits={SPLITS}
       />,
     )
-    expect(screen.getByText(/^学ぶ分位点の水準は/)).toHaveTextContent('(0.5 を含む. 0.9 は')
+    expect(screen.getByText(/^学ぶ分位点の水準は/)).toHaveTextContent('(0.5 を含む。0.9 は')
     expect(screen.getByText(/^学ぶ分位点の水準は/)).not.toHaveTextContent('τ')
     expect(screen.getByText(/^発注に使う水準 τ/)).toHaveTextContent('損を決めると出ます')
   })
@@ -1178,7 +1182,7 @@ describe('HandoffCard', () => {
     }
     const { rerender } = render(<HandoffCard problem={problemWith(column, [counted])} />)
     expect(screen.getByText(/ガードレール指標:/)).toHaveTextContent(
-      'ガードレール指標: 品切れの割合 (小さいほど良い). しきい値は 0.05 (割合. 0 から 1)',
+      'ガードレール指標: 品切れの割合 (小さいほど良い)、しきい値は 0.05 (割合. 0 から 1)',
     )
     expect(screen.getByText(/バックテストで数える量/)).toHaveTextContent(
       'バックテストで数える量: 足りなかった行の割合',
@@ -1222,7 +1226,7 @@ describe('HandoffCard', () => {
     const tuned: Handoff = { ...none, part: { ...none.part, method: 'finetune' } }
     rerender(<HandoffCard problem={problemWith(tuned, [])} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 一から学習しないので, 合う雛形はありません',
+      'モデルの作成・選定の雛形: 一から学習しないので、合う雛形はありません',
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).not.toHaveTextContent('定義を選ぶ')
   })
@@ -1279,7 +1283,7 @@ describe('HandoffCard', () => {
     ]
     const { rerender } = render(<HandoffCard problem={problemWith(handoff, questions)} />)
     expect(screen.getByText('sales')).toBeInTheDocument()
-    expect(screen.getByText(/回帰, 分割は/)).toBeInTheDocument()
+    expect(screen.getByText(/回帰、分割は/)).toBeInTheDocument()
     expect(screen.getByText(/その他の指標です/)).toBeInTheDocument()
     expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
     // 入力の種類ごとの候補も無ければ, 合う雛形が無い (一から学習)
@@ -1483,7 +1487,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/人 \(設備の責任者\) が決めます/)).toHaveTextContent(
       /実機で動かすのはツールの外/,
     )
-    expect(screen.getByText('強化学習, mujoco')).toBeInTheDocument()
+    expect(screen.getByText('強化学習、mujoco')).toBeInTheDocument()
   })
 
   it('方策を学ぶ環境に, 答えた登録名か, 答えないと自作の環境の雛形を書き出すことを出す', () => {
@@ -1509,7 +1513,7 @@ describe('HandoffCard', () => {
     const { rerender } = render(
       <HandoffCard problem={problemWith(handoff('CartPole-v1'), [envQuestion('CartPole-v1')])} />,
     )
-    expect(screen.getByText('方策を学ぶ環境 (学習, 評価)')).toBeInTheDocument()
+    expect(screen.getByText('方策を学ぶ環境 (学習、評価)')).toBeInTheDocument()
     expect(screen.getByText('CartPole-v1')).toBeInTheDocument()
     expect(screen.getByText(/config の env\.id に書き/)).toBeInTheDocument()
     expect(screen.queryByText(/自作の環境の雛形/)).not.toBeInTheDocument()
@@ -1517,7 +1521,9 @@ describe('HandoffCard', () => {
     // 答えていなければ, 自作の環境の雛形を書き出すことと答え方を添える
     rerender(<HandoffCard problem={problemWith(handoff(null), [envQuestion(null)])} />)
     expect(screen.getByText(/自作の環境 \(環境の登録名は答えていません\)/)).toBeInTheDocument()
-    expect(screen.getByText(/雛形には自作の環境の雛形 \(env\.py\) を書き出す/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/雛形には自作の環境の雛形 \(env\.py\) を書き出します/),
+    ).toBeInTheDocument()
 
     // 問いへ移れるときは, 問いの節と題をリンクにする
     const onJump = vi.fn()

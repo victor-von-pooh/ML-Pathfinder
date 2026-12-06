@@ -965,7 +965,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await expect(card).toContainText('学習・評価の段階に必要な機能')
 
   // 答えた環境の登録名は受け渡しの方策と保存したファイルに入る (骨組みはそこから読む)
-  await expect(card).toContainText('方策を学ぶ環境 (学習, 評価)')
+  await expect(card).toContainText('方策を学ぶ環境 (学習、評価)')
   await expect(card).toContainText('Gymnasium の Hopper-v5')
   const saved = await (await page.request.get(`/api/problems/${id}`)).json()
   expect(saved.handoff.policy.env_id).toBe('Hopper-v5')
@@ -1017,7 +1017,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .click()
   await write(page, questionTitle('ml.parts.0.env_id'), '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
-  await expect(card).toContainText('雛形には自作の環境の雛形 (env.py) を書き出す')
+  await expect(card).toContainText('雛形には自作の環境の雛形 (env.py) を書き出します')
 
   // カードの問いへのリンクで, 1 行の登録名の欄に移る
   await page
@@ -1090,7 +1090,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await openHandoff(page)
   await expect(card).toContainText(
-    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
+    /画像と表の生成、クラスタリング: 分割\s*ランキング: 分割と反応の時刻の列/,
   )
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
@@ -1229,7 +1229,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
   await expect(card).toContainText(
-    /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
+    /画像と表の生成、クラスタリング: 分割\s*ランキング: 分割と反応の時刻の列/,
   )
 
   // 書き出すと, 表の生成の手順と, 入れた表のコピーができる
@@ -1370,7 +1370,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     /利用者の列\s*member\s*\(利用者ごとにアイテムを並べる\)/,
   )
   await expect(card.getByText(/^反応の時刻の列/)).toHaveText(
-    /反応の時刻の列\s*ts\s*\(古い反応で学び, 新しい反応で確かめる\)/,
+    /反応の時刻の列\s*ts\s*\(古い反応で学び、新しい反応で確かめる\)/,
   )
   await expect(card.getByText(/分割は時刻の順/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/two_tower_retrieval/)
@@ -1533,7 +1533,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(card.getByText(/グループの安定性の測り方/)).toHaveText(
     'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
   )
-  await expect(card.getByText(/^評価はグループの安定性/)).toContainText('グループの要約')
+  await expect(card.getByText(/^評価は、グループの安定性/)).toContainText('グループの要約')
   await expect(card.getByText(/分割は無作為/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/contrastive_encoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
@@ -1712,7 +1712,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     /valid\/average_precision\s*\(異常スコアの順の異常の当たり\)/,
   )
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
-  await expect(card.getByText(/異常スコアの高い順に, 件数の上限まで/)).toBeVisible()
+  await expect(card.getByText(/異常スコアの高い順に、件数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 異常の検知の手順と, 入れた表のコピーができる
@@ -1921,11 +1921,15 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/分割は層別/)).toBeVisible()
   await expect(card.getByText(/^効果は処置したとき/)).toContainText('確率の差')
   await expect(card.getByText(/見るか\) は 0\.3/)).toContainText('配る数の上限は 50')
-  await expect(card.getByText(/Qini の曲線と/)).toContainText('上位 K 割の効果の差')
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText(
+    '上位 K 割の効果の差',
+  )
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の曲線')
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の係数')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)
   await expect(card.getByText(/^意思決定:/)).toContainText('効果の上位から配る')
-  await expect(card.getByText(/効果の高い順に, 配る数の上限まで/)).toBeVisible()
+  await expect(card.getByText(/効果の高い順に、配る数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
 
   // 書き出すと, 効果の見積もりの手順と, 入れた表のコピーができる
@@ -2119,7 +2123,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card.getByText(/^今の値段は/)).toContainText('中央値')
   await expect(card.getByText(/^値段の候補 \(/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
   await expect(card.getByText(/^値段を変える幅の上限 \(/)).toContainText('は 10 %')
-  await expect(card.getByText(/弾力性 \(値段を 1 %/)).toBeVisible()
+  await expect(card.getByText(/弾力性も数えます/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_price/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/mae/)
   await expect(card.getByText(/^意思決定:/)).toContainText('利益が最も大きい値段を選ぶ')
