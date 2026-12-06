@@ -170,7 +170,7 @@ def test_standalone_checks(
     # 頭だけの /api は配信の側の 404, 下の知らない経路は FastAPI の既定の
     # 404 (画面の errorText が経路のエラーと出す)
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません"
+        "API の経路 /api が見つかりません。"
     )
     assert client.get("/api/nothing").json()["detail"] == "Not Found"
 
@@ -311,7 +311,7 @@ def test_create_answer_and_list(client: TestClient) -> None:
     gone = client.get(f"/api/problems/{view['id']}")
     assert gone.status_code == 404
     assert gone.json()["detail"] == (
-        f"問題 {view['id']} が見つかりません. 問題の一覧から開き直してください"
+        f"問題 {view['id']} が見つかりません。問題の一覧から開き直してください。"
     )
     assert client.get("/api/problems/../x").status_code == 404
 
@@ -468,7 +468,7 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
     missing = client.get("/api/problems/0123456789ab/version")
     assert missing.status_code == 404
     assert missing.json()["detail"] == (
-        "問題 0123456789ab が見つかりません. 問題の一覧から開き直してください"
+        "問題 0123456789ab が見つかりません。問題の一覧から開き直してください。"
     )
 
 
@@ -510,7 +510,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                        json={"path": str(target)}).status_code == 200
     done = progress()
     assert done["state"] == "done" and done["back"] is None
-    assert done["summary"] == "学習のプロジェクトを書き出し済みです"
+    assert done["summary"] == "学習のプロジェクトを書き出し済みです。"
     client.put(f"{url}/name", json={"name": "別の名前"})
     assert progress()["state"] == "done"
 
@@ -534,7 +534,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     copy_path.unlink()
     lost = progress()
     assert lost["state"] == "done" and "分かりません" in lost["summary"]
-    assert lost["summary"].startswith("学習のプロジェクトを書き出し済みです")
+    assert lost["summary"].startswith("学習のプロジェクトを書き出し済みです。")
 
     # 記録の場所の学習のプロジェクトが無ければ none で書き出す文
     (target / "configs" / "default" / "train.yaml").unlink()
@@ -587,7 +587,7 @@ def test_progress_next(
     assert first["state"] == "none"
     assert first["next"] == {
         "label": "データを選ぶ",
-        "detail": "課題は答え済み. 足りないのはデータだけです",
+        "detail": "課題は答え済みです。足りないのはデータだけです。",
         "path": f"/problems/{problem_id}?section=5",
     }
 
@@ -1454,8 +1454,8 @@ def test_view_unreadable_data(
     view = client.get(url)
     assert view.status_code == 200, view.text
     finding = {"level": "error", "id": "data.source",
-               "message": "データを読めません: images を読み書きする権限が"
-                          "ありません"}
+               "message": "データを読めません (images を読み書きする権限が"
+                          "ありません)。"}
     assert finding in view.json()["open_errors"]
     assert client.get(f"{url}/insight").json()["findings"] == [finding]
 
@@ -2999,8 +2999,8 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
     none = client.get("/api/browse", params={"path": str(tmp_path / "none")})
     assert none.status_code == 404
     assert none.json()["detail"] == (
-        f"フォルダ {(tmp_path / 'none').resolve()} が見つかりません. "
-        "場所を選び直してください"
+        f"フォルダ {(tmp_path / 'none').resolve()} が見つかりません。"
+        "場所を選び直してください。"
     )
 
 
@@ -3053,7 +3053,7 @@ def test_broken_files(client: TestClient, tmp_path: Path) -> None:
                        ).status_code == 404
     missing = client.post(f"/api/problems/{good['id']}/columns",
                           json={"path": str(tmp_path / "none.csv")})
-    assert missing.json()["detail"] == "none.csv が見つかりません"
+    assert missing.json()["detail"] == "none.csv が見つかりません。"
 
     # 取り込めない形と, 文字列でない名前
     broken = tmp_path / "broken.yaml"

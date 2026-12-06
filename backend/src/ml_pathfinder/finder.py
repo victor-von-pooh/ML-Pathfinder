@@ -15,12 +15,12 @@ CANCELED = "-128"
 
 # ダイアログの種類ごとの AppleScript の命令と, 出す文
 COMMANDS = {
-    "file": ("choose file", "ファイルを選んでください"),
-    "folder": ("choose folder", "フォルダを選んでください"),
+    "file": ("choose file", "ファイルを選んでください。"),
+    "folder": ("choose folder", "フォルダを選んでください。"),
 }
 
 # 開けなかったときに画面に出す文 (osascript の文はログだけに残す)
-FAILED = "Finder のダイアログを開けません. 一覧かパスで選んでください"
+FAILED = "Finder のダイアログを開けません。一覧かパスで選んでください。"
 
 
 # 開けなかった理由を残す記録
@@ -179,7 +179,7 @@ def choose(kind: str) -> Optional[str]:
     """
     # osascript 自身を前に出してから開く (ブラウザの後ろに隠れないように)
     if kind not in COMMANDS:
-        raise ValueError(f"選ぶ種類 {kind} は使えません (file か folder)")
+        raise ValueError(f"選ぶ種類 {kind} は使えません (file か folder)。")
     command, prompt = COMMANDS[kind]
     lines = ["activate",
              f'POSIX path of ({command} with prompt "{prompt}")']
