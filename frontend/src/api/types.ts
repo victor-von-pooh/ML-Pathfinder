@@ -508,11 +508,10 @@ export interface ProblemItem {
   parts?: (string | null)[]
 }
 
-/** 節, 見本の名前 */
+/** 節, 問題の設定の形のバージョン, 受け渡しの分割など */
 export interface Info {
   format_version: number
   sections: { number: number; title: string }[]
-  examples: string[]
   /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
   home: string
   /** 受け渡しの分割の値と説明 (ML-Quest の SPLITS) */

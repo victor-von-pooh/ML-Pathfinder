@@ -10,6 +10,7 @@ import {
   IMAGE_SAMPLE,
   RANK_SAMPLE,
   READY_SAMPLE,
+  openSample,
 } from './samples.js'
 import { choiceLabel, contains, questionTitle, startsWith } from './quest.js'
 
@@ -39,7 +40,7 @@ async function write(page: Page, title: string, text: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
-// 見本で出るお知らせ (直すところではない. 時系列の予測で決める時点の値として使う列,
+// テスト用の問題の設定で出るお知らせ (直すところではない. 時系列の予測で決める時点の値として使う列,
 // 介入の記録の割り当て方の偏り)
 const FORECAST_NOTICE = '目的の値は決める時点で 2 期前の分までしか分からないのに'
 const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
@@ -86,10 +87,10 @@ async function answerColumnPart(page: Page) {
   )
 }
 
-// 作業用の保存場所で, 見本を開き, 答えを変えて確認が変わり, 骨組みを書き出す
-test('見本を開いて答えを変え, 学習のプロジェクトを書き出す', async ({ page }) => {
+// 作業用の保存場所で, テスト用の問題の設定を開き, 答えを変えて確認が変わり, 骨組みを書き出す
+test('答えの埋まった問題を開いて答えを変え, 学習のプロジェクトを書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   await expectOnlyNotice(page, FORECAST_NOTICE)
 
@@ -131,7 +132,7 @@ test('見本を開いて答えを変え, 学習のプロジェクトを書き出
 
 test('直すところが残ると, 一覧を確かめてから書き出し, README に一覧が残る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
 
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる
@@ -167,8 +168,8 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアロ�
   // 段階の画面の範囲 (ML-Studio の R9) は 1 つ
   await expect(page.locator('[data-stage-root]')).toHaveCount(1)
 
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
-  // 見本のコピーの名前は, 一覧に同じ名前があれば番号が付く
+  await openSample(page, FORECAST_SAMPLE)
+  // 名前を指定せずに作った問題の名前は, 一覧に同じ名前があれば番号が付く
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     new RegExp(`^${FORECAST_SAMPLE}`),
   )
@@ -196,26 +197,6 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアロ�
   await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toBeVisible()
   await page.getByRole('link', { name: '問題の一覧へ戻る' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('問題の設定')
-})
-
-test('見本のボタンは, 狭い幅で名前が折れても文字が枠の中に収まる', async ({ page }) => {
-  await page.setViewportSize({ width: 280, height: 800 })
-  await page.goto('/api/auth?token=e2e-token')
-  const buttons = page.getByRole('region', { name: '見本を開く' }).getByRole('button')
-  await expect(buttons.first()).toBeVisible()
-  const sizes = await buttons.evaluateAll((els) =>
-    els.map((el) => ({
-      box: el.getBoundingClientRect().height,
-      text: el.scrollHeight,
-      line: Number.parseFloat(getComputedStyle(el).lineHeight),
-    })),
-  )
-  expect(sizes.length).toBeGreaterThan(0)
-  // 名前が本当に折れたボタンがある (高さが 1 行の倍以上. h-8 の 32px を超える = h-auto が効いている)
-  expect(sizes.some(({ box, line }) => box >= line * 2)).toBe(true)
-  expect(Math.max(...sizes.map(({ box }) => box))).toBeGreaterThan(32)
-  // 枠の高さが中身の高さ以上 (はみ出さない)
-  for (const { box, text } of sizes) expect(box).toBeGreaterThanOrEqual(text)
 })
 
 test('新しく作って課題に答え, 一覧に進み具合が出る', async ({ page }) => {
@@ -311,7 +292,7 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
 
 test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄になる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const view = await (await page.request.get(`/api/problems/${id}`)).json()
@@ -456,7 +437,7 @@ test('手元のデータが無いときは, 「データのファイルから読
 })
 
 test('今のやり方をデータで書くと, 損と指標の今の値の候補が出る', async ({ page }) => {
-  // 総菜の見本と同じ列の 40 日 × 2 店 × 2 品 (曜日で決まる売れた数)
+  // 総菜を作る量の問題の設定と同じ列の 40 日 × 2 店 × 2 品 (曜日で決まる売れた数)
   const rows = ['date,store,item,sales,temperature_forecast,promo,customers']
   for (let day = 0; day < 40; day++) {
     const date = new Date(Date.UTC(2025, 0, 1 + day))
@@ -470,7 +451,7 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
   writeFileSync(file, rows.join('\n') + '\n')
 
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -494,7 +475,7 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
 })
 
 test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい順に結論の表が出る', async ({ page }) => {
-  // 総菜の見本と同じ列の 40 日 × 1 店 × 1 品 (曜日で決まる売れた数)
+  // 総菜を作る量の問題の設定と同じ列の 40 日 × 1 店 × 1 品 (曜日で決まる売れた数)
   const rows = ['date,store,item,sales,temperature_forecast,promo,customers']
   for (let day = 0; day < 40; day++) {
     const date = new Date(Date.UTC(2025, 0, 1 + day))
@@ -505,7 +486,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   writeFileSync(file, rows.join('\n') + '\n')
 
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^5\b/ }).click()
   await page.getByRole('button', { name: 'データを入れる' }).click()
@@ -576,7 +557,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: CLASSIFICATION_SAMPLE }).click()
+  await openSample(page, CLASSIFICATION_SAMPLE)
   // 節の一覧のボタンは Pathfinder 自身の短い名前 (ML-Quest の題ではない)
   await page.getByRole('button', { name: /損得と制約/ }).click()
   await expect(page.getByLabel(/当たりをどうしたいか/)).toHaveCount(0)
@@ -596,7 +577,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
 
 test('守る指標の名前を書くと, 向きと守る線の問いが出て, 筋道に出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /解けたと言える/ }).click()
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toHaveCount(
     0,
@@ -619,7 +600,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
 
 test('予測を後段の仕組みに渡すと, 後段が求めるものの問いが出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
   const downstream = page.getByRole('textbox', { name: questionTitle('ml.parts.0.downstream') })
   await expect(downstream).toHaveCount(0)
@@ -637,7 +618,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
 
 test('相手をまとめる列を選ぶと, 分割が相手ごとになって後ろの段階に渡る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: CLASSIFICATION_SAMPLE }).click()
+  await openSample(page, CLASSIFICATION_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
   await page
     .getByLabel(contains(questionTitle('ml.parts.0.group_column')))
@@ -805,7 +786,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
 
 test('最良を選ぶ指標をその他にすると, 名前と向きを問い, 監視する指標に渡す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /学習で見る指標/ }).click()
   const name = page.getByRole('textbox', { name: questionTitle('ml.parts.0.evaluation.name') })
   await expect(name).toHaveCount(0)
@@ -874,7 +855,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   const prepare = page.locator('section').filter({
     has: page.getByRole('heading', { name: /学習・評価の段階の準備/ }),
@@ -1082,7 +1063,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
 
   // 役割と正解の種類, 出力の形, 指標を API で答える (条件の無い画像の生成)
@@ -2355,7 +2336,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: CLASSIFICATION_SAMPLE }).click()
+  await openSample(page, CLASSIFICATION_SAMPLE)
   await expect(page.getByRole('heading', { name: CLASSIFICATION_SAMPLE })).toBeVisible()
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^7\b/ }).click()
@@ -2441,10 +2422,10 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   await expect(list).toContainText(questionTitle('issue.pain'))
 })
 
-// 既製のモデルをそのまま使う見本は, 学習の欄が無く, 推論に出どころを出し, 学習しない骨組みを書き出す
-test('既製のモデルの見本は, 学習の欄を出さず, 推論の一式の骨組みを書き出す', async ({ page }) => {
+// 既製のモデルをそのまま使う問題は, 学習の欄が無く, 推論に出どころを出し, 学習しない骨組みを書き出す
+test('既製のモデルの問題は, 学習の欄を出さず, 推論の一式の骨組みを書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: READY_SAMPLE }).click()
+  await openSample(page, READY_SAMPLE)
   await expect(page.getByRole('heading', { name: READY_SAMPLE })).toBeVisible()
   await expect(page.getByText('監視する指標')).toHaveCount(0)
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
@@ -2462,12 +2443,12 @@ test('既製のモデルの見本は, 学習の欄を出さず, 推論の一式�
   await expect(dialog.getByRole('status')).toContainText('outputs/inference')
 })
 
-// 似た写真を探す見本は, 学習の欄が無く, 推論に出どころと検索の判断を出し, 学習しない骨組みを書き出す
-test('似た写真を探す見本は, 推論に検索の判断を出し, 検索の一式の骨組みを書き出す', async ({
+// 似た写真を探す問題は, 学習の欄が無く, 推論に出どころと検索の判断を出し, 学習しない骨組みを書き出す
+test('似た写真を探す問題は, 推論に検索の判断を出し, 検索の一式の骨組みを書き出す', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: RANK_SAMPLE }).click()
+  await openSample(page, RANK_SAMPLE)
   await expect(page.getByRole('heading', { name: RANK_SAMPLE })).toBeVisible()
   await expect(page.getByText('監視する指標')).toHaveCount(0)
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
@@ -2487,12 +2468,12 @@ test('似た写真を探す見本は, 推論に検索の判断を出し, 検索�
   await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
 })
 
-// 既製の埋め込みのグループ分けの見本は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す
-test('既製の埋め込みのグループ分けの見本は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す', async ({
+// 既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す
+test('既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: GROUP_SAMPLE }).click()
+  await openSample(page, GROUP_SAMPLE)
   await expect(page.getByRole('heading', { name: GROUP_SAMPLE })).toBeVisible()
   await expect(page.getByText('監視する指標')).toHaveCount(0)
   await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
@@ -2512,10 +2493,10 @@ test('既製の埋め込みのグループ分けの見本は, 推論にまとめ
   await expect(dialog.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeVisible()
 })
 
-// 学習する画像の分類の見本は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
-test('図形の写真の仕分けの見本は, 画像のフォルダを入れて書き出す', async ({ page }) => {
+// 学習する画像の分類の問題は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
+test('図形の写真の仕分けの問題は, 画像のフォルダを入れて書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: IMAGE_SAMPLE }).click()
+  await openSample(page, IMAGE_SAMPLE)
   await expect(page.getByRole('heading', { name: IMAGE_SAMPLE })).toBeVisible()
 
   // 5 の節で, 画像のフォルダを選んで入れる
@@ -2538,10 +2519,10 @@ test('図形の写真の仕分けの見本は, 画像のフォルダを入れて
   expect(existsSync(`${dir}/data`)).toBe(true)
 })
 
-// 効果を見積もる見本は, 問いに全て答えた状態で開き, 直すところが無く書き出せる
-test('クーポンを配る相手の見本は, 全て答えた状態で開き, 書き出せる', async ({ page }) => {
+// 効果を見積もる問題は, 問いに全て答えた状態で開き, 直すところが無く書き出せる
+test('クーポンを配る相手の問題は, 全て答えた状態で開き, 書き出せる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: EFFECT_SAMPLE }).click()
+  await openSample(page, EFFECT_SAMPLE)
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
   // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りのお知らせだけ)
   await expectOnlyNotice(page, EFFECT_NOTICE)
@@ -2552,7 +2533,7 @@ test('クーポンを配る相手の見本は, 全て答えた状態で開き, �
 // 節の問いの欄は, 右の欄が長くても中身の高さで終わる (下に空の余白を作らない)
 test('問題の画面の節の問いの欄は中身の下に余白を作らない', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   const card = page.getByRole('region', { name: '節の問い' })
   await expect(card).toBeVisible()
@@ -2576,7 +2557,7 @@ test('問題の画面の節の問いの欄は中身の下に余白を作らな�
 // 書き出すディレクトリの欄には既定の場所が入っている
 test('書き出すダイアログの欄に既定の場所と説明を出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: FORECAST_SAMPLE }).click()
+  await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('書き出すフォルダ (無ければ作る)')).toHaveValue(

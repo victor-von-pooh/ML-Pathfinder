@@ -154,7 +154,13 @@ function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
 }
 
 /** 列の名前: 使えるデータの列から選ぶ. 列に無い古い答えも目印を付けて出し, 外せるようにする */
-function ColumnInput({ question, columns, onAnswer, saving }: InputState & { columns: string[] }) {
+function ColumnInput({
+  question,
+  columns,
+  known = columns,
+  onAnswer,
+  saving,
+}: InputState & { columns: string[]; known?: string[] }) {
   if (question.kind === 'column') {
     const value = typeof question.value === 'string' ? question.value : ''
     const stale = value && !columns.includes(value)
@@ -199,7 +205,9 @@ function ColumnInput({ question, columns, onAnswer, saving }: InputState & { col
           />
           {column}
           {stale.includes(column) && (
-            <span className="font-sans text-xs text-critical-text">(列にありません)</span>
+            <span className="font-sans text-xs text-critical-text">
+              {known.includes(column) ? '(候補にありません)' : '(列にありません)'}
+            </span>
           )}
         </label>
       ))}
@@ -603,6 +611,8 @@ function SourceInput({
   broken: boolean
   onAttach?: (path: string) => void
   onDetach?: () => void
+  /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
+  candidates?: string[]
 }) {
   const [picking, setPicking] = useState(false)
   const value = typeof question.value === 'string' ? question.value : ''
@@ -917,6 +927,7 @@ export function QuestionField({
   overview,
   onAttach,
   onDetach,
+  candidates,
 }: {
   question: Question
   columns: string[]
@@ -930,14 +941,19 @@ export function QuestionField({
   overview?: Insight['overview']
   onAttach?: (path: string) => void
   onDetach?: () => void
+  /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
+  candidates?: string[]
 }) {
   // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは, 使える列が
   // 変わったときも作り直す
   const usesColumns = question.kind === 'column' || question.kind === 'columns'
+  // 候補で絞るときは, 使える列のうち候補にあるものだけを選べるようにする
+  const choices =
+    candidates === undefined ? columns : columns.filter((name) => candidates.includes(name))
   const key = JSON.stringify([
     question.id,
     question.value,
-    usesColumns || question.kind === 'links' ? columns : null,
+    usesColumns ? choices : question.kind === 'links' ? columns : null,
   ])
   const errorId = error ? `e-${question.id}` : undefined
   const state: InputState = { question, onAnswer, saving, errorId }
@@ -949,8 +965,10 @@ export function QuestionField({
   else if (question.kind === 'numbers') input = <TextInput key={key} {...state} multiline={false} />
   else if (question.kind === 'choice' || question.kind === 'boolean')
     input = <ChoiceInput {...state} />
-  else if (usesColumns && columns.length)
-    input = <ColumnInput key={key} {...state} columns={columns} />
+  else if (usesColumns && choices.length)
+    input = <ColumnInput key={key} {...state} columns={choices} known={columns} />
+  else if (usesColumns && candidates !== undefined && columns.length)
+    input = <p className="text-xs text-ink-3">入れたデータには、この問いで選べる列がありません。</p>
   else if (question.kind === 'column') input = <TextInput key={key} {...state} multiline={false} />
   else if (question.kind === 'columns' || question.kind === 'list')
     input = (

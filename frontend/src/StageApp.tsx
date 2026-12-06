@@ -27,11 +27,6 @@ export interface StageAppProps {
   nextStage?: StageKey | null
   /** 問題の設定の物を作る, 保存する, 書き出す, 消すときに呼ぶ. 単独では渡さない */
   onProgressChange?: () => void
-  /**
-   * 見本を開いた直後に見本の名前 (ML-Quest の EXAMPLES の鍵) で呼び, 返った場所をその問題の手元の
-   * データとして入れる. null はデータを入れない. 単独では渡さない (データを入れずに開く)
-   */
-  prepareSampleData?: (exampleId: string) => Promise<string | null>
 }
 
 /** 部品ごとの TanStack Query の client */
@@ -94,7 +89,6 @@ export function StageApp({
   onStageChange,
   nextStage,
   onProgressChange,
-  prepareSampleData,
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase), [apiBase])
@@ -107,7 +101,6 @@ export function StageApp({
       onStageChange,
       nextStage,
       onProgressChange: onProgressChange ?? (() => {}),
-      prepareSampleData,
     }),
     [
       project,
@@ -117,7 +110,6 @@ export function StageApp({
       onStageChange,
       nextStage,
       onProgressChange,
-      prepareSampleData,
     ],
   )
   return (

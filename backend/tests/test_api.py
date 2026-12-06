@@ -490,7 +490,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 書き出す前は none (back は常に null)
-    example = client.get("/api/info").json()["examples"][0]
+    example = next(iter(ml_quest.EXAMPLES))
     view = client.post("/api/problems", json={"example": example}).json()
     problem_id = view["id"]
     url = f"/api/problems/{problem_id}"
@@ -1059,7 +1059,7 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     None
     """
     # 書き出した問題
-    example = client.get("/api/info").json()["examples"][0]
+    example = next(iter(ml_quest.EXAMPLES))
     problem_id = client.post("/api/problems",
                              json={"example": example}).json()["id"]
     target = tmp_path / "project"
@@ -1139,9 +1139,9 @@ def test_example_handoff_and_project(
     ----------
     None
     """
-    # 見本の名前と受け渡しの分割の名前 (分けないも) は info から
+    # 受け渡しの分割の名前 (分けないも) は info から
     info = client.get("/api/info").json()
-    examples = info["examples"]
+    examples = list(ml_quest.EXAMPLES)
     assert [item["value"] for item in info["splits"]] == [
         item["value"] for item in ml_quest.SPLITS
     ]
@@ -1250,7 +1250,7 @@ def test_project_with_open_errors(
     None
     """
     # 見本の課題の答えを消すと受け渡せないが, 骨組みは組める
-    examples = client.get("/api/info").json()["examples"]
+    examples = list(ml_quest.EXAMPLES)
     view = client.post("/api/problems",
                        json={"example": examples[0]}).json()
     assert view["open_errors"] == []
@@ -1724,7 +1724,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     assert refused.json()["detail"] == view["export_error"]
 
     # その他の指標は名前と向きで監視する. 骨組みは書き出せない
-    examples = client.get("/api/info").json()["examples"]
+    examples = list(ml_quest.EXAMPLES)
     view = client.post("/api/problems",
                        json={"example": examples[0]}).json()
     assert view["exportable"] is True and view["export_error"] is None
@@ -2881,7 +2881,7 @@ def test_requires_and_policy(
     monkeypatch.setattr(api, "FOUND", {})
     monkeypatch.setitem(sys.modules, "ml_found", None)
     part = ml_quest.PART
-    examples = client.get("/api/info").json()["examples"]
+    examples = list(ml_quest.EXAMPLES)
     view = client.post("/api/problems",
                        json={"example": examples[0]}).json()
     assert view["requires"] == []

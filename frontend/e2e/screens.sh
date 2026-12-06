@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # README の画面の例を撮るために, ダミーのホームでアプリを起動する (CI では使わない).
-# 保存場所は既定の ~/.ml-pathfinder にし, 見本のデータ (ダミーの売上の表と, ML-EDA の合成の
+# 保存場所は既定の ~/.ml-pathfinder にし, 画面の例のデータ (ダミーの売上の表と, ML-EDA の合成の
 # 撮影と点群から書き出した小さなデータセット) をホームに置く. 画面は pnpm build で作っておく
 set -euo pipefail
 
@@ -21,7 +21,7 @@ import ml_eda
 from ml_eda import synthetic
 
 home = Path(sys.argv[1])
-# 総菜の見本と同じ列の, 2 品の 120 日の売れた数
+# 総菜を作る量の問題の設定と同じ列の, 2 品の 120 日の売れた数
 rows = ["date,item,weekday,weather,temperature,price,sold"]
 for item, base in (("唐揚げ", 60), ("煮物", 30)):
     for day in range(120):

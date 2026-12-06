@@ -61,6 +61,8 @@ FEATURE_NOTE = (
 
 class ProblemCreate(BaseModel):
     name: Optional[str] = Field(default=None, max_length=MAX_NAME)
+    # テスト用の問題の設定の名前 (ML-Quest の EXAMPLES の鍵). 画面は送らず,
+    # テストが答えの埋まった問題を作るときだけ使う
     example: Optional[str] = None
 
 
@@ -919,8 +921,8 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
 @router.get("/info")
 def get_info() -> dict[str, Any]:
     """
-    問いの節, 見本の名前, 問題の設定の形のバージョン, 受け渡しの分割の名前を
-    返す関数 (分割の名前にはグループを使うかを添える)
+    問いの節, 問題の設定の形のバージョン, 受け渡しの分割の名前を返す関数
+    (分割の名前にはグループを使うかを添える)
 
     Parameters
     ----------
@@ -929,7 +931,7 @@ def get_info() -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        sections, examples, home (動かしている利用者のホーム), format_version, splits (受け渡しの分割の値と
+        sections, home (動かしている利用者のホーム), format_version, splits (受け渡しの分割の値と
         説明とグループを使うか. ML-Quest の SPLITS), sensitivity_fields
         (意思決定の型ごとの, 幅を渡せる損得と制約の項目. ML-Quest の
         SENSITIVITY_FIELDS)
@@ -939,7 +941,6 @@ def get_info() -> dict[str, Any]:
         "format_version": ml_quest.FORMAT_VERSION,
         "sections": [{"number": number, "title": title}
                      for number, title in ml_quest.SECTIONS.items()],
-        "examples": list(ml_quest.EXAMPLES),
         # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
         # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
         "home": str(Path.home().resolve()),
@@ -1124,14 +1125,14 @@ def create_problem(
     request: Request, body: ProblemCreate
 ) -> dict[str, Any]:
     """
-    空か見本の問題の設定を作る関数
+    空の問題の設定か, テスト用の問題の設定を作る関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     body: ProblemCreate
-        名前か見本の名前
+        名前か, テスト用の問題の設定の名前
 
     Returns
     ----------
@@ -1141,9 +1142,9 @@ def create_problem(
     Raises
     ----------
     HTTPException
-        名前も見本も無い場合と, 無い見本の場合は 400
+        名前もテスト用の名前も無い場合と, 無いテスト用の名前の場合は 400
     """
-    # 見本は答えを順に入れたもの. 名前の指定が無い見本のコピーは, 一覧に
+    # テスト用の問題の設定は答えを順に入れたもの. 名前の指定が無いときは, 一覧に
     # 同じ名前があれば番号を付ける (指定した名前はそのまま)
     numbered = False
     try:

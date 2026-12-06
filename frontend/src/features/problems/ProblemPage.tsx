@@ -8,7 +8,7 @@ import {
 import clsx from 'clsx'
 import { ArrowRight, CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Finding, Insight, Problem } from '../../api/types'
@@ -63,12 +63,6 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
       </ul>
     </div>
   )
-}
-
-/** 見本を開いたときに, 見本のデータを入れられなかった理由 (一覧の画面が移動の state で渡す) */
-function sampleDataError(state: unknown): string | null {
-  if (typeof state !== 'object' || state === null || !('sampleDataError' in state)) return null
-  return typeof state.sampleDataError === 'string' ? state.sampleDataError : null
 }
 
 /** 確認から移る先 (問いと, その問いの節) */
@@ -319,16 +313,6 @@ export function ProblemPage() {
   // 今開いている節は検索の引数 section だけで持つ (ML-Studio の「次にすること」の行き先. 無いか範囲の外は 1)
   const [params, setParams] = useSearchParams()
   const section = askedSection(params.get('section')) ?? 1
-  // 見本のデータを入れられなかった理由は 1 度だけコピーし, 移動の state は消す (読み直しで出し直さない)
-  const location = useLocation()
-  const [sampleError, setSampleError] = useState(() => sampleDataError(location.state))
-  useEffect(() => {
-    if (sampleDataError(location.state) === null) return
-    void navigate(
-      { pathname: location.pathname, search: location.search },
-      { replace: true, state: null },
-    )
-  }, [location, navigate])
   // 書き出すダイアログ (開いていなければ false. 段に分けた問題では書き出す段の番号)
   const [exporting, setExporting] = useState<boolean | number>(false)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
@@ -460,6 +444,15 @@ export function ProblemPage() {
         }
       : undefined,
   }
+  // まとめて予測する列は, 入れたデータを ML-Quest が見て絞った候補だけから選ぶ (目的変数, ID の
+  // ような列, 定数の列, 時刻と系列の列を除いた数の列). データを見ていない間は絞らない
+  const candidatesOf = (questionId: string): string[] | undefined => {
+    const { part, local } = localOf(questionId)
+    if (local !== 'ml.parts.0.target.extra' || insightFetching) return undefined
+    const data = insights[sources.findIndex((q) => localOf(q.id).part === part)]?.data
+    if (!data) return undefined
+    return data.suggestions.find((s) => s.id === questionId)?.values ?? []
+  }
   // 手元のデータの問いごとの概要 (段に分けた問題では段ごと)
   const overviewOf = (questionId: string) =>
     insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
@@ -485,9 +478,8 @@ export function ProblemPage() {
     resetAttach()
     resetDetach()
   }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
-  // データが入れば, 見本のデータを入れられなかった理由は消す
+  // 手元のデータが入っているか (段に分けていない問題の欄に出す)
   const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
-  if (sampleError !== null && attached) setSampleError(null)
   // 読み込み中も見出しを置く (名前が分かるまでは識別子)
   if (query.isPending)
     return (
@@ -724,14 +716,6 @@ export function ProblemPage() {
           の「機械学習を使いますか」を変えると続けられます).
         </div>
       )}
-      {/* 見本のデータを入れられなかった理由 (後でデータを入れれば消す) */}
-      {sampleError !== null && (
-        <div className="mb-4">
-          <ErrorBox
-            error={`見本のデータを入れられませんでした: ${withPeriod(sampleError)} 5 の「手元のデータはどこにありますか」で入れられます.`}
-          />
-        </div>
-      )}
       <RequiresCard requires={problem.requires} />
       <div className="grid items-start gap-6 xl:grid-cols-[14rem_minmax(0,1fr)_24rem]">
         <SectionList problem={problem} current={section} onSelect={select} />
@@ -816,6 +800,7 @@ export function ProblemPage() {
                       : insight.data?.suggestions.find((s) => s.id === question.id)
                   }
                   overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+                  candidates={candidatesOf(question.id)}
                   onAttach={
                     isSource(question.id) ? (path) => attach.mutate({ path, part }) : undefined
                   }

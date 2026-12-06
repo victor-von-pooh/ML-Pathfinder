@@ -54,7 +54,6 @@ function problemOf(id: string, name: string): Problem {
 const INFO: Info = {
   format_version: 2,
   sections: [{ number: 1, title: '課題' }],
-  examples: [],
   home: '/Users/alice',
   splits: [],
   sensitivity_fields: {},
