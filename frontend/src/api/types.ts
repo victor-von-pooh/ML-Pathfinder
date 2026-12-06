@@ -46,11 +46,16 @@ export type QuestionKind =
   | 'decision'
   | 'source'
   | 'baseline'
+  | 'links'
 
-/** 選択肢 */
+/** 選択肢 (段のつなぎの問いでは value と label の代わりに part と output) */
 export interface Choice {
   value: string
   label: string
+  /** 前の段の名前 (段のつなぎの問いだけ) */
+  part?: string
+  /** 前の段の出力の列 (段のつなぎの問いだけ) */
+  output?: string
   /** 相手をまとめる列の同じ値を同じ分割に入れるか (受け渡しの分割の名前だけ. ML-Quest の SPLITS の grouped) */
   grouped?: boolean
   /** 意思決定の型の欄 (意思決定の問いの選択肢だけ) */
@@ -98,6 +103,8 @@ export interface Question {
   applies: boolean
   /** 複数行の欄で答えるか (ML-Quest の問いの欄の形. 文の問いだけ真になりうる) */
   multiline: boolean
+  /** 段に分けた問題での段の番号 (課題に 1 つの問いは null. 段が 1 つの問題では無い) */
+  part?: number | null
 }
 
 /** 確認の 1 件 */
@@ -464,6 +471,27 @@ export interface Problem {
   file_version: number | null
   /** 問題のファイルの中身のハッシュ値 (他のアプリが書き換えたことに気付くため) */
   version: string
+  /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
+  parts: ProblemPart[]
+}
+
+/** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
+export interface ProblemPart {
+  index: number
+  /** 段の名前 */
+  name: string | null
+  /** 最終の答えを決める最後の段か */
+  final: boolean
+  handoff: Handoff | null
+  handoff_error: string | null
+  exportable: boolean
+  export_error: string | null
+  skeleton_type: SkeletonType | null
+  data_table: boolean
+  column_examples?: Record<string, string>
+  open_errors: Finding[]
+  project?: ProjectRecord | null
+  requires: FeatureRequirement[]
 }
 
 /** 一覧の 1 行 */
@@ -476,6 +504,8 @@ export interface ProblemItem {
   ready: boolean
   finished: boolean
   errors: number
+  /** 段に分けた問題の段の名前 (段が 1 つの問題では空) */
+  parts?: (string | null)[]
 }
 
 /** 節, 見本の名前 */

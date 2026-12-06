@@ -49,7 +49,16 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
 }
 
 /** 学習のプロジェクトの骨組みを書き出すダイアログ */
-export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose: () => void }) {
+export function ProjectDialog({
+  problem,
+  part,
+  onClose,
+}: {
+  problem: Problem
+  /** 段に分けた問題で書き出す段の番号 (problem はその段だけを見る形. 段が 1 つなら省く) */
+  part?: number
+  onClose: () => void
+}) {
   const api = useApi()
   // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注, 方策の, 列の予測と違う既定の名前と次にすること
   // 骨組みの型は ML-Quest の skeleton_type (書き出せるのは機械学習を使うときだけなので, 無いか知らない型なら列の予測)
@@ -95,6 +104,7 @@ export function ProjectDialog({ problem, onClose }: { problem: Problem; onClose:
         overwrite,
         // 一覧を確かめたときだけ
         accept_errors: sent.accept || undefined,
+        part,
       }),
     // 書き出した場所は問題の設定に保存されるので, 読み直して受け渡しの値に出す (読み直した
     // 目印と同じなので, 他で変わった知らせは出ない)

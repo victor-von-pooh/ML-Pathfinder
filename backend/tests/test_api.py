@@ -1569,10 +1569,10 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     """
     # 他のアプリが保存場所に書いたバージョン 1 のファイル
     part = ml_quest.PART
-    assert client.get("/api/info").json()["format_version"] == 2
+    assert client.get("/api/info").json()["format_version"] == ml_quest.FORMAT_VERSION
     view = client.post("/api/problems", json={"name": "古い"}).json()
     url = f"/api/problems/{view['id']}"
-    assert view["file_version"] == 2
+    assert view["file_version"] == ml_quest.FORMAT_VERSION
     path = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
     path.write_text(
         "format_version: 1\nname: 古い\n"
@@ -1593,13 +1593,16 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     saved = client.put(f"{url}/answers", json={
         "id": "issue.pain", "value": "外れが多い"
     }).json()
-    assert saved["file_version"] == 2
+    assert saved["file_version"] == ml_quest.FORMAT_VERSION
     written = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert written["format_version"] == 2
+    assert written["format_version"] == ml_quest.FORMAT_VERSION
     assert written["ml"]["parts"][0]["target"]["column"] == "sales"
 
     # 知っているバージョンより新しいファイルは開かない (黙って読み違えない)
-    path.write_text("format_version: 3\nname: 新しい\n", encoding="utf-8")
+    path.write_text(
+        f"format_version: {ml_quest.FORMAT_VERSION + 1}\nname: 新しい\n",
+        encoding="utf-8"
+    )
     newer = client.get(url)
     detail = newer.json()["detail"]
     assert newer.status_code == 422 and "新しいバージョン" in detail
@@ -3483,3 +3486,115 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     assert client.post("/api/problems/nothing/sensitivity", json={
         "ranges": {"cost": [1, 2]}
     }).status_code == 404
+
+
+def test_parts(client: TestClient, tmp_path: Path) -> None:
+    """
+    段を足して消せ, 段ごとにデータを入れて書き出せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段が 1 つの見本は今までと同じ (段の並びは空)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    assert view["parts"] == [] and view["ready"] is True
+    single = client.get(url).json()
+    pd.DataFrame({"date": ["2025-01-01", "2025-01-02"], "sales": [1, 2],
+                  "umbrella": ["yes", "no"]}).to_csv(
+        tmp_path / "rain.csv", index=False
+    )
+
+    # 名前の無い段と重なる名前は足せない
+    assert client.post(f"{url}/parts", json={"name": " "}).status_code == 400
+    added = client.post(f"{url}/parts", json={"name": "判定"})
+    assert added.status_code == 200
+    chained = added.json()
+    assert [part["name"] for part in chained["parts"]] == ["1 段目", "判定"]
+    assert [part["final"] for part in chained["parts"]] == [False, True]
+    assert client.post(f"{url}/parts",
+                       json={"name": "判定"}).status_code == 400
+    # 受け渡しと書き出しは段ごと
+    assert chained["handoff"] is None and chained["exportable"] is False
+    assert chained["ready"] is False
+    # 最終の答えを決める段を選ぶと, 答えた 1 段目は渡せる
+    chained = client.put(f"{url}/answers", json={
+        "id": "action.part", "value": "判定"
+    }).json()
+    first, second = chained["parts"]
+    assert first["handoff"] is not None and first["exportable"] is True
+    assert second["handoff"] is None and second["exportable"] is False
+    ids = {item["id"] for item in chained["questions"]}
+    assert {"ml.parts.1.from", "action.part"} <= ids
+    listed = next(item for item in client.get("/api/problems").json()
+                  if item["id"] == view["id"])
+    assert listed["parts"] == ["1 段目", "判定"]
+
+    # 段を選ばずにデータは入れられない. 段に入れると候補もその段の場所
+    rain = str(tmp_path / "rain.csv")
+    assert client.post(f"{url}/data",
+                       json={"path": rain}).status_code == 400
+    client.put(f"{url}/answers", json={"id": "ml.parts.1.role",
+                                       "value": "predict"})
+    client.put(f"{url}/answers", json={"id": "ml.parts.1.target.kind",
+                                       "value": "column"})
+    attached = client.post(f"{url}/data",
+                           json={"path": rain, "part": 1}).json()
+    values = {q["id"]: q["value"] for q in attached["questions"]}
+    assert values["ml.parts.1.information.columns"] == [
+        "date", "sales", "umbrella"
+    ]
+    copied = Path(values["ml.parts.1.data.source"])
+    assert copied.is_file()
+    found = client.get(f"{url}/insight", params={"part": 1}).json()
+    assert found["suggestions"] and all(
+        item["id"].startswith("ml.parts.1.") for item in found["suggestions"]
+    )
+    assert client.post(f"{url}/data", json={
+        "path": rain, "part": 5
+    }).status_code == 404
+
+    # 1 段目だけを書き出すと, 記録は段の中. 進みは段ごと
+    target = tmp_path / "weather"
+    result = client.post(f"{url}/project",
+                         json={"path": str(target), "part": 0}).json()
+    assert result["project"]["path"] == str(target.resolve())
+    saved = client.get(url).json()
+    assert saved["parts"][0]["project"]["path"] == str(target.resolve())
+    assert saved["parts"][1]["project"] is None
+    copy = ml_quest.load_problem(target / "problem.yaml")
+    assert ml_quest.origin_part(copy) == "1 段目"
+    done = client.get("/api/progress", params={
+        "problem": view["id"], "part": "1 段目"
+    }).json()
+    assert done["state"] == "done"
+    left = client.get("/api/progress", params={
+        "problem": view["id"], "part": "判定"
+    }).json()
+    assert left["state"] == "none"
+    whole = client.get("/api/progress",
+                       params={"problem": view["id"]}).json()
+    assert whole["state"] == "none" and "「判定」の段" in whole["summary"]
+
+    # 段のデータを外しても, 他の段のものは残る
+    detached = client.delete(f"{url}/data", params={"part": 1}).json()
+    values = {q["id"]: q["value"] for q in detached["questions"]}
+    assert values["ml.parts.1.data.source"] is None and not copied.exists()
+
+    # 消すと段が 1 つの元の形に戻り, 書き出しの記録も上へ戻る
+    removed = client.delete(f"{url}/parts/1")
+    assert removed.status_code == 200
+    back = removed.json()
+    assert back["parts"] == [] and back["ready"] is True
+    assert back["project"]["path"] == str(target.resolve())
+    assert back["questions"][0]["id"] == single["questions"][0]["id"]
+    assert client.delete(f"{url}/parts/0").status_code == 400

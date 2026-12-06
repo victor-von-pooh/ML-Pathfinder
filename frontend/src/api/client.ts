@@ -46,6 +46,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
+/** 段の番号の検索の引数 (段が 1 つの問題では付けない) */
+const partQuery = (part?: number | null) =>
+  part === undefined || part === null ? '' : `?part=${part}`
+
 const json = (method: string, body: unknown): RequestInit => ({
   method,
   body: JSON.stringify(body),
@@ -77,19 +81,34 @@ export function createApi(base: string) {
       request<Problem>(`${base}/problems/${id}/answers`, json('PUT', { id: question, value })),
     rename: (id: string, name: string) =>
       request<Problem>(`${base}/problems/${id}/name`, json('PUT', { name })),
-    attachData: (id: string, path: string) =>
-      request<Problem>(`${base}/problems/${id}/data`, json('POST', { path })),
-    detachData: (id: string) =>
-      request<Problem>(`${base}/problems/${id}/data`, { method: 'DELETE' }),
-    insight: (id: string) => request<Insight>(`${base}/problems/${id}/insight`),
+    // 段に分けた問題では段の番号 (part) を付ける
+    attachData: (id: string, path: string, part?: number | null) =>
+      request<Problem>(`${base}/problems/${id}/data`, json('POST', { path, part })),
+    detachData: (id: string, part?: number | null) =>
+      request<Problem>(`${base}/problems/${id}/data${partQuery(part)}`, { method: 'DELETE' }),
+    insight: (id: string, part?: number | null) =>
+      request<Insight>(`${base}/problems/${id}/insight${partQuery(part)}`),
     // 場所が無ければ入れたデータから読む
-    readColumns: (id: string, path?: string) =>
-      request<Problem>(`${base}/problems/${id}/columns`, json('POST', path ? { path } : {})),
+    readColumns: (id: string, path?: string, part?: number | null) =>
+      request<Problem>(
+        `${base}/problems/${id}/columns`,
+        json('POST', { ...(path ? { path } : {}), part }),
+      ),
+    addPart: (id: string, name: string) =>
+      request<Problem>(`${base}/problems/${id}/parts`, json('POST', { name })),
+    removePart: (id: string, index: number) =>
+      request<Problem>(`${base}/problems/${id}/parts/${index}`, { method: 'DELETE' }),
     sensitivity: (id: string, ranges: Record<string, [number, number]>, points: number) =>
       request<Sensitivity>(`${base}/problems/${id}/sensitivity`, json('POST', { ranges, points })),
     writeProject: (
       id: string,
-      body: { path: string; name?: string; overwrite?: boolean; accept_errors?: boolean },
+      body: {
+        path: string
+        name?: string
+        overwrite?: boolean
+        accept_errors?: boolean
+        part?: number | null
+      },
     ) => request<ProjectResult>(`${base}/problems/${id}/project`, json('POST', body)),
     // 段階の進捗 (ML-Studio の R13. 書き出しが済んだか, 古いかを見るため)
     progress: (id: string) =>

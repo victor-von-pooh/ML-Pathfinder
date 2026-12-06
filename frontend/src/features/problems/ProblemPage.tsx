@@ -1,19 +1,27 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useIsMutating,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowRight, CheckCircle2, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Finding, Problem } from '../../api/types'
+import type { Finding, Insight, Problem } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { toLevers } from '../../lib/draft'
 import { formatTime } from '../../lib/format'
+import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useExportAndGo } from './exportAndGo'
 import { HandoffCard } from './HandoffCard'
+import { PartsPanel } from './PartsPanel'
 import { ProjectDialog } from './ProjectDialog'
 import { QuestionField } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
@@ -43,8 +51,8 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
     >
       <p className="mb-1">
         {`3 の節で「機械学習で手伝う」に印を付けた行が ${rows.length} つあります。` +
-          '今は 1 つの問題に機械学習の役割を 1 つだけ書けます。' +
-          'この問題ではどれか 1 つの行の役割を書き、残りの行は新しい問題を作って書いてください。'}
+          '前の行の出力を次の行で使うなら、上の「段を足す」で段に分けて 1 つの問題に書けます。' +
+          'つながらない行は、新しい問題を作って書いてください。'}
       </p>
       <ul className="list-disc pl-5">
         {rows.map((row, index) => (
@@ -100,8 +108,26 @@ function withPeriod(text: string): string {
  * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い
  */
 function findingQuestion(problem: Problem, id: string) {
-  const target = id === 'data' || id === 'data.origin' ? 'data.source' : id
+  const { part, local } = localOf(id)
+  const target =
+    local === 'data' || local === 'data.origin'
+      ? part === null
+        ? 'data.source'
+        : partKey(part, 'data.source')
+      : id
   return problem.questions.find((q) => q.id === target)
+}
+
+/** 問いが手元のデータの場所の問いか (段に分けた問題では段の場所) */
+const isSource = (id: string) => localOf(id).local === 'data.source'
+
+/** 問いが使えるデータの列の問いか (段に分けた問題では段の場所) */
+const isColumns = (id: string) => localOf(id).local === 'information.columns'
+
+/** 検索の引数 part の段の番号 (無いか範囲の外なら null) */
+function askedPart(text: string | null, count: number): number | null {
+  const number = Number(text)
+  return text && Number.isInteger(number) && number >= 0 && number < count ? number : null
 }
 
 /** 節ごとの直すところ (error) の数 */
@@ -303,7 +329,8 @@ export function ProblemPage() {
       { replace: true, state: null },
     )
   }, [location, navigate])
-  const [exporting, setExporting] = useState(false)
+  // 書き出すダイアログ (開いていなければ false. 段に分けた問題では書き出す段の番号)
+  const [exporting, setExporting] = useState<boolean | number>(false)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -333,9 +360,10 @@ export function ProblemPage() {
       setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
     },
   })
+  // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
   const detach = useMutation({
     mutationKey: editing,
-    mutationFn: () => api.detachData(id),
+    mutationFn: (part: number | null) => api.detachData(id, part),
     onSuccess: (view) => {
       store(view)
       client.removeQueries({ queryKey: ['insight', id] })
@@ -344,7 +372,8 @@ export function ProblemPage() {
   })
   const attach = useMutation({
     mutationKey: editing,
-    mutationFn: (path: string) => api.attachData(id, path),
+    mutationFn: ({ path, part }: { path: string; part: number | null }) =>
+      api.attachData(id, path, part),
     onSuccess: (view) => {
       store(view)
       setSaved('手元のデータはどこにありますか')
@@ -352,7 +381,8 @@ export function ProblemPage() {
   })
   const columns = useMutation({
     mutationKey: editing,
-    mutationFn: (path?: string) => api.readColumns(id, path),
+    mutationFn: ({ path, part }: { path?: string; part: number | null }) =>
+      api.readColumns(id, path, part),
     onSuccess: (view) => {
       store(view)
       setSaved('使えるデータの列はどれですか')
@@ -407,12 +437,32 @@ export function ProblemPage() {
   // 入れたデータからの候補 (保存のたびに store で読み直す. 分析はサーバーが覚えている).
   // 場所が文字列でない (手で書いたファイルの取り込みなど) ときも, 読めないことの確認を出す
   // ために取りに行く
-  const source = query.data?.questions.find((q) => q.id === 'data.source')?.value
-  const insight = useQuery({
-    queryKey: ['insight', id],
-    queryFn: () => api.insight(id),
-    enabled: source !== undefined && source !== null && source !== '',
+  // 段に分けた問題では段ごとに求め, 候補と確認は段の場所の識別子で 1 つの並びにする
+  const sources = (query.data?.questions ?? []).filter((q) => isSource(q.id))
+  const insights = useQueries({
+    queries: sources.map((q) => {
+      const part = localOf(q.id).part
+      return {
+        queryKey: ['insight', id, part],
+        queryFn: () => api.insight(id, part),
+        enabled: q.value !== undefined && q.value !== null && q.value !== '',
+      }
+    }),
   })
+  const insightFetching = insights.some((item) => item.isFetching)
+  const insight: { data: Insight | undefined; isFetching: boolean } = {
+    isFetching: insightFetching,
+    data: insights.some((item) => item.data)
+      ? {
+          overview: insights[0]?.data?.overview ?? null,
+          suggestions: insights.flatMap((item) => item.data?.suggestions ?? []),
+          findings: insights.flatMap((item) => item.data?.findings ?? []),
+        }
+      : undefined,
+  }
+  // 手元のデータの問いごとの概要 (段に分けた問題では段ごと)
+  const overviewOf = (questionId: string) =>
+    insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
   // 確認から移る先の問い (節を出し直した後に入力へ移す)
   const jumping = useRef<Jump | null>(null)
   useEffect(() => {
@@ -436,7 +486,7 @@ export function ProblemPage() {
     resetDetach()
   }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
   // データが入れば, 見本のデータを入れられなかった理由は消す
-  const attached = typeof source === 'string' && source !== ''
+  const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
   if (sampleError !== null && attached) setSampleError(null)
   // 読み込み中も見出しを置く (名前が分かるまでは識別子)
   if (query.isPending)
@@ -455,19 +505,41 @@ export function ProblemPage() {
       </>
     )
   const problem = query.data
-  const columnValue = problem.questions.find((q) => q.id === 'information.columns')?.value
-  const columnNames = Array.isArray(columnValue)
-    ? columnValue.filter((v): v is string => typeof v === 'string')
-    : []
+  const chained = isChained(problem)
+  // 使えるデータの列 (段に分けた問題では段ごと. 課題に 1 つの問いは列を使わない)
+  const columnNamesOf = (part: number | null) => {
+    const value = problem.questions.find(
+      (q) =>
+        q.id === (part === null ? 'information.columns' : partKey(part, 'information.columns')),
+    )?.value
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+  }
+  const partOf = (questionId: string) => (chained ? localOf(questionId).part : null)
+  // 受け渡しの欄で見る段 (検索の引数 part. 無ければ最後の段)
+  const shownPart = chained
+    ? (problem.parts[
+        askedPart(params.get('part'), problem.parts.length) ?? problem.parts.length - 1
+      ] ?? null)
+    : null
+  const selectPart = (index: number) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('part', String(index))
+        return next
+      },
+      { replace: true },
+    )
   const title = problem.progress.sections.find((s) => s.number === section)?.title ?? ''
   // 手元のデータの項目の形のエラー (手で書いたファイル) があれば, 機械学習を使うと決める前でも
   // 手元のデータの欄を出す (外すか入れ直す道を残すため)
-  const dataBroken = problem.findings.some(
-    (f) => f.level === 'error' && findingQuestion(problem, f.id)?.id === 'data.source',
+  const broken = new Set(
+    problem.findings
+      .filter((f) => f.level === 'error')
+      .map((f) => findingQuestion(problem, f.id)?.id)
+      .filter((questionId) => questionId !== undefined && isSource(questionId)),
   )
-  const visible = problem.questions.filter(
-    (q) => q.applies || (q.id === 'data.source' && dataBroken),
-  )
+  const visible = problem.questions.filter((q) => q.applies || broken.has(q.id))
   const here = visible.filter((q) => q.section === section)
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
@@ -514,7 +586,7 @@ export function ProblemPage() {
               <Download className="size-4" aria-hidden />
               problem.yaml
             </a>
-            {go ? (
+            {chained ? null : go ? (
               <>
                 {go.choose && (
                   <Button
@@ -564,7 +636,12 @@ export function ProblemPage() {
           </div>
         }
       />
-      {!problem.exportable && !problem.finished && (
+      {chained && (
+        <p className="-mt-4 mb-4 text-xs text-ink-3">
+          段に分けた問題です. 学習のプロジェクトは, 5 の節の「段」の欄で段ごとに書き出します.
+        </p>
+      )}
+      {!chained && !problem.exportable && !problem.finished && (
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           {problem.export_error
             ? `学習のプロジェクトはまだ書き出せません. ${withPeriod(problem.export_error)}`
@@ -572,13 +649,13 @@ export function ProblemPage() {
           {problem.ready && ' 後続の段階に渡す値は「後続の段階に渡す値」の欄で見られます.'}
         </p>
       )}
-      {problem.exportable && problem.open_errors.length > 0 && (
+      {!chained && problem.exportable && problem.open_errors.length > 0 && (
         <p id="export-reason" className="-mt-4 mb-4 text-xs text-ink-3">
           直すところが {problem.open_errors.length} 件残っています. 書き出すときに一覧を確認し,
           それでも書き出すかを選べます.
         </p>
       )}
-      {go && problem.open_errors.length === 0 && (
+      {!chained && go && problem.open_errors.length === 0 && (
         <p
           id="export-reason"
           className="-mt-4 mb-4 text-xs text-ink-3"
@@ -690,46 +767,86 @@ export function ProblemPage() {
                   : 'この節の問いは前の節の答え (タスクなど) で必要なくなりました.'}
             </p>
           )}
+          {section === 5 && problem.uses_ml === true && (
+            <PartsPanel
+              problem={problem}
+              selected={shownPart?.index ?? 0}
+              onSelect={selectPart}
+              onSaved={(view) => {
+                store(view)
+                setSaved('段')
+              }}
+              onExport={(index) => setExporting(index)}
+            />
+          )}
           {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
-          {visible.map((question) => (
-            <div key={question.id} hidden={question.section !== section}>
-              <QuestionField
-                question={question}
-                columns={columnNames}
-                findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
-                  // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
-                  (f) => findingQuestion(problem, f.id)?.id === question.id,
+          {visible.map((question, index) => {
+            const part = partOf(question.id)
+            const before = visible
+              .slice(0, index)
+              .filter((q) => q.section === question.section)
+              .at(-1)
+            // 段に分けた問題では, 段の問いの頭に段の名前を出す
+            const heading =
+              part !== null && (before === undefined || partOf(before.id) !== part)
+                ? problem.parts[part]
+                : undefined
+            return (
+              <div key={question.id} hidden={question.section !== section}>
+                {heading && (
+                  <h3 className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text">
+                    「{partLabel(heading)}」の段
+                  </h3>
                 )}
-                saving={
-                  savingId === question.id ||
-                  (question.id === 'information.columns' && columns.isPending) ||
-                  (question.id === 'data.source' && (attach.isPending || detach.isPending))
-                }
-                suggestion={
-                  insight.isFetching
-                    ? undefined
-                    : insight.data?.suggestions.find((s) => s.id === question.id)
-                }
-                overview={question.id === 'data.source' ? insight.data?.overview : undefined}
-                onAttach={question.id === 'data.source' ? (path) => attach.mutate(path) : undefined}
-                onDetach={question.id === 'data.source' ? () => detach.mutate() : undefined}
-                error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                onAnswer={(value) => answer.mutate({ question: question.id, value })}
-                onReadColumns={
-                  question.id === 'information.columns' ? (path) => columns.mutate(path) : undefined
-                }
-                dataAttached={attached}
-              />
-              {question.id === 'ml.parts.0.role' && <ExtraMlRows problem={problem} />}
-              {question.id === 'action.decision' && (
-                <SensitivityPanel
-                  problemId={id}
+                <QuestionField
                   question={question}
-                  fields={info.data?.sensitivity_fields}
+                  columns={columnNamesOf(part)}
+                  findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
+                    // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
+                    (f) => findingQuestion(problem, f.id)?.id === question.id,
+                  )}
+                  saving={
+                    savingId === question.id ||
+                    (isColumns(question.id) && columns.isPending) ||
+                    (isSource(question.id) && (attach.isPending || detach.isPending))
+                  }
+                  suggestion={
+                    insight.isFetching
+                      ? undefined
+                      : insight.data?.suggestions.find((s) => s.id === question.id)
+                  }
+                  overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+                  onAttach={
+                    isSource(question.id) ? (path) => attach.mutate({ path, part }) : undefined
+                  }
+                  onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+                  error={failedId === question.id ? (answer.error?.message ?? null) : null}
+                  onAnswer={(value) => answer.mutate({ question: question.id, value })}
+                  onReadColumns={
+                    isColumns(question.id) ? (path) => columns.mutate({ path, part }) : undefined
+                  }
+                  dataAttached={
+                    part === null
+                      ? attached
+                      : sources.some(
+                          (q) =>
+                            localOf(q.id).part === part &&
+                            typeof q.value === 'string' &&
+                            q.value !== '',
+                        )
+                  }
                 />
-              )}
-            </div>
-          ))}
+                {question.id === 'ml.parts.0.role' && !chained && <ExtraMlRows problem={problem} />}
+                {question.id === 'action.decision' && (
+                  <SensitivityPanel
+                    problemId={id}
+                    question={question}
+                    fields={info.data?.sensitivity_fields}
+                  />
+                )}
+              </div>
+            )
+          })}
           <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
             {saved && !answer.isPending && !columns.isPending ? `「${saved}」を保存しました` : ''}
           </p>
@@ -754,10 +871,42 @@ export function ProblemPage() {
             )}
           </Card>
           <FindingsCard problem={problem} extra={insight.data?.findings ?? []} onJump={jump} />
-          <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
+          {shownPart ? (
+            <div className="flex flex-col gap-2">
+              {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
+              <div role="group" aria-label="受け渡しを見る段" className="flex flex-wrap gap-1.5">
+                {problem.parts.map((part) => (
+                  <Button
+                    key={part.index}
+                    variant={part.index === shownPart.index ? 'primary' : 'secondary'}
+                    aria-pressed={part.index === shownPart.index}
+                    onClick={() => selectPart(part.index)}
+                  >
+                    {partLabel(part)}
+                  </Button>
+                ))}
+              </div>
+              <HandoffCard
+                problem={partProblem(problem, shownPart)}
+                splits={info.data?.splits}
+                onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+              />
+            </div>
+          ) : (
+            <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
+          )}
         </div>
       </div>
-      {exporting && <ProjectDialog problem={problem} onClose={() => setExporting(false)} />}
+      {exporting !== false &&
+        (typeof exporting === 'number' && problem.parts[exporting] ? (
+          <ProjectDialog
+            problem={partProblem(problem, problem.parts[exporting])}
+            part={exporting}
+            onClose={() => setExporting(false)}
+          />
+        ) : (
+          <ProjectDialog problem={problem} onClose={() => setExporting(false)} />
+        ))}
     </>
   )
 }

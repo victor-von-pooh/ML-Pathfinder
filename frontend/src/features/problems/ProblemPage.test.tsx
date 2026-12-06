@@ -62,6 +62,7 @@ const PROBLEM: Problem = {
   finished: false,
   file_version: 2,
   version: 'v1',
+  parts: [],
 }
 
 const INFO: Info = {
@@ -464,7 +465,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     )
     const note = await screen.findByRole('note')
     expect(note).toHaveTextContent(
-      '3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。今は 1 つの問題に機械学習の役割を 1 つだけ書けます。',
+      '3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。前の行の出力を次の行で使うなら、上の「段を足す」で段に分けて 1 つの問題に書けます。',
     )
     expect(note).toHaveTextContent('手 0')
     expect(note).toHaveTextContent('手 2')
@@ -474,5 +475,118 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     answer.flags = [true, false]
     await act(() => client.invalidateQueries())
     await waitFor(() => expect(screen.queryByRole('note')).toBeNull())
+  })
+})
+
+describe('段に分けた問題', () => {
+  /** 2 つの段を持つ問題 (2 段目は 1 段目の降水量を入力につなぐ) */
+  const partView = (index: number, name: string) => ({
+    index,
+    name,
+    final: index === 1,
+    handoff: null,
+    handoff_error: null,
+    exportable: index === 0,
+    export_error: index === 0 ? null : '答えが足りません',
+    skeleton_type: null,
+    data_table: false,
+    open_errors: [],
+    project: null,
+    requires: [],
+  })
+  const CHAINED: Problem = {
+    ...PROBLEM,
+    uses_ml: true,
+    questions: [
+      { ...questionOf('ml.parts.0.role', 5, '機械学習はどの役割を担いますか'), value: 'predict' },
+      { ...questionOf('ml.parts.0.id', 5, 'この段の名前は何ですか'), part: 0, value: '天気' },
+      {
+        ...questionOf('ml.parts.0.information.columns', 5, '使えるデータの列はどれですか'),
+        part: 0,
+        kind: 'list',
+        value: ['降水量'],
+      },
+      {
+        ...questionOf('ml.parts.1.data.source', 5, '手元のデータはどこにありますか'),
+        part: 1,
+        kind: 'source',
+      },
+      {
+        ...questionOf('ml.parts.1.information.columns', 5, '使えるデータの列はどれですか'),
+        part: 1,
+        kind: 'list',
+        value: ['雨', '傘'],
+      },
+      {
+        ...questionOf('ml.parts.1.from', 5, '前の段の出力のどれを、この段の入力に使いますか'),
+        part: 1,
+        kind: 'links',
+        choices: [{ value: '', label: '', part: '天気', output: '降水量' }],
+      },
+    ],
+    progress: {
+      ...PROBLEM.progress,
+      sections: [
+        ...PROBLEM.progress.sections,
+        { number: 5, title: '機械学習の役割', answered: 0, required: 0 },
+      ],
+    },
+    parts: [partView(0, '天気'), partView(1, '傘')],
+  }
+
+  it('段ごとに問いを分け, つなぎとデータを段の番号で送る', async () => {
+    const sent: { url: string; method: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        const method = init?.method ?? 'GET'
+        if (method !== 'GET')
+          sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        return Promise.resolve(Response.json(CHAINED))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    // 段の一覧と段の見出し. 書き出しは段ごと
+    const list = await screen.findByRole('list', { name: '段の並び' })
+    expect(list).toHaveTextContent('天気')
+    expect(list).toHaveTextContent('(最終の答え)')
+    expect(screen.getByRole('heading', { name: '「傘」の段' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+
+    // つなぎは 2 段目の使える列から選んで保存する
+    fireEvent.change(screen.getByLabelText('「天気」の段の 降水量 を入れる列'), {
+      target: { value: '雨' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        url: '/api/problems/aaaaaaaaaaaa/answers',
+        method: 'PUT',
+        body: { id: 'ml.parts.1.from', value: [{ part: '天気', output: '降水量', column: '雨' }] },
+      }),
+    )
+
+    // 段を足す
+    fireEvent.change(screen.getByLabelText('足す段の名前'), { target: { value: '服' } })
+    fireEvent.click(screen.getByRole('button', { name: '段を足す' }))
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        url: '/api/problems/aaaaaaaaaaaa/parts',
+        method: 'POST',
+        body: { name: '服' },
+      }),
+    )
   })
 })
