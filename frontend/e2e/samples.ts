@@ -61,4 +61,18 @@ export async function openSample(page: Page, name: string): Promise<void> {
   expect(response.status()).toBe(201)
   const view = (await response.json()) as { id: string }
   await page.goto(`/problems/${view.id}`)
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await openHandoff(page)
+}
+
+/**
+ * 後続の段階に渡す値の「詳しく」を開く (渡せないうちは「詳しく」が無いので何もしない).
+ * 開いたかは欄が覚えているので, 答えで欄の形が替わっても開いたまま
+ */
+export async function openHandoff(page: Page): Promise<void> {
+  const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')
+  if ((await details.count()) === 0) return
+  if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open)))
+    await details.locator('summary').click()
+  await expect(details).toHaveAttribute('open', '')
 }

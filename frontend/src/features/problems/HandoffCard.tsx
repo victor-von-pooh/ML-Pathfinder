@@ -1,8 +1,34 @@
-import { Fragment } from 'react'
+import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
 
 import type { Choice, Decision, Problem } from '../../api/types'
-import { Card } from '../../components/common'
+import { Badge, Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
+
+/** 欄の「詳しく」を開いているか (答えで欄の形が替わっても, 開いたままにするため) */
+const OpenContext = createContext<{ open: boolean; setOpen: (open: boolean) => void }>({
+  open: false,
+  setOpen: () => {},
+})
+
+/**
+ * 渡せるときの欄. 要点 (状態のラベルと 1 文) を出し, 段階ごとの値は「詳しく」に畳む
+ * (値の並びが長く, 補足の欄を埋めるため)
+ */
+function HandoffShell({ children }: { children: ReactNode }) {
+  const { open, setOpen } = useContext(OpenContext)
+  return (
+    <Card title="後続の段階に渡す値">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="done">渡せる</Badge>
+        <span className="text-sm text-ink-2">データの分析から推論までに渡す値です。</span>
+      </div>
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium">詳しく</summary>
+        <dl className="mt-3 flex flex-col gap-3 text-sm">{children}</dl>
+      </details>
+    </Card>
+  )
+}
 
 /** 役割の問いの識別子の頭 (ML-Quest のバージョン 2. 役割は今は 1 つ) */
 const PART = 'ml.parts.0'
@@ -581,122 +607,120 @@ function PartHandoff({
     ['作り方', partLabel(problem, 'method', part.method)],
   ]
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
-          <dd className="flex flex-col gap-1">
-            {rows
-              .filter(([, value]) => value !== null)
-              .map(([name, value]) => (
-                <span key={name}>
-                  {name}: {value}
-                </span>
-              ))}
-            {part.target_process && (
-              <span className="flex flex-col gap-1">
-                <span>
-                  正解を作る処理 <Code>{part.target_process.name}</Code>
-                </span>
-                {part.target_process.settings && (
-                  <span className="whitespace-pre-line">
-                    処理の設定: {part.target_process.settings}
-                  </span>
-                )}
-                <span className="text-xs text-ink-2">
-                  正解はこの処理の出力なので, 評価と結論はこの処理を超えられません
-                </span>
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+        <dd className="flex flex-col gap-1">
+          {rows
+            .filter(([, value]) => value !== null)
+            .map(([name, value]) => (
+              <span key={name}>
+                {name}: {value}
               </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
-            {data.source ? (
+            ))}
+          {part.target_process && (
+            <span className="flex flex-col gap-1">
               <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
+                正解を作る処理 <Code>{part.target_process.name}</Code>
               </span>
-            ) : (
-              <Absent reason="データは入れていません" />
-            )}
-            {data.split && (
-              <span>
-                分割は{shortLabel(splits, data.split)}
-                {handoff.rank && data.time_column && (
-                  <>
-                    {' '}
-                    (反応の時刻の列 <Code>{data.time_column}</Code> の順)
-                  </>
-                )}
-                {data.groups && Object.keys(data.groups).length > 0 && (
-                  <>
-                    {' '}
-                    (グループ {new Set(Object.values(data.groups)).size} 種類,{' '}
-                    {Object.keys(data.groups).length} 件)
-                  </>
-                )}
+              {part.target_process.settings && (
+                <span className="whitespace-pre-line">
+                  処理の設定: {part.target_process.settings}
+                </span>
+              )}
+              <span className="text-xs text-ink-2">
+                正解はこの処理の出力なので, 評価と結論はこの処理を超えられません
               </span>
-            )}
-            <span className="text-xs text-ink-2">
-              目的変数と使う列は列の予測だけで渡します. ファイルの組 (領域, 点群) は,
-              データの分析で反映した分割とグループを, 画像と表の生成とクラスタリングは分割を,
-              ランキングは分割と反応の時刻の列を渡します
             </span>
-          </dd>
-        </div>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          {data.source ? (
+            <span>
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
+            </span>
+          ) : (
+            <Absent reason="データは入れていません" />
+          )}
+          {data.split && (
+            <span>
+              分割は{shortLabel(splits, data.split)}
+              {handoff.rank && data.time_column && (
+                <>
+                  {' '}
+                  (反応の時刻の列 <Code>{data.time_column}</Code> の順)
+                </>
+              )}
+              {data.groups && Object.keys(data.groups).length > 0 && (
+                <>
+                  {' '}
+                  (グループ {new Set(Object.values(data.groups)).size} 種類,{' '}
+                  {Object.keys(data.groups).length} 件)
+                </>
+              )}
+            </span>
+          )}
+          <span className="text-xs text-ink-2">
+            目的変数と使う列は列の予測だけで渡します. ファイルの組 (領域, 点群) は,
+            データの分析で反映した分割とグループを, 画像と表の生成とクラスタリングは分割を,
+            ランキングは分割と反応の時刻の列を渡します
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          {handoff.inference.ready ? (
+            'モデルは作りません (既製のモデルを使うため)'
+          ) : (
+            <>
+              <ModelExample problem={problem} />
+              <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
+            </>
+          )}
+        </dd>
+      </div>
+      <RankRow problem={problem} />
+      <GroupRow problem={problem} />
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <EnvRow problem={problem} onJump={onJump} />
+      <PolicyRow problem={problem} />
+      <ProjectRow problem={problem} />
+      {handoff.inference.ready ? (
+        <ReadyRow problem={problem} />
+      ) : (
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
           <dd className="flex flex-col gap-1">
-            {handoff.inference.ready ? (
-              'モデルは作りません (既製のモデルを使うため)'
-            ) : (
+            <span>意思決定の材料は作りません (列の予測だけ)</span>
+            {handoff.rank && (
+              <span>
+                学習の後に, 推論パッケージを実験の inference/ に作ります. 作れない定義のときは,
+                その理由を train.log に書きます
+              </span>
+            )}
+            {handoff.group && (
               <>
-                <ModelExample problem={problem} />
-                <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
+                <span>
+                  推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
+                  列のエンコードとグループの中心が残り,
+                  その実験で新しい行をグループに割り当てられます
+                </span>
+                <span className="text-xs text-ink-2">
+                  クラスタリングではガードレール指標を問いません (グループは人が解釈して使い,
+                  使われたかは運用の後に見るため)
+                </span>
               </>
             )}
           </dd>
         </div>
-        <RankRow problem={problem} />
-        <GroupRow problem={problem} />
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <EnvRow problem={problem} onJump={onJump} />
-        <PolicyRow problem={problem} />
-        <ProjectRow problem={problem} />
-        {handoff.inference.ready ? (
-          <ReadyRow problem={problem} />
-        ) : (
-          <div>
-            <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-            <dd className="flex flex-col gap-1">
-              <span>意思決定の材料は作りません (列の予測だけ)</span>
-              {handoff.rank && (
-                <span>
-                  学習の後に, 推論パッケージを実験の inference/ に作ります. 作れない定義のときは,
-                  その理由を train.log に書きます
-                </span>
-              )}
-              {handoff.group && (
-                <>
-                  <span>
-                    推論パッケージは作りません. 実験に学習した重み, 行ごとのグループの割り当て,
-                    列のエンコードとグループの中心が残り,
-                    その実験で新しい行をグループに割り当てられます
-                  </span>
-                  <span className="text-xs text-ink-2">
-                    クラスタリングではガードレール指標を問いません (グループは人が解釈して使い,
-                    使われたかは運用の後に見るため)
-                  </span>
-                </>
-              )}
-            </dd>
-          </div>
-        )}
-      </dl>
-    </Card>
+      )}
+    </HandoffShell>
   )
 }
 
@@ -725,129 +749,124 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
   const triage = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'triage')
   const triageName = triage?.label.split(' (')[0] ?? '振り分ける'
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
-          <dd className="flex flex-col gap-1">
-            <span>役割: {partLabel(problem, 'role', handoff.part.role)}</span>
-            <span>正解の種類: {partLabel(problem, 'target.kind', handoff.part.target_kind)}</span>
-            <span>
-              正解の出どころ: {partLabel(problem, 'target.source', handoff.part.target_source)}
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
-            {labeled ? (
-              <span className="flex flex-wrap items-center gap-1">
-                異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解が欠損した行は正常と見なす)
-              </span>
-            ) : (
-              <span>
-                異常の正解の列: <Absent reason="全ての行を正常と見なす" />
-              </span>
-            )}
-            {anomaly.id ? (
-              <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{anomaly.id}</Code> (人が確かめた結果の記録が 1 行を指す.
-                異常スコアには使わない)
-              </span>
-            ) : (
-              <span>
-                行の id の列: <Absent reason="行の位置で指す" />
-              </span>
-            )}
-            {data.split && (
-              <span>分割は{shortLabel(splits, data.split)} (学習用は正常の行だけ)</span>
-            )}
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+        <dd className="flex flex-col gap-1">
+          <span>役割: {partLabel(problem, 'role', handoff.part.role)}</span>
+          <span>正解の種類: {partLabel(problem, 'target.kind', handoff.part.target_kind)}</span>
+          <span>
+            正解の出どころ: {partLabel(problem, 'target.source', handoff.part.target_source)}
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          {labeled ? (
             <span className="flex flex-wrap items-center gap-1">
-              異常スコアに使う列 <Names names={anomaly.columns} />
+              異常の正解の列 <Code>{anomaly.label ?? ''}</Code> (正解が欠損した行は正常と見なす)
             </span>
+          ) : (
+            <span>
+              異常の正解の列: <Absent reason="全ての行を正常と見なす" />
+            </span>
+          )}
+          {anomaly.id ? (
             <span className="flex flex-wrap items-center gap-1">
-              除く列 <Names names={data.drop} />
+              行の id の列 <Code>{anomaly.id}</Code> (人が確かめた結果の記録が 1 行を指す.
+              異常スコアには使わない)
             </span>
-            {data.source ? (
-              <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
-              </span>
-            ) : (
-              <Absent reason="データは入れていません" />
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">
-            異常スコア (データの分析, 学習, 評価)
-          </dt>
-          <dd className="flex flex-col gap-1">
+          ) : (
             <span>
-              異常スコアの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
+              行の id の列: <Absent reason="行の位置で指す" />
             </span>
+          )}
+          {data.split && <span>分割は{shortLabel(splits, data.split)} (学習用は正常の行だけ)</span>}
+          <span className="flex flex-wrap items-center gap-1">
+            異常スコアに使う列 <Names names={anomaly.columns} />
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            除く列 <Names names={data.drop} />
+          </span>
+          {data.source ? (
             <span>
-              {anomaly.capacity !== null
-                ? `人が 1 回に確かめる件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
-                : '人が 1 回に確かめる件数の上限はまだ答えていません'}
-              {anomaly.k !== null && `. 評価の上位 K 件の K は ${anomaly.k}`}
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
             </span>
-            {distance && (
-              <span className="text-xs text-ink-2">
-                距離は学習用の正常の行の中心と散らばりを数えるだけで, 学習の繰り返しはありません
-              </span>
-            )}
+          ) : (
+            <Absent reason="データは入れていません" />
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">
+          異常スコア (データの分析, 学習, 評価)
+        </dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            異常スコアの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
+          </span>
+          <span>
+            {anomaly.capacity !== null
+              ? `人が 1 回に確かめる件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
+              : '人が 1 回に確かめる件数の上限はまだ答えていません'}
+            {anomaly.k !== null && `. 評価の上位 K 件の K は ${anomaly.k}`}
+          </span>
+          {distance && (
             <span className="text-xs text-ink-2">
-              {labeled
-                ? '評価は異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます (異常の割合が小さいと, 上位 K 件の適合率は低く出ます)'
-                : '正解が無いので当たり具合は数えず, 評価は異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) で見ます'}
+              距離は学習用の正常の行の中心と散らばりを数えるだけで, 学習の繰り返しはありません
             </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
-          <dd className="flex flex-col gap-1">
-            {distance ? (
-              'モデルは作りません (距離に基づく異常スコアは学習しないため)'
-            ) : (
-              <>
-                <ModelExample problem={problem} />
-                {model.outputs !== null && (
-                  <span>
-                    出力の大きさ {model.outputs} (異常スコアに使う列の数.
-                    入力と同じ幅の再構成を出す)
-                  </span>
-                )}
-              </>
-            )}
-          </dd>
-        </div>
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <ProjectRow problem={problem} />
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-          <dd className="flex flex-col gap-1">
-            {decision && (
-              <span className="flex flex-wrap items-center gap-1">
-                意思決定: {triageName}
-                {decision.capacity !== undefined && (
-                  <Code>{`件数の上限: ${String(decision.capacity)}`}</Code>
-                )}
-              </span>
-            )}
-            <span>
-              異常スコアの高い順に, 件数の上限まで人の確認に回します (確率としきい値でなく,
-              件数の上限で回す)
+          )}
+          <span className="text-xs text-ink-2">
+            {labeled
+              ? '評価は異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます (異常の割合が小さいと, 上位 K 件の適合率は低く出ます)'
+              : '正解が無いので当たり具合は数えず, 評価は異常スコアの分布と上位 K 行の要約 (行の id, 異常スコア, 最も外れた列) で見ます'}
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          {distance ? (
+            'モデルは作りません (距離に基づく異常スコアは学習しないため)'
+          ) : (
+            <>
+              <ModelExample problem={problem} />
+              {model.outputs !== null && (
+                <span>
+                  出力の大きさ {model.outputs} (異常スコアに使う列の数. 入力と同じ幅の再構成を出す)
+                </span>
+              )}
+            </>
+          )}
+        </dd>
+      </div>
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <ProjectRow problem={problem} />
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dd className="flex flex-col gap-1">
+          {decision && (
+            <span className="flex flex-wrap items-center gap-1">
+              意思決定: {triageName}
+              {decision.capacity !== undefined && (
+                <Code>{`件数の上限: ${String(decision.capacity)}`}</Code>
+              )}
             </span>
-            <span>
-              学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
-              {!distance && ' (仮のモデルでは作りません)'}
-            </span>
-          </dd>
-        </div>
-      </dl>
-    </Card>
+          )}
+          <span>
+            異常スコアの高い順に, 件数の上限まで人の確認に回します (確率としきい値でなく,
+            件数の上限で回す)
+          </span>
+          <span>
+            学習の後に, 異常スコアを出す推論パッケージを実験の inference/ に作ります
+            {!distance && ' (仮のモデルでは作りません)'}
+          </span>
+        </dd>
+      </div>
+    </HandoffShell>
   )
 }
 
@@ -886,147 +905,145 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
-          <dd className="flex flex-col gap-1">
-            {rows
-              .filter(([, value]) => value !== null)
-              .map(([name, value]) => (
-                <span key={name}>
-                  {name}: {value}
-                </span>
-              ))}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+        <dd className="flex flex-col gap-1">
+          {rows
+            .filter(([, value]) => value !== null)
+            .map(([name, value]) => (
+              <span key={name}>
+                {name}: {value}
+              </span>
+            ))}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-1">
+            処置の列 <Code>{uplift.treatment ?? ''}</Code> (配ったら 1, 配らなければ 0.
+            無作為に配った記録を前提にする. 見積もりには使わない)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            結果の列 <Code>{uplift.outcome ?? ''}</Code>
+            {kind && ` (${kind})`}
+          </span>
+          {uplift.id ? (
             <span className="flex flex-wrap items-center gap-1">
-              処置の列 <Code>{uplift.treatment ?? ''}</Code> (配ったら 1, 配らなければ 0.
-              無作為に配った記録を前提にする. 見積もりには使わない)
+              行の id の列 <Code>{uplift.id}</Code> (行ごとの効果と配る判断が 1 行を指す.
+              見積もりには使わない)
             </span>
+          ) : (
+            <span>
+              行の id の列: <Absent reason="行の位置で指す" />
+            </span>
+          )}
+          {data.split && (
+            <span>
+              分割は{shortLabel(splits, data.split)} (処置で層を作り, 全ての分割に処置群と対照群
+              (配らなかった行) が入る)
+            </span>
+          )}
+          <span className="flex flex-wrap items-center gap-1">
+            見積もりに使う列 <Names names={uplift.columns} />
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            除く列 <Names names={data.drop} />
+          </span>
+          {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
+          {data.source ? (
+            <span>
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
+            </span>
+          ) : (
+            <Absent reason="データは入れていません" />
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">
+          効果の見積もり (データの分析, 学習, 評価)
+        </dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            効果は処置したときの結果 − しないときの結果 (
+            {uplift.outcome_kind === null
+              ? '結果の種類はまだ答えていません'
+              : amount
+                ? '値の差'
+                : '確率の差'}
+            )
+          </span>
+          <span>効果の決め方は {learner}</span>
+          <span>
+            {uplift.k !== null
+              ? `評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) は ${uplift.k}`
+              : '評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) はまだ答えていません'}
+            {decision?.budget !== undefined &&
+              `. ${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
+          </span>
+          <span className="text-xs text-ink-2">
+            顧客ごとの正解の効果は見えないので, 評価は効果の見積もりの高い順に, Qini の曲線と Qini
+            の係数 (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか), 上位 K
+            割の効果の差 (処置群と対照群の結果の平均の差) で数えます
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          <ModelExample problem={problem} />
+          {sLearner ? (
+            <span>
+              出力は結果の予測 outcome の 1 つ
+              {model.outputs !== null && ` (大きさ ${model.outputs})`}. 処置の列 (1 か 0)
+              を入力の終わりに足すので, 入力の幅は見積もりに使う列の数 + 1
+            </span>
+          ) : (
+            <span>
+              出力は処置したときの予測 treated としないときの予測 control の 2 つ
+              {model.outputs !== null && ` (それぞれの大きさ ${model.outputs})`}.
+              処置の列は入力に入れない
+            </span>
+          )}
+        </dd>
+      </div>
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <ProjectRow problem={problem} />
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dd className="flex flex-col gap-1">
+          {decision ? (
             <span className="flex flex-wrap items-center gap-1">
-              結果の列 <Code>{uplift.outcome ?? ''}</Code>
-              {kind && ` (${kind})`}
+              意思決定: {treat?.label.split(' (')[0] ?? decision.type}
+              {decision.budget !== undefined && (
+                <Code>{`${budgetName}: ${String(decision.budget)}`}</Code>
+              )}
             </span>
-            {uplift.id ? (
-              <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{uplift.id}</Code> (行ごとの効果と配る判断が 1 行を指す.
-                見積もりには使わない)
-              </span>
-            ) : (
-              <span>
-                行の id の列: <Absent reason="行の位置で指す" />
-              </span>
-            )}
-            {data.split && (
-              <span>
-                分割は{shortLabel(splits, data.split)} (処置で層を作り, 全ての分割に処置群と対照群
-                (配らなかった行) が入る)
-              </span>
-            )}
-            <span className="flex flex-wrap items-center gap-1">
-              見積もりに使う列 <Names names={uplift.columns} />
-            </span>
-            <span className="flex flex-wrap items-center gap-1">
-              除く列 <Names names={data.drop} />
-            </span>
-            {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
-            {data.source ? (
-              <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
-              </span>
-            ) : (
-              <Absent reason="データは入れていません" />
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">
-            効果の見積もり (データの分析, 学習, 評価)
-          </dt>
-          <dd className="flex flex-col gap-1">
+          ) : (
             <span>
-              効果は処置したときの結果 − しないときの結果 (
-              {uplift.outcome_kind === null
-                ? '結果の種類はまだ答えていません'
-                : amount
-                  ? '値の差'
-                  : '確率の差'}
-              )
+              意思決定: <Absent reason="まだ決めていません" />
             </span>
-            <span>効果の決め方は {learner}</span>
-            <span>
-              {uplift.k !== null
-                ? `評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) は ${uplift.k}`
-                : '評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) はまだ答えていません'}
-              {decision?.budget !== undefined &&
-                `. ${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
-            </span>
-            <span className="text-xs text-ink-2">
-              顧客ごとの正解の効果は見えないので, 評価は効果の見積もりの高い順に, Qini の曲線と Qini
-              の係数 (効果の大きい順に配ったときに, でたらめに配るよりどれだけ良いか), 上位 K
-              割の効果の差 (処置群と対照群の結果の平均の差) で数えます
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
-          <dd className="flex flex-col gap-1">
-            <ModelExample problem={problem} />
-            {sLearner ? (
-              <span>
-                出力は結果の予測 outcome の 1 つ
-                {model.outputs !== null && ` (大きさ ${model.outputs})`}. 処置の列 (1 か 0)
-                を入力の終わりに足すので, 入力の幅は見積もりに使う列の数 + 1
-              </span>
-            ) : (
-              <span>
-                出力は処置したときの予測 treated としないときの予測 control の 2 つ
-                {model.outputs !== null && ` (それぞれの大きさ ${model.outputs})`}.
-                処置の列は入力に入れない
-              </span>
-            )}
-          </dd>
-        </div>
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <ProjectRow problem={problem} />
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-          <dd className="flex flex-col gap-1">
-            {decision ? (
-              <span className="flex flex-wrap items-center gap-1">
-                意思決定: {treat?.label.split(' (')[0] ?? decision.type}
-                {decision.budget !== undefined && (
-                  <Code>{`${budgetName}: ${String(decision.budget)}`}</Code>
-                )}
-              </span>
-            ) : (
-              <span>
-                意思決定: <Absent reason="まだ決めていません" />
-              </span>
-            )}
-            <span>
-              効果の高い順に, {budgetName}まで配ります (確率としきい値でなく, 数の上限で配ります)
-            </span>
-            <span>
-              学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と行ごとの効果
-              (uplift_effects.csv) を実験に残し, 効果の推論パッケージを実験の inference/ に作ります
-              ({sLearner && '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. '}
-              仮のモデルでは作りません)
-            </span>
-            <span className="text-xs text-ink-2">
-              効果は無作為に配った記録からの見積もりです. 配った効果は,
-              配る相手を無作為に分けて試して確かめます
-            </span>
-          </dd>
-        </div>
-      </dl>
-    </Card>
+          )}
+          <span>
+            効果の高い順に, {budgetName}まで配ります (確率としきい値でなく, 数の上限で配ります)
+          </span>
+          <span>
+            学習の後に, 推論の段階が読む効果の決め方 (uplift_estimator.json) と行ごとの効果
+            (uplift_effects.csv) を実験に残し, 効果の推論パッケージを実験の inference/ に作ります (
+            {sLearner && '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ. '}
+            仮のモデルでは作りません)
+          </span>
+          <span className="text-xs text-ink-2">
+            効果は無作為に配った記録からの見積もりです. 配った効果は,
+            配る相手を無作為に分けて試して確かめます
+          </span>
+        </dd>
+      </div>
+    </HandoffShell>
   )
 }
 
@@ -1066,161 +1083,158 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
-          <dd className="flex flex-col gap-1">
-            {rows
-              .filter(([, value]) => value !== null)
-              .map(([name, value]) => (
-                <span key={name}>
-                  {name}: {value}
-                </span>
-              ))}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+        <dd className="flex flex-col gap-1">
+          {rows
+            .filter(([, value]) => value !== null)
+            .map(([name, value]) => (
+              <span key={name}>
+                {name}: {value}
+              </span>
+            ))}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-1">
+            値段の列 <Code>{price.price ?? ''}</Code> (売ったときの値段. 試しに値段を変えた記録
+            (無作為に近い) を前提にする. 売れ行きの予測の入力の最後の列)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            販売数の列 <Code>{price.units ?? ''}</Code> (その値段での販売数. 予測する値)
+          </span>
+          {price.cost ? (
             <span className="flex flex-wrap items-center gap-1">
-              値段の列 <Code>{price.price ?? ''}</Code> (売ったときの値段. 試しに値段を変えた記録
-              (無作為に近い) を前提にする. 売れ行きの予測の入力の最後の列)
+              原価の列 <Code>{price.cost}</Code> (商品 1 つを仕入れるか作るのにかかる値段.
+              予測には使いません)
             </span>
+          ) : (
+            <span>
+              原価の列: <Absent reason="原価を 0 とし, 売上で選びます" />
+            </span>
+          )}
+          {price.product ? (
             <span className="flex flex-wrap items-center gap-1">
-              販売数の列 <Code>{price.units ?? ''}</Code> (その値段での販売数. 予測する値)
+              商品の id の列 <Code>{price.product}</Code> (値段を選ぶ単位. 予測には使いません)
             </span>
-            {price.cost ? (
-              <span className="flex flex-wrap items-center gap-1">
-                原価の列 <Code>{price.cost}</Code> (商品 1 つを仕入れるか作るのにかかる値段.
-                予測には使いません)
-              </span>
-            ) : (
-              <span>
-                原価の列: <Absent reason="原価を 0 とし, 売上で選びます" />
-              </span>
-            )}
-            {price.product ? (
-              <span className="flex flex-wrap items-center gap-1">
-                商品の id の列 <Code>{price.product}</Code> (値段を選ぶ単位. 予測には使いません)
-              </span>
-            ) : (
-              <span>
-                商品の id の列: <Absent reason="行ごとに値段を選ぶ" />
-              </span>
-            )}
-            {price.id ? (
-              <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{price.id}</Code> (記録の 1 行を指す. 予測には使いません)
-              </span>
-            ) : (
-              <span>
-                行の id の列: <Absent reason="行の位置で指す" />
-              </span>
-            )}
-            {data.split && (
-              <span>
-                分割は{shortLabel(splits, data.split)} (値段の段 (値段の高さで行を分けた組)
-                で層を作る)
-              </span>
-            )}
+          ) : (
+            <span>
+              商品の id の列: <Absent reason="行ごとに値段を選ぶ" />
+            </span>
+          )}
+          {price.id ? (
             <span className="flex flex-wrap items-center gap-1">
-              予測に使う列 <Names names={price.columns} />
-              (値段の列は最後に足す)
+              行の id の列 <Code>{price.id}</Code> (記録の 1 行を指す. 予測には使いません)
             </span>
+          ) : (
+            <span>
+              行の id の列: <Absent reason="行の位置で指す" />
+            </span>
+          )}
+          {data.split && (
+            <span>
+              分割は{shortLabel(splits, data.split)} (値段の段 (値段の高さで行を分けた組)
+              で層を作る)
+            </span>
+          )}
+          <span className="flex flex-wrap items-center gap-1">
+            予測に使う列 <Names names={price.columns} />
+            (値段の列は最後に足す)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            除く列 <Names names={data.drop} />
+          </span>
+          {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
+          {data.source ? (
+            <span>
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
+            </span>
+          ) : (
+            <Absent reason="データは入れていません" />
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">
+          値段の選び方 (データの分析, 学習, 評価)
+        </dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            今の値段は,{' '}
+            {price.product
+              ? '商品ごとの記録の値段の中央値 (試しに上げ下げした値段の真ん中)'
+              : 'その行の記録の値段'}
+          </span>
+          <span>
+            {candidates
+              ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は「今の値段 × (1 + 割合)」) は ${candidates.map(ratioText).join(', ')}`
+              : `${candidatesName} (今の値段に対する変える割合) はまだ決めていません`}
+          </span>
+          <span>
+            {max !== null
+              ? `${maxName} (変える割合の絶対値. ガードレール指標. 上限を超える候補は選ばない) は ${limitText(max)}`
+              : `${maxName} (変える割合の絶対値. ガードレール指標) はまだ決めていません`}
+          </span>
+          <span>
+            利益は (値段 − 原価) × 予測した販売数. 商品ごとに,
+            候補の中で利益が最も大きい値段を選びます
+          </span>
+          <span className="text-xs text-ink-2">
+            評価は記録の値段での販売数の誤差, 弾力性 (値段を 1 % 上げたときに販売数が何 % 変わるか.
+            負なら値上げで売れる数が減る), 選んだ値段と今の値段での見込みの利益の比べで数えます
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          <ModelExample problem={problem} />
+          <span>
+            入力の最後の列が値段で, 出力は販売数の予測 units
+            {model.outputs !== null && ` (大きさ ${model.outputs})`}.
+            値段の列を候補の値段に置き換えて, 候補ごとの販売数を予測します
+          </span>
+        </dd>
+      </div>
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <ProjectRow problem={problem} />
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dd className="flex flex-col gap-1">
+          {decision ? (
             <span className="flex flex-wrap items-center gap-1">
-              除く列 <Names names={data.drop} />
+              意思決定: {choice?.label.split(' (')[0] ?? decision.type}
+              {candidates && (
+                <Code>{`${candidatesName}: ${candidates.map(ratioText).join(', ')}`}</Code>
+              )}
+              {max !== null && <Code>{`${maxName}: ${limitText(max)}`}</Code>}
             </span>
-            {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
-            {data.source ? (
-              <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
-              </span>
-            ) : (
-              <Absent reason="データは入れていません" />
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">
-            値段の選び方 (データの分析, 学習, 評価)
-          </dt>
-          <dd className="flex flex-col gap-1">
+          ) : (
             <span>
-              今の値段は,{' '}
-              {price.product
-                ? '商品ごとの記録の値段の中央値 (試しに上げ下げした値段の真ん中)'
-                : 'その行の記録の値段'}
+              意思決定: <Absent reason="まだ決めていません" />
             </span>
-            <span>
-              {candidates
-                ? `${candidatesName} (今の値段に対する変える割合. 候補の値段は「今の値段 × (1 + 割合)」) は ${candidates.map(ratioText).join(', ')}`
-                : `${candidatesName} (今の値段に対する変える割合) はまだ決めていません`}
-            </span>
-            <span>
-              {max !== null
-                ? `${maxName} (変える割合の絶対値. ガードレール指標. 上限を超える候補は選ばない) は ${limitText(max)}`
-                : `${maxName} (変える割合の絶対値. ガードレール指標) はまだ決めていません`}
-            </span>
-            <span>
-              利益は (値段 − 原価) × 予測した販売数. 商品ごとに,
-              候補の中で利益が最も大きい値段を選びます
-            </span>
-            <span className="text-xs text-ink-2">
-              評価は記録の値段での販売数の誤差, 弾力性 (値段を 1 % 上げたときに販売数が何 %
-              変わるか. 負なら値上げで売れる数が減る),
-              選んだ値段と今の値段での見込みの利益の比べで数えます
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
-          <dd className="flex flex-col gap-1">
-            <ModelExample problem={problem} />
-            <span>
-              入力の最後の列が値段で, 出力は販売数の予測 units
-              {model.outputs !== null && ` (大きさ ${model.outputs})`}.
-              値段の列を候補の値段に置き換えて, 候補ごとの販売数を予測します
-            </span>
-          </dd>
-        </div>
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <ProjectRow problem={problem} />
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-          <dd className="flex flex-col gap-1">
-            {decision ? (
-              <span className="flex flex-wrap items-center gap-1">
-                意思決定: {choice?.label.split(' (')[0] ?? decision.type}
-                {candidates && (
-                  <Code>{`${candidatesName}: ${candidates.map(ratioText).join(', ')}`}</Code>
-                )}
-                {max !== null && <Code>{`${maxName}: ${limitText(max)}`}</Code>}
-              </span>
-            ) : (
-              <span>
-                意思決定: <Absent reason="まだ決めていません" />
-              </span>
-            )}
-            <span>
-              商品ごとに, {maxName}を超えない候補の中で利益が最も大きい値段を選びます
-              (今の値段も候補なので, 見込みの利益は今の値段より小さくなりません)
-            </span>
-            <span>
-              学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json) と商品ごとの選んだ値段
-              (price_choices.csv) を実験に残し, 値段の推論パッケージを実験の inference/ に作ります
-              (仮のモデルでは作りません)
-            </span>
-            <span className="text-xs text-ink-2">
-              選ぶ値段は試しに値段を変えた記録からの見積もりです. 値段を変えた効果は,
-              値段を試して確かめます
-            </span>
-          </dd>
-        </div>
-      </dl>
-    </Card>
+          )}
+          <span>
+            商品ごとに, {maxName}を超えない候補の中で利益が最も大きい値段を選びます
+            (今の値段も候補なので, 見込みの利益は今の値段より小さくなりません)
+          </span>
+          <span>
+            学習の後に, 推論の段階が読む値段の決め方 (price_estimator.json) と商品ごとの選んだ値段
+            (price_choices.csv) を実験に残し, 値段の推論パッケージを実験の inference/ に作ります
+            (仮のモデルでは作りません)
+          </span>
+          <span className="text-xs text-ink-2">
+            選ぶ値段は試しに値段を変えた記録からの見積もりです. 値段を変えた効果は,
+            値段を試して確かめます
+          </span>
+        </dd>
+      </div>
+    </HandoffShell>
   )
 }
 
@@ -1277,160 +1291,156 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
     ['正解の出どころ', partLabel(problem, 'target.source', part.target_source)],
   ]
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
-          <dd className="flex flex-col gap-1">
-            {rows
-              .filter(([, value]) => value !== null)
-              .map(([name, value]) => (
-                <span key={name}>
-                  {name}: {value}
-                </span>
-              ))}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">機械学習の役割</dt>
+        <dd className="flex flex-col gap-1">
+          {rows
+            .filter(([, value]) => value !== null)
+            .map(([name, value]) => (
+              <span key={name}>
+                {name}: {value}
+              </span>
+            ))}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-1">
+            商品の id の列 <Code>{demand.product ?? ''}</Code> (発注の数を決める単位.
+            予測には使いません)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            日付の列 <Code>{demand.date ?? ''}</Code> (日ごと. 曜日はデータの分析で列にする)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            日ごとの販売数の列 <Code>{demand.units ?? ''}</Code> (予測期間の合計が予測する値.
+            過去の販売数はずらした列にして予測に使う)
+          </span>
+          {demand.stock ? (
             <span className="flex flex-wrap items-center gap-1">
-              商品の id の列 <Code>{demand.product ?? ''}</Code> (発注の数を決める単位.
+              在庫の数の列 <Code>{demand.stock}</Code> (その日の始めの在庫. 発注の数から引く.
               予測には使いません)
             </span>
+          ) : (
+            <span>
+              在庫の数の列: <Absent reason="在庫を 0 として発注します" />
+            </span>
+          )}
+          {demand.id ? (
             <span className="flex flex-wrap items-center gap-1">
-              日付の列 <Code>{demand.date ?? ''}</Code> (日ごと. 曜日はデータの分析で列にする)
+              行の id の列 <Code>{demand.id}</Code> (記録の 1 行を指す. 予測には使いません)
             </span>
+          ) : (
+            <span>
+              行の id の列: <Absent reason="行の位置で指す" />
+            </span>
+          )}
+          {data.split && (
+            <span>分割は{shortLabel(splits, data.split)} (発注を決める日の順に分ける)</span>
+          )}
+          <span className="flex flex-wrap items-center gap-1">
+            予測に使う商品の特徴の列 <Names names={demand.columns} />
+            (過去の販売数と曜日の列はデータの分析で足す)
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            除く列 <Names names={data.drop} />
+          </span>
+          {data.unlabeled === 'drop' && (
+            <span>予測期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません</span>
+          )}
+          {data.source ? (
+            <span>
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
+            </span>
+          ) : (
+            <Absent reason="データは入れていません" />
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">
+          発注の数の決め方 (データの分析, 学習, 評価)
+        </dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            商品と発注を決める日ごとに, 先の {demand.horizon} 日の需要 (売れる数の合計)
+            を分位点で予測します
+          </span>
+          <span>
+            学ぶ分位点の水準は {demand.levels.map(levelText).join(', ')} (
+            {tau !== null ? '0.5 と発注に使う水準 τ を含む' : '0.5 を含む'}. 0.9 は 9
+            割の場合でこれより少ない数)
+          </span>
+          <span>
+            {tau !== null
+              ? `発注に使う水準 τ (${shortageName} / (${shortageName} + ${holdingName})) は ${levelText(tau)}`
+              : `発注に使う水準 τ (${shortageName} / (${shortageName} + ${holdingName})) は, 損を決めると出ます`}
+          </span>
+          <span>
+            発注の数は τ の分位点から在庫の数を引いた数の切り捨てと切り上げ (0 より下は 0)
+            のうち見込みの損の小さい方 (同じなら少ない方) を, {maxName}で切ったもの. 2 つの損は,
+            商品 1 つあたりの同じお金の単位で書く
+          </span>
+          <span className="text-xs text-ink-2">
+            評価は 0.5 の分位点の誤差, 分位点の損失と, 実際の需要での発注の数の損
+            (前の期間と同じ数を発注した損との比べ) で数えます
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          <ModelExample problem={problem} />
+          <span>
+            入力は行 x (学習に使う列), 出力は水準の小さい順の分位点 quantiles
+            {model.outputs !== null && ` (大きさ ${model.outputs}. 学ぶ水準の数)`}
+          </span>
+        </dd>
+      </div>
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <ProjectRow problem={problem} />
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dd className="flex flex-col gap-1">
+          {decision ? (
             <span className="flex flex-wrap items-center gap-1">
-              日ごとの販売数の列 <Code>{demand.units ?? ''}</Code> (予測期間の合計が予測する値.
-              過去の販売数はずらした列にして予測に使う)
+              意思決定: {choice?.label.split(' (')[0] ?? decision.type}
+              {values.map(([name, value]) => (
+                <Code key={name}>{`${name}: ${String(value)}`}</Code>
+              ))}
+              {tau !== null && <Code>{`水準 τ: ${levelText(tau)}`}</Code>}
             </span>
-            {demand.stock ? (
-              <span className="flex flex-wrap items-center gap-1">
-                在庫の数の列 <Code>{demand.stock}</Code> (その日の始めの在庫. 発注の数から引く.
-                予測には使いません)
-              </span>
-            ) : (
-              <span>
-                在庫の数の列: <Absent reason="在庫を 0 として発注します" />
-              </span>
-            )}
-            {demand.id ? (
-              <span className="flex flex-wrap items-center gap-1">
-                行の id の列 <Code>{demand.id}</Code> (記録の 1 行を指す. 予測には使いません)
-              </span>
-            ) : (
-              <span>
-                行の id の列: <Absent reason="行の位置で指す" />
-              </span>
-            )}
-            {data.split && (
-              <span>分割は{shortLabel(splits, data.split)} (発注を決める日の順に分ける)</span>
-            )}
-            <span className="flex flex-wrap items-center gap-1">
-              予測に使う商品の特徴の列 <Names names={demand.columns} />
-              (過去の販売数と曜日の列はデータの分析で足す)
-            </span>
-            <span className="flex flex-wrap items-center gap-1">
-              除く列 <Names names={data.drop} />
-            </span>
-            {data.unlabeled === 'drop' && (
-              <span>
-                予測期間の合計が分からない行 (記録の終わりの近く) は学習・評価に使いません
-              </span>
-            )}
-            {data.source ? (
-              <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
-              </span>
-            ) : (
-              <Absent reason="データは入れていません" />
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">
-            発注の数の決め方 (データの分析, 学習, 評価)
-          </dt>
-          <dd className="flex flex-col gap-1">
+          ) : (
             <span>
-              商品と発注を決める日ごとに, 先の {demand.horizon} 日の需要 (売れる数の合計)
-              を分位点で予測します
+              意思決定: <Absent reason="まだ決めていません" />
             </span>
-            <span>
-              学ぶ分位点の水準は {demand.levels.map(levelText).join(', ')} (
-              {tau !== null ? '0.5 と発注に使う水準 τ を含む' : '0.5 を含む'}. 0.9 は 9
-              割の場合でこれより少ない数)
-            </span>
-            <span>
-              {tau !== null
-                ? `発注に使う水準 τ (${shortageName} / (${shortageName} + ${holdingName})) は ${levelText(tau)}`
-                : `発注に使う水準 τ (${shortageName} / (${shortageName} + ${holdingName})) は, 損を決めると出ます`}
-            </span>
-            <span>
-              発注の数は τ の分位点から在庫の数を引いた数の切り捨てと切り上げ (0 より下は 0)
-              のうち見込みの損の小さい方 (同じなら少ない方) を, {maxName}で切ったもの. 2 つの損は,
-              商品 1 つあたりの同じお金の単位で書く
-            </span>
-            <span className="text-xs text-ink-2">
-              評価は 0.5 の分位点の誤差, 分位点の損失と, 実際の需要での発注の数の損
-              (前の期間と同じ数を発注した損との比べ) で数えます
-            </span>
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
-          <dd className="flex flex-col gap-1">
-            <ModelExample problem={problem} />
-            <span>
-              入力は行 x (学習に使う列), 出力は水準の小さい順の分位点 quantiles
-              {model.outputs !== null && ` (大きさ ${model.outputs}. 学ぶ水準の数)`}
-            </span>
-          </dd>
-        </div>
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <ProjectRow problem={problem} />
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-          <dd className="flex flex-col gap-1">
-            {decision ? (
-              <span className="flex flex-wrap items-center gap-1">
-                意思決定: {choice?.label.split(' (')[0] ?? decision.type}
-                {values.map(([name, value]) => (
-                  <Code key={name}>{`${name}: ${String(value)}`}</Code>
-                ))}
-                {tau !== null && <Code>{`水準 τ: ${levelText(tau)}`}</Code>}
-              </span>
-            ) : (
-              <span>
-                意思決定: <Absent reason="まだ決めていません" />
-              </span>
-            )}
-            <span>
-              新しい日ごとの記録の商品ごとに, 最も遅い日を発注を決める日とし, 先の {demand.horizon}{' '}
-              日の需要の τ の分位点から在庫を引いて, {maxName}の中で発注します
-            </span>
-            <span>
-              学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
-              と発注を決める日ごとの発注の数 (demand_orders.csv) を実験に残し,
-              需要の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)
-            </span>
-            <span className="text-xs text-ink-2">
-              発注の数は見積もりです. 品切れの日の販売数は需要より少ないので,
-              欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります.
-              実際の損は発注の後の販売数で確かめます
-            </span>
-          </dd>
-        </div>
-      </dl>
-    </Card>
+          )}
+          <span>
+            新しい日ごとの記録の商品ごとに, 最も遅い日を発注を決める日とし, 先の {demand.horizon}{' '}
+            日の需要の τ の分位点から在庫を引いて, {maxName}の中で発注します
+          </span>
+          <span>
+            学習の後に, 推論の段階が読む需要の決め方 (demand_estimator.json)
+            と発注を決める日ごとの発注の数 (demand_orders.csv) を実験に残し,
+            需要の推論パッケージを実験の inference/ に作ります (仮のモデルでは作りません)
+          </span>
+          <span className="text-xs text-ink-2">
+            発注の数は見積もりです. 品切れの日の販売数は需要より少ないので,
+            欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります.
+            実際の損は発注の後の販売数で確かめます
+          </span>
+        </dd>
+      </div>
+    </HandoffShell>
   )
 }
 
 /** 後ろの段階ごとに, 各段階の画面で選ぶ値 */
-export function HandoffCard({
+function HandoffBody({
   problem,
   splits = [],
   onJump,
@@ -1445,7 +1455,8 @@ export function HandoffCard({
   if (!handoff)
     return (
       <Card title="後続の段階に渡す値">
-        <p className="text-sm text-ink-3">
+        <Badge tone="todo">{problem.finished ? '渡すものなし' : 'まだ渡せない'}</Badge>
+        <p className="mt-2 text-sm text-ink-3">
           {problem.finished
             ? '機械学習を使わないので, 渡す値はありません.'
             : problem.uses_ml !== true
@@ -1473,107 +1484,120 @@ export function HandoffCard({
   const fields = type?.fields ?? []
   const role = groupRole(splits, data.split)
   return (
-    <Card title="後続の段階に渡す値">
-      <dl className="flex flex-col gap-3 text-sm">
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
-          <dd className="flex flex-col gap-1">
+    <HandoffShell>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            目的変数 <Code>{data.target ?? ''}</Code>,{' '}
+            {shortLabel(choicesOf(problem, `${PART}.task`), data.task ?? '')}, 分割は
+            {data.split ? shortLabel(splits, data.split) : ''}
+          </span>
+          {data.group_column && (
             <span>
-              目的変数 <Code>{data.target ?? ''}</Code>,{' '}
-              {shortLabel(choicesOf(problem, `${PART}.task`), data.task ?? '')}, 分割は
-              {data.split ? shortLabel(splits, data.split) : ''}
+              相手をまとめる列 <Code>{data.group_column}</Code>
+              {role && ` (${role})`}
             </span>
-            {data.group_column && (
-              <span>
-                相手をまとめる列 <Code>{data.group_column}</Code>
-                {role && ` (${role})`}
-              </span>
-            )}
-            {data.time_column && (
-              <span>
-                時刻の列 <Code>{data.time_column}</Code> (読み込みで日時の列に指定)
-              </span>
-            )}
-            {data.min_lag !== null && data.min_lag !== undefined && (
-              <span>
-                過去の値の列は {data.min_lag} 期前より古い値だけで作ります
-                (決める時点で分からない値は使いません)
-              </span>
-            )}
-            {data.series_by.length > 0 && (
-              <span className="flex flex-wrap items-center gap-1">
-                系列を分ける列 <Names names={data.series_by} />
-              </span>
-            )}
+          )}
+          {data.time_column && (
+            <span>
+              時刻の列 <Code>{data.time_column}</Code> (読み込みで日時の列に指定)
+            </span>
+          )}
+          {data.min_lag !== null && data.min_lag !== undefined && (
+            <span>
+              過去の値の列は {data.min_lag} 期前より古い値だけで作ります
+              (決める時点で分からない値は使いません)
+            </span>
+          )}
+          {data.series_by.length > 0 && (
             <span className="flex flex-wrap items-center gap-1">
-              学習に使ってよい列 <Names names={data.known} />
+              系列を分ける列 <Names names={data.series_by} />
             </span>
-            <span className="flex flex-wrap items-center gap-1">
-              除く列 <Names names={data.drop} />
-            </span>
-            {data.source && (
-              <span>
-                データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
-                コピーしたこのファイルを同じ読み方で開く)
-              </span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
-          <dd className="flex flex-col gap-1">
-            <ModelExample problem={problem} />
+          )}
+          <span className="flex flex-wrap items-center gap-1">
+            学習に使ってよい列 <Names names={data.known} />
+          </span>
+          <span className="flex flex-wrap items-center gap-1">
+            除く列 <Names names={data.drop} />
+          </span>
+          {data.source && (
             <span>
-              出力の大きさ{' '}
-              {model.outputs ?? 'クラスの数 (確率にする前の値を出す. softmax は付けない)'}.
-              入力の形は書き出したデータセットから決まる (表と時系列は学習に使う列の数, 画像, 文,
-              点群の列は 1 件の配列の形)
+              データ <PathCode path={data.source.source} /> (データの分析から推論までのアプリも,
+              コピーしたこのファイルを同じ読み方で開く)
             </span>
-          </dd>
-        </div>
-        <TrainingRow problem={problem} />
-        <RequiresRow problem={problem} />
-        <EnvRow problem={problem} onJump={onJump} />
-        <PolicyRow problem={problem} />
-        <ProjectRow problem={problem} />
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
-          <dd className="flex flex-col gap-1">
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dd className="flex flex-col gap-1">
+          <ModelExample problem={problem} />
+          <span>
+            出力の大きさ{' '}
+            {model.outputs ?? 'クラスの数 (確率にする前の値を出す. softmax は付けない)'}.
+            入力の形は書き出したデータセットから決まる (表と時系列は学習に使う列の数, 画像, 文,
+            点群の列は 1 件の配列の形)
+          </span>
+        </dd>
+      </div>
+      <TrainingRow problem={problem} />
+      <RequiresRow problem={problem} />
+      <EnvRow problem={problem} onJump={onJump} />
+      <PolicyRow problem={problem} />
+      <ProjectRow problem={problem} />
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dd className="flex flex-col gap-1">
+          <span>
+            意思決定: {decision ? (type?.label ?? decision.type) : 'しない (人が予測を見て決める)'}
+          </span>
+          {decision && (
+            <span className="flex flex-wrap gap-1">
+              {Object.entries(decision)
+                .filter(([key]) => key !== 'type')
+                .map(([key, value]) => (
+                  <Code key={key}>{`${
+                    fields.find((f) => f.key === key)?.label ??
+                    (key === 'positive'
+                      ? '当たりのクラス'
+                      : key === 'current'
+                        ? '今のやり方の列 (バックテストで比べる)'
+                        : key)
+                  }: ${
+                    fields
+                      .find((f) => f.key === key)
+                      ?.choices?.find((choice) => choice.value === value)?.label ?? String(value)
+                  }`}</Code>
+                ))}
+            </span>
+          )}
+          {inference.horizon !== null && inference.horizon !== undefined && (
             <span>
-              意思決定:{' '}
-              {decision ? (type?.label ?? decision.type) : 'しない (人が予測を見て決める)'}
+              {inference.horizon_mode === 'range'
+                ? `1〜${inference.horizon} 期先を全て予測します`
+                : `${inference.horizon} 期先だけを予測します`}
             </span>
-            {decision && (
-              <span className="flex flex-wrap gap-1">
-                {Object.entries(decision)
-                  .filter(([key]) => key !== 'type')
-                  .map(([key, value]) => (
-                    <Code key={key}>{`${
-                      fields.find((f) => f.key === key)?.label ??
-                      (key === 'positive'
-                        ? '当たりのクラス'
-                        : key === 'current'
-                          ? '今のやり方の列 (バックテストで比べる)'
-                          : key)
-                    }: ${
-                      fields
-                        .find((f) => f.key === key)
-                        ?.choices?.find((choice) => choice.value === value)?.label ?? String(value)
-                    }`}</Code>
-                  ))}
-              </span>
-            )}
-            {inference.horizon !== null && inference.horizon !== undefined && (
-              <span>
-                {inference.horizon_mode === 'range'
-                  ? `1〜${inference.horizon} 期先を全て予測します`
-                  : `${inference.horizon} 期先だけを予測します`}
-              </span>
-            )}
-            <GuardRow problem={problem} />
-          </dd>
-        </div>
-      </dl>
-    </Card>
+          )}
+          <GuardRow problem={problem} />
+        </dd>
+      </div>
+    </HandoffShell>
+  )
+}
+
+/** 後続の段階に渡す値の欄 (「詳しく」を開いたかは, 答えで欄の形が替わっても残す) */
+export function HandoffCard(props: {
+  problem: Problem
+  /** 受け渡しの分割の値と説明 (/api/info の splits. 読むまでは値のまま出す) */
+  splits?: Choice[]
+  /** 問いへ移る (環境の登録名の問いへのリンク) */
+  onJump?: (questionId: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <OpenContext.Provider value={{ open, setOpen }}>
+      <HandoffBody {...props} />
+    </OpenContext.Provider>
   )
 }

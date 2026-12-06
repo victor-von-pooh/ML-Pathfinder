@@ -10,6 +10,7 @@ import {
   IMAGE_SAMPLE,
   RANK_SAMPLE,
   READY_SAMPLE,
+  openHandoff,
   openSample,
 } from './samples.js'
 import { choiceLabel, contains, questionTitle, startsWith } from './quest.js'
@@ -728,6 +729,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: 予測する')
   await expect(card).toContainText('正解の種類: 点群')
   await expect(card).toContainText('正解の出どころ: 今の処理の出力')
@@ -804,6 +806,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
   await expect(card.getByText(/監視する指標\s*valid\/wape/)).toBeVisible()
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
@@ -951,6 +954,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('方策の安全上の制約')
   await expect(card).toContainText('各関節の速さは毎秒 0.5 rad まで')
   await expect(card).toContainText('行動の上限: 0.5, 0.5')
@@ -1084,6 +1088,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText(
     /画像と表の生成とクラスタリングは分割を,\s*ランキングは分割と反応の時刻の列を渡します/,
   )
@@ -1214,6 +1219,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('正解の種類: 表')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
     /モデルの作成・選定の雛形:\s*diffusion_denoiser\s*\(モデルの作成・選定の段階で開ける例\)/,
@@ -1357,6 +1363,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: ランキング')
   await expect(card).toContainText('利用者ごとに上位 10 件を並べる')
   await expect(card.getByText(/^利用者の列/)).toHaveText(
@@ -1516,6 +1523,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: クラスタリング')
   await expect(card).toContainText('3 つのグループに分ける')
   await expect(card.getByText(/^グループ分けに使う列/)).toHaveText(
@@ -1690,6 +1698,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('正解の種類: 異常か正常か')
   await expect(card.getByText(/^異常の正解の列/)).toHaveText(/is_anomaly/)
   await expect(card.getByText(/^異常スコアに使う列/)).toHaveText(/temp\s*vibration/)
@@ -1903,6 +1912,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^処置の列/)).toHaveText(/coupon/)
   await expect(card.getByText(/^結果の列/)).toHaveText(/purchased\s*\(起きたか\)/)
@@ -2097,6 +2107,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^値段の列/)).toHaveText(/price/)
   await expect(card.getByText(/^販売数の列/)).toHaveText(/units/)
@@ -2294,6 +2305,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card).toContainText('役割: 予測する')
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^日付の列/)).toHaveText(/date/)
@@ -2349,6 +2361,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   const card = page
     .locator('section')
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  await openHandoff(page)
   await expect(card.getByText(/バックテストで数える量/)).toHaveText(
     'バックテストで数える量: 選んだ件数',
   )
