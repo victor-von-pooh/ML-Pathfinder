@@ -207,8 +207,19 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     await waitFor(() => expect(button).toBeEnabled())
     return button
   }
-  /** 答えがそろって雛形を組める問題 */
-  const READY: Problem = { ...PROBLEM, exportable: true, skeleton_type: 'column' }
+  /**
+   * 答えがそろって雛形を組める問題. 1 の節に「保存」のボタンを持つ問い (要因と打てる手) を置く
+   * (緑のボタンを数えるときに, 問いの保存のボタンも数えるため)
+   */
+  const READY: Problem = {
+    ...PROBLEM,
+    exportable: true,
+    skeleton_type: 'column',
+    questions: [
+      ...PROBLEM.questions,
+      { ...questionOf('decomposition', 1, '課題の分解'), kind: 'levers', required: false },
+    ],
+  }
 
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
   function stubExport(
@@ -281,6 +292,40 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     )
     return stage
   }
+
+  /** 緑のボタン (主なボタン) の数 */
+  const greenButtons = () => document.querySelectorAll('button.bg-primary-bg').length
+
+  it('要点に状態のラベルと緑のボタン 1 つを出す', async () => {
+    stubExport('none', {
+      errors: [{ level: 'error', id: 'issue.pain', message: '書いてください' }],
+    })
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    await enabled('書き出して次の段階へ')
+    // 問いの保存のボタンは出ているが, 緑でない
+    expect(screen.getByRole('button', { name: '保存' }).className).not.toContain('bg-primary-bg')
+    const summary = screen.getByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent('まだ書き出していない')
+    expect(summary).toHaveTextContent('0 / 2')
+    expect(greenButtons()).toBe(1)
+  })
+
+  it('書き出し済みなら要点のラベルが「書き出し済み」になり, 緑は次の段階へのボタンだけ', async () => {
+    stubExport('done')
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    expect((await enabled('データの分析の段階へ')).className).toContain('bg-primary-bg')
+    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent('書き出し済み')
+    expect(greenButtons()).toBe(1)
+  })
+
+  it('名前を変える欄を開いても緑のボタンは 1 つ', async () => {
+    stubExport('none')
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    await enabled('書き出して次の段階へ')
+    fireEvent.click(screen.getByRole('button', { name: '名前を変える' }))
+    expect(screen.getByRole('button', { name: '変える' })).toBeInTheDocument()
+    expect(greenButtons()).toBe(1)
+  })
 
   it('書き出していなければ, 1 回押すと既定の場所に書き出して次の段階へ移る', async () => {
     const calls = stubExport('none')
