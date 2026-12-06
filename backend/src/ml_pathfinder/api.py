@@ -14,6 +14,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
+from ml_quest.parts import part_key
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
@@ -76,9 +77,20 @@ class PathRequest(BaseModel):
     path: str = Field(min_length=1)
 
 
+class DataRequest(BaseModel):
+    path: str = Field(min_length=1)
+    # 段に分けた問題で入れる段の番号 (段が 1 つなら省く)
+    part: Optional[int] = Field(default=None, ge=0)
+
+
 class ColumnsRequest(BaseModel):
     # 無ければ入れたデータの場所から読む
     path: Optional[str] = Field(default=None, min_length=1)
+    part: Optional[int] = Field(default=None, ge=0)
+
+
+class PartRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME)
 
 
 class SensitivityRequest(BaseModel):
@@ -97,6 +109,7 @@ class ProjectRequest(BaseModel):
     name: Optional[str] = Field(default=None, max_length=MAX_NAME)
     overwrite: bool = False
     accept_errors: bool = False
+    part: Optional[int] = Field(default=None, ge=0)
 
 
 def get_store(request: Request) -> Store:
@@ -190,6 +203,101 @@ def load_or_404(store: Store, problem_id: str) -> dict[str, Any]:
         raise read_failure(store, problem_id, error) from error
 
     return problem
+
+
+def scoped(problem: dict[str, Any], part: Optional[int]) -> dict[str, Any]:
+    """
+    段に分けた問題から, 1 つの段だけを持つ問題の設定を取り出す関数
+
+    段が 1 つの問題はそのまま返す (段の番号は見ない)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    part: Optional[int]
+        段の番号
+
+    Returns
+    ----------
+    projected: dict[str, Any]
+        段が 1 つの問題の設定 (ML-Quest の part_problem)
+
+    Raises
+    ----------
+    HTTPException
+        段に分けた問題で段を選んでいない場合は 400, 無い段は 404
+    """
+    # 段が 1 つなら今までと同じ
+    if not ml_quest.is_chained(problem):
+        return problem
+    if part is None:
+        raise HTTPException(400, "段に分けた問題です. 段を選んでください")
+    if part >= len(problem["ml"]["parts"]):
+        raise HTTPException(
+            404, "その段はありません. 問題を開き直してください"
+        )
+    projected: dict[str, Any] = ml_quest.part_problem(problem, part)
+
+    return projected
+
+
+def unscoped(
+    problem: dict[str, Any], part: Optional[int], updated: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    scoped で取り出して変えた段を, 元の問題の設定に戻す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        元の問題の設定
+    part: Optional[int]
+        段の番号 (段が 1 つの問題では見ない)
+    updated: dict[str, Any]
+        取り出して変えた, 段が 1 つの問題の設定
+
+    Returns
+    ----------
+    merged: dict[str, Any]
+        戻した問題の設定 (段が 1 つの問題は updated のまま)
+    """
+    # 段が 1 つなら取り出していない
+    if not ml_quest.is_chained(problem) or part is None:
+        return updated
+    merged: dict[str, Any] = ml_quest.merge_part(problem, part, updated)
+
+    return merged
+
+
+def moved_ids(
+    items: list[dict[str, Any]], problem: dict[str, Any],
+    part: Optional[int]
+) -> list[dict[str, Any]]:
+    """
+    段から求めた候補と確認の問いの識別子を, 段に分けた問題の場所にする関数
+
+    Parameters
+    ----------
+    items: list[dict[str, Any]]
+        id を持つ候補か確認の並び
+    problem: dict[str, Any]
+        元の問題の設定
+    part: Optional[int]
+        段の番号
+
+    Returns
+    ----------
+    moved: list[dict[str, Any]]
+        id を段の場所 (ml.parts.<番号>.task など) にした並び
+    """
+    # 段が 1 つならそのまま
+    if not ml_quest.is_chained(problem) or part is None:
+        return items
+    moved = [{**item, "id": part_key(part, item["id"])}
+             if isinstance(item.get("id"), str) else item for item in items]
+
+    return moved
 
 
 def read_failure(
@@ -466,22 +574,31 @@ def problem_view(
         画面に出す全て (受け渡せない場合は handoff が None で, 理由を
         handoff_error に)
     """
-    # 機械学習を使わない出口と, 直すところの残る問題の設定は受け渡し不可
+    # 機械学習を使わない出口と, 直すところの残る問題の設定は受け渡し不可.
+    # 段に分けた問題の受け渡しと書き出しは段ごと (parts)
     items = ml_quest.questions(problem)
     findings = ml_quest.check(problem)
-    try:
-        handoff: Optional[dict[str, Any]] = ml_quest.handoff(problem)
-        reason = None
-    except ValueError as error:
-        handoff, reason = None, str(error)
     uses = ml_quest.get_value(problem, "ml.use")
-    # 骨組みを組めない理由 (ML-Quest の make_project の文). 直すところが
-    # 残っていても組めれば, 確かめた上で書き出せる
-    export_error = ml_quest.project_error(problem)
-    remaining = (
-        open_errors_of(problem, insight_of(problem_id, problem))
-        if with_requires and export_error is None else []
-    )
+    chained = ml_quest.is_chained(problem)
+    parts = ([part_view(problem_id, problem, index, with_requires)
+              for index in range(len(problem["ml"]["parts"]))]
+             if chained else [])
+    if chained:
+        whole: dict[str, Any] = {
+            "handoff": None,
+            "handoff_error": ("段に分けた問題です. 後続の段階に渡す値は"
+                              "段ごとに見ます"),
+            "exportable": False,
+            "export_error": ("段に分けた問題です. 学習のプロジェクトは段ごとに"
+                             "書き出します"),
+            "skeleton_type": None, "data_table": False,
+            "column_examples": {}, "open_errors": [], "project": None,
+            "requires": (merged_requires(parts) if with_requires else []),
+        }
+    else:
+        whole = part_view(problem_id, problem, 0, with_requires)
+        del whole["index"], whole["name"], whole["final"]
+        whole["requires"] = requires_of(problem) if with_requires else []
     view = {
         "id": problem_id,
         "name": problem.get("name", ""),
@@ -492,24 +609,114 @@ def problem_view(
         "progress": progress_of(items),
         "findings": findings,
         "summary": ml_quest.describe(problem),
-        "handoff": handoff,
-        "handoff_error": reason,
-        "requires": requires_of(problem) if with_requires else [],
-        "ready": handoff is not None,
-        "exportable": export_error is None,
-        "export_error": export_error,
-        "skeleton_type": ml_quest.skeleton_type(problem),
-        "data_table": data_table_of(problem),
-        "column_examples": (column_examples_of(problem)
-                            if with_requires else {}),
-        "open_errors": remaining,
-        "project": project_of(problem),
+        **whole,
+        "ready": (all(part["handoff"] is not None for part in parts)
+                  if chained else whole["handoff"] is not None),
+        "parts": parts,
         "finished": uses is False and not any(
             item["level"] == "error" for item in findings
         ),
     }
 
     return view
+
+
+def part_view(
+    problem_id: str, problem: dict[str, Any], index: int,
+    with_requires: bool
+) -> dict[str, Any]:
+    """
+    1 つの段の受け渡しと書き出しの様子をまとめる関数
+
+    段が 1 つの問題では問題そのものの様子になる
+
+    Parameters
+    ----------
+    problem_id: str
+        識別子
+    problem: dict[str, Any]
+        問題の設定
+    index: int
+        段の番号
+    with_requires: bool
+        要る機能, 残っている直すところ, 列の予測の雛形の候補を含める場合は
+        True
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
+        段か), handoff, handoff_error, exportable, export_error,
+        skeleton_type, data_table, column_examples, open_errors, project,
+        requires
+    """
+    # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
+    # を足した ML-Quest の handoff(part=...)
+    chained = ml_quest.is_chained(problem)
+    single = scoped(problem, index) if chained else problem
+    try:
+        handoff: Optional[dict[str, Any]] = (
+            ml_quest.handoff(problem, part=index) if chained
+            else ml_quest.handoff(problem)
+        )
+        reason = None
+    except ValueError as error:
+        handoff, reason = None, str(error)
+    # 骨組みを組めない理由 (ML-Quest の make_project の文). 直すところが
+    # 残っていても組めれば, 確かめた上で書き出せる
+    export_error = ml_quest.project_error(single)
+    remaining = (
+        open_errors_of(single, insight_of(problem_id, single))
+        if with_requires and export_error is None else []
+    )
+    entry = problem["ml"]["parts"][index] if chained else None
+    name = entry.get("id") if isinstance(entry, dict) else None
+    view = {
+        "index": index,
+        "name": name if isinstance(name, str) else None,
+        "final": index == len(problem["ml"]["parts"]) - 1 if chained
+        else True,
+        "handoff": handoff,
+        "handoff_error": reason,
+        "exportable": export_error is None,
+        "export_error": export_error,
+        "skeleton_type": ml_quest.skeleton_type(single),
+        "data_table": data_table_of(single),
+        "column_examples": (column_examples_of(single)
+                            if with_requires else {}),
+        "open_errors": moved_ids(remaining, problem, index),
+        "project": project_of(single),
+        "requires": requires_of(single) if with_requires and chained
+        else [],
+    }
+
+    return view
+
+
+def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    段ごとの要る機能を, 重なりを除いて 1 つの並びにする関数
+
+    Parameters
+    ----------
+    parts: list[dict[str, Any]]
+        part_view の並び
+
+    Returns
+    ----------
+    items: list[dict[str, Any]]
+        機能ごとの feature_item の結果 (最初に出た段の順)
+    """
+    # 名前で重なりを除く
+    seen: set[str] = set()
+    items = []
+    for part in parts:
+        for item in part["requires"]:
+            if item["name"] not in seen:
+                seen.add(item["name"])
+                items.append(item)
+
+    return items
 
 
 def data_table_of(problem: dict[str, Any]) -> bool:
@@ -676,6 +883,7 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     )}
     item["errors"] = sum(1 for f in view["findings"] if f["level"] == "error")
     item["broken"] = None
+    item["parts"] = [part["name"] for part in view["parts"]]
 
     return item
 
@@ -697,12 +905,12 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         broken に理由を入れた 1 行 (消せるように識別子は残す)
     """
     # 名前は分からないので識別子
-    item = {
+    item: dict[str, Any] = {
         "id": problem_id, "name": f"(読めない問題 {problem_id})",
         "updated_at": None, "uses_ml": None,
         "progress": {"answered": 0, "required": 0, "sections": []},
         "ready": False, "finished": False, "errors": 0,
-        "broken": user_error(error).detail,
+        "broken": user_error(error).detail, "parts": [],
     }
 
     return item
@@ -1022,7 +1230,9 @@ def get_problem(request: Request, problem_id: str) -> dict[str, Any]:
 
 
 @router.get("/progress")
-def get_progress(request: Request, problem: str) -> dict[str, Any]:
+def get_progress(
+    request: Request, problem: str, part: Optional[str] = None
+) -> dict[str, Any]:
     """
     ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
@@ -1036,6 +1246,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         リクエスト
     problem: str
         問題の識別子
+    part: Optional[str] = None
+        段に分けた問題で見る段の名前 (段が 1 つの問題では見ない. 無いか
+        知らない名前なら全ての段の書き出しから決める)
 
     Returns
     ----------
@@ -1052,11 +1265,72 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    if ml_quest.is_chained(current):
+        progress = chained_progress(store, problem, current, part)
+        return progress
     state, summary = progress_state(store, problem, current)
     record = project_of(current)
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
                 "next": next_step(problem, current, state, recorded)}
+
+    return progress
+
+
+def chained_progress(
+    store: Store, problem_id: str, current: dict[str, Any],
+    part: Optional[str]
+) -> dict[str, Any]:
+    """
+    段に分けた問題の, 問題の設定の段階の進みを返す関数
+
+    問いは問題で 1 つの並びなので, 答え残しは段に依らず先に出す. 書き出しは
+    段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ全ての
+    段から決める (どれかが古ければ stale, 全て書き出し済みなら done)
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定 (段が 2 つ以上)
+    part: Optional[str]
+        段の名前
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        get_progress と同じ形
+    """
+    # 段ごとの書き出しの状態 (段の名前が当たればその段だけ)
+    names = [entry.get("id") if isinstance(entry, dict) else None
+             for entry in current["ml"]["parts"]]
+    indexes = ([names.index(part)] if part is not None and part in names
+               else list(range(len(names))))
+    states = []
+    for index in indexes:
+        single = scoped(current, index)
+        state, summary = progress_state(store, problem_id, single)
+        states.append((index, state, summary))
+    first = next((item for item in states if item[1] == "none"), None)
+    stale = next((item for item in states if item[1] == "stale"), None)
+    chosen = first or stale or states[0]
+    index, state, summary = chosen
+    label = names[index] if isinstance(names[index], str) else None
+    if label is not None and len(indexes) > 1:
+        summary = f"「{label}」の段: {summary}"
+
+    # 次にすることは, 答え残しとデータを問題の全てから, 書き出しを選んだ段から
+    base = f"/problems/{problem_id}"
+    single = scoped(current, index)
+    record = project_of(single)
+    recorded = record["path"] if record is not None else None
+    step = next_step(problem_id, current, state, recorded, part=index)
+    progress = {"state": state, "summary": summary, "back": None,
+                "next": step if step is None or step["path"] != base
+                else {**step, "path": f"{base}?part={index}"}}
 
     return progress
 
@@ -1138,7 +1412,7 @@ def progress_state(
 
 def next_step(
     problem_id: str, current: dict[str, Any], state: str,
-    recorded: Optional[str]
+    recorded: Optional[str], part: Optional[int] = None
 ) -> Optional[dict[str, Any]]:
     """
     ML-Studio の「次にすること」(label, detail, path) を決める関数
@@ -1157,6 +1431,8 @@ def next_step(
     recorded: Optional[str]
         書き出しの記録の場所 (記録が無いか場所が文字でなければ None.
         progress_state の文と合わせるため)
+    part: Optional[int] = None
+        段に分けた問題で書き出しを見る段の番号
 
     Returns
     ----------
@@ -1169,7 +1445,8 @@ def next_step(
     items = ml_quest.questions(current)
     left = next((item for item in items if item["applies"]
                  and item["required"] and not item["answered"]), None)
-    data = next((item for item in items if item["id"] == "data.source"
+    data = next((item for item in items
+                 if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
 
     def answer_step(item: dict[str, Any]) -> dict[str, Any]:
@@ -1192,7 +1469,9 @@ def next_step(
         return answer_step(left)
     if ml_quest.get_value(current, "ml.use") is False:
         return None
-    if ml_quest.project_error(current) is not None:
+    if ml_quest.project_error(
+        current if part is None else scoped(current, part)
+    ) is not None:
         return {"label": "直すところを直す",
                 "detail": "確認で出た直すところを直すと書き出せます",
                 "path": error_path(base, current, items)}
@@ -1326,7 +1605,9 @@ def put_answer(
     """
     # 読み込み, 答え, 書き込み (形のエラーは 400). データの場所は読めるかを
     # 確かめる「データを入れる」だけで
-    if body.id == "data.source":
+    if body.id == "data.source" or (
+        body.id.startswith("ml.parts.") and body.id.endswith(".data.source")
+    ):
         raise HTTPException(400, "手元のデータは「データを入れる」で入れて"
                                  "ください")
     store = get_store(request)
@@ -1337,6 +1618,91 @@ def put_answer(
         except ValueError as error:
             raise user_error(error) from error
         store.save(problem_id, updated)
+    view = view_of(store, problem_id)
+
+    return view
+
+
+@router.post("/problems/{problem_id}/parts")
+def add_part(
+    request: Request, problem_id: str, body: PartRequest
+) -> dict[str, Any]:
+    """
+    問題の最後に段を足す関数 (ML-Quest の add_part)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: PartRequest
+        足す段の名前
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        足した後の全て
+
+    Raises
+    ----------
+    HTTPException
+        名前が空か既にある場合と, 役割がまだ無い場合は 400
+    """
+    # 段が 1 つから 2 つになると, 手元のデータと書き出しの記録は 1 段目へ
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        try:
+            updated = ml_quest.add_part(problem, body.name)
+        except ValueError as error:
+            raise user_error(error) from error
+        store.save(problem_id, updated)
+    view = view_of(store, problem_id)
+
+    return view
+
+
+@router.delete("/problems/{problem_id}/parts/{index}")
+def remove_part(
+    request: Request, problem_id: str, index: int
+) -> dict[str, Any]:
+    """
+    問題の段を消す関数 (ML-Quest の remove_part)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    index: int
+        消す段の番号
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        消した後の全て
+
+    Raises
+    ----------
+    HTTPException
+        無い段と, 段が 1 つしか無い場合は 400
+    """
+    # 消した段を指すつなぎも消える. 段が 1 つに戻ると今までの形に.
+    # 消した段の写したデータは, 片付けで消す
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        try:
+            updated = ml_quest.remove_part(problem, index)
+        except ValueError as error:
+            raise user_error(error) from error
+        store.save(problem_id, updated)
+        removing = ([] if ATTACHING[problem_id] > 0
+                    else stale_paths(store, problem_id))
+    for stale in removing:
+        shutil.rmtree(stale, ignore_errors=True)
     view = view_of(store, problem_id)
 
     return view
@@ -1405,7 +1771,8 @@ def read_columns(
     if body.path is None:
         with EDIT_LOCK:
             source = ml_quest.get_value(
-                load_or_404(store, problem_id), "data.source"
+                scoped(load_or_404(store, problem_id), body.part),
+                "data.source"
             )
         if not isinstance(source, str) or not source:
             raise HTTPException(400, "手元のデータが入っていません")
@@ -1418,13 +1785,14 @@ def read_columns(
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:
-        problem = load_or_404(store, problem_id)
+        whole = load_or_404(store, problem_id)
+        problem = scoped(whole, body.part)
         try:
             updated = ml_quest.answer(problem, "information.columns",
                                       columns)
         except ValueError as error:
             raise user_error(error) from error
-        store.save(problem_id, updated)
+        store.save(problem_id, unscoped(whole, body.part, updated))
     view = view_of(store, problem_id)
 
     return view
@@ -1432,7 +1800,7 @@ def read_columns(
 
 @router.post("/problems/{problem_id}/data")
 def attach_data(
-    request: Request, problem_id: str, body: PathRequest
+    request: Request, problem_id: str, body: DataRequest
 ) -> dict[str, Any]:
     """
     手元のデータを読み, 場所と読み方と列の名前を問題の設定に入れる関数
@@ -1443,9 +1811,9 @@ def attach_data(
         リクエスト
     problem_id: str
         識別子
-    body: PathRequest
+    body: DataRequest
         データの場所 (ファイルか, 画像などのディレクトリか, ML-EDA のバージョン
-        2 のデータセットのディレクトリ)
+        2 のデータセットのディレクトリ) と, 段に分けた問題で入れる段の番号
 
     Returns
     ----------
@@ -1458,13 +1826,14 @@ def attach_data(
     # コピー終えたら (失敗も), 写している途中が無ければ古いコピーの片付け
     store = get_store(request)
     path = local_path(body.path)
-    snapshot = load_or_404(store, problem_id)
+    snapshot = scoped(load_or_404(store, problem_id), body.part)
     copies = store.problems_dir / problem_id / "data"
     with EDIT_LOCK:
         ATTACHING[problem_id] += 1
     removing: list[Path] = []
     try:
-        attach_and_save(store, problem_id, snapshot, path, copies)
+        attach_and_save(store, problem_id, snapshot, path, copies,
+                        body.part)
     finally:
         with EDIT_LOCK:
             ATTACHING[problem_id] -= 1
@@ -1480,7 +1849,7 @@ def attach_data(
 
 def attach_and_save(
     store: Store, problem_id: str, snapshot: dict[str, Any], path: Path,
-    copies: Path
+    copies: Path, part: Optional[int] = None
 ) -> dict[str, Any]:
     """
     データを鍵の外で写して読み, 鍵の中で今の問題の設定へ重ねて保存する
@@ -1498,6 +1867,8 @@ def attach_and_save(
         データの場所
     copies: Path
         コピー先のディレクトリ
+    part: Optional[int] = None
+        段に分けた問題で入れる段の番号 (snapshot はその段を取り出したもの)
 
     Returns
     ----------
@@ -1510,7 +1881,8 @@ def attach_and_save(
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:
-        problem = load_attached(store, problem_id, attached)
+        whole = load_attached(store, problem_id, attached)
+        problem = scoped(whole, part)
         missing = ml_quest.get_value(problem, "data.missing")
         problem["data"] = dict(attached["data"])
         if missing:
@@ -1522,7 +1894,7 @@ def attach_and_save(
             )
         except ValueError as error:
             raise user_error(error) from error
-        saved = store.save(problem_id, updated)
+        saved = store.save(problem_id, unscoped(whole, part, updated))
 
     return saved
 
@@ -1560,10 +1932,10 @@ def stale_paths(store: Store, problem_id: str) -> list[Path]:
     # 今のコピー以外 (読めなければコピーは触らない) と, 消し損ねたもの
     removing.extend(place.glob(".removing-*"))
     try:
-        source = ml_quest.get_value(store.load(problem_id), "data.source")
+        sources = data_sources(store.load(problem_id))
     except (KeyError, *READ_ERRORS):
         return removing
-    keep = Path(source).resolve() if isinstance(source, str) else None
+    keeps = [Path(source).resolve() for source in sources]
     copies = place / "data"
     children = list(copies.iterdir()) if copies.is_dir() else []
     for child in children:
@@ -1571,13 +1943,39 @@ def stale_paths(store: Store, problem_id: str) -> list[Path]:
             not child.is_dir()
         ):
             continue
-        if keep is not None and keep.is_relative_to(child.resolve()):
+        if any(keep.is_relative_to(child.resolve()) for keep in keeps):
             continue
         moved = place / f".removing-{uuid.uuid4().hex}"
         child.rename(moved)
         removing.append(moved)
 
     return removing
+
+
+def data_sources(problem: dict[str, Any]) -> list[str]:
+    """
+    問題 (段に分けた問題では全ての段) の手元のデータの場所を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    sources: list[str]
+        データの場所 (文字でないものは除く)
+    """
+    # 段に分けた問題は段の中に, 段が 1 つなら上に
+    values = [ml_quest.get_value(problem, "data.source")]
+    if ml_quest.is_chained(problem):
+        values = [
+            ml_quest.get_value(problem, f"ml.parts.{index}.data.source")
+            for index in range(len(problem["ml"]["parts"]))
+        ]
+    sources = [value for value in values if isinstance(value, str)]
+
+    return sources
 
 
 def load_attached(
@@ -1657,7 +2055,9 @@ def insight_key(problem_id: str, problem: dict[str, Any]) -> str:
 
 
 @router.delete("/problems/{problem_id}/data")
-def detach_data(request: Request, problem_id: str) -> dict[str, Any]:
+def detach_data(
+    request: Request, problem_id: str, part: Optional[int] = None
+) -> dict[str, Any]:
     """
     入れた手元のデータを問題の設定から外す関数
 
@@ -1667,6 +2067,8 @@ def detach_data(request: Request, problem_id: str) -> dict[str, Any]:
         リクエスト
     problem_id: str
         識別子
+    part: Optional[int] = None
+        段に分けた問題で外す段の番号
 
     Returns
     ----------
@@ -1676,28 +2078,37 @@ def detach_data(request: Request, problem_id: str) -> dict[str, Any]:
     # 場所と読み方と, 保存場所に写したデータの消去 (元のデータは変えない)
     # (大きなコピーを消す間も他の保存を止めないように, 鍵の中では名前を変え
     # るだけ)
+    # 段に分けた問題では, 他の段のコピーを残して, その段のコピーだけを
+    # 片付けで消す
     store = get_store(request)
-    removing = None
+    removing: list[Path] = []
     with EDIT_LOCK:
-        problem = load_or_404(store, problem_id)
+        whole = load_or_404(store, problem_id)
+        problem = scoped(whole, part)
+        chained = ml_quest.is_chained(whole)
         copies = store.place(problem_id) / "data"
-        if copies.exists():
-            removing = copies.with_name(f".removing-{uuid.uuid4().hex}")
-            copies.rename(removing)
+        if copies.exists() and not chained:
+            moved = copies.with_name(f".removing-{uuid.uuid4().hex}")
+            copies.rename(moved)
+            removing.append(moved)
         missing = ml_quest.get_value(problem, "data.missing")
         problem.pop("data", None)
         if missing:
             problem["data"] = {"missing": missing}
-        store.save(problem_id, problem)
-    if removing is not None:
-        shutil.rmtree(removing, ignore_errors=True)
+        store.save(problem_id, unscoped(whole, part, problem))
+        if chained and ATTACHING[problem_id] <= 0:
+            removing = stale_paths(store, problem_id)
+    for stale in removing:
+        shutil.rmtree(stale, ignore_errors=True)
     view = view_of(store, problem_id)
 
     return view
 
 
 @router.get("/problems/{problem_id}/insight")
-def get_insight(request: Request, problem_id: str) -> dict[str, Any]:
+def get_insight(
+    request: Request, problem_id: str, part: Optional[int] = None
+) -> dict[str, Any]:
     """
     入れたデータからの概要, 答えの候補, 確認を返す関数
 
@@ -1707,6 +2118,8 @@ def get_insight(request: Request, problem_id: str) -> dict[str, Any]:
         リクエスト
     problem_id: str
         識別子
+    part: Optional[int] = None
+        段に分けた問題で見る段の番号 (候補と確認の識別子は段の場所にする)
 
     Returns
     ----------
@@ -1714,8 +2127,13 @@ def get_insight(request: Request, problem_id: str) -> dict[str, Any]:
         overview, suggestions, findings (データを入れていなければ空)
     """
     # 分析は重いので, データと答えが同じ間は覚えた結果の返却
-    problem = load_or_404(get_store(request), problem_id)
-    insight = insight_of(problem_id, problem)
+    whole = load_or_404(get_store(request), problem_id)
+    found = insight_of(problem_id, scoped(whole, part))
+    insight = {
+        **found,
+        "suggestions": moved_ids(found["suggestions"], whole, part),
+        "findings": moved_ids(found["findings"], whole, part),
+    }
 
     return insight
 
@@ -1851,7 +2269,10 @@ def get_sensitivity(
     """
     # データを読むので重い. 画面は値を決める手伝いを開いて求めるときだけ
     # 呼ぶ
-    problem = load_or_404(get_store(request), problem_id)
+    # 段に分けた問題の損得は最後の段の出力から決めるので, 最後の段で
+    whole = load_or_404(get_store(request), problem_id)
+    problem = (scoped(whole, len(whole["ml"]["parts"]) - 1)
+               if ml_quest.is_chained(whole) else whole)
     try:
         result: dict[str, Any] = ml_quest.decision_sensitivity(
             problem, body.ranges, points=body.points
@@ -1897,30 +2318,37 @@ def write_project(
     # ので鍵の中で求め直す). 組めなければ 400 なので分析しない
     store = get_store(request)
     target = local_path(body.path).resolve()
-    before = load_or_404(store, problem_id)
+    part = body.part
+    before = scoped(load_or_404(store, problem_id), part)
     if ml_quest.project_error(before) is None:
         insight_of(problem_id, before)
 
     # 書き出したプロジェクトの場所 (データセットとモデルの定義の保存場所も)
     # は問題の設定に保存し, 後ろの段階のアプリが写さずに使えるように
+    # 段に分けた問題は段ごとに書き出し, 記録も段の中に
     with EDIT_LOCK:
-        problem = load_or_404(store, problem_id)
+        whole = load_or_404(store, problem_id)
+        problem = scoped(whole, part)
+        chained = ml_quest.is_chained(whole)
         inspected = (insight_of(problem_id, problem)
                      if ml_quest.project_error(problem) is None else None)
         try:
             refuse_open_errors(problem, inspected, body.accept_errors)
             # コピーが保存場所の元の問題の設定を指すように, 元の場所を渡す
             files = ml_quest.make_project(
-                problem, target, name=body.name, overwrite=body.overwrite,
+                whole, target, name=body.name, overwrite=body.overwrite,
                 origin=store.place(problem_id) / "problem.yaml",
-                accept_errors=body.accept_errors, inspected=inspected
+                accept_errors=body.accept_errors, inspected=inspected,
+                part=part if chained else None
             )
-            recorded = ml_quest.record_project(problem, target)
+            recorded = ml_quest.record_project(
+                whole, target, part=part if chained else None
+            )
         except USER_ERRORS as error:
             raise user_error(error) from error
         store.save(problem_id, recorded)
     result = {"path": str(target), "files": files,
-              "project": recorded["project"]}
+              "project": scoped(recorded, part)["project"]}
 
     return result
 

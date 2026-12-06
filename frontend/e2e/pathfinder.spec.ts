@@ -837,7 +837,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(page.locator('#export-reason')).toContainText('その他')
 })
 
-test('バージョン 1 のファイルを開くとバージョン 2 に移して描き, 保存するとバージョン 2 で書く', async ({
+test('バージョン 1 のファイルを開くと今のバージョンに移して描き, 保存すると今のバージョンで書く', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -864,10 +864,10 @@ test('バージョン 1 のファイルを開くとバージョン 2 に移し�
       .getByLabel(startsWith(choiceLabel('ml.parts.0.task', 'regression'))),
   ).toBeChecked()
 
-  // 答えを保存するとバージョン 2 で書く
+  // 答えを保存すると今のバージョン (3) で書く
   await write(page, questionTitle('ml.parts.0.what'), '売れる数')
   await expect(page.getByRole('note')).toHaveCount(0)
-  expect(readFileSync(file, 'utf-8')).toContain('format_version: 2')
+  expect(readFileSync(file, 'utf-8')).toContain('format_version: 3')
 })
 
 test('方策をシミュレータで学ぶと, 準備のカードと方策の守りが出て, 最良を選ぶ指標に報酬が出る', async ({

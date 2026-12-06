@@ -370,6 +370,116 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
   )
 }
 
+/** 段のつなぎの 1 つ (前の段の名前, 前の段の出力の列, この段の入力の列) */
+interface Link {
+  part: string
+  output: string
+  column: string
+}
+
+/** 保存したつなぎを読む (形の合わないものは除く) */
+function toLinks(value: unknown): Link[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (item): item is Link =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as Link).part === 'string' &&
+      typeof (item as Link).output === 'string' &&
+      typeof (item as Link).column === 'string',
+  )
+}
+
+/**
+ * 段のつなぎ: 前の段の出力の列ごとに, この段のどの入力の列に入れるかを選んで保存を押す.
+ * 入力の列はこの段の使える列から選ぶ (列が無ければ書く). 空はつながない
+ */
+function LinksInput({ question, onAnswer, saving, columns }: InputState & { columns: string[] }) {
+  const outputs = question.choices.filter(
+    (choice): choice is typeof choice & { part: string; output: string } =>
+      typeof choice.part === 'string' && typeof choice.output === 'string',
+  )
+  const saved = toLinks(question.value)
+  const keyOf = (part: string, output: string) => `${part}\u0000${output}`
+  const [draft, setDraft] = useState<Record<string, string>>(() =>
+    Object.fromEntries(saved.map((link) => [keyOf(link.part, link.output), link.column])),
+  )
+  const links = outputs
+    .map((choice) => ({
+      part: choice.part,
+      output: choice.output,
+      column: (draft[keyOf(choice.part, choice.output)] ?? '').trim(),
+    }))
+    .filter((link) => link.column !== '')
+  // 選べる出力に無い保存済みのつなぎ (前の段の答えが変わったもの) は保存し直すと消える
+  const dirty = JSON.stringify(links) !== JSON.stringify(saved)
+  if (outputs.length === 0)
+    return (
+      <p className="text-xs text-ink-3">
+        前の段の目的変数に答えると, その出力の列をこの段の入力につなげます.
+      </p>
+    )
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-2">
+        {outputs.map((choice) => {
+          const key = keyOf(choice.part, choice.output)
+          const id = `q-${question.id}-${choice.part}-${choice.output}`
+          const value = draft[key] ?? ''
+          return (
+            <li key={key} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+              <label htmlFor={id} className="text-sm break-words">
+                「{choice.part}」の段の <span className="font-mono">{choice.output}</span>{' '}
+                を入れる列
+              </label>
+              {columns.length > 0 ? (
+                <select
+                  id={id}
+                  value={value}
+                  onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                  className={clsx(INPUT, 'h-8')}
+                >
+                  <option value="">つながない</option>
+                  {/* 保存した列が使える列に無くても選んだまま出す */}
+                  {value !== '' && !columns.includes(value) && (
+                    <option value={value}>{value}</option>
+                  )}
+                  {columns.map((column) => (
+                    <option key={column} value={column}>
+                      {column}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={id}
+                  value={value}
+                  placeholder="列の名前 (空はつながない)"
+                  onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+                  className={clsx(INPUT, 'h-8')}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="flex gap-2">
+        <Button
+          variant="primary"
+          icon={Save}
+          disabled={saving || !dirty}
+          onClick={() => onAnswer(links.length ? links : null)}
+        >
+          保存
+        </Button>
+        <span role="status" className="self-center text-xs text-warning-text">
+          {dirty ? '未保存' : ''}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** 意思決定: 型を選び, 損得と制約を書いて保存を押す (型を選び直すと消せる) */
 function DecisionInput({ question, onAnswer, saving }: InputState) {
   const value = question.value
@@ -824,7 +934,11 @@ export function QuestionField({
   // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは, 使える列が
   // 変わったときも作り直す
   const usesColumns = question.kind === 'column' || question.kind === 'columns'
-  const key = JSON.stringify([question.id, question.value, usesColumns ? columns : null])
+  const key = JSON.stringify([
+    question.id,
+    question.value,
+    usesColumns || question.kind === 'links' ? columns : null,
+  ])
   const errorId = error ? `e-${question.id}` : undefined
   const state: InputState = { question, onAnswer, saving, errorId }
   let input: ReactNode
@@ -855,6 +969,7 @@ export function QuestionField({
   else if (question.kind === 'baseline')
     input = <BaselineInput key={key} {...state} columns={columns} />
   else if (question.kind === 'levers') input = <LeversInput key={key} {...state} />
+  else if (question.kind === 'links') input = <LinksInput key={key} {...state} columns={columns} />
   else input = <DecisionInput key={key} {...state} />
   return (
     <div id={`field-${question.id}`} className="border-b border-line py-4 last:border-b-0">
