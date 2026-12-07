@@ -753,7 +753,7 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     一から学習する列の予測 (分類か回帰) で, データセットの入力の種類ごとの
     モデルの作成の雛形の名前を返す関数
 
-    列の予測の雛形は, 入力の種類 (表か画像) が決まる書き出したデータセット
+    列の予測の雛形は, 入力の種類 (表, 画像, 文) が決まる書き出したデータセット
     から, モデルの作成・選定の段階が選ぶ (ML-Quest の column_model_example).
     問題の設定の画面は, 入力の種類ごとの候補を出す
 
@@ -765,7 +765,7 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     Returns
     ----------
     examples: dict[str, str]
-        入力の種類 (table か image) から同梱の例の名前 (当たらないか,
+        入力の種類 (table, image, text) から同梱の例の名前 (当たらないか,
         答えが崩れていて求められなければ空)
     """
     # 当たるかの判定と名前は ML-Quest だけが持つ. 手で崩した答え (数の並び
@@ -774,7 +774,7 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     try:
         if not ml_quest.column_model_applies(problem):
             return examples
-        for kind in ("table", "image"):
+        for kind in ("table", "image", "text"):
             name = ml_quest.column_model_example(problem, kind)
             if name is not None:
                 examples[kind] = name

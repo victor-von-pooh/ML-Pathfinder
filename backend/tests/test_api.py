@@ -1172,8 +1172,9 @@ def test_example_handoff_and_project(
                 tmp_path / "home" / "problems" / classify["id"]
                 / "problem.yaml"
             ), kind
-        ) for kind in ("table", "image")
-    } == {"table": "mlp", "image": "cnn_classifier"}
+        ) for kind in ("table", "image", "text")
+    } == {"table": "mlp", "image": "cnn_classifier",
+          "text": "lstm_classifier"}
     assert view["progress"]["answered"] == view["progress"]["required"]
     assert view["summary"]
 
