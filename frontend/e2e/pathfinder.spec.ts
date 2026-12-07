@@ -1881,7 +1881,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   // 7 の節で, 効果の上位から配る判断と配る数の上限を答える (値を決める手伝いは出ない)
   await nav.getByRole('button', { name: /^7\b/ }).click()
   await page.getByLabel(questionTitle('action.decision'), { exact: true }).selectOption('treat')
-  await page.getByLabel('配る数の上限 (ガードレール指標. 1 以上の整数)', { exact: true }).fill('50')
+  await page.getByLabel('配る数の上限 (ガードレール指標。1 以上の整数)', { exact: true }).fill('50')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(
     page.getByText(`「${questionTitle('action.decision')}」を保存しました`),

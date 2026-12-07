@@ -455,7 +455,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
 
   it('分解で機械学習で手伝う行が 2 つ以上なら, 役割の問いの下で残りの行を別の問題で書くよう案内する', async () => {
     const levers = (ml: boolean[]): Question => ({
-      ...questionOf('decomposition', 3, '課題を生んでいる要因と, 打てる手は何ですか'),
+      ...questionOf('decomposition', 3, '課題を生んでいる要因と、打てる手は何ですか'),
       kind: 'levers',
       value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
       answered: true,

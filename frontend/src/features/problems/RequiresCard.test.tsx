@@ -7,7 +7,7 @@ import { RequiresCard } from './RequiresCard'
 /** ML-Found の登録簿から入れ方が分かった機能 */
 const RL: FeatureRequirement = {
   name: 'rl',
-  label: '強化学習 (環境とのやり取り. Gymnasium)',
+  label: '強化学習 (環境とのやり取り。Gymnasium)',
   description: '強化学習の環境',
   install: {
     kind: 'pip',
