@@ -378,8 +378,6 @@ export function ProblemPage() {
           : rest
       }),
     onSuccess: (view, { question }) => {
-      // 別の問題へ移った後に返った応答は, 今の画面に入れない
-      if (view.id !== id) return
       store(view)
       setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
     },

@@ -129,6 +129,9 @@ function Outside() {
       <button type="button" onClick={() => void navigate('/problems/aaaaaaaaaaaa?section=1')}>
         1 の節へ
       </button>
+      <button type="button" onClick={() => void navigate('/problems/aaaaaaaaaaaa?section=5')}>
+        前の問題へ
+      </button>
       <button type="button" onClick={() => void navigate('/problems/bbbbbbbbbbbb?section=5')}>
         別の問題の 5 の節へ
       </button>
@@ -687,9 +690,11 @@ describe('段に分けた問題', () => {
     )
     return mark(name)
   }
-  const renderMarks = () =>
-    render(
-      <QueryClientProvider client={new QueryClient()}>
+  let client = new QueryClient()
+  const renderMarks = () => {
+    client = new QueryClient()
+    return render(
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
           <Outside />
           <Routes>
@@ -698,6 +703,7 @@ describe('段に分けた問題', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+  }
 
   it('列の印を続けて付けても, 保存の応答を待つ間に先の印が消えず, 全て保存される', async () => {
     const { sent, releases } = stubMarks()
@@ -746,5 +752,15 @@ describe('段に分けた問題', () => {
     act(() => releases[0]?.release())
     expect(mark('humidity')).not.toBeChecked()
     expect(mark('pressure')).toBeChecked()
+    // 移る前の保存の応答が返った後に戻ると, 保存した答えが出る
+    act(() => releases[1]?.release())
+    fireEvent.click(screen.getByRole('button', { name: '前の問題へ' }))
+    // 戻る前に, 移る前の問題のキャッシュにも保存した答えが入っている
+    const cached = () =>
+      client
+        .getQueryData<Problem>(['problem', 'aaaaaaaaaaaa'])
+        ?.questions.find((q) => q.id === 'ml.target.extra')?.value
+    await waitFor(() => expect(cached()).toEqual(['humidity']))
+    expect(mark('humidity')).toBeChecked()
   })
 })
