@@ -145,6 +145,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
 const INPUT_KINDS = [
   ['table', '表'],
   ['image', '画像'],
+  ['text', '文'],
 ] as const
 
 /**
@@ -168,12 +169,20 @@ function ModelExample({ problem }: { problem: Problem }) {
     return name ? [{ kind, label, name }] : []
   })
   const table = candidates.find((item) => item.kind === 'table')
-  // 入れたデータが表のファイルなら, 表の雛形を開く
+  const text = candidates.find((item) => item.kind === 'text')
+  // 入れたデータが表のファイルなら, 表の雛形を開く. 表の中の文の列を文として読むと
+  // 文の雛形になるので, それも添える
   if (problem.data_table && table)
     return (
       <span className="flex flex-wrap items-center gap-1">
         モデルの作成・選定の雛形: <Code>{table.name}</Code>{' '}
-        (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます)。
+        (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます
+        {text && (
+          <>
+            。文の列を文として読むときは <Code>{text.name}</Code>
+          </>
+        )}
+        )。
       </span>
     )
   if (candidates.length > 0)
