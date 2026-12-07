@@ -14,7 +14,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
-from ml_quest.parts import part_key
+from ml_quest.parts import chained_key
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
@@ -291,12 +291,13 @@ def moved_ids(
     Returns
     ----------
     moved: list[dict[str, Any]]
-        id を段の場所 (ml.parts.<番号>.task など) にした並び
+        id を段の場所 (ml.parts.<番号>.task など. 最後でない段の
+        action.current は段の比べる相手 ml.parts.<番号>.current) にした並び
     """
     # 段が 1 つならそのまま
     if not ml_quest.is_chained(problem) or part is None:
         return items
-    moved = [{**item, "id": part_key(part, item["id"])}
+    moved = [{**item, "id": chained_key(problem, part, item["id"])}
              if isinstance(item.get("id"), str) else item for item in items]
 
     return moved

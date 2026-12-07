@@ -1157,10 +1157,10 @@ def test_example_handoff_and_project(
                        json={"example": examples[0]}).json()
     assert view["ready"] is True
     assert view["handoff"]["training"]["monitor"] == "valid/mae"
-    # 列の予測には問題の設定だけで決まる雛形が無い. 時系列の予測には入力の
-    # 種類ごとの候補も無い
+    # 列の予測には問題の設定だけで決まる雛形が無い. 時系列の予測は表の
+    # 入力なら mlp
     assert view["handoff"]["model"]["example"] is None
-    assert view["column_examples"] == {}
+    assert view["column_examples"] == {"table": "mlp"}
     # 分類は, 入力の種類ごとの候補を出す (決めるのはモデルの作成・選定の
     # 段階で, ML-Quest の column_model_example と同じ名前)
     classify = client.post("/api/problems",
@@ -3535,6 +3535,17 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
     assert second["handoff"] is None and second["exportable"] is False
     ids = {item["id"] for item in chained["questions"]}
     assert {"ml.parts.1.from", "action.part"} <= ids
+    # 最後でない段には, 段の比べる相手の問いが段の番号付きで出る
+    asked = next(item for item in chained["questions"]
+                 if item["id"] == "ml.parts.0.current")
+    assert asked["kind"] == "baseline" and asked["part"] == 0
+    assert "ml.parts.1.current" not in ids
+    today = {"type": "lag", "periods": 1}
+    chained = client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.current", "value": today
+    }).json()
+    values = {q["id"]: q["value"] for q in chained["questions"]}
+    assert values["ml.parts.0.current"] == today
     listed = next(item for item in client.get("/api/problems").json()
                   if item["id"] == view["id"])
     assert listed["parts"] == ["1 段目", "判定"]
