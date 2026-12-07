@@ -117,7 +117,7 @@ const SPLITS: Choice[] = [
   },
   {
     value: 'stratified_group',
-    label: '相手ごとの層別 (同じ相手は同じ分割に, クラスの割合をそろえて. 分類だけ)',
+    label: '相手ごとの層別 (同じ相手は同じ分割に、クラスの割合をそろえて。分類だけ)',
     grouped: true,
   },
   { value: 'none', label: '分けない (全て学習用)', grouped: false },
@@ -328,7 +328,7 @@ describe('HandoffCard', () => {
     }
     const questions = [
       choice('ml.parts.0.role', 'rank', [
-        ['rank', 'ランキング (多くの候補から, 要求に合うものを順に並べる. 推薦, 検索)'],
+        ['rank', 'ランキング (多くの候補から、要求に合うものを順に並べる。推薦、検索)'],
       ]),
       choice('ml.parts.0.output', 'ranking', [['ranking', '順位']]),
     ]
@@ -438,21 +438,21 @@ describe('HandoffCard', () => {
       },
     }
     const stability = choice('ml.parts.0.group.stability', 'sample', [
-      ['seed', '種を変えて作り直す (同じ行で, グループの中心の初めの置き方を変える)'],
+      ['seed', '種を変えて作り直す (同じ行で、グループの中心の初めの置き方を変える)'],
       ['sample', '標本を変えて作り直す (行の 8 割を引き直す)'],
     ])
     const questions = [
       choice('ml.parts.0.role', 'group', [
         [
           'group',
-          'クラスタリング (正解の無いデータを, 人が解釈できるグループに分ける. 顧客のグループ分け)',
+          'クラスタリング (正解の無いデータを、人が解釈できるグループに分ける。顧客のグループ分け)',
         ],
       ]),
       choice('ml.parts.0.output', 'cluster', [['cluster', 'グループ']]),
       stability,
       {
         ...choice('ml.parts.0.evaluation.metric', 'silhouette', [
-          ['silhouette', 'グループのまとまり (シルエット係数. 大きいほど良い)'],
+          ['silhouette', 'グループのまとまり (シルエット係数。大きいほど良い)'],
         ]),
         section: 8,
       },
@@ -558,12 +558,12 @@ describe('HandoffCard', () => {
         'autoencoder',
         '正常の行だけで学ぶオートエンコーダーの再構成の誤差 (行ごとの二乗誤差の平均)',
       ],
-      ['distance', '学習用の正常の行の中心からの距離 (Mahalanobis 距離. 学習しない)'],
+      ['distance', '学習用の正常の行の中心からの距離 (Mahalanobis 距離。学習しない)'],
     ])
     const questions = [
       choice('ml.parts.0.role', 'predict', [['predict', '予測する (当てる)']]),
       choice('ml.parts.0.target.kind', 'anomaly', [
-        ['anomaly', '異常か正常か (正常の行が多い表. 正解は無いか少しだけ)'],
+        ['anomaly', '異常か正常か (正常の行が多い表。正解は無いか少しだけ)'],
       ]),
       choice('ml.parts.0.target.source', 'few', [
         ['none', '無い'],
@@ -687,19 +687,19 @@ describe('HandoffCard', () => {
       },
     }
     const kind = choice('ml.parts.0.uplift.outcome_kind', 'binary', [
-      ['binary', '起きたか (買ったかの 0 と 1. 効果は確率の差)'],
-      ['amount', '量 (買った額. 効果は値の差)'],
+      ['binary', '起きたか (買ったかの 0 と 1。効果は確率の差)'],
+      ['amount', '量 (買った額。効果は値の差)'],
     ])
     const decision: Question = {
       ...choice('action.decision', { type: 'treat', budget: 500 }, []),
       choices: [
         {
           value: 'treat',
-          label: '効果の上位から配る (クーポン, 案内)',
+          label: '効果の上位から配る (クーポン、案内)',
           fields: [
             {
               key: 'budget',
-              label: '配る数の上限 (ガードレール指標. 1 以上の整数)',
+              label: '配る数の上限 (ガードレール指標。1 以上の整数)',
               required: true,
             },
           ],
@@ -712,7 +712,7 @@ describe('HandoffCard', () => {
       ]),
       choice('ml.parts.0.output', 'effect', [['effect', '行動ごとの差']]),
       choice('ml.parts.0.target.source', 'intervention', [
-        ['intervention', '介入の記録 (無作為の試験, 記録した方策の確率)'],
+        ['intervention', '介入の記録 (無作為の試験、記録した方策の確率)'],
       ]),
       kind,
       decision,
@@ -878,14 +878,14 @@ describe('HandoffCard', () => {
           fields: [
             {
               key: 'candidates',
-              label: '値段の候補 (今の値段に対する変える割合の並び. 0 を含む. 1 割上げるなら 0.1)',
+              label: '値段の候補 (今の値段に対する変える割合の並び。0 を含む。1 割上げるなら 0.1)',
               required: true,
               list: true,
             },
             {
               key: 'max_change',
               label:
-                '値段を変える幅の上限 (ガードレール指標. 変える割合の絶対値. 1 割までなら 0.1)',
+                '値段を変える幅の上限 (ガードレール指標。変える割合の絶対値。1 割までなら 0.1)',
               required: true,
             },
           ],
@@ -898,7 +898,7 @@ describe('HandoffCard', () => {
       ]),
       choice('ml.parts.0.output', 'effect', [['effect', '行動ごとの差']]),
       choice('ml.parts.0.target.source', 'intervention', [
-        ['intervention', '介入の記録 (無作為の試験, 記録した方策の確率)'],
+        ['intervention', '介入の記録 (無作為の試験、記録した方策の確率)'],
       ]),
       decision,
     ]
@@ -1047,7 +1047,7 @@ describe('HandoffCard', () => {
             },
             {
               key: 'max_order',
-              label: '発注の数の上限 (ガードレール指標. 保管場所の上限. 0 以上の数)',
+              label: '発注の数の上限 (ガードレール指標。保管場所の上限。0 以上の数)',
               required: true,
             },
           ],
@@ -1176,7 +1176,7 @@ describe('HandoffCard', () => {
       ...choice('issue.guard.counted', 'shortage_rate', [
         ['shortage_rate', '足りなかった行の割合'],
         ['shortage', '足りなかった量の合計 (目的変数の列の単位)'],
-        ['none', '指さない (過去のデータでは数えられない. 課題の場で数える)'],
+        ['none', '指さない (過去のデータでは数えられない。課題の場で数える)'],
       ]),
       section: 7,
     }
