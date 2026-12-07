@@ -989,7 +989,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               ? `評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) は ${uplift.k}`
               : '評価の上位 K 割の K (効果の見積もりの高い順に上位の何割を見るか) はまだ答えていません'}
             {decision?.budget !== undefined &&
-              `. ${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
+              `。${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
           </span>
           <div className="text-xs text-ink-2">
             顧客ごとの正解の効果は見えません。評価は、効果の見積もりの高い順に次の 3 つで数えます。
