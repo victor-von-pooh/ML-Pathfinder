@@ -294,6 +294,13 @@ function FindingsCard({
   )
 }
 
+/** 送る答え (問題, 問い, 値) */
+interface Sent {
+  problem: string
+  question: string
+  value: unknown
+}
+
 /** 1 つの問題の設定を, 節ごとの問いで埋める画面 */
 export function ProblemPage() {
   const api = useApi()
@@ -342,10 +349,34 @@ export function ProblemPage() {
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
+  // 応答待ちの答え (キーは問題と問いの識別子). 列の印のように今の答えから次の答えを作る問いで,
+  // 画面の答えが古くても先の印を消さないための値. 保存は問題ごとに, 送った順で 1 つずつ
+  const [sending, setSending] = useState<Record<string, { value: unknown; count: number }>>({})
+  const queues = useRef<Record<string, Promise<unknown>>>({})
   const answer = useMutation({
     mutationKey: editing,
-    mutationFn: ({ question, value }: { question: string; value: unknown }) =>
-      api.answer(id, question, value),
+    // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
+    mutationFn: ({ problem, question, value }: Sent) => {
+      const run = (queues.current[problem] ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() => api.answer(problem, question, value))
+      queues.current[problem] = run
+      return run
+    },
+    onMutate: async ({ problem, question, value }) => {
+      const key = `${problem}:${question}`
+      setSending((now) => ({ ...now, [key]: { value, count: (now[key]?.count ?? 0) + 1 } }))
+      // 保存の前に始まった読み込みによる, 古い答えでの上書きを防ぐ取り消し
+      await client.cancelQueries({ queryKey: ['problem', problem] })
+    },
+    onSettled: (_view, _error, { problem, question }) =>
+      setSending((now) => {
+        const key = `${problem}:${question}`
+        const { [key]: entry, ...rest } = now
+        return entry && entry.count > 1
+          ? { ...rest, [key]: { ...entry, count: entry.count - 1 } }
+          : rest
+      }),
     onSuccess: (view, { question }) => {
       store(view)
       setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
@@ -538,7 +569,14 @@ export function ProblemPage() {
       .map((f) => findingQuestion(problem, f.id)?.id)
       .filter((questionId) => questionId !== undefined && isSource(questionId)),
   )
-  const visible = problem.questions.filter((q) => q.applies || broken.has(q.id))
+  // 列の問いは, 応答待ちの答えを先に出す
+  const visible = problem.questions
+    .filter((q) => q.applies || broken.has(q.id))
+    .map((q) =>
+      (q.kind === 'column' || q.kind === 'columns') && `${id}:${q.id}` in sending
+        ? { ...q, value: sending[`${id}:${q.id}`]?.value }
+        : q,
+    )
   const here = visible.filter((q) => q.section === section)
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
@@ -816,7 +854,9 @@ export function ProblemPage() {
                       }
                       onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
                       error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                      onAnswer={(value) => answer.mutate({ question: question.id, value })}
+                      onAnswer={(value) =>
+                        answer.mutate({ problem: id, question: question.id, value })
+                      }
                       onReadColumns={
                         isColumns(question.id)
                           ? (path) => columns.mutate({ path, part })
