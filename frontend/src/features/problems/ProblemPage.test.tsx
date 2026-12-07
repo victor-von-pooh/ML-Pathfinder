@@ -619,21 +619,14 @@ describe('段に分けた問題', () => {
     )
   })
 
-  it('列の印を続けて付けても, 保存の応答を待つ間に先の印が消えず, 全て保存される', async () => {
-    const state: { extra: unknown } = { extra: null }
-    const columns: Question = {
-      ...questionOf('information.columns', 4, '使えるデータの列はどれですか'),
-      kind: 'list',
-      value: ['humidity', 'pressure'],
-    }
-    const extra = (): Question => ({
-      ...questionOf('ml.target.extra', 5, 'まとめて予測する列はありますか'),
-      kind: 'columns',
-      required: false,
-      value: state.extra,
-    })
-    const bodies: unknown[][] = []
-    const releases: (() => void)[] = []
+  /**
+   * 列の印の問い (5 の節) を持つ問題の API. 答えの保存は release を呼ぶまで応答せず,
+   * release(false) で失敗する. 保存した答えは問題ごとに持つ
+   */
+  function stubMarks() {
+    const saved: Record<string, unknown> = {}
+    const sent: { problem: string; value: unknown[] }[] = []
+    const releases: { problem: string; release: (ok?: boolean) => void }[] = []
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -642,61 +635,116 @@ describe('段に分けた問題', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        const view = () => ({
-          ...problemOf('aaaaaaaaaaaa'),
+        const view = (id: string) => ({
+          ...problemOf(id),
           uses_ml: true,
-          questions: [...problemOf('aaaaaaaaaaaa').questions, columns, extra()],
+          questions: [
+            ...problemOf(id).questions,
+            {
+              ...questionOf('information.columns', 4, '使えるデータの列はどれですか'),
+              kind: 'list',
+              value: ['humidity', 'pressure'],
+            },
+            {
+              ...questionOf('ml.target.extra', 5, 'まとめて予測する列はありますか'),
+              kind: 'columns',
+              required: false,
+              value: saved[id] ?? null,
+            },
+          ],
         })
+        const id = /problems\/(\w+)/.exec(url)?.[1] ?? 'aaaaaaaaaaaa'
         if (init?.method === 'PUT') {
           const value = (JSON.parse(String(init.body)) as { value: unknown[] }).value
-          bodies.push(value)
-          // 保存の応答は, 決めた時まで返さない (返す時の答えは保存した答え)
+          sent.push({ problem: id, value })
           return new Promise<Response>((resolve) =>
-            releases.push(() => {
-              state.extra = value
-              resolve(Response.json(view()))
+            releases.push({
+              problem: id,
+              release: (ok = true) => {
+                if (!ok)
+                  return resolve(Response.json({ detail: '保存できません' }, { status: 500 }))
+                saved[id] = value
+                resolve(Response.json(view(id)))
+              },
             }),
           )
         }
-        return Promise.resolve(Response.json(view()))
+        return Promise.resolve(Response.json(view(id)))
       }),
     )
+    return { sent, releases }
+  }
+
+  /** 列名の欄 (1 つ目の欄は名前が題になるので, 列名の文から取る) */
+  const mark = (name: string) =>
+    screen
+      .getAllByText(name)
+      .find((el) => el.tagName === 'LABEL')!
+      .querySelector('input')!
+  const marked = async (name: string) => {
+    await waitFor(() =>
+      expect(screen.getAllByText(name).some((el) => el.tagName === 'LABEL')).toBe(true),
+    )
+    return mark(name)
+  }
+  const renderMarks = () =>
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Outside />
           <Routes>
             <Route path="/problems/:id" element={<ProblemPage />} />
           </Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    // 1 つ目の欄は題の for で名前が題になるので, 列の名前の文から欄を取る
-    const check = (name: string) =>
-      screen
-        .getAllByText(name)
-        .find((el) => el.tagName === 'LABEL')!
-        .querySelector('input')!
-    const box = async (name: string) => {
-      await waitFor(() =>
-        expect(screen.getAllByText(name).some((el) => el.tagName === 'LABEL')).toBe(true),
-      )
-      return check(name)
-    }
-    fireEvent.click(await box('humidity'))
-    fireEvent.click(check('pressure'))
-    // 先の保存が終わらない間も, 両方の印が画面に残る
-    expect(check('humidity')).toBeChecked()
-    expect(check('pressure')).toBeChecked()
-    // 先の保存の応答が (今の答えより古い値で) 返っても, 印は消えない
+
+  it('列の印を続けて付けても, 保存の応答を待つ間に先の印が消えず, 全て保存される', async () => {
+    const { sent, releases } = stubMarks()
+    renderMarks()
+    fireEvent.click(await marked('humidity'))
+    fireEvent.click(mark('pressure'))
+    // 1 つ目の保存が終わらない間も, 両方の印が残る
+    expect(mark('humidity')).toBeChecked()
+    expect(mark('pressure')).toBeChecked()
+    // 1 つ目の保存が返す答えに 2 つ目の印は無いが, 画面の印は消えない
     await waitFor(() => expect(releases).toHaveLength(1))
-    act(() => releases[0]?.())
+    act(() => releases[0]?.release())
     await waitFor(() => expect(releases).toHaveLength(2))
-    expect(check('humidity')).toBeChecked()
-    expect(check('pressure')).toBeChecked()
-    act(() => releases[1]?.())
+    expect(mark('humidity')).toBeChecked()
+    expect(mark('pressure')).toBeChecked()
+    act(() => releases[1]?.release())
     await waitFor(() => expect(screen.queryByText('保存しています…')).toBeNull())
-    expect(bodies).toEqual([['humidity'], ['humidity', 'pressure']])
-    expect(check('humidity')).toBeChecked()
-    expect(check('pressure')).toBeChecked()
+    expect(sent.map((s) => s.value)).toEqual([['humidity'], ['humidity', 'pressure']])
+    expect(mark('humidity')).toBeChecked()
+    expect(mark('pressure')).toBeChecked()
+  })
+
+  it('保存に失敗すると, 印は保存済みの答えに戻る', async () => {
+    const { releases } = stubMarks()
+    renderMarks()
+    fireEvent.click(await marked('humidity'))
+    expect(mark('humidity')).toBeChecked()
+    await waitFor(() => expect(releases).toHaveLength(1))
+    act(() => releases[0]?.release(false))
+    await waitFor(() => expect(mark('humidity')).not.toBeChecked())
+  })
+
+  it('保存の途中で別の問題へ移っても, 答えと保存待ちは問題ごとに分かれる', async () => {
+    const { sent, releases } = stubMarks()
+    renderMarks()
+    fireEvent.click(await marked('humidity'))
+    await waitFor(() => expect(releases).toHaveLength(1))
+    // 応答を待つまま別の問題へ移る. 同じ問いに移る前の印は出ない
+    fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
+    await waitFor(() => expect(screen.getByText('解約の引き止め')).toBeInTheDocument())
+    expect(mark('humidity')).not.toBeChecked()
+    // 移った先の保存は, 移る前の保存を待たずに送られる
+    fireEvent.click(mark('pressure'))
+    await waitFor(() => expect(releases).toHaveLength(2))
+    expect(sent.map((s) => s.problem)).toEqual(['aaaaaaaaaaaa', 'bbbbbbbbbbbb'])
+    act(() => releases[0]?.release())
+    expect(mark('humidity')).not.toBeChecked()
+    expect(mark('pressure')).toBeChecked()
   })
 })

@@ -294,6 +294,13 @@ function FindingsCard({
   )
 }
 
+/** 送る答え (問題, 問い, 値) */
+interface Sent {
+  problem: string
+  question: string
+  value: unknown
+}
+
 /** 1 つの問題の設定を, 節ごとの問いで埋める画面 */
 export function ProblemPage() {
   const api = useApi()
@@ -342,33 +349,37 @@ export function ProblemPage() {
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
-  // 列の印のように今の答えから次の答えを作る問いのため, 送った答えを保存の応答が返るまで覚える
-  // (画面の答えが古いままでも, 続けて付けた印を消さないため). 保存は送った順に 1 つずつ行う
+  // 応答待ちの答え (キーは問題と問いの識別子). 列の印のように今の答えから次の答えを作る問いで,
+  // 画面の答えが古くても先の印を消さないための値. 保存は問題ごとに, 送った順で 1 つずつ
   const [sending, setSending] = useState<Record<string, { value: unknown; count: number }>>({})
-  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const queues = useRef<Record<string, Promise<unknown>>>({})
   const answer = useMutation({
     mutationKey: editing,
-    mutationFn: ({ question, value }: { question: string; value: unknown }) => {
-      const run = queue.current.catch(() => undefined).then(() => api.answer(id, question, value))
-      queue.current = run
+    // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
+    mutationFn: ({ problem, question, value }: Sent) => {
+      const run = (queues.current[problem] ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() => api.answer(problem, question, value))
+      queues.current[problem] = run
       return run
     },
-    onMutate: async ({ question, value }) => {
-      setSending((now) => ({
-        ...now,
-        [question]: { value, count: (now[question]?.count ?? 0) + 1 },
-      }))
-      // 保存の前に始まった読み込みが, 保存した答えを古い答えで上書きしないようにする
-      await client.cancelQueries({ queryKey: ['problem', id] })
+    onMutate: async ({ problem, question, value }) => {
+      const key = `${problem}:${question}`
+      setSending((now) => ({ ...now, [key]: { value, count: (now[key]?.count ?? 0) + 1 } }))
+      // 保存の前に始まった読み込みによる, 古い答えでの上書きを防ぐ取り消し
+      await client.cancelQueries({ queryKey: ['problem', problem] })
     },
-    onSettled: (_view, _error, { question }) =>
+    onSettled: (_view, _error, { problem, question }) =>
       setSending((now) => {
-        const { [question]: entry, ...rest } = now
+        const key = `${problem}:${question}`
+        const { [key]: entry, ...rest } = now
         return entry && entry.count > 1
-          ? { ...rest, [question]: { ...entry, count: entry.count - 1 } }
+          ? { ...rest, [key]: { ...entry, count: entry.count - 1 } }
           : rest
       }),
     onSuccess: (view, { question }) => {
+      // 別の問題へ移った後に返った応答は, 今の画面に入れない
+      if (view.id !== id) return
       store(view)
       setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
     },
@@ -560,12 +571,12 @@ export function ProblemPage() {
       .map((f) => findingQuestion(problem, f.id)?.id)
       .filter((questionId) => questionId !== undefined && isSource(questionId)),
   )
-  // 列の問いは, 送って返事を待つ答えを先に画面へ出す
+  // 列の問いは, 応答待ちの答えを先に出す
   const visible = problem.questions
     .filter((q) => q.applies || broken.has(q.id))
     .map((q) =>
-      (q.kind === 'column' || q.kind === 'columns') && q.id in sending
-        ? { ...q, value: sending[q.id]?.value }
+      (q.kind === 'column' || q.kind === 'columns') && `${id}:${q.id}` in sending
+        ? { ...q, value: sending[`${id}:${q.id}`]?.value }
         : q,
     )
   const here = visible.filter((q) => q.section === section)
@@ -845,7 +856,9 @@ export function ProblemPage() {
                       }
                       onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
                       error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                      onAnswer={(value) => answer.mutate({ question: question.id, value })}
+                      onAnswer={(value) =>
+                        answer.mutate({ problem: id, question: question.id, value })
+                      }
                       onReadColumns={
                         isColumns(question.id)
                           ? (path) => columns.mutate({ path, part })
