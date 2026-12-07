@@ -618,4 +618,85 @@ describe('段に分けた問題', () => {
       }),
     )
   })
+
+  it('列の印を続けて付けても, 保存の応答を待つ間に先の印が消えず, 全て保存される', async () => {
+    const state: { extra: unknown } = { extra: null }
+    const columns: Question = {
+      ...questionOf('information.columns', 4, '使えるデータの列はどれですか'),
+      kind: 'list',
+      value: ['humidity', 'pressure'],
+    }
+    const extra = (): Question => ({
+      ...questionOf('ml.target.extra', 5, 'まとめて予測する列はありますか'),
+      kind: 'columns',
+      required: false,
+      value: state.extra,
+    })
+    const bodies: unknown[][] = []
+    const releases: (() => void)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/insight'))
+          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        const view = () => ({
+          ...problemOf('aaaaaaaaaaaa'),
+          uses_ml: true,
+          questions: [...problemOf('aaaaaaaaaaaa').questions, columns, extra()],
+        })
+        if (init?.method === 'PUT') {
+          const value = (JSON.parse(String(init.body)) as { value: unknown[] }).value
+          bodies.push(value)
+          // 保存の応答は, 決めた時まで返さない (返す時の答えは保存した答え)
+          return new Promise<Response>((resolve) =>
+            releases.push(() => {
+              state.extra = value
+              resolve(Response.json(view()))
+            }),
+          )
+        }
+        return Promise.resolve(Response.json(view()))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    // 1 つ目の欄は題の for で名前が題になるので, 列の名前の文から欄を取る
+    const check = (name: string) =>
+      screen
+        .getAllByText(name)
+        .find((el) => el.tagName === 'LABEL')!
+        .querySelector('input')!
+    const box = async (name: string) => {
+      await waitFor(() =>
+        expect(screen.getAllByText(name).some((el) => el.tagName === 'LABEL')).toBe(true),
+      )
+      return check(name)
+    }
+    fireEvent.click(await box('humidity'))
+    fireEvent.click(check('pressure'))
+    // 先の保存が終わらない間も, 両方の印が画面に残る
+    expect(check('humidity')).toBeChecked()
+    expect(check('pressure')).toBeChecked()
+    // 先の保存の応答が (今の答えより古い値で) 返っても, 印は消えない
+    await waitFor(() => expect(releases).toHaveLength(1))
+    act(() => releases[0]?.())
+    await waitFor(() => expect(releases).toHaveLength(2))
+    expect(check('humidity')).toBeChecked()
+    expect(check('pressure')).toBeChecked()
+    act(() => releases[1]?.())
+    await waitFor(() => expect(screen.queryByText('保存しています…')).toBeNull())
+    expect(bodies).toEqual([['humidity'], ['humidity', 'pressure']])
+    expect(check('humidity')).toBeChecked()
+    expect(check('pressure')).toBeChecked()
+  })
 })

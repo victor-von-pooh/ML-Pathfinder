@@ -342,10 +342,32 @@ export function ProblemPage() {
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
+  // 列の印のように今の答えから次の答えを作る問いのため, 送った答えを保存の応答が返るまで覚える
+  // (画面の答えが古いままでも, 続けて付けた印を消さないため). 保存は送った順に 1 つずつ行う
+  const [sending, setSending] = useState<Record<string, { value: unknown; count: number }>>({})
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
   const answer = useMutation({
     mutationKey: editing,
-    mutationFn: ({ question, value }: { question: string; value: unknown }) =>
-      api.answer(id, question, value),
+    mutationFn: ({ question, value }: { question: string; value: unknown }) => {
+      const run = queue.current.catch(() => undefined).then(() => api.answer(id, question, value))
+      queue.current = run
+      return run
+    },
+    onMutate: async ({ question, value }) => {
+      setSending((now) => ({
+        ...now,
+        [question]: { value, count: (now[question]?.count ?? 0) + 1 },
+      }))
+      // 保存の前に始まった読み込みが, 保存した答えを古い答えで上書きしないようにする
+      await client.cancelQueries({ queryKey: ['problem', id] })
+    },
+    onSettled: (_view, _error, { question }) =>
+      setSending((now) => {
+        const { [question]: entry, ...rest } = now
+        return entry && entry.count > 1
+          ? { ...rest, [question]: { ...entry, count: entry.count - 1 } }
+          : rest
+      }),
     onSuccess: (view, { question }) => {
       store(view)
       setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
@@ -538,7 +560,14 @@ export function ProblemPage() {
       .map((f) => findingQuestion(problem, f.id)?.id)
       .filter((questionId) => questionId !== undefined && isSource(questionId)),
   )
-  const visible = problem.questions.filter((q) => q.applies || broken.has(q.id))
+  // 列の問いは, 送って返事を待つ答えを先に画面へ出す
+  const visible = problem.questions
+    .filter((q) => q.applies || broken.has(q.id))
+    .map((q) =>
+      (q.kind === 'column' || q.kind === 'columns') && q.id in sending
+        ? { ...q, value: sending[q.id]?.value }
+        : q,
+    )
   const here = visible.filter((q) => q.section === section)
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
