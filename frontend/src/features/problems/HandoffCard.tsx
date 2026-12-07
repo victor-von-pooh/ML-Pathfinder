@@ -146,6 +146,7 @@ const INPUT_KINDS = [
   ['table', '表'],
   ['image', '画像'],
   ['text', '文'],
+  ['pointcloud', '点群'],
 ] as const
 
 /**

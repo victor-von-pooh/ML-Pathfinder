@@ -1292,11 +1292,16 @@ describe('HandoffCard', () => {
     )
 
     // 入力の種類ごとの候補があれば, データセットの入力の種類で決まると出す
-    const examples = { table: 'mlp', image: 'cnn_classifier', text: 'lstm_classifier' }
+    const examples = {
+      table: 'mlp',
+      image: 'cnn_classifier',
+      text: 'lstm_classifier',
+      pointcloud: 'point_cloud_classifier',
+    }
     const candidates = { ...problemWith(handoff, questions), column_examples: examples }
     rerender(<HandoffCard problem={candidates} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp、画像なら cnn_classifier、文なら lstm_classifier)',
+      'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp、画像なら cnn_classifier、文なら lstm_classifier、点群なら point_cloud_classifier)',
     )
     expect(screen.queryByText(/役割に合う雛形はありません/)).not.toBeInTheDocument()
 
