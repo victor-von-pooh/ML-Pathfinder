@@ -15,8 +15,18 @@ import {
 } from './samples.js'
 import { choiceLabel, contains, questionTitle, startsWith } from './quest.js'
 
+/**
+ * 今の節で畳んだ問いを全て出す (畳んでいなければ何もしない). 画面は次に答える問いより後のまだ答えて
+ * いない問いを畳むので, 問いの並びと違う順で答えるテストは先に出す
+ */
+async function unfold(page: Page) {
+  const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
+  if (await more.isVisible()) await more.click()
+}
+
 /** 選択肢の問いの 1 つを選び, 保存を待つ (問いの題で探す) */
 async function choose(page: Page, title: string, label: string | RegExp) {
+  await unfold(page)
   await page.getByRole('radiogroup', { name: title, exact: true }).getByLabel(label).check()
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
@@ -26,6 +36,7 @@ async function choose(page: Page, title: string, label: string | RegExp) {
  * (同じ値で名前が条件ごとに違う選択肢は, 画面に出ている 1 つを値で選ぶ)
  */
 async function chooseValue(page: Page, title: string, value: string) {
+  await unfold(page)
   await page
     .getByRole('radiogroup', { name: title, exact: true })
     .locator(`input[value="${value}"]`)
@@ -35,6 +46,7 @@ async function chooseValue(page: Page, title: string, value: string) {
 
 /** 文の問いに書き, 欄を離れて保存を待つ */
 async function write(page: Page, title: string, text: string) {
+  await unfold(page)
   const box = page.getByRole('textbox', { name: title, exact: true })
   await box.fill(text)
   await box.blur()
@@ -208,6 +220,8 @@ test('新しく作って課題に答え, 一覧に進み具合が出る', async 
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '試しの問題' })).toBeVisible()
   const pain = page.getByRole('textbox', { name: questionTitle('issue.pain') })
+  // 1 の節の最初の問いより後の問いは畳まれているので, 先に出す
+  await unfold(page)
   await pain.fill('問い合わせが多い')
   await pain.blur()
   await expect(page.getByText('保存しました')).toBeVisible()
@@ -290,6 +304,8 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
     .getByRole('button', { name: /^5\b/ })
     .click()
   await choose(page, questionTitle('ml.use'), 'はい')
+  // 上から順に答えると, 理由の次に役割の問いが出る
+  await write(page, questionTitle('ml.reason'), '天気の予測はルールでは決められない')
   const note = page.getByRole('note')
   await expect(note).toContainText('印を付けた行が 2 つあります')
   await expect(note).toContainText('3 日後の状態を予測する')
@@ -610,6 +626,8 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '他で変わる' })).toBeVisible()
   const pain = page.getByRole('textbox', { name: questionTitle('issue.pain') })
+  // 1 の節の最初の問いより後の問いは畳まれているので, 先に出す
+  await unfold(page)
   await pain.fill('問い合わせが多い')
   await pain.blur()
   await expect(page.getByText('保存しました')).toBeVisible()
@@ -662,6 +680,11 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   const name = page.getByLabel(contains(questionTitle('issue.guard.name')))
   await name.fill('品切れした品と日の割合')
   await name.blur()
+  await expect(
+    page.getByText(`「${questionTitle('issue.guard.name')}」を保存しました`),
+  ).toBeVisible()
+  // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出して守る線に答える
+  await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('守る線')
   await page.getByRole('textbox', { name: questionTitle('issue.guard.line') }).fill('5')
@@ -697,6 +720,8 @@ test('相手をまとめる列を選ぶと, 分割が相手ごとになって後
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  // 手元のデータを入れていないので, データの欄が次に答える問いになり, 後の任意の問いは畳まれる
+  await unfold(page)
   await page
     .getByLabel(contains(questionTitle('ml.parts.0.group_column')))
     .selectOption('member_id')

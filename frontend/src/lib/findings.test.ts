@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Finding, Question } from '../api/types'
-import { isTodo, nextTodo, splitTodo } from './findings'
+import { isTodo, nextInSection, nextTodo, splitTodo } from './findings'
 
 function question(id: string, answered: boolean, applies = true, required = true): Question {
   return {
@@ -48,5 +48,34 @@ describe('isTodo', () => {
     expect(splitTodo(questions, [error('a'), error('a')]).todo).toHaveLength(1)
     expect(nextTodo(questions, todo)?.id).toBe('x')
     expect(nextTodo(questions, [])).toBeUndefined()
+  })
+})
+
+describe('nextInSection', () => {
+  const isSource = (id: string) => id === 'source'
+  const source = question('source', false, true, false)
+
+  it('手元のデータの欄が必須の問いより前なら, 先に答える問いにする', () => {
+    const questions = [source, question('a', false), question('b', false)]
+    const { first, next } = nextInSection(questions, new Set(['a', 'b']), 1, isSource)
+    expect(first?.id).toBe('a')
+    expect(next?.id).toBe('source')
+  })
+
+  it('必須の問いが残っていなければ, 手元のデータの欄も次に答える問いにしない', () => {
+    const questions = [question('a', true), source]
+    const { first, next } = nextInSection(questions, new Set(), 1, isSource)
+    expect(first).toBeUndefined()
+    expect(next).toBeUndefined()
+  })
+
+  it('手元のデータの欄が必須の問いより後なら, 必須の問いを先にする', () => {
+    const questions = [question('a', false), source]
+    expect(nextInSection(questions, new Set(['a']), 1, isSource).next?.id).toBe('a')
+  })
+
+  it('ほかの節の問いは見ない', () => {
+    const other = { ...question('z', false), section: 2 }
+    expect(nextInSection([other], new Set(['z']), 1, isSource).next).toBeUndefined()
   })
 })

@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowRight, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
@@ -22,7 +22,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { toLevers } from '../../lib/draft'
-import { nextTodo, splitTodo } from '../../lib/findings'
+import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -411,7 +411,9 @@ export function ProblemPage() {
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [saved, setSaved] = useState('')
+  // 保存の文 (title は保存した問い, next はそのときの次に答える問い. 描くたびに変わらないよう, 保存の
+  // 結果から求めて持つ)
+  const [saved, setSaved] = useState<{ title: string; next?: string } | null>(null)
   // 答えたことで答える問いの数が変わったときの一言 (分母が増えても, なぜ, どの節で増えたかが
   // 分かるように). 前に見た数は問題ごとに持ち, 数が変わった描画で文を作る. 理由は, この画面で
   // 保存した結果 (問題のバージョン) と今の問題が同じときだけ, 保存した操作から作る
@@ -451,6 +453,9 @@ export function ProblemPage() {
   // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
+  // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
+  // 問いは, 押すまで畳む)
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
   const store = (view: Problem, reason?: string) => {
@@ -463,6 +468,13 @@ export function ProblemPage() {
     onProgressChange()
     // 答えが変わったら, データからの候補も読み直す
     client.invalidateQueries({ queryKey: ['insight', id] })
+  }
+  // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
+  const note = (view: Problem, title: string) => {
+    const { todo } = splitTodo(view.questions, view.findings)
+    const todoIds = new Set(todo.map((f) => f.id))
+    const shown = view.questions.filter((q) => q.applies)
+    setSaved({ title, next: nextInSection(shown, todoIds, section, isSource).next?.title })
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
@@ -497,7 +509,7 @@ export function ProblemPage() {
     onSuccess: (view, { question }) => {
       const title = view.questions.find((q) => q.id === question)?.title ?? ''
       store(view, `「${title}」に答えたので、`)
-      setSaved(title)
+      note(view, title)
     },
   })
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
@@ -507,7 +519,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view, '手元のデータを外したので、')
       client.removeQueries({ queryKey: ['insight', id] })
-      setSaved('手元のデータはどこにありますか')
+      note(view, '手元のデータはどこにありますか')
     },
   })
   // 選んだデータを入れる. そのままでは読めない CSV (案が要ると言うか, 読むと 400 になる) は,
@@ -563,7 +575,7 @@ export function ProblemPage() {
         return
       }
       store(result.view, '手元のデータを入れたので、')
-      setSaved('手元のデータはどこにありますか')
+      note(result.view, '手元のデータはどこにありますか')
     },
   })
   // 入れたデータの読み方を変える (入れたデータのコピーの案と今の読み方で開く)
@@ -599,7 +611,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view, '手元のデータを入れたので、')
       setShaping(null)
-      setSaved('手元のデータはどこにありますか')
+      note(view, '手元のデータはどこにありますか')
     },
   })
   const columns = useMutation({
@@ -608,7 +620,7 @@ export function ProblemPage() {
       api.readColumns(id, path, part),
     onSuccess: (view) => {
       store(view, '使えるデータの列を読んだので、')
-      setSaved('使えるデータの列はどれですか')
+      note(view, '使えるデータの列はどれですか')
     },
   })
   const rename = useMutation({
@@ -699,12 +711,12 @@ export function ProblemPage() {
   const jumping = useRef<Jump | null>(null)
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section])
+  }, [section, revealed])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
     setShownSection(section)
-    setSaved('')
+    setSaved(null)
     setRequiredNote('')
     setReloaded(false)
   }
@@ -800,8 +812,11 @@ export function ProblemPage() {
     // 節を出し直した後に (引数の移動は描き直しが後になるので, 描いた後の effect で), その問いを
     // 見える所に出して入力へ
     jumping.current = { id: questionId, section: target.section }
-    if (target.section === section) focusJumpTo(jumping, section)
-    else select(target.section)
+    // 畳んだ問いへ移るときは, その節の問いを全て出す (出した後の effect で入力へ移る)
+    const unfold = foldedIn(target.section).has(questionId)
+    if (unfold) setRevealed((now) => ({ ...now, [`${id}:${target.section}`]: true }))
+    if (target.section !== section) select(target.section)
+    else if (!unfold) focusJumpTo(jumping, section)
   }
   const closeRename = () => {
     setRenaming(null)
@@ -811,6 +826,32 @@ export function ProblemPage() {
   const allFindings = joinFindings(problem.findings, insight.data?.findings ?? [])
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
+  // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
+  // まだ答えていない最初の必須の問いより後の, まだ答えていない問いを畳む (決め方は nextInSection).
+  // 確認の付いた問いは, 場所が見えるように畳まない. 必須の問いが残っていなければ, 節を終えたことにする
+  const todoIds = new Set(todo.map((f) => f.id))
+  const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
+  const foldedIn = (number: number): Set<string> => {
+    const { questions, first } = nextInSection(visible, todoIds, number, isSource)
+    return new Set(
+      first && !revealed[`${id}:${number}`]
+        ? questions
+            .slice(questions.indexOf(first) + 1)
+            .filter((q) => !q.answered && !flagged.has(q.id))
+            .map((q) => q.id)
+        : [],
+    )
+  }
+  const { first: todoHere, next: nextHere } = nextInSection(visible, todoIds, section, isSource)
+  const folded = foldedIn(section)
+  // 今の節の直すところの数 (節を終えたときの文に添える)
+  const errorsHere = shownFindings.filter(
+    (f) => f.level === 'error' && findingQuestion(problem, f.id)?.section === section,
+  ).length
+  // 節の必須の問いに全て答えたときに進む先 (今の節より後で, 問いのある最初の節)
+  const nextSection = problem.progress.sections.find(
+    (s) => s.number > section && visible.some((q) => q.section === s.number),
+  )
   const warningCount = shownFindings.filter((f) => f.level === 'warning').length
   // 書き出せない理由 (ML-Quest の文) が, まだ答えていない問いの催促だけか. 直すところが無く,
   // 理由の文がまだ答えていない問いの確認の文を含むときだけ (型を書き出せないなど, 答えても
@@ -1050,7 +1091,7 @@ export function ProblemPage() {
                   onSelect={selectPart}
                   onSaved={(view) => {
                     store(view, '段を変えたので、')
-                    setSaved('段')
+                    note(view, '段')
                   }}
                   onExport={(index) => setExporting(index)}
                 />
@@ -1067,80 +1108,124 @@ export function ProblemPage() {
                   part !== null && (before === undefined || partOf(before.id) !== part)
                     ? problem.parts[part]
                     : undefined
+                const isNext = question.id === nextHere?.id
+                // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
+                // 前の段の下に並ばないように)
+                const partFolded = visible
+                  .filter((q) => q.section === question.section && partOf(q.id) === part)
+                  .every((q) => folded.has(q.id))
                 return (
-                  <div key={question.id} hidden={question.section !== section}>
+                  <Fragment key={question.id}>
                     {heading && (
-                      <h3 className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text">
+                      <h3
+                        hidden={question.section !== section || partFolded}
+                        className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text"
+                      >
                         「{partLabel(heading)}」の段
                       </h3>
                     )}
-                    <QuestionField
-                      question={question}
-                      columns={columnNamesOf(part)}
-                      findings={shownFindings.filter(
-                        // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
-                        // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
-                        (f) => findingQuestion(problem, f.id)?.id === question.id,
+                    <div
+                      hidden={question.section !== section || folded.has(question.id)}
+                      className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
+                    >
+                      {isNext && (
+                        <p className="mt-3 text-xs font-medium text-accent-text">次に答える問い</p>
                       )}
-                      saving={
-                        savingId === question.id ||
-                        (isColumns(question.id) && columns.isPending) ||
-                        (isSource(question.id) &&
-                          (pick.isPending ||
-                            attach.isPending ||
-                            detach.isPending ||
-                            reshape.isPending))
-                      }
-                      suggestion={
-                        insight.isFetching
-                          ? undefined
-                          : insight.data?.suggestions.find((s) => s.id === question.id)
-                      }
-                      overview={isSource(question.id) ? overviewOf(question.id) : undefined}
-                      candidates={candidatesOf(question.id)}
-                      onAttach={
-                        isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined
-                      }
-                      onReshape={
-                        isSource(question.id) ? (path) => reshape.mutate({ path, part }) : undefined
-                      }
-                      onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
-                      error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                      onAnswer={(value) =>
-                        answer.mutate({ problem: id, question: question.id, value })
-                      }
-                      onReadColumns={
-                        isColumns(question.id)
-                          ? (path) => columns.mutate({ path, part })
-                          : undefined
-                      }
-                      dataAttached={
-                        part === null
-                          ? attached
-                          : sources.some(
-                              (q) =>
-                                localOf(q.id).part === part &&
-                                typeof q.value === 'string' &&
-                                q.value !== '',
-                            )
-                      }
-                    />
-                    {question.id === 'ml.parts.0.role' && !chained && (
-                      <ExtraMlRows problem={problem} />
-                    )}
-                    {question.id === 'action.decision' && (
-                      <SensitivityPanel
-                        problemId={id}
+                      <QuestionField
                         question={question}
-                        fields={info.data?.sensitivity_fields}
+                        columns={columnNamesOf(part)}
+                        findings={shownFindings.filter(
+                          // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
+                          // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
+                          (f) => findingQuestion(problem, f.id)?.id === question.id,
+                        )}
+                        saving={
+                          savingId === question.id ||
+                          (isColumns(question.id) && columns.isPending) ||
+                          (isSource(question.id) &&
+                            (pick.isPending ||
+                              attach.isPending ||
+                              detach.isPending ||
+                              reshape.isPending))
+                        }
+                        suggestion={
+                          insight.isFetching
+                            ? undefined
+                            : insight.data?.suggestions.find((s) => s.id === question.id)
+                        }
+                        overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+                        candidates={candidatesOf(question.id)}
+                        onAttach={
+                          isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined
+                        }
+                        onReshape={
+                          isSource(question.id)
+                            ? (path) => reshape.mutate({ path, part })
+                            : undefined
+                        }
+                        onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+                        error={failedId === question.id ? (answer.error?.message ?? null) : null}
+                        onAnswer={(value) =>
+                          answer.mutate({ problem: id, question: question.id, value })
+                        }
+                        onReadColumns={
+                          isColumns(question.id)
+                            ? (path) => columns.mutate({ path, part })
+                            : undefined
+                        }
+                        dataAttached={
+                          part === null
+                            ? attached
+                            : sources.some(
+                                (q) =>
+                                  localOf(q.id).part === part &&
+                                  typeof q.value === 'string' &&
+                                  q.value !== '',
+                              )
+                        }
                       />
-                    )}
-                  </div>
+                      {question.id === 'ml.parts.0.role' && !chained && (
+                        <ExtraMlRows problem={problem} />
+                      )}
+                      {question.id === 'action.decision' && (
+                        <SensitivityPanel
+                          problemId={id}
+                          question={question}
+                          fields={info.data?.sensitivity_fields}
+                        />
+                      )}
+                    </div>
+                  </Fragment>
                 )
               })}
+              {/* 畳んだ問いの数と全て出すボタンは, 次に答える問いが替わっても消えないよう, 節の問いの
+                  後に 1 つだけ置く (キーボードで答えたときに focus が外れないように) */}
+              {folded.size > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-2">
+                  <p className="flex-1">
+                    {`この節には、ほかに ${folded.size} 問あります。「次に答える問い」に答えると、順に出ます。`}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setRevealed((now) => ({ ...now, [`${id}:${section}`]: true }))}
+                  >
+                    この節の問いを全て出す
+                  </Button>
+                </div>
+              )}
+              {here.length > 0 && !todoHere && nextSection && (
+                <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
+                  <p className="flex-1 text-ink-2">
+                    {`この節の必須の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
+                  </p>
+                  <Button icon={ArrowRight} onClick={() => select(nextSection.number)}>
+                    先へ進む
+                  </Button>
+                </div>
+              )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
-                {saved && !answer.isPending && !columns.isPending
-                  ? `「${saved}」を保存しました。`
+                {saved?.title && !answer.isPending && !columns.isPending
+                  ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
                   : ''}
               </p>
               <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">

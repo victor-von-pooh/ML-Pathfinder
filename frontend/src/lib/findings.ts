@@ -34,3 +34,25 @@ export function nextTodo(questions: Question[], todo: Finding[]): Question | und
   const ids = new Set(todo.map((f) => f.id))
   return questions.find((q) => ids.has(q.id))
 }
+
+/**
+ * 節の中で, 次に答える問いと, まだ答えていない最初の必須の問い (first) を求める. 次に答える問いは
+ * first だが, それより前にまだ入れていない手元のデータの欄があれば, そちらを先にする (任意だが, 入れると
+ * 後の問いの候補が出るため). 必須の問いが残っていなければ, データの欄も次に答える問いにしない
+ * (データが要らない作り方で, 節を終えられなくならないように)
+ */
+export function nextInSection(
+  questions: Question[],
+  todoIds: Set<string>,
+  section: number,
+  isSource: (id: string) => boolean,
+): { questions: Question[]; first: Question | undefined; next: Question | undefined } {
+  const inSection = questions.filter((q) => q.section === section)
+  const first = inSection.find((q) => todoIds.has(q.id))
+  const source = first
+    ? inSection
+        .slice(0, inSection.indexOf(first))
+        .find((q) => isSource(q.id) && q.applies && !q.answered)
+    : undefined
+  return { questions: inSection, first, next: source ?? first }
+}
