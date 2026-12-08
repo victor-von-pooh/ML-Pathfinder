@@ -52,6 +52,14 @@ describe('withHeaderRow', () => {
     expect(draft.dataStart).toBe(5)
     expect(draft.names[0]).toBe('2016/1/1')
   })
+
+  it('変えた名前は, 列の名前の行を選び直しても残す', () => {
+    const draft = initialDraft(JMA_SHAPE, null)
+    draft.names[1] = 'rain'
+    const moved = withHeaderRow(JMA_SHAPE, draft, 4)
+    expect(moved.names[0]).toBe('2016/1/1')
+    expect(moved.names[1]).toBe('rain')
+  })
 })
 
 describe('draftProblems と draftOptions', () => {

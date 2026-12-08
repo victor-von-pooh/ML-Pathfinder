@@ -50,8 +50,9 @@ SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 SHAPE_KEYS = ("header_row", "data_start", "columns", "names", "headers",
               "derive")
 
-# 「読み方を決める」に見せる先頭の行の数
-SHAPE_LINES = 30
+# 「読み方を決める」に見せる先頭の行の数 (ML-EDA が案の推定に使う行と同じ.
+# 案の行が画面で選べるように)
+SHAPE_LINES = 60
 
 # 画面に返すエラーとする例外 (手元のファイルのエラーを含む)
 USER_ERRORS = (ValueError, OSError, ImportError, yaml.YAMLError)

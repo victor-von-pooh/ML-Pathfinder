@@ -16,6 +16,7 @@ function open(props: Partial<Parameters<typeof ShapeDialog>[0]> = {}) {
       shape={JMA_SHAPE}
       current={null}
       fromPart={null}
+      changing={false}
       reason={null}
       busy={false}
       error={null}
@@ -30,7 +31,7 @@ function open(props: Partial<Parameters<typeof ShapeDialog>[0]> = {}) {
 describe('ShapeDialog', () => {
   it('案のまま「この読み方で読む」を押すと, 案の読み方を送る', () => {
     const onSubmit = open()
-    expect(screen.getByText(/そのままでは表として読めない形です/)).toBeInTheDocument()
+    expect(screen.getByText(/そのままでは表として読めません/)).toBeInTheDocument()
     // 見えている行は上から数えた番号で選ぶ
     expect(screen.getByRole('combobox', { name: '列の名前の行' })).toHaveDisplayValue(
       /^3 行目：年月日/,
@@ -90,5 +91,10 @@ describe('ShapeDialog', () => {
     expect(screen.getByRole('textbox', { name: '2 列目（降水量の合計(mm)）の名前' })).toHaveValue(
       'rain',
     )
+  })
+
+  it('読み方を決めずに入れた CSV の読み方を変えるときは, 案で開くと書く', () => {
+    open({ changing: true })
+    expect(screen.getByText(/アプリが選んだ読み方が入っています/)).toBeInTheDocument()
   })
 })

@@ -10,6 +10,7 @@ import {
   draftProblems,
   headerText,
   initialDraft,
+  isShaped,
   noteText,
   sampleValues,
   widthOf,
@@ -47,6 +48,7 @@ export function ShapeDialog({
   shape,
   current,
   fromPart,
+  changing,
   reason,
   busy,
   error,
@@ -60,6 +62,8 @@ export function ShapeDialog({
   current: Record<string, unknown> | null
   /** current を取った他の段の名前 (他の段の読み方でなければ null) */
   fromPart: string | null
+  /** 入れたデータの読み方を変えるか (「読み方を変える」で開いたか) */
+  changing: boolean
   /** 開いた理由 (読めなかったエラーの文. 案で開いたときと読み方を変えるときは null) */
   reason: string | null
   busy: boolean
@@ -93,16 +97,19 @@ export function ShapeDialog({
             {`「${fromPart}」の段で決めた読み方を入れてあります。` +
               'このままでよければ、一番下の「この読み方で読む」を押してください。'}
           </p>
-        ) : current ? (
-          <p>今の読み方です。選び直して「この読み方で読む」を押すと、データを読み直します。</p>
+        ) : changing ? (
+          <p>
+            {(isShaped(current) ? '今の読み方です。' : 'アプリが選んだ読み方が入っています。') +
+              '選び直して「この読み方で読む」を押すと、データを読み直します。'}
+          </p>
         ) : (
           <div className="flex flex-col gap-1">
             <p>
-              {'このファイルは、先頭に説明の行があるなど、そのままでは表として読めない形です。' +
-                'ファイルを直さなくても、ここで読み方を決めれば読めます。'}
+              {'このファイルは、先頭に説明の行があるなど、そのままでは表として読めません。' +
+                'ファイルを直さなくても、ここで読み方を決めれば読み込めます。'}
             </p>
             <p>
-              下には、アプリが選んだ案が入っています。案のままでよければ、一番下の「この読み方で読む」を押してください。
+              下には、アプリが選んだ読み方が最初から入っています。このままでよければ、一番下の「この読み方で読む」を押してください。
             </p>
           </div>
         )}
@@ -113,7 +120,8 @@ export function ShapeDialog({
             1. 列の名前の行とデータの始まる行
           </h3>
           <p className="text-xs text-ink-2">
-            ファイルの先頭の {shape.rows.length} 行です。左の番号は、ファイルの上から数えた行です。
+            ファイルの先頭の {shape.rows.length}{' '}
+            行を出しています。左の番号は、ファイルの上から何行目かを表します。
           </p>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2">
@@ -205,8 +213,8 @@ export function ShapeDialog({
             2. 使う列と列の名前
           </h3>
           <p className="text-xs text-ink-2">
-            名前は、列の名前の行の文字のままでも、短い英字の名前（rain
-            など）に変えても構いません。後の段階では、ここで付けた名前で列を選びます。
+            {'名前は、列の名前の行の文字のままでも、rain のような短い英字の名前に変えてもかまいません。' +
+              'この後の問いや学習では、ここで付けた名前で列を選びます。'}
           </p>
           {unused > 0 && (
             <label className="flex items-center gap-2 text-xs">
@@ -229,10 +237,10 @@ export function ShapeDialog({
                     列
                   </th>
                   <th scope="col" className="px-2 py-1">
-                    列の名前の行
+                    列の名前の行の文字
                   </th>
                   <th scope="col" className="px-2 py-1">
-                    補足の行
+                    補足の行の文字
                   </th>
                   <th scope="col" className="px-2 py-1">
                     値の見本
@@ -301,9 +309,9 @@ export function ShapeDialog({
             3. 作る列（無くても読めます）
           </h3>
           <p className="text-xs text-ink-2">
-            {'条件に合う行を 1、それ以外の行を 0 にした列を足せます。' +
+            {'条件に合う行は 1、合わない行は 0 になる列を足せます。' +
               '例えば、降水量が 1 以上なら 1 になる列 umbrella を作ると、' +
-              '傘が要るかを当てる問題の目的変数に選べます。元の値が空の行は空のままです。'}
+              '傘が要るかを当てる問題の目的変数に選べます。元の値が空の行は、空のままです。'}
           </p>
           {draft.derive.map((rule, i) => (
             <div
@@ -385,7 +393,7 @@ export function ShapeDialog({
         </section>
 
         {problems.length > 0 && (
-          <ul className="list-disc pl-5 text-xs text-critical-text">
+          <ul role="status" className="list-disc pl-5 text-xs text-critical-text">
             {problems.map((problem) => (
               <li key={problem}>{problem}</li>
             ))}

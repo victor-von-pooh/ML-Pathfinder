@@ -32,6 +32,14 @@ export interface ShapeDraft {
   derive: DeriveDraft[]
 }
 
+/** 表に整える読み方の設定の名前 (ML-EDA の csv) */
+const SHAPE_KEYS = ['header_row', 'data_start', 'columns', 'names', 'headers', 'derive']
+
+/** 「読み方を決める」で決めた読み方か (表に整える設定のどれかがある) */
+export function isShaped(options: Record<string, unknown> | null | undefined): boolean {
+  return !!options && SHAPE_KEYS.some((key) => options[key] !== undefined)
+}
+
 /** 整数の並びか */
 function numbers(value: unknown): number[] | null {
   return Array.isArray(value) && value.every((v) => Number.isInteger(v))
@@ -113,23 +121,22 @@ export function sampleValues(
  */
 export function initialDraft(shape: Shape, current: Record<string, unknown> | null): ShapeDraft {
   const width = widthOf(shape)
-  const hasCurrent =
-    current !== null &&
-    ['header_row', 'data_start', 'columns', 'names'].some((key) => current[key] !== undefined)
+  const hasCurrent = current !== null && isShaped(current)
   const source = hasCurrent ? current : shape.options
   const headerRow = index(source.header_row)
   const dataStart = index(source.data_start) ?? (headerRow === null ? 0 : headerRow + 1)
-  const positions =
-    numbers(source.columns)?.filter((p) => p < width) ?? Array.from({ length: width }, (_, p) => p)
+  // 名前は位置を絞る前の順で対応させる (見える幅より右の位置があっても名前がずれないように)
+  const saved = numbers(source.columns) ?? Array.from({ length: width }, (_, p) => p)
+  const positions = saved.filter((p) => p < width)
   const given = strings(source.names)
   const names = namesFrom(shape, headerRow)
-  positions.forEach((position, i) => {
+  saved.forEach((position, i) => {
     const name = given?.[i]
-    if (name) names[position] = name
+    if (name && position < width) names[position] = name
   })
   const used = Array.from({ length: width }, (_, p) => positions.includes(p))
   // 作る列の元の列は, 付けた名前から位置に戻す
-  const rules = hasCurrent ? current.derive : undefined
+  const rules = hasCurrent ? current?.derive : undefined
   const list = Array.isArray(rules) ? rules : rules && typeof rules === 'object' ? [rules] : []
   const derive = list.flatMap((rule): DeriveDraft[] => {
     if (!rule || typeof rule !== 'object') return []
@@ -152,8 +159,8 @@ export function initialDraft(shape: Shape, current: Record<string, unknown> | nu
 }
 
 /**
- * 列の名前の行を選び直した読み方 (名前は新しい行の文字にし, データの始まる行は列の名前の行の
- * 次より前なら次の行にする)
+ * 列の名前の行を選び直した読み方 (変えていない名前は新しい行の文字にし, 変えた名前は残す.
+ * データの始まる行は, 列の名前の行の次より前なら次の行にする)
  */
 export function withHeaderRow(
   shape: Shape,
@@ -162,7 +169,12 @@ export function withHeaderRow(
 ): ShapeDraft {
   const dataStart =
     headerRow !== null && draft.dataStart <= headerRow ? headerRow + 1 : draft.dataStart
-  return { ...draft, headerRow, dataStart, names: namesFrom(shape, headerRow) }
+  const before = namesFrom(shape, draft.headerRow)
+  const after = namesFrom(shape, headerRow)
+  const names = after.map((name, p) =>
+    draft.names[p] === before[p] ? name : (draft.names[p] ?? name),
+  )
+  return { ...draft, headerRow, dataStart, names }
 }
 
 /** 読み方の問題 (画面の文. 無ければ空) */
@@ -171,7 +183,7 @@ export function draftProblems(draft: ShapeDraft): string[] {
   const used = draft.used.flatMap((on, p) => (on ? [p] : []))
   if (used.length === 0) problems.push('使う列を 1 つ以上選んでください。')
   const names = used.map((p) => draft.names[p]?.trim() ?? '')
-  if (names.some((name) => name === '')) problems.push('使う列には全て名前を付けてください。')
+  if (names.some((name) => name === '')) problems.push('使う列には、全て名前を付けてください。')
   const twice = [...new Set(names.filter((name, i) => name !== '' && names.indexOf(name) !== i))]
   if (twice.length > 0) problems.push(`同じ名前の列があります: ${twice.join('、')}。`)
   const made = new Set<string>()

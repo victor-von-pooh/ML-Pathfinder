@@ -22,6 +22,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { toLevers } from '../../lib/draft'
+import { isShaped } from '../../lib/shape'
 import { formatTime } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
@@ -319,6 +320,8 @@ interface Shaping {
   current: Record<string, unknown> | null
   /** current を取った他の段の番号 (無ければ null) */
   fromPart: number | null
+  /** 入れたデータの読み方を変えるか (「読み方を変える」で開いたか) */
+  changing: boolean
   /** 読めなかったエラーの文 (案で開いたときは null) */
   reason: string | null
 }
@@ -430,7 +433,15 @@ export function ProblemPage() {
       const found = await api.shape(id, path, part).catch(() => null)
       const shape = found?.shape ?? null
       const open = (reason: string | null) => ({
-        shaping: { path, part, shape: shape as Shape, current: null, fromPart: null, reason },
+        shaping: {
+          path,
+          part,
+          shape: shape as Shape,
+          current: null,
+          fromPart: null,
+          changing: false,
+          reason,
+        },
       })
       // 他の段に同じファイルを入れていれば, その段で決めた読み方で開く
       if (shape && found?.options && found.from_part !== null)
@@ -441,6 +452,7 @@ export function ProblemPage() {
             shape,
             current: found.options,
             fromPart: found.from_part,
+            changing: false,
             reason: null,
           },
         }
@@ -452,6 +464,8 @@ export function ProblemPage() {
         throw error
       }
     },
+    // 前の「読み方を変える」のエラーを片付ける
+    onMutate: () => reshape.reset(),
     onSuccess: (result) => {
       if ('shaping' in result) {
         setShaping(result.shaping)
@@ -465,13 +479,15 @@ export function ProblemPage() {
   const reshape = useMutation({
     mutationFn: async ({ path, part }: { path: string; part: number | null }) => {
       const result = await api.shape(id, null, part)
-      if (!result.shape) throw new Error('このファイルは、読み方を決める画面で読めない形です。')
+      if (!result.shape) throw new Error('このファイルは CSV でないため、読み方を決められません。')
       return {
         path,
         part,
         shape: result.shape,
-        current: result.options ?? {},
+        // 読み方を決めずに入れた CSV は, 案で開く
+        current: isShaped(result.options) ? result.options : null,
         fromPart: null,
+        changing: true,
         reason: null,
       }
     },
@@ -1110,6 +1126,7 @@ export function ProblemPage() {
           shape={shaping.shape}
           current={shaping.current}
           fromPart={fromPartName(problem, shaping.fromPart)}
+          changing={shaping.changing}
           reason={shaping.reason}
           busy={attach.isPending}
           error={attach.error}
