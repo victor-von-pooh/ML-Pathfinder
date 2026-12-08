@@ -10,8 +10,8 @@ import { ArrowRight, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { useApi } from '../../api/client'
-import type { Finding, Insight, Problem } from '../../api/types'
+import { ApiError, useApi } from '../../api/client'
+import type { Finding, Insight, Problem, Shape } from '../../api/types'
 import {
   Badge,
   Button,
@@ -34,6 +34,7 @@ import { ProjectDialog } from './ProjectDialog'
 import { QuestionField } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
+import { ShapeDialog } from './ShapeDialog'
 
 /** 節の数 (ML-Quest の SECTIONS) */
 const SECTION_COUNT = 10
@@ -301,6 +302,27 @@ interface Sent {
   value: unknown
 }
 
+/** 読み方を取った他の段の名前 (無ければ null) */
+function fromPartName(problem: Problem, index: number | null): string | null {
+  const part = index === null ? undefined : problem.parts[index]
+  return part ? partLabel(part) : null
+}
+
+/** 「読み方を決める」で開いている CSV */
+interface Shaping {
+  /** 入れる場所 */
+  path: string
+  /** 段の番号 (段が 1 つなら null) */
+  part: number | null
+  shape: Shape
+  /** 入れたデータの今の読み方か, 他の段の読み方 (新しく入れるときは null) */
+  current: Record<string, unknown> | null
+  /** current を取った他の段の番号 (無ければ null) */
+  fromPart: number | null
+  /** 読めなかったエラーの文 (案で開いたときは null) */
+  reason: string | null
+}
+
 /** 1 つの問題の設定を, 節ごとの問いで埋める画面 */
 export function ProblemPage() {
   const api = useApi()
@@ -329,6 +351,8 @@ export function ProblemPage() {
   const section = askedSection(params.get('section')) ?? 1
   // 書き出すダイアログ (開いていなければ false. 段に分けた問題では書き出す段の番号)
   const [exporting, setExporting] = useState<boolean | number>(false)
+  // 「読み方を決める」で開いている CSV (path は入れる場所. 読み方を変えるときは入れたデータのコピー)
+  const [shaping, setShaping] = useState<Shaping | null>(null)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -392,12 +416,82 @@ export function ProblemPage() {
       setSaved('手元のデータはどこにありますか')
     },
   })
+  // 選んだデータを入れる. そのままでは読めない CSV (案が要ると言うか, 読むと 400 になる) は,
+  // エラーで止めずに「読み方を決める」を開く (表計算ソフトで直さずに先へ進めるため)
+  const pick = useMutation({
+    mutationKey: editing,
+    mutationFn: async ({
+      path,
+      part,
+    }: {
+      path: string
+      part: number | null
+    }): Promise<{ view: Problem } | { shaping: Shaping }> => {
+      const found = await api.shape(id, path, part).catch(() => null)
+      const shape = found?.shape ?? null
+      const open = (reason: string | null) => ({
+        shaping: { path, part, shape: shape as Shape, current: null, fromPart: null, reason },
+      })
+      // 他の段に同じファイルを入れていれば, その段で決めた読み方で開く
+      if (shape && found?.options && found.from_part !== null)
+        return {
+          shaping: {
+            path,
+            part,
+            shape,
+            current: found.options,
+            fromPart: found.from_part,
+            reason: null,
+          },
+        }
+      if (shape?.needed) return open(null)
+      try {
+        return { view: await api.attachData(id, path, part) }
+      } catch (error) {
+        if (shape && error instanceof ApiError && error.status === 400) return open(error.message)
+        throw error
+      }
+    },
+    onSuccess: (result) => {
+      if ('shaping' in result) {
+        setShaping(result.shaping)
+        return
+      }
+      store(result.view)
+      setSaved('手元のデータはどこにありますか')
+    },
+  })
+  // 入れたデータの読み方を変える (入れたデータのコピーの案と今の読み方で開く)
+  const reshape = useMutation({
+    mutationFn: async ({ path, part }: { path: string; part: number | null }) => {
+      const result = await api.shape(id, null, part)
+      if (!result.shape) throw new Error('このファイルは、読み方を決める画面で読めない形です。')
+      return {
+        path,
+        part,
+        shape: result.shape,
+        current: result.options ?? {},
+        fromPart: null,
+        reason: null,
+      }
+    },
+    onSuccess: (result) => setShaping(result),
+  })
+  // 「読み方を決める」で選んだ読み方で入れる (エラーはダイアログの中に出す)
   const attach = useMutation({
     mutationKey: editing,
-    mutationFn: ({ path, part }: { path: string; part: number | null }) =>
-      api.attachData(id, path, part),
+    mutationFn: ({
+      path,
+      part,
+      options,
+    }: {
+      path: string
+      part: number | null
+      options: Record<string, unknown>
+    }) => api.attachData(id, path, part, options),
     onSuccess: (view) => {
       store(view)
+      setShaping(null)
       setSaved('手元のデータはどこにありますか')
     },
   })
@@ -783,7 +877,8 @@ export function ProblemPage() {
               }
             >
               {columns.error && <ErrorBox error={columns.error} />}
-              {attach.error && <ErrorBox error={attach.error} />}
+              {pick.error && <ErrorBox error={pick.error} />}
+              {reshape.error && <ErrorBox error={reshape.error} />}
               {detach.error && <ErrorBox error={detach.error} />}
               {insight.isFetching && (
                 <p role="status" className="mb-2 text-xs text-ink-3">
@@ -840,7 +935,11 @@ export function ProblemPage() {
                       saving={
                         savingId === question.id ||
                         (isColumns(question.id) && columns.isPending) ||
-                        (isSource(question.id) && (attach.isPending || detach.isPending))
+                        (isSource(question.id) &&
+                          (pick.isPending ||
+                            attach.isPending ||
+                            detach.isPending ||
+                            reshape.isPending))
                       }
                       suggestion={
                         insight.isFetching
@@ -850,7 +949,10 @@ export function ProblemPage() {
                       overview={isSource(question.id) ? overviewOf(question.id) : undefined}
                       candidates={candidatesOf(question.id)}
                       onAttach={
-                        isSource(question.id) ? (path) => attach.mutate({ path, part }) : undefined
+                        isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined
+                      }
+                      onReshape={
+                        isSource(question.id) ? (path) => reshape.mutate({ path, part }) : undefined
                       }
                       onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
                       error={failedId === question.id ? (answer.error?.message ?? null) : null}
@@ -1000,6 +1102,24 @@ export function ProblemPage() {
           )}
         </aside>
       </div>
+      {shaping && (
+        <ShapeDialog
+          // 開き直すたびに案から選び直す
+          key={`${shaping.path}:${shaping.part}`}
+          fileName={shaping.path.split(/[\\/]/).at(-1) ?? shaping.path}
+          shape={shaping.shape}
+          current={shaping.current}
+          fromPart={fromPartName(problem, shaping.fromPart)}
+          reason={shaping.reason}
+          busy={attach.isPending}
+          error={attach.error}
+          onClose={() => {
+            setShaping(null)
+            attach.reset()
+          }}
+          onSubmit={(options) => attach.mutate({ path: shaping.path, part: shaping.part, options })}
+        />
+      )}
       {exporting !== false &&
         (typeof exporting === 'number' && problem.parts[exporting] ? (
           <ProjectDialog

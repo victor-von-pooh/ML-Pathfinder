@@ -20,6 +20,9 @@ import { LEVEL_NAMES } from '../../lib/labels'
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
 
+/** 「読み方を決める」で読み方を変えられるファイル (ML-EDA の csv の読み込みの拡張子) */
+const CSV_PATTERN = /\.(csv|tsv|txt|dat|data)$/i
+
 /** 答えを保存する関数 */
 type Answer = (value: unknown) => void
 
@@ -602,12 +605,14 @@ function SourceInput({
   broken,
   onAttach,
   onDetach,
+  onReshape,
 }: InputState & {
   overview: Insight['overview'] | undefined
   /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
   broken: boolean
   onAttach?: (path: string) => void
   onDetach?: () => void
+  onReshape?: (path: string) => void
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -630,6 +635,12 @@ function SourceInput({
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
             {detachable ? 'データを入れ直す' : 'データを入れる'}
+          </Button>
+        )}
+        {/* 入れた CSV は, 読み方 (列の名前の行, 使う列, 作る列など) を後から変えられる */}
+        {onReshape && CSV_PATTERN.test(value) && (
+          <Button disabled={saving} onClick={() => onReshape(value)}>
+            読み方を変える
           </Button>
         )}
         {detachable && onDetach && (
@@ -946,6 +957,7 @@ export function QuestionField({
   overview,
   onAttach,
   onDetach,
+  onReshape,
   candidates,
 }: {
   question: Question
@@ -960,6 +972,8 @@ export function QuestionField({
   overview?: Insight['overview']
   onAttach?: (path: string) => void
   onDetach?: () => void
+  /** 入れた CSV の読み方を変える (「読み方を決める」を開く. 引数は入れたデータの場所) */
+  onReshape?: (path: string) => void
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -1001,6 +1015,7 @@ export function QuestionField({
         broken={findings.some((f) => f.level === 'error')}
         onAttach={onAttach}
         onDetach={onDetach}
+        onReshape={onReshape}
       />
     )
   else if (question.kind === 'baseline')

@@ -420,6 +420,76 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   ).toBeVisible({ timeout: 20_000 })
 })
 
+test('説明の行がある CSV は, 読み方を決めて入れられ, 後から読み方を変えられる', async ({
+  page,
+}) => {
+  // 気象庁の CSV の形 (先頭に説明の行, 項目の行, 補足の行. 1 つの項目が値と補足の列に分かれる)
+  const rows = [
+    'ダウンロードした時刻：2026/12/08 21:28:31',
+    '',
+    ',東京,東京,東京,東京',
+    '年月日,平均気温(℃),平均気温(℃),降水量の合計(mm),降水量の合計(mm)',
+    ',,品質情報,,品質情報',
+  ]
+  for (let day = 0; day < 30; day++) {
+    const date = new Date(Date.UTC(2016, 0, 1 + day))
+    const ymd = `${date.getUTCFullYear()}/${date.getUTCMonth() + 1}/${date.getUTCDate()}`
+    rows.push(`${ymd},${(5 + (day % 7)).toFixed(1)},8,${day % 3 === 0 ? '2.5' : '0'},8`)
+  }
+  const file = `${process.cwd()}/e2e/.work/jma.csv`
+  writeFileSync(file, rows.join('\n') + '\n')
+
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('傘')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^5\b/ })
+    .click()
+  await choose(page, questionTitle('ml.use'), 'はい')
+  await answerColumnPart(page)
+  await page.getByRole('button', { name: 'データを入れる' }).click()
+  const picker = page.getByRole('dialog')
+  await picker.getByLabel('パス').fill(file)
+  await picker.getByRole('button', { name: '移動' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+
+  // エラーで止めずに読み方を決める画面を開き, 案が入っている (見えている行の番号で選ぶ)
+  const shape = page.getByRole('dialog', { name: '読み方を決める: jma.csv' })
+  await expect(shape).toBeVisible()
+  await expect(shape.getByRole('combobox', { name: '列の名前の行' })).toHaveValue('3')
+  await expect(shape.getByRole('combobox', { name: 'データの始まる行' })).toHaveValue('5')
+  // 名前を短くし, 降水量から傘の列を作る
+  await shape.getByRole('textbox', { name: '1 列目（年月日）の名前' }).fill('date')
+  await shape.getByRole('textbox', { name: '4 列目（降水量の合計(mm)）の名前' }).fill('rain')
+  await shape.getByRole('button', { name: '作る列を足す' }).click()
+  const rule = shape.getByRole('group', { name: '1 番目の作る列' })
+  await rule.getByLabel('作る列の名前').fill('umbrella')
+  await rule.getByLabel('元の列').selectOption({ label: 'rain' })
+  await rule.getByLabel('比べる値').fill('1')
+  await shape.getByRole('button', { name: 'この読み方で読む' }).click()
+  await expect(shape).toHaveCount(0)
+  await expect(page.getByText(/30 行、4 列/)).toBeVisible()
+  await page.getByRole('button', { name: '入れたデータから読む' }).click()
+  await expect(
+    page.getByRole('textbox', { name: questionTitle('information.columns'), exact: true }),
+  ).toHaveValue('date\n平均気温(℃)\nrain\numbrella')
+
+  // 読み方を変えると今の読み方で開き, 作る列を消して読み直せる
+  await page.getByRole('button', { name: '読み方を変える' }).click()
+  await expect(shape.getByText('今の読み方です', { exact: false })).toBeVisible()
+  await expect(
+    shape.getByRole('textbox', { name: '4 列目（降水量の合計(mm)）の名前' }),
+  ).toHaveValue('rain')
+  await shape
+    .getByRole('group', { name: '1 番目の作る列' })
+    .getByRole('button', { name: '消す' })
+    .click()
+  await shape.getByRole('button', { name: 'この読み方で読む' }).click()
+  await expect(shape).toHaveCount(0)
+  await expect(page.getByText(/30 行、3 列/)).toBeVisible()
+})
+
 test('手元のデータが無いときは, 「データのファイルから読む」でファイルを選ぶ窓が開く', async ({
   page,
 }) => {
