@@ -167,6 +167,10 @@ function SectionList({
     rest.filter((f) => f.level === 'error'),
   )
   const left = countBySection(problem, todo)
+  // 残りの問いの数 (ML-Quest の確認が形のエラーで早く止まり, 催促が出ないときも数えるよう,
+  // 進み具合の数とも比べる)
+  const remainingOf = (s: { number: number; answered: number; required: number }) =>
+    Math.max(s.required - s.answered, left[s.number] ?? 0)
   const isEmpty = (number: number) =>
     !problem.questions.some((q) => q.section === number && q.applies)
   return (
@@ -188,8 +192,8 @@ function SectionList({
                 ? '（今は問いなし）'
                 : errors[s.number]
                   ? `（直す ${errors[s.number]}）`
-                  : left[s.number]
-                    ? `（残り ${left[s.number]}）`
+                  : remainingOf(s)
+                    ? `（残り ${remainingOf(s)}）`
                     : s.required > 0
                       ? '（答えた）'
                       : ''}
@@ -205,12 +209,8 @@ function SectionList({
           {problem.progress.sections.map((section) => {
             const empty = isEmpty(section.number)
             const count = errors[section.number] ?? 0
-            const remaining = left[section.number] ?? 0
-            const done =
-              section.required > 0 &&
-              section.answered === section.required &&
-              count === 0 &&
-              remaining === 0
+            const remaining = remainingOf(section)
+            const done = section.required > 0 && count === 0 && remaining === 0
             return (
               <li key={section.number}>
                 <button
@@ -274,7 +274,7 @@ function FindingsCard({
   // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
   const { todo, rest } = splitTodo(problem.questions, all)
-  const findings = rest.sort((a, b) => order[a.level] - order[b.level])
+  const findings = [...rest].sort((a, b) => order[a.level] - order[b.level])
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   const next = nextTodo(problem.questions, todo)
   return (
@@ -284,13 +284,13 @@ function FindingsCard({
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <p>{`まだ答えていない問いが ${todo.length} 問あります。`}</p>
           <p className="mt-1">
-            次は「{next.title}」です。
+            {`次は ${next.section} の節の「${next.title}」です。`}
             <button
               type="button"
               onClick={() => onJump(next.id)}
               className="ml-1 text-xs text-accent-text underline"
             >
-              {next.section}. {titles[next.section]} の問いへ
+              この問いへ移る
             </button>
           </p>
         </div>
@@ -299,7 +299,7 @@ function FindingsCard({
         <p className="text-sm text-good-text">
           {next
             ? '今のところ、答えの食い違いはありません。'
-            : '食い違いや足りない答えはありません。'}
+            : '食い違いも、まだ答えていない問いもありません。'}
         </p>
       ) : (
         <ul aria-label="確認" className="flex flex-col gap-2">
@@ -757,6 +757,11 @@ export function ProblemPage() {
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   const warningCount = shownFindings.filter((f) => f.level === 'warning').length
+  // 書き出せない理由 (ML-Quest の文) が, まだ答えていない問いの催促だけか. 直すところが無く,
+  // 理由の文がまだ答えていない問いの確認の文を含むときだけ (型を書き出せないなど, 答えても
+  // 消えない理由は隠さないため)
+  const missingOnly = (text: string) =>
+    errorCount === 0 && todo.some((f) => text.includes(f.message.replace(/。$/, '')))
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
@@ -799,8 +804,11 @@ export function ProblemPage() {
                 <dd className="flex flex-wrap gap-1.5 pt-1">
                   {errorCount > 0 && <Badge tone="fail">直す {errorCount} 件</Badge>}
                   {warningCount > 0 && <Badge tone="warn">見直す {warningCount} 件</Badge>}
+                  {/* 答えていない問いが残るうちは, 済んだと読める緑でなく落ち着いた色で出す */}
                   {errorCount === 0 && warningCount === 0 && (
-                    <Badge tone="done">直すところなし</Badge>
+                    <Badge tone={todo.length > 0 ? 'todo' : 'done'}>
+                      {todo.length > 0 ? '食い違いなし' : '直すところなし'}
+                    </Badge>
                   )}
                 </dd>
               </div>
@@ -862,8 +870,8 @@ export function ProblemPage() {
             )}
             {!chained && !problem.exportable && !problem.finished && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                {/* 答えていない問いが残るだけなら, エラーの文でなく, 答えると書き出せることを出す */}
-                {problem.export_error && (errorCount > 0 || todo.length === 0)
+                {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると書き出せることを出す */}
+                {problem.export_error && !missingOnly(problem.export_error)
                   ? withPeriod(problem.export_error)
                   : '機械学習を使うと決めて答えがそろうと、書き出せます。'}
                 {problem.ready && '渡す値は「後続の段階に渡す値」の欄で見られます。'}

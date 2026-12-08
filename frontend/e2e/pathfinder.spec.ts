@@ -140,7 +140,7 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
   // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
   await expect(page.getByText(/まだ答えていない問いが 1 問あります。書き出すときに/)).toBeVisible()
-  await expect(page.getByRole('region', { name: '要点' }).getByText('直すところなし')).toBeVisible()
+  await expect(page.getByRole('region', { name: '要点' }).getByText('食い違いなし')).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await expect(open).toBeEnabled()
   await open.click()
@@ -364,8 +364,8 @@ test('確認の次に答える問いへ移ると, その入力に移る', async 
     .getByRole('button', { name: /^2\b/ })
     .click()
   const checks = page.getByRole('region', { name: '確認' })
-  await expect(checks).toContainText(`次は「${questionTitle('issue.owner')}」です。`)
-  await checks.getByRole('button', { name: /課題 の問いへ/ }).click()
+  await expect(checks).toContainText(`次は 1 の節の「${questionTitle('issue.owner')}」です。`)
+  await checks.getByRole('button', { name: 'この問いへ移る' }).click()
   await expect(page.getByRole('textbox', { name: questionTitle('issue.owner') })).toBeFocused()
 })
 
@@ -871,7 +871,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await choose(page, questionTitle('ml.parts.0.evaluation.metric'), /^その他/)
   // 新しく問う指標の名前は, 確認の欄の頭に次に答える問いとして出る
   await expect(page.getByRole('region', { name: '確認' })).toContainText(
-    `次は「${questionTitle('ml.parts.0.evaluation.name')}」です。`,
+    `「${questionTitle('ml.parts.0.evaluation.name')}」です。`,
   )
   await write(page, questionTitle('ml.parts.0.evaluation.name'), 'wape')
   await choose(

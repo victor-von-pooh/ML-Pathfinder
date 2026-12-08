@@ -250,7 +250,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const checks = screen.getByRole('region', { name: '確認' })
     expect(within(checks).getByRole('heading', { name: '確認 (1)' })).toBeInTheDocument()
     expect(checks).toHaveTextContent('まだ答えていない問いが 1 問あります。')
-    expect(checks).toHaveTextContent('次は「何に困っていますか」です。')
+    expect(checks).toHaveTextContent('次は 1 の節の「何に困っていますか」です。')
     expect(within(checks).getByRole('list', { name: '確認' })).not.toHaveTextContent(
       'に答えてください',
     )
@@ -258,14 +258,30 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.queryByText('「何に困っていますか」に答えてください。')).toBeNull()
   })
 
-  it('答えていない問いだけなら, 要点は「直すところなし」で確認の欄は食い違いが無いと出す', async () => {
+  it('答えていない問いだけなら, 要点は「食い違いなし」で確認の欄は食い違いが無いと出す', async () => {
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] })
-    expect(await screen.findByText('直すところなし')).toBeInTheDocument()
+    expect(await screen.findByText('食い違いなし')).toBeInTheDocument()
     const checks = screen.getByRole('region', { name: '確認' })
     expect(within(checks).getByRole('heading', { name: '確認 (0)' })).toBeInTheDocument()
     expect(checks).toHaveTextContent('今のところ、答えの食い違いはありません。')
     const nav = screen.getByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('答えた')
+  })
+
+  it('書き出せない理由は, 答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
+    const todoOnly = { ...MIXED, findings: [MIXED.findings[0]!] }
+    renderMixed({
+      ...todoOnly,
+      export_error: '問題に直すところがあります: 「何に困っていますか」に答えてください。',
+    })
+    expect(
+      await screen.findByText('機械学習を使うと決めて答えがそろうと、書き出せます。'),
+    ).toBeInTheDocument()
+    cleanup()
+    renderMixed({ ...todoOnly, export_error: 'この正解の種類の雛形はまだ書き出せません' })
+    expect(
+      await screen.findByText('この正解の種類の雛形はまだ書き出せません。'),
+    ).toBeInTheDocument()
   })
 })
 

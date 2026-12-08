@@ -906,9 +906,10 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
         "id", "name", "updated_at", "uses_ml", "progress", "ready",
         "finished"
     )}
-    # まだ答えていない問いのエラーは直すところに数えない (画面の問題の設定と同じ)
+    # まだ答えていない必須の問いのエラーは, 直すところに数えない (画面の
+    # lib/findings.ts の isTodo と同じ決まり)
     todo = {q["id"] for q in view["questions"]
-            if q["applies"] and not q["answered"]}
+            if q["required"] and q["applies"] and not q["answered"]}
     item["errors"] = sum(1 for f in view["findings"]
                          if f["level"] == "error" and f["id"] not in todo)
     item["broken"] = None
