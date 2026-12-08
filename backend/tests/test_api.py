@@ -3506,7 +3506,8 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 404
 
 
-def test_parts(client: TestClient, tmp_path: Path) -> None:
+def test_parts(client: TestClient, tmp_path: Path,
+               monkeypatch: pytest.MonkeyPatch) -> None:
     """
     段を足して消せ, 段ごとにデータを入れて書き出せることを確かめる関数
 
@@ -3516,6 +3517,8 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
         利用者
     tmp_path: Path
         一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        次にすることを書き出しに替える道具
 
     Returns
     ----------
@@ -3610,6 +3613,18 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
         "problem": view["id"], "part": "判定"
     }).json()
     assert left["state"] == "none"
+    # 書き出す次にすることの行き先は, 受け渡しの欄の段を検索の引数 handoff で持つ
+    # (part は ML-Studio が段の名前に使う). 答え残しがあるので, 次にすることを
+    # 書き出しに替えて行き先を見る
+    with monkeypatch.context() as patch:
+        patch.setattr(api, "next_step", lambda problem_id, *_, **__: {
+            "label": "書き出して次の段階へ", "detail": "",
+            "path": f"/problems/{problem_id}"
+        })
+        exporting = client.get("/api/progress", params={
+            "problem": view["id"], "part": "判定"
+        }).json()
+    assert exporting["next"]["path"] == f"/problems/{view['id']}?handoff=1"
     whole = client.get("/api/progress",
                        params={"problem": view["id"]}).json()
     assert whole["state"] == "none" and "「判定」の段" in whole["summary"]

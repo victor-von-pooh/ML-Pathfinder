@@ -1362,7 +1362,7 @@ def chained_progress(
     step = next_step(problem_id, current, state, recorded, part=index)
     progress = {"state": state, "summary": summary, "back": None,
                 "next": step if step is None or step["path"] != base
-                else {**step, "path": f"{base}?part={index}"}}
+                else {**step, "path": f"{base}?handoff={index}"}}
 
     return progress
 

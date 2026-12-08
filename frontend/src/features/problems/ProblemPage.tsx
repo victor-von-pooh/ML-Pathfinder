@@ -131,8 +131,11 @@ const isSource = (id: string) => localOf(id).local === 'data.source'
 /** 問いが使えるデータの列の問いか (段に分けた問題では段の場所) */
 const isColumns = (id: string) => localOf(id).local === 'information.columns'
 
-/** 検索の引数 part の段の番号 (無いか範囲の外なら null) */
-function askedPart(text: string | null, count: number): number | null {
+/**
+ * 検索の引数 handoff の段の番号 (無いか範囲の外なら null).
+ * part は ML-Studio が段の名前に使うので読まない
+ */
+function askedHandoff(text: string | null, count: number): number | null {
   const number = Number(text)
   return text && Number.isInteger(number) && number >= 0 && number < count ? number : null
 }
@@ -759,17 +762,17 @@ export function ProblemPage() {
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
   }
   const partOf = (questionId: string) => (chained ? localOf(questionId).part : null)
-  // 受け渡しの欄で見る段 (検索の引数 part. 無ければ最後の段)
+  // 受け渡しの欄で見る段 (検索の引数 handoff. 無ければ最後の段)
   const shownPart = chained
     ? (problem.parts[
-        askedPart(params.get('part'), problem.parts.length) ?? problem.parts.length - 1
+        askedHandoff(params.get('handoff'), problem.parts.length) ?? problem.parts.length - 1
       ] ?? null)
     : null
   const selectPart = (index: number) =>
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
-        next.set('part', String(index))
+        next.set('handoff', String(index))
         return next
       },
       { replace: true },

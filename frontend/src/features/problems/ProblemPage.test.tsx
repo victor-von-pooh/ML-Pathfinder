@@ -885,6 +885,55 @@ describe('段に分けた問題', () => {
     )
   })
 
+  /** 段に分けた問題を entry で開く (API は全て CHAINED を返す) */
+  function renderChained(entry: string) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        return Promise.resolve(Response.json(CHAINED))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Outside />
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+  /** 受け渡しの欄で選ばれている段のボタン */
+  const shownHandoff = async () =>
+    within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
+      pressed: true,
+    })
+
+  it('受け渡しの欄は検索の引数 handoff の段を開き, 選ぶと handoff だけを替える', async () => {
+    renderChained('/problems/aaaaaaaaaaaa?section=5&part=%E5%82%98&handoff=0')
+    expect(await shownHandoff()).toHaveTextContent('天気')
+    // ML-Studio が段の名前に使う part は残す
+    fireEvent.click(
+      within(screen.getByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
+        name: /傘/,
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('?section=5&part=%E5%82%98&handoff=1'),
+    )
+    expect(await shownHandoff()).toHaveTextContent('傘')
+  })
+
+  it('検索の引数 part は段の番号として読まない', async () => {
+    // 段の名前が数字でも, 番号の 0 として 1 つ目の段を開かない
+    renderChained('/problems/aaaaaaaaaaaa?section=5&part=0')
+    expect(await shownHandoff()).toHaveTextContent('傘')
+  })
+
   /**
    * 列の印の問い (5 の節) を持つ問題の API. 答えの保存は release を呼ぶまで応答せず,
    * release(false) で失敗する. 保存した答えは問題ごとに持つ
