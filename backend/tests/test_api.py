@@ -302,6 +302,8 @@ def test_create_answer_and_list(client: TestClient) -> None:
     items = client.get("/api/problems").json()
     assert [item["name"] for item in items] == ["試し"]
     assert items[0]["ready"] is False
+    # まだ答えていない問いは, 一覧の直すところに数えない
+    assert items[0]["errors"] == 0
 
     # 名前の変更と消去
     renamed = client.put(f"/api/problems/{view['id']}/name",

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -193,6 +193,79 @@ describe('ProblemPage の経路', () => {
   it('section が無いか範囲の外なら 1 の節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=11')
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
+  })
+})
+
+describe('まだ答えていない問いと直すところ', () => {
+  /** 1 の節は答えていない問いが 1 つ, 2 の節は答えた問いに食い違いが 1 つ */
+  const MIXED: Problem = {
+    ...PROBLEM,
+    questions: [
+      questionOf('issue.pain', 1, '何に困っていますか'),
+      { ...questionOf('issue.kpi.name', 2, '指標の名前は何ですか'), value: '売上', answered: true },
+    ],
+    progress: {
+      answered: 1,
+      required: 2,
+      sections: [
+        { number: 1, title: '課題', answered: 0, required: 1 },
+        { number: 2, title: '解けたと言える指標', answered: 1, required: 1 },
+      ],
+    },
+    findings: [
+      { level: 'error', id: 'issue.pain', message: '「何に困っていますか」に答えてください。' },
+      { level: 'error', id: 'issue.kpi.name', message: '指標が課題と食い違っています。' },
+    ],
+  }
+
+  function renderMixed(problem: Problem) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        return Promise.resolve(Response.json(problem))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('答えていない問いは赤い「直す」にせず, 残りの数と次の問いを出す', async () => {
+    renderMixed(MIXED)
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('直す 1')
+    // 要点の直すところは食い違いの 1 件だけ
+    expect(screen.getByText('直す 1 件')).toBeInTheDocument()
+    // 確認の欄は食い違いだけを並べ, 答えていない問いは次の 1 つだけを出す
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(within(checks).getByRole('heading', { name: '確認 (1)' })).toBeInTheDocument()
+    expect(checks).toHaveTextContent('まだ答えていない問いが 1 問あります。')
+    expect(checks).toHaveTextContent('次は「何に困っていますか」です。')
+    expect(within(checks).getByRole('list', { name: '確認' })).not.toHaveTextContent(
+      'に答えてください',
+    )
+    // 問いの下にも「答えてください」のエラーを出さない
+    expect(screen.queryByText('「何に困っていますか」に答えてください。')).toBeNull()
+  })
+
+  it('答えていない問いだけなら, 要点は「直すところなし」で確認の欄は食い違いが無いと出す', async () => {
+    renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] })
+    expect(await screen.findByText('直すところなし')).toBeInTheDocument()
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(within(checks).getByRole('heading', { name: '確認 (0)' })).toBeInTheDocument()
+    expect(checks).toHaveTextContent('今のところ、答えの食い違いはありません。')
+    const nav = screen.getByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('答えた')
   })
 })
 
@@ -445,9 +518,9 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     fireEvent.click(await enabled('書き出して次の段階へ'))
     expect(await screen.findByText('直すところが 1 件残っています')).toBeInTheDocument()
     expect(onStageChange).not.toHaveBeenCalled()
-    // 読み直した一覧で, ボタンの下の文が直すところの数に替わる
+    // 読み直した一覧で, ボタンの下の文が残りの数に替わる (一覧はまだ答えていない問いだけ)
     expect(
-      await screen.findByText(/直すところが 1 件残っています。書き出すときに/),
+      await screen.findByText(/まだ答えていない問いが 1 問あります。書き出すときに/),
     ).toBeInTheDocument()
     fireEvent.click(await enabled('書き出して次の段階へ'))
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()

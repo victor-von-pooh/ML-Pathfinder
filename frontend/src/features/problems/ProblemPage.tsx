@@ -22,6 +22,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { toLevers } from '../../lib/draft'
+import { nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -136,11 +137,10 @@ function askedPart(text: string | null, count: number): number | null {
   return text && Number.isInteger(number) && number >= 0 && number < count ? number : null
 }
 
-/** 節ごとの直すところ (error) の数 */
-function errorsBySection(problem: Problem): Record<number, number> {
+/** 節ごとの確認の数 (findings の確認を, 確認の問いの節で数える) */
+function countBySection(problem: Problem, findings: Finding[]): Record<number, number> {
   const counts: Record<number, number> = {}
-  for (const finding of problem.findings) {
-    if (finding.level !== 'error') continue
+  for (const finding of findings) {
     const section = findingQuestion(problem, finding.id)?.section
     if (section !== undefined) counts[section] = (counts[section] ?? 0) + 1
   }
@@ -150,14 +150,23 @@ function errorsBySection(problem: Problem): Record<number, number> {
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
 function SectionList({
   problem,
+  findings,
   current,
   onSelect,
 }: {
   problem: Problem
+  /** データからの確認も含めた確認 */
+  findings: Finding[]
   current: number
   onSelect: (section: number) => void
 }) {
-  const errors = errorsBySection(problem)
+  // 直すところ (答えた内容のエラー) と, まだ答えていない問いを分けて数える
+  const { todo, rest } = splitTodo(problem.questions, findings)
+  const errors = countBySection(
+    problem,
+    rest.filter((f) => f.level === 'error'),
+  )
+  const left = countBySection(problem, todo)
   const isEmpty = (number: number) =>
     !problem.questions.some((q) => q.section === number && q.applies)
   return (
@@ -179,7 +188,11 @@ function SectionList({
                 ? '（今は問いなし）'
                 : errors[s.number]
                   ? `（直す ${errors[s.number]}）`
-                  : `（${s.answered}/${s.required}）`}
+                  : left[s.number]
+                    ? `（残り ${left[s.number]}）`
+                    : s.required > 0
+                      ? '（答えた）'
+                      : ''}
             </option>
           ))}
         </select>
@@ -192,8 +205,12 @@ function SectionList({
           {problem.progress.sections.map((section) => {
             const empty = isEmpty(section.number)
             const count = errors[section.number] ?? 0
+            const remaining = left[section.number] ?? 0
             const done =
-              section.required > 0 && section.answered === section.required && count === 0
+              section.required > 0 &&
+              section.answered === section.required &&
+              count === 0 &&
+              remaining === 0
             return (
               <li key={section.number}>
                 <button
@@ -215,14 +232,11 @@ function SectionList({
                     <span className="text-xs text-ink-3">問いなし</span>
                   ) : count > 0 ? (
                     <Badge tone="fail">直す {count}</Badge>
-                  ) : done ? (
-                    <Badge tone="done">答えた</Badge>
+                  ) : remaining > 0 ? (
+                    // まだ答えていない問いは, エラーの色でなく落ち着いた文字で数だけ出す
+                    <span className="tabular-nums text-xs text-ink-3">残り {remaining}</span>
                   ) : (
-                    section.required > 0 && (
-                      <span className="tabular-nums text-xs text-ink-3">
-                        {section.answered}/{section.required}
-                      </span>
-                    )
+                    done && <Badge tone="done">答えた</Badge>
                   )}
                 </button>
               </li>
@@ -243,27 +257,50 @@ function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
   return [...own, ...extra.filter((f) => !seen.has(`${f.level}\u0000${f.id}\u0000${f.message}`))]
 }
 
-/** 全体の確認 (直す, 見直す, 知らせ). 押すとその問いへ移る */
+/**
+ * 全体の確認 (直す, 見直す, お知らせ). 押すとその問いへ移る. まだ答えていない問いは確認に並べず,
+ * 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように)
+ */
 function FindingsCard({
   problem,
-  extra,
+  all,
   onJump,
 }: {
   problem: Problem
-  extra: Finding[]
+  /** データからの確認も含めた確認 */
+  all: Finding[]
   onJump: (questionId: string) => void
 }) {
   // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
-  const findings = joinFindings(problem.findings, extra).sort(
-    (a, b) => order[a.level] - order[b.level],
-  )
+  const { todo, rest } = splitTodo(problem.questions, all)
+  const findings = rest.sort((a, b) => order[a.level] - order[b.level])
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
+  const next = nextTodo(problem.questions, todo)
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない「確認」にする
     <Card title={`確認 (${findings.length})`} name="確認">
+      {next && (
+        <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
+          <p>{`まだ答えていない問いが ${todo.length} 問あります。`}</p>
+          <p className="mt-1">
+            次は「{next.title}」です。
+            <button
+              type="button"
+              onClick={() => onJump(next.id)}
+              className="ml-1 text-xs text-accent-text underline"
+            >
+              {next.section}. {titles[next.section]} の問いへ
+            </button>
+          </p>
+        </div>
+      )}
       {findings.length === 0 ? (
-        <p className="text-sm text-good-text">食い違いや足りない答えはありません。</p>
+        <p className="text-sm text-good-text">
+          {next
+            ? '今のところ、答えの食い違いはありません。'
+            : '食い違いや足りない答えはありません。'}
+        </p>
       ) : (
         <ul aria-label="確認" className="flex flex-col gap-2">
           {findings.map((finding) => {
@@ -715,10 +752,13 @@ export function ProblemPage() {
     setRenaming(null)
     rename.reset()
   }
-  // 確認の数 (要点のラベル. データからの確認も含める)
+  // 確認の数 (要点のラベル. データからの確認も含める). まだ答えていない問いは直すところに数えない
   const allFindings = joinFindings(problem.findings, insight.data?.findings ?? [])
-  const errorCount = allFindings.filter((f) => f.level === 'error').length
-  const warningCount = allFindings.filter((f) => f.level === 'warning').length
+  const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
+  const errorCount = shownFindings.filter((f) => f.level === 'error').length
+  const warningCount = shownFindings.filter((f) => f.level === 'warning').length
+  // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
+  const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectBadge: [BadgeTone, string] = problem.finished
@@ -822,7 +862,8 @@ export function ProblemPage() {
             )}
             {!chained && !problem.exportable && !problem.finished && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                {problem.export_error
+                {/* 答えていない問いが残るだけなら, エラーの文でなく, 答えると書き出せることを出す */}
+                {problem.export_error && (errorCount > 0 || todo.length === 0)
                   ? withPeriod(problem.export_error)
                   : '機械学習を使うと決めて答えがそろうと、書き出せます。'}
                 {problem.ready && '渡す値は「後続の段階に渡す値」の欄で見られます。'}
@@ -830,8 +871,12 @@ export function ProblemPage() {
             )}
             {!chained && problem.exportable && problem.open_errors.length > 0 && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                直すところが {problem.open_errors.length}{' '}
-                件残っています。書き出すときに一覧を見て、続けるかを選べます。
+                {openErrors.length === 0
+                  ? `まだ答えていない問いが ${problem.open_errors.length} 問あります。`
+                  : openErrors.length < problem.open_errors.length
+                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${problem.open_errors.length - openErrors.length} 問あります。`
+                    : `直すところが ${openErrors.length} 件残っています。`}
+                書き出すときに一覧を見て、続けるかを選べます。
               </p>
             )}
             {!chained && go && problem.open_errors.length === 0 && (
@@ -876,7 +921,12 @@ export function ProblemPage() {
             )}
           <RequiresCard requires={problem.requires} />
           <div className="grid items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
-            <SectionList problem={problem} current={section} onSelect={select} />
+            <SectionList
+              problem={problem}
+              findings={allFindings}
+              current={section}
+              onSelect={select}
+            />
             <Card
               title={`${section}. ${title}`}
               // 見出しは節で変わるので, 区域の名前は変わらない「節の問い」にする
@@ -944,8 +994,9 @@ export function ProblemPage() {
                     <QuestionField
                       question={question}
                       columns={columnNamesOf(part)}
-                      findings={joinFindings(problem.findings, insight.data?.findings ?? []).filter(
-                        // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す
+                      findings={shownFindings.filter(
+                        // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
+                        // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
                         (f) => findingQuestion(problem, f.id)?.id === question.id,
                       )}
                       saving={
@@ -1088,7 +1139,7 @@ export function ProblemPage() {
               </ul>
             )}
           </Card>
-          <FindingsCard problem={problem} extra={insight.data?.findings ?? []} onJump={jump} />
+          <FindingsCard problem={problem} all={allFindings} onJump={jump} />
           {shownPart ? (
             <div className="flex flex-col gap-2">
               {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
