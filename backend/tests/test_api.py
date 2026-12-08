@@ -3456,7 +3456,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     flipped = client.post(f"{url}/sensitivity",
                           json={"ranges": {"under_cost": [300, 100]}})
     assert flipped.json()["detail"] == (
-        "足りないときの損 (under_cost) の幅は下を上以下にしてください"
+        "足りないときの損 (under_cost) の幅は下を上以下にしてください。"
     )
     # 点の数は ML-Quest の下限と上限の外 (エラーメッセージは欄の名前 points を
     # 含む)
