@@ -315,8 +315,38 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(await screen.findByText('1 の節まで答えた')).toBeInTheDocument()
     expect(screen.getByText('答えた問い 2 / 4')).toBeInTheDocument()
     expect(
-      screen.getByText('「何に困っていますか」の答えで、答える問いが 2 問増えました。'),
+      screen.getByText(
+        '「何に困っていますか」に答えたので、答える問いが 2 問増えました。増えたのは 2 の節です。',
+      ),
     ).toBeInTheDocument()
+  })
+
+  it('答えで問いが減ったときも, 理由と減った節を出す', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const fewer: Problem = {
+      ...MIXED,
+      questions: [pain],
+      progress: {
+        answered: 1,
+        required: 1,
+        sections: [
+          { number: 1, title: '課題', answered: 1, required: 1 },
+          { number: 2, title: '解けたと言える指標', answered: 0, required: 0 },
+        ],
+      },
+      findings: [],
+    }
+    renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, fewer)
+    const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
+    fireEvent.change(box, { target: { value: '廃棄が多い' } })
+    fireEvent.blur(box)
+    expect(
+      await screen.findByText(
+        '「何に困っていますか」に答えたので、答える問いが 1 問減りました。減ったのは 2 の節です。',
+      ),
+    ).toBeInTheDocument()
+    // 問いの無い節は終えたとみなし, 全ての節を数える
+    expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
   })
 })
 
