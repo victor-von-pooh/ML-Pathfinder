@@ -1199,8 +1199,9 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
     except USER_ERRORS as error:
         raise user_error(error) from error
     except (TypeError, KeyError, AttributeError) as error:
-        # 例外の文が「。」で終わると括弧の中で「。)。」になるので外す
-        reason = str(error).rstrip("。")
+        # 例外の文が「。」で終わると, 括弧の中で「。)。」になるので,
+        # 末尾の「。」を外す
+        reason = str(error).strip().rstrip("。")
         raise HTTPException(
             400, f"問題の形が崩れていて取り込めません ({reason})。"
         ) from error

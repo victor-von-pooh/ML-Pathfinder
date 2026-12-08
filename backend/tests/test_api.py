@@ -3618,7 +3618,7 @@ def test_import_broken_problem_closes_once(
 ) -> None:
     """
     取り込む問題の設定の形が崩れているとき, 例外の文の末尾の「。」を外して
-    括弧に入れ, 「。)。」にしないことを確かめる関数
+    括弧に入れ, 「。)。」にならないことを確認する関数
 
     Parameters
     ----------
@@ -3627,7 +3627,7 @@ def test_import_broken_problem_closes_once(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        置き換え
+        ML-Quest の関数を差し替える pytest の機能
 
     Returns
     ----------
@@ -3645,4 +3645,3 @@ def test_import_broken_problem_closes_once(
     assert imported.json()["detail"] == (
         "問題の形が崩れていて取り込めません (バージョンに使えない値です)。"
     )
-
