@@ -870,10 +870,14 @@ export function ProblemPage() {
             )}
             {!chained && !problem.exportable && !problem.finished && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると書き出せることを出す */}
-                {problem.export_error && !missingOnly(problem.export_error)
-                  ? withPeriod(problem.export_error)
-                  : '機械学習を使うと決めて答えがそろうと、書き出せます。'}
+                {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
+                {!problem.export_error
+                  ? '機械学習を使うと決めて答えがそろうと、書き出せます。'
+                  : missingOnly(problem.export_error)
+                    ? // 答えても消えない理由 (型を書き出せないなど) は, 催促が消えた後で ML-Quest が
+                      // 返すので, 書き出せると約束しない
+                      'まだ答えていない問いに答えると、書き出せるかが分かります。'
+                    : withPeriod(problem.export_error)}
                 {problem.ready && '渡す値は「後続の段階に渡す値」の欄で見られます。'}
               </p>
             )}

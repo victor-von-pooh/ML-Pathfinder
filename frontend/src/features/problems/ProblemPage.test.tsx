@@ -275,7 +275,7 @@ describe('まだ答えていない問いと直すところ', () => {
       export_error: '問題に直すところがあります: 「何に困っていますか」に答えてください。',
     })
     expect(
-      await screen.findByText('機械学習を使うと決めて答えがそろうと、書き出せます。'),
+      await screen.findByText('まだ答えていない問いに答えると、書き出せるかが分かります。'),
     ).toBeInTheDocument()
     cleanup()
     renderMixed({ ...todoOnly, export_error: 'この正解の種類の雛形はまだ書き出せません' })

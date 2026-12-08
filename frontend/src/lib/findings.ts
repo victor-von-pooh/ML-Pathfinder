@@ -18,7 +18,8 @@ export function splitTodo(
   questions: Question[],
   findings: Finding[],
 ): { todo: Finding[]; rest: Finding[] } {
-  // まだ答えていない問いは問いの数で数えるので, 1 つの問いに 1 つだけ残す
+  // まだ答えていない問いは問いの数で数えるので, 1 つの問いに 1 つだけ残す (答えの無い必須の問いに
+  // ML-Quest が付けるのは答えの催促なので, 2 つ目を落としても理由は失われない)
   const todo: Finding[] = []
   const rest: Finding[] = []
   for (const finding of findings) {
