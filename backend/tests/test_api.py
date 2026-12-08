@@ -3518,7 +3518,7 @@ def test_parts(client: TestClient, tmp_path: Path,
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        次にすることを書き出しに替える道具
+        次にすること (next_step) を一時的に差し替える仕組み
 
     Returns
     ----------
@@ -3613,9 +3613,9 @@ def test_parts(client: TestClient, tmp_path: Path,
         "problem": view["id"], "part": "判定"
     }).json()
     assert left["state"] == "none"
-    # 書き出す次にすることの行き先は, 受け渡しの欄の段を検索の引数 handoff で持つ
-    # (part は ML-Studio が段の名前に使う). 答え残しがあるので, 次にすることを
-    # 書き出しに替えて行き先を見る
+    # 書き出しの次にすること (next.path) は, 受け渡しの欄の段を検索の引数 handoff で持つ
+    # (part は ML-Studio が段の名前に使う). 答え残しがあるので, next_step を
+    # 書き出しの値に差し替えて行き先を見る
     with monkeypatch.context() as patch:
         patch.setattr(api, "next_step", lambda problem_id, *_, **__: {
             "label": "書き出して次の段階へ", "detail": "",

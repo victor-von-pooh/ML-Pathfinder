@@ -885,7 +885,7 @@ describe('段に分けた問題', () => {
     )
   })
 
-  /** 段に分けた問題を entry で開く (API は全て CHAINED を返す) */
+  /** 段に分けた問題を開始の URL (entry) で開く (API は全て CHAINED を返す) */
   function renderChained(entry: string) {
     vi.stubGlobal(
       'fetch',
@@ -913,7 +913,7 @@ describe('段に分けた問題', () => {
       pressed: true,
     })
 
-  it('受け渡しの欄は検索の引数 handoff の段を開き, 選ぶと handoff だけを替える', async () => {
+  it('受け渡しの欄は検索の引数 handoff の段を開き, 段を選ぶと handoff だけを替える', async () => {
     renderChained('/problems/aaaaaaaaaaaa?section=5&part=%E5%82%98&handoff=0')
     expect(await shownHandoff()).toHaveTextContent('天気')
     // ML-Studio が段の名前に使う part は残す
