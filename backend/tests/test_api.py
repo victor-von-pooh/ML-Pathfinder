@@ -3611,3 +3611,38 @@ def test_parts(client: TestClient, tmp_path: Path) -> None:
     assert back["project"]["path"] == str(target.resolve())
     assert back["questions"][0]["id"] == single["questions"][0]["id"]
     assert client.delete(f"{url}/parts/0").status_code == 400
+
+
+def test_import_broken_problem_closes_once(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    取り込む問題の設定の形が崩れているとき, 例外の文の末尾の「。」を外して
+    括弧に入れ, 「。)。」にしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        置き換え
+
+    Returns
+    ----------
+    None
+    """
+    path = tmp_path / "problem.yaml"
+    path.write_text("name: x\n", encoding="utf-8")
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise TypeError("バージョンに使えない値です。")
+
+    monkeypatch.setattr(ml_quest, "load_problem", broken)
+    imported = client.post("/api/problems/import", json={"path": str(path)})
+    assert imported.status_code == 400
+    assert imported.json()["detail"] == (
+        "問題の形が崩れていて取り込めません (バージョンに使えない値です)。"
+    )
+
