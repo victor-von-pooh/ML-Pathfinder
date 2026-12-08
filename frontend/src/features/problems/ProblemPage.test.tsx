@@ -348,6 +348,40 @@ describe('まだ答えていない問いと直すところ', () => {
     // 問いの無い節は終えたとみなし, 全ての節を数える
     expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
   })
+
+  it('次に答える問いより後のまだ答えていない問いは畳み, 押すと全て出す', async () => {
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    renderMixed({
+      ...MIXED,
+      questions: [owner, ...MIXED.questions],
+      findings: [
+        { level: 'error', id: 'issue.owner', message: '「誰の課題ですか」に答えてください。' },
+        MIXED.findings[0]!,
+      ],
+    })
+    expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull()
+    expect(
+      screen.getByText('この節には、ほかに 1 問あります。上の問いに答えると、次の問いが出ます。'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'この節の問いを全て出す' }))
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+  })
+
+  it('節の必要な問いに全て答えると, 次の節へ進むボタンを出す', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
+    expect(
+      await screen.findByText(
+        'この節の必要な問いには全て答えました。次は「解けたと言える指標」の節です。',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '先へ進む' }))
+    expect(
+      await screen.findByRole('heading', { name: '2. 解けたと言える指標' }),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('ML-Studio の下で書き出して次の段階へ', () => {
