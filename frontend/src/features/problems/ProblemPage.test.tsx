@@ -363,18 +363,44 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull()
     expect(
-      screen.getByText('この節には、ほかに 1 問あります。上の問いに答えると、次の問いが出ます。'),
+      screen.getByText(
+        'この節には、ほかに 1 問あります。「次に答える問い」に答えると、順に出ます。',
+      ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'この節の問いを全て出す' }))
     expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
   })
 
-  it('節の必要な問いに全て答えると, 次の節へ進むボタンを出す', async () => {
+  it('まだ入れていない手元のデータを次に答える問いにし, 答えた問いと確認の付いた問いは畳まない', async () => {
+    const source = { ...dataQuestion(null), section: 1 }
+    const later = (id: string, title: string, extra: Partial<Question> = {}): Question => ({
+      ...questionOf(id, 1, title),
+      required: false,
+      ...extra,
+    })
+    renderMixed({
+      ...MIXED,
+      questions: [
+        source,
+        later('a', '答えた問い', { value: 'x', answered: true }),
+        later('b', '確認の付いた問い'),
+        later('c', '空の任意の問い'),
+      ],
+      findings: [{ level: 'warning', id: 'b', message: '見直してください。' }],
+    })
+    expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '答えた問い' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: '確認の付いた問い' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: '空の任意の問い' })).toBeNull()
+    expect(screen.getByText(/ほかに 1 問あります/)).toBeInTheDocument()
+  })
+
+  it('節の必須の問いに全て答えると, 次の節へ進むボタンを出す', async () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
     expect(
       await screen.findByText(
-        'この節の必要な問いには全て答えました。次は「解けたと言える指標」の節です。',
+        'この節の必須の問いには全て答えました。次は「解けたと言える指標」の節です。',
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '先へ進む' }))
@@ -664,7 +690,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        const problem = problemOf('aaaaaaaaaaaa')
+        // 手元のデータは入れた後 (役割の問いを次に答える問いにする)
+        const problem = problemOf('aaaaaaaaaaaa', '/data/sales.csv')
         return Promise.resolve(
           Response.json({
             ...problem,
@@ -780,6 +807,8 @@ describe('段に分けた問題', () => {
 
     // 段の一覧と段の見出し. 書き出しは段ごと
     const list = await screen.findByRole('list', { name: '段の並び' })
+    // 2 段目の手元のデータが次に答える問いになり, 後の問いは畳まれるので, 全て出す
+    fireEvent.click(screen.getByRole('button', { name: 'この節の問いを全て出す' }))
     expect(list).toHaveTextContent('天気')
     expect(list).toHaveTextContent('（最終の答え）')
     expect(screen.getByRole('heading', { name: '「傘」の段' })).toBeInTheDocument()

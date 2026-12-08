@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Insight, Problem, Shape } from '../../api/types'
+import type { Finding, Insight, Problem, Question, Shape } from '../../api/types'
 import {
   Badge,
   Button,
@@ -817,24 +817,33 @@ export function ProblemPage() {
   const allFindings = joinFindings(problem.findings, insight.data?.findings ?? [])
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
-  // 今の節で次に答える問い (まだ答えていない必須の問いのうち最初のもの) と, それより後のまだ答えて
-  // いない問い (畳む問い). 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように
+  // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
+  // その後のまだ答えていない問いを畳む. 次に答える問いは, まだ答えていない必須の問いと, まだ入れて
+  // いない手元のデータの欄 (任意だが, 入れると後の問いの候補が出るので先に入れてもらう) のうち最初のもの.
+  // 確認の付いた問いは, 場所が見えるように畳まない
   const todoIds = new Set(todo.map((f) => f.id))
+  const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
+  const isWaiting = (q: Question) =>
+    todoIds.has(q.id) || (isSource(q.id) && q.applies && !q.answered)
   const foldedIn = (number: number): Set<string> => {
     const questions = visible.filter((q) => q.section === number)
-    const first = questions.find((q) => todoIds.has(q.id))
+    const first = questions.find(isWaiting)
     return new Set(
       first && !revealed[`${id}:${number}`]
         ? questions
             .slice(questions.indexOf(first) + 1)
-            .filter((q) => !q.answered)
+            .filter((q) => !q.answered && !flagged.has(q.id))
             .map((q) => q.id)
         : [],
     )
   }
-  const nextHere = here.find((q) => todoIds.has(q.id))
+  const nextHere = here.find(isWaiting)
   const folded = foldedIn(section)
-  // 節の必要な問いに全て答えたときに進む先 (今の節より後で, 問いのある最初の節)
+  // 今の節の直すところの数 (節を終えたときの文に添える)
+  const errorsHere = shownFindings.filter(
+    (f) => f.level === 'error' && findingQuestion(problem, f.id)?.section === section,
+  ).length
+  // 節の必須の問いに全て答えたときに進む先 (今の節より後で, 問いのある最初の節)
   const nextSection = problem.progress.sections.find(
     (s) => s.number > section && visible.some((q) => q.section === s.number),
   )
@@ -1095,17 +1104,25 @@ export function ProblemPage() {
                     ? problem.parts[part]
                     : undefined
                 const isNext = question.id === nextHere?.id
+                // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
+                // 前の段の下に並ばないように)
+                const partFolded = visible
+                  .filter((q) => q.section === question.section && partOf(q.id) === part)
+                  .every((q) => folded.has(q.id))
                 return (
                   <Fragment key={question.id}>
+                    {heading && (
+                      <h3
+                        hidden={question.section !== section || partFolded}
+                        className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text"
+                      >
+                        「{partLabel(heading)}」の段
+                      </h3>
+                    )}
                     <div
                       hidden={question.section !== section || folded.has(question.id)}
                       className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
                     >
-                      {heading && (
-                        <h3 className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text">
-                          「{partLabel(heading)}」の段
-                        </h3>
-                      )}
                       {isNext && (
                         <p className="mt-3 text-xs font-medium text-accent-text">次に答える問い</p>
                       )}
@@ -1173,28 +1190,28 @@ export function ProblemPage() {
                         />
                       )}
                     </div>
-                    {isNext && folded.size > 0 && (
-                      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-2">
-                        <p className="flex-1">
-                          {`この節には、ほかに ${folded.size} 問あります。上の問いに答えると、次の問いが出ます。`}
-                        </p>
-                        <Button
-                          variant="ghost"
-                          onClick={() =>
-                            setRevealed((now) => ({ ...now, [`${id}:${section}`]: true }))
-                          }
-                        >
-                          この節の問いを全て出す
-                        </Button>
-                      </div>
-                    )}
                   </Fragment>
                 )
               })}
+              {/* 畳んだ問いの数と全て出すボタンは, 次に答える問いが替わっても消えないよう, 節の問いの
+                  後に 1 つだけ置く (キーボードで答えたときに focus が外れないように) */}
+              {folded.size > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-2">
+                  <p className="flex-1">
+                    {`この節には、ほかに ${folded.size} 問あります。「次に答える問い」に答えると、順に出ます。`}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setRevealed((now) => ({ ...now, [`${id}:${section}`]: true }))}
+                  >
+                    この節の問いを全て出す
+                  </Button>
+                </div>
+              )}
               {here.length > 0 && !nextHere && nextSection && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
                   <p className="flex-1 text-ink-2">
-                    {`この節の必要な問いには全て答えました。次は「${nextSection.title}」の節です。`}
+                    {`この節の必須の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
                   </p>
                   <Button icon={ArrowRight} onClick={() => select(nextSection.number)}>
                     先へ進む
@@ -1203,7 +1220,7 @@ export function ProblemPage() {
               )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
                 {saved && !answer.isPending && !columns.isPending
-                  ? `「${saved}」を保存しました。`
+                  ? `「${saved}」を保存しました。${nextHere ? `次は「${nextHere.title}」です。` : ''}`
                   : ''}
               </p>
               <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">

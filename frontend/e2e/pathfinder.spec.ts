@@ -720,6 +720,8 @@ test('相手をまとめる列を選ぶと, 分割が相手ごとになって後
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  // 手元のデータを入れていないので, データの欄が次に答える問いになり, 後の任意の問いは畳まれる
+  await unfold(page)
   await page
     .getByLabel(contains(questionTitle('ml.parts.0.group_column')))
     .selectOption('member_id')
