@@ -13,6 +13,7 @@ import type {
   ProblemItem,
   ProjectResult,
   Sensitivity,
+  ShapeResult,
   StageProgress,
 } from './types'
 
@@ -82,8 +83,23 @@ export function createApi(base: string) {
     rename: (id: string, name: string) =>
       request<Problem>(`${base}/problems/${id}/name`, json('PUT', { name })),
     // 段に分けた問題では段の番号 (part) を付ける
-    attachData: (id: string, path: string, part?: number | null) =>
-      request<Problem>(`${base}/problems/${id}/data`, json('POST', { path, part })),
+    // 読み方の設定 (options) は「読み方を決める」で選んだもの (無ければ ML-EDA の推定のまま)
+    attachData: (
+      id: string,
+      path: string,
+      part?: number | null,
+      options?: Record<string, unknown> | null,
+    ) =>
+      request<Problem>(
+        `${base}/problems/${id}/data`,
+        json('POST', { path, part, ...(options ? { options } : {}) }),
+      ),
+    // CSV の読み方の案 (場所が無ければ入れたデータから. 今の読み方も返す)
+    shape: (id: string, path?: string | null, part?: number | null) =>
+      request<ShapeResult>(
+        `${base}/problems/${id}/shape`,
+        json('POST', { ...(path ? { path } : {}), part }),
+      ),
     detachData: (id: string, part?: number | null) =>
       request<Problem>(`${base}/problems/${id}/data${partQuery(part)}`, { method: 'DELETE' }),
     insight: (id: string, part?: number | null) =>

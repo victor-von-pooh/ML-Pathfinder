@@ -3322,7 +3322,8 @@ def test_attach_races(
 
 def deleting_attach(
     client: TestClient, url: str, original: Callable[..., dict],
-    problem: dict, path: Path, copy_to: Path
+    problem: dict, path: Path, copy_to: Path,
+    options: Optional[dict] = None
 ) -> dict:
     """
     写す前に問題の設定を消してから写す関数 (割り込みの再現)
@@ -3341,6 +3342,8 @@ def deleting_attach(
         データの場所
     copy_to: Path
         コピー先
+    options: Optional[dict] = None
+        読み方の設定
 
     Returns
     ----------
@@ -3349,7 +3352,8 @@ def deleting_attach(
     """
     # 消してから写す
     client.delete(url)
-    attached = original(problem, path, copy_to=copy_to)
+    attached = original(problem, path, copy_to=copy_to,
+                        options=options)
 
     return attached
 
@@ -3357,7 +3361,8 @@ def deleting_attach(
 def nested_attach(
     client: TestClient, url: str, other: Path,
     original: Callable[..., dict], calls: list[int],
-    problem: dict, path: Path, copy_to: Path
+    problem: dict, path: Path, copy_to: Path,
+    options: Optional[dict] = None
 ) -> dict:
     """
     1 回目だけ, 写す前に別のデータを入れてから写す関数 (割り込みの再現)
@@ -3380,6 +3385,8 @@ def nested_attach(
         データの場所
     copy_to: Path
         コピー先
+    options: Optional[dict] = None
+        読み方の設定
 
     Returns
     ----------
@@ -3391,7 +3398,8 @@ def nested_attach(
         calls.append(1)
         inner = client.post(f"{url}/data", json={"path": str(other)})
         assert inner.status_code == 200
-    attached = original(problem, path, copy_to=copy_to)
+    attached = original(problem, path, copy_to=copy_to,
+                        options=options)
 
     return attached
 
@@ -3645,3 +3653,198 @@ def test_import_broken_problem_closes_once(
     assert imported.json()["detail"] == (
         "問題の形が崩れていて取り込めません (バージョンに使えない値です)。"
     )
+
+
+# 気象庁の CSV の形 (先頭に説明の行, 地点の行, 項目の行, 空の行, 補足の行)
+JMA_TEXT = (
+    "ダウンロードした時刻：2026/12/08 21:28:31\n"
+    "\n"
+    ",東京,東京,東京,東京,東京,東京\n"
+    "年月日,平均気温(℃),平均気温(℃),降水量の合計(mm),降水量の合計(mm),"
+    "降水量の合計(mm),降水量の合計(mm)\n"
+    ",,,,,,\n"
+    ",,品質情報,,現象なし情報,品質情報,均質番号\n"
+    "2016/1/1,7.5,8,0,1,8,1\n"
+    "2016/1/2,7.3,8,0.5,0,8,1\n"
+    "2016/1/3,9.3,8,3.0,0,8,1\n"
+    "2016/1/4,9.2,8,1,0,8,1\n"
+    "2016/1/5,10.9,8,12.5,0,8,1\n"
+    "2016/1/6,8.1,8,0,1,8,1\n"
+)
+
+
+def test_shape_and_attach_with_options(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    説明の行がある CSV で, 読み方の案を返し, 選んだ読み方で入れられる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 設定なしでは読めず, 読み方を決める画面を案内するエラー
+    raw = tmp_path / "jma.csv"
+    raw.write_bytes(JMA_TEXT.encode("shift_jis"))
+    view = client.post("/api/problems", json={"name": "傘"}).json()
+    url = f"/api/problems/{view['id']}"
+    failed = client.post(f"{url}/data", json={"path": str(raw)})
+    assert failed.status_code == 400
+    assert "読み方を決める" in failed.json()["detail"]
+
+    # 案は列の名前の行と値の列を選び, 品質情報の列を外す
+    result = client.post(f"{url}/shape", json={"path": str(raw)}).json()
+    shape = result["shape"]
+    assert result["options"] is None
+    assert shape["needed"] is True
+    assert shape["options"]["header_row"] == 3
+    assert shape["options"]["data_start"] == 6
+    assert shape["options"]["columns"] == [0, 1, 3]
+    assert shape["rows"][0] == ["ダウンロードした時刻：2026/12/08 21:28:31"]
+
+    # 名前を変え, 作る列を足して入れる
+    options = {
+        **shape["options"],
+        "names": ["date", "temp", "rain"],
+        "derive": [{"name": "umbrella", "column": "rain", "compare": ">=",
+                    "value": "1"}],
+    }
+    attached = client.post(f"{url}/data",
+                           json={"path": str(raw), "options": options})
+    assert attached.status_code == 200
+    columns = next(q for q in attached.json()["questions"]
+                   if q["id"] == "information.columns")["value"]
+    assert columns == ["date", "temp", "rain", "umbrella"]
+    stored = yaml.safe_load(
+        (tmp_path / "home" / "problems" / view["id"] / "problem.yaml")
+        .read_text(encoding="utf-8")
+    )
+    assert stored["data"]["options"]["names"] == ["date", "temp", "rain"]
+    assert stored["data"]["options"]["derive"][0]["name"] == "umbrella"
+
+    # 場所を渡さなければ, 入れたデータの案と今の読み方を返す
+    again = client.post(f"{url}/shape", json={}).json()
+    assert again["shape"]["options"]["header_row"] == 3
+    assert again["options"]["names"] == ["date", "temp", "rain"]
+
+    # 入れたデータの読み方を変える (コピーの場所のまま入れ直す)
+    source = next(q for q in attached.json()["questions"]
+                  if q["id"] == "data.source")["value"]
+    changed = client.post(f"{url}/data", json={
+        "path": source, "options": {**options, "derive": []}
+    })
+    assert changed.status_code == 200
+    columns = next(q for q in changed.json()["questions"]
+                   if q["id"] == "information.columns")["value"]
+    assert columns == ["date", "temp", "rain"]
+    origin = next(q for q in changed.json()["questions"]
+                  if q["id"] == "data.source")["value"]
+    assert origin == source
+
+    # 名前の数が合わない設定は, 画面の文のエラー
+    wrong = client.post(f"{url}/data", json={
+        "path": str(raw), "options": {**options, "names": ["date"]}
+    })
+    assert wrong.status_code == 400
+
+
+def test_shape_not_csv(client: TestClient, tmp_path: Path) -> None:
+    """
+    CSV でないファイル, 表の形の行が無い CSV, 入れていないデータで, 案を
+    返さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # CSV でないファイルと空の CSV は案なし
+    view = client.post("/api/problems", json={"name": "案なし"}).json()
+    url = f"/api/problems/{view['id']}"
+    (tmp_path / "a.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "empty.csv").write_text("", encoding="utf-8")
+    for name in ("a.json", "empty.csv"):
+        result = client.post(f"{url}/shape",
+                             json={"path": str(tmp_path / name)})
+        assert result.json() == {"shape": None, "options": None,
+                                 "from_part": None}
+
+    # 普通の CSV は案があり, 読み方を決める必要は無い
+    pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]}).to_csv(
+        tmp_path / "plain.csv", index=False
+    )
+    plain = client.post(f"{url}/shape",
+                        json={"path": str(tmp_path / "plain.csv")}).json()
+    assert plain["shape"]["needed"] is False
+
+    # 入れていなければ 400, 無いファイルは 404 でなく案なし
+    assert client.post(f"{url}/shape", json={}).status_code == 400
+    missing = client.post(f"{url}/shape",
+                          json={"path": str(tmp_path / "none.csv")})
+    assert missing.json()["shape"] is None
+    assert client.post("/api/problems/nothing/shape",
+                       json={"path": str(tmp_path / "plain.csv")}
+                       ).status_code == 404
+
+
+def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
+    """
+    段に分けた問題で, 同じ CSV を入れた他の段の読み方を案と一緒に返す
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        利用者
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1 段目に読み方を決めて入れる
+    raw = tmp_path / "jma.csv"
+    raw.write_bytes(JMA_TEXT.encode("shift_jis"))
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    assert client.post(f"{url}/parts", json={"name": "傘"}).status_code == 200
+    shape = client.post(f"{url}/shape",
+                        json={"path": str(raw), "part": 1}).json()
+    assert shape["options"] is None and shape["from_part"] is None
+    options = {**shape["shape"]["options"],
+               "names": ["date", "temp", "rain"]}
+    attached = client.post(f"{url}/data", json={
+        "path": str(raw), "part": 0, "options": options
+    })
+    assert attached.status_code == 200
+
+    # 2 段目に同じファイルを入れるときは, 1 段目の読み方を返す
+    other = client.post(f"{url}/shape",
+                        json={"path": str(raw), "part": 1}).json()
+    assert other["from_part"] == 0
+    assert other["options"]["names"] == ["date", "temp", "rain"]
+    # 入れた段そのものと, 違うファイルには返さない
+    same = client.post(f"{url}/shape",
+                       json={"path": str(raw), "part": 0}).json()
+    assert same["from_part"] is None
+    plain = tmp_path / "plain.csv"
+    plain.write_text("x,y\n1,2\n", encoding="utf-8")
+    assert client.post(f"{url}/shape", json={
+        "path": str(plain), "part": 1
+    }).json()["options"] is None

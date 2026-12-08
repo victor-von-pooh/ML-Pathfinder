@@ -41,6 +41,19 @@ FINDER_LOCK = threading.Lock()
 # ときだけ. 途中のコピーを消さないように)
 ATTACHING: Counter[str] = Counter()
 
+# 「読み方を決める」の案を出すファイルの拡張子 (ML-EDA の csv の読み込みと
+# 同じ. 大文字と小文字は区別しない)
+SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
+
+# 表に整える読み方の設定の名前 (どれかがあれば「読み方を決める」で決めた
+# 読み方)
+SHAPE_KEYS = ("header_row", "data_start", "columns", "names", "headers",
+              "derive")
+
+# 「読み方を決める」に見せる先頭の行の数 (ML-EDA が案の推定に使う行と同じ.
+# 案の行が画面で選べるように)
+SHAPE_LINES = 60
+
 # 画面に返すエラーとする例外 (手元のファイルのエラーを含む)
 USER_ERRORS = (ValueError, OSError, ImportError, yaml.YAMLError)
 
@@ -82,6 +95,14 @@ class PathRequest(BaseModel):
 class DataRequest(BaseModel):
     path: str = Field(min_length=1)
     # 段に分けた問題で入れる段の番号 (段が 1 つなら省く)
+    part: Optional[int] = Field(default=None, ge=0)
+    # 「読み方を決める」で選んだ ML-EDA の読み方の設定 (無ければ推定のまま)
+    options: Optional[dict[str, Any]] = None
+
+
+class ShapeRequest(BaseModel):
+    # 無ければ入れたデータの場所から読む
+    path: Optional[str] = Field(default=None, min_length=1)
     part: Optional[int] = Field(default=None, ge=0)
 
 
@@ -1839,7 +1860,7 @@ def attach_data(
     removing: list[Path] = []
     try:
         attach_and_save(store, problem_id, snapshot, path, copies,
-                        body.part)
+                        body.part, body.options)
     finally:
         with EDIT_LOCK:
             ATTACHING[problem_id] -= 1
@@ -1855,7 +1876,8 @@ def attach_data(
 
 def attach_and_save(
     store: Store, problem_id: str, snapshot: dict[str, Any], path: Path,
-    copies: Path, part: Optional[int] = None
+    copies: Path, part: Optional[int] = None,
+    options: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     データを鍵の外で写して読み, 鍵の中で今の問題の設定へ重ねて保存する
@@ -1875,6 +1897,8 @@ def attach_and_save(
         コピー先のディレクトリ
     part: Optional[int] = None
         段に分けた問題で入れる段の番号 (snapshot はその段を取り出したもの)
+    options: Optional[dict[str, Any]] = None
+        ML-EDA の読み方の設定 (None なら推定のまま)
 
     Returns
     ----------
@@ -1883,7 +1907,8 @@ def attach_and_save(
     """
     # 写して読む (鍵の外). 要るのに無いデータは今の問題の設定から残す
     try:
-        attached = ml_quest.attach_data(snapshot, path, copy_to=copies)
+        attached = ml_quest.attach_data(snapshot, path, copy_to=copies,
+                                        options=options)
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:
@@ -1903,6 +1928,109 @@ def attach_and_save(
         saved = store.save(problem_id, unscoped(whole, part, updated))
 
     return saved
+
+
+@router.post("/problems/{problem_id}/shape")
+def suggest_shape(
+    request: Request, problem_id: str, body: ShapeRequest
+) -> dict[str, Any]:
+    """
+    CSV の読み方の案 (「読み方を決める」の初めの値) を返す関数
+
+    場所が無ければ, 入れたデータ (問題の設定の保存場所のコピー) から読み,
+    今の読み方も返す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: ShapeRequest
+        CSV の場所 (無ければ入れたデータ) と段の番号
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        shape (ML-EDA の suggest_shape の戻り値. CSV でないか, 表の形の
+        行が見つからなければ None), options (入れたデータの今の読み方.
+        場所を渡した場合は, 同じファイルを入れた他の段の読み方. 無ければ
+        None), from_part (options を取った他の段の番号. 無ければ None)
+    """
+    # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
+    store = get_store(request)
+    current: Optional[dict[str, Any]] = None
+    from_part: Optional[int] = None
+    if body.path is None:
+        with EDIT_LOCK:
+            problem = scoped(load_or_404(store, problem_id), body.part)
+        source = ml_quest.get_value(problem, "data.source")
+        if not isinstance(source, str) or not source:
+            raise HTTPException(400, "手元のデータが入っていません。")
+        saved = ml_quest.get_value(problem, "data.options")
+        current = dict(saved) if isinstance(saved, dict) else None
+        path = local_path(source)
+    else:
+        path = local_path(body.path)
+        with EDIT_LOCK:
+            whole = load_or_404(store, problem_id)
+        current, from_part = other_part_options(whole, path, body.part)
+    shape: Optional[dict[str, Any]] = None
+    if path.suffix.lower() in SHAPE_SUFFIXES and path.is_file():
+        try:
+            eda = importlib.import_module("ml_eda")
+            shape = eda.suggest_shape(path, lines=SHAPE_LINES)
+        except ValueError:
+            shape = None
+        except USER_ERRORS as error:
+            raise user_error(error) from error
+    result = {"shape": shape, "options": current, "from_part": from_part}
+
+    return result
+
+
+def other_part_options(
+    problem: dict[str, Any], path: Path, part: Optional[int]
+) -> tuple[Optional[dict[str, Any]], Optional[int]]:
+    """
+    段に分けた問題で, 同じ元のファイルを入れた他の段の読み方を返す関数
+
+    2 段目にも 1 段目と同じ CSV を入れるときに, 決めた読み方 (列の名前,
+    作る列など) を選び直さずに済むように
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分ける前の全体)
+    path: Path
+        入れる場所
+    part: Optional[int]
+        入れる段の番号
+
+    Returns
+    ----------
+    found: tuple[Optional[dict[str, Any]], Optional[int]]
+        読み方と段の番号 (無ければ両方 None)
+    """
+    # 元の場所か, コピーの場所が同じ段で, 表に整える設定がある読み方
+    found: tuple[Optional[dict[str, Any]], Optional[int]] = (None, None)
+    if not ml_quest.is_chained(problem):
+        return found
+    target = str(path.resolve())
+    for index in range(len(problem["ml"]["parts"])):
+        if index == part:
+            continue
+        place = f"ml.parts.{index}.data"
+        options = ml_quest.get_value(problem, f"{place}.options")
+        places = (ml_quest.get_value(problem, f"{place}.origin"),
+                  ml_quest.get_value(problem, f"{place}.source"))
+        if target in places and isinstance(options, dict) and any(
+            key in options for key in SHAPE_KEYS
+        ):
+            found = (dict(options), index)
+            return found
+
+    return found
 
 
 def stale_paths(store: Store, problem_id: str) -> list[Path]:

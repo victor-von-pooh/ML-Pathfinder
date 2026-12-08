@@ -605,3 +605,43 @@ export interface StageProgress {
   back: null
   next: { label: string; detail: string; path: string | null } | null
 }
+
+/** 「読み方を決める」の列ごとの案 (ML-EDA の suggest_shape の columns) */
+export interface ShapeColumn {
+  /** 左端を 0 とする列の位置 */
+  position: number
+  /** 列の名前の行の文字 */
+  header: string
+  /** 補足の行の文字 (気象庁の品質情報など) */
+  note: string
+  /** 見本の値 */
+  values: string[]
+  /** 案で使うか */
+  used: boolean
+}
+
+/** 読み方の案 (ML-EDA の suggest_shape の戻り値) */
+export interface Shape {
+  encoding: string
+  sep: string
+  /** 先頭の行をセルに分けたもの (空行は空の並び) */
+  rows: string[][]
+  /** おすすめの設定 (header_row, data_start, columns, names, headers) */
+  options: Record<string, unknown>
+  /** 設定なしでは読めないか, 読み違えるか */
+  needed: boolean
+  columns: ShapeColumn[]
+}
+
+/** 読み方の案と, 入れたデータの今の読み方 */
+export interface ShapeResult {
+  /** CSV でないか, 表の形の行が見つからなければ null */
+  shape: Shape | null
+  /**
+   * 入れたデータの今の読み方. 場所を渡したときは, 段に分けた問題で同じファイルを入れた他の段の
+   * 読み方 (無ければ null)
+   */
+  options: Record<string, unknown> | null
+  /** options を取った他の段の番号 (無ければ null) */
+  from_part: number | null
+}
