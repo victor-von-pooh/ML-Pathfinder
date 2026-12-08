@@ -758,6 +758,28 @@ export function ProblemPage() {
     resetAttach()
     resetDetach()
   }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
+  // 検索の引数 export (書き出す段の番号. 段が 1 つの問題は 0) があれば, 書き出すダイアログを開く.
+  // ML-Studio の「次にすること」の「書き出して次の段階へ」と「書き出し直す」の行き先 (`next.path`).
+  // 開いたら引数を外す (閉じた後に帯のボタンで開き直せるように. 読み込み直しで開き直さないように)
+  const askedExport = params.get('export')
+  const loaded = query.data
+  useEffect(() => {
+    if (askedExport === null || loaded === undefined) return
+    if (isChained(loaded)) {
+      const index = askedHandoff(askedExport, loaded.parts.length)
+      if (index !== null) setExporting(index)
+    } else if (askedExport === '0' && !loaded.finished) {
+      setExporting(true)
+    }
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('export')
+        return next
+      },
+      { replace: true },
+    )
+  }, [askedExport, loaded, setParams])
   // 手元のデータが入っているか (段に分けていない問題の欄に出す)
   const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
   // 読み込み中も見出しを置く (名前が分かるまでは識別子)

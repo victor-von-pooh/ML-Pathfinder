@@ -629,7 +629,8 @@ def test_progress_next(
     ready = progress(problem_id)
     assert ready["state"] == "none"
     assert ready["next"]["label"] == "書き出して次の段階へ"
-    assert ready["next"]["path"] == f"/problems/{problem_id}"
+    # 行き先は書き出すダイアログを開く問題の画面 (段が 1 つの問題は段の番号 0)
+    assert ready["next"]["path"] == f"/problems/{problem_id}?export=0"
     with monkeypatch.context() as patch:
         patch.setattr(ml_quest, "project_error", lambda problem: "組めない")
         fix = progress(problem_id)["next"]
@@ -655,6 +656,7 @@ def test_progress_next(
     stale = progress(problem_id)
     assert stale["state"] == "stale"
     assert stale["next"]["label"] == "書き出し直す"
+    assert stale["next"]["path"] == f"/problems/{problem_id}?export=0"
 
     # 書き出した後でもデータが無ければデータを選ぶ (状態は進みのまま)
     client.delete(f"{url}/data")
@@ -3625,6 +3627,17 @@ def test_parts(client: TestClient, tmp_path: Path,
             "problem": view["id"], "part": "判定"
         }).json()
     assert exporting["next"]["path"] == f"/problems/{view['id']}?handoff=1"
+    # 答えがそろえば, 書き出しの行き先は段の欄のある 5 の節で, その段の書き出す
+    # ダイアログを開く (検索の引数 export に段の番号)
+    with monkeypatch.context() as patch:
+        patch.setattr(ml_quest, "questions", lambda problem: [])
+        patch.setattr(ml_quest, "project_error", lambda problem: None)
+        ready = client.get("/api/progress", params={
+            "problem": view["id"], "part": "判定"
+        }).json()
+    assert ready["next"]["label"] == "書き出して次の段階へ"
+    assert ready["next"]["path"] == (
+        f"/problems/{view['id']}?section=5&handoff=1&export=1")
     whole = client.get("/api/progress",
                        params={"problem": view["id"]}).json()
     assert whole["state"] == "none" and "「判定」の段" in whole["summary"]

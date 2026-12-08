@@ -730,7 +730,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     return calls
   }
 
-  function renderWith(value: Partial<StageValue>) {
+  function renderWith(value: Partial<StageValue>, entry = '/problems/aaaaaaaaaaaa') {
     const stage: StageValue = {
       project: null,
       onProjectChange: () => undefined,
@@ -742,7 +742,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <StageContext.Provider value={stage}>
-          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Outside />
             <Routes>
               <Route path="/problems/:id" element={<ProblemPage />} />
             </Routes>
@@ -819,6 +820,19 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     fireEvent.click(await enabled('書き出し直す'))
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '場所を選んで書き出す' })).toBeNull()
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+    expect(onStageChange).not.toHaveBeenCalled()
+  })
+
+  it('検索の引数 export=0 で開くと, 書き出さずに書き出すダイアログを開いて引数を外す', async () => {
+    // ML-Studio の「次にすること」の「書き出して次の段階へ」の行き先
+    const calls = stubExport('none')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=0')
+    expect(
+      await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/))
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
     expect(onStageChange).not.toHaveBeenCalled()
   })
@@ -1121,6 +1135,24 @@ describe('段に分けた問題', () => {
       expect(screen.getByTestId('search')).toHaveTextContent('?section=5&part=%E5%82%98&handoff=1'),
     )
     expect(await shownHandoff()).toHaveTextContent('傘')
+  })
+
+  it('検索の引数 export の段の書き出すダイアログを開き, export だけを外す', async () => {
+    // ML-Studio の「次にすること」の「書き出して次の段階へ」の行き先
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    renderChained('/problems/aaaaaaaaaaaa?section=5&handoff=1&export=1')
+    expect(
+      await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeInTheDocument()
+    // 既定の書き出す場所は, 問題の名前と段の名前から作る
+    expect(screen.getByLabelText('書き出すフォルダ (無ければ作る)')).toHaveValue(
+      '~/ml-projects/総菜を作る量-傘',
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('?section=5&handoff=1'),
+    )
   })
 
   it('検索の引数 part は段の番号として読まない', async () => {
