@@ -218,13 +218,14 @@ describe('まだ答えていない問いと直すところ', () => {
     ],
   }
 
-  function renderMixed(problem: Problem) {
+  function renderMixed(problem: Problem, answered?: Problem) {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers') && answered) return Promise.resolve(Response.json(answered))
         return Promise.resolve(Response.json(problem))
       }),
     )
@@ -281,6 +282,40 @@ describe('まだ答えていない問いと直すところ', () => {
     renderMixed({ ...todoOnly, export_error: 'この正解の種類の雛形はまだ書き出せません' })
     expect(
       await screen.findByText('この正解の種類の雛形はまだ書き出せません。'),
+    ).toBeInTheDocument()
+  })
+
+  it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
+    // 1 の節に答えると, 2 の節の問いが 2 つ増える
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const grown: Problem = {
+      ...MIXED,
+      questions: [
+        pain,
+        MIXED.questions[1]!,
+        questionOf('issue.kpi.better', 2, '向きはどちらですか'),
+        questionOf('issue.kpi.unit', 2, '単位は何ですか'),
+      ],
+      progress: {
+        answered: 2,
+        required: 4,
+        sections: [
+          { number: 1, title: '課題', answered: 1, required: 1 },
+          { number: 2, title: '解けたと言える指標', answered: 1, required: 3 },
+        ],
+      },
+      findings: [],
+    }
+    renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, grown)
+    expect(await screen.findByText('これから答える')).toBeInTheDocument()
+    expect(screen.getByText('答えた問い 1 / 2')).toBeInTheDocument()
+    const box = screen.getByRole('textbox', { name: '何に困っていますか' })
+    fireEvent.change(box, { target: { value: '廃棄が多い' } })
+    fireEvent.blur(box)
+    expect(await screen.findByText('1 の節まで答えた')).toBeInTheDocument()
+    expect(screen.getByText('答えた問い 2 / 4')).toBeInTheDocument()
+    expect(
+      screen.getByText('「何に困っていますか」の答えで、答える問いが 2 問増えました。'),
     ).toBeInTheDocument()
   })
 })

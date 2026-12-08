@@ -147,6 +147,20 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
   return counts
 }
 
+/**
+ * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
+ * 答えで問いが増えても下がらない進み具合として, 要点に出す
+ */
+function answeredThrough(problem: Problem, todo: Finding[]): number {
+  const left = countBySection(problem, todo)
+  let through = 0
+  for (const section of problem.progress.sections) {
+    if (section.answered < section.required || (left[section.number] ?? 0) > 0) break
+    through = section.number
+  }
+  return through
+}
+
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
 function SectionList({
   problem,
@@ -397,6 +411,24 @@ export function ProblemPage() {
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
+  // 答える問いの数が答えで変わったときの一言 (分母が増えても, なぜ増えたかが分かるように).
+  // 前に見た数は問題ごとに覚え, 変わった描画で文を作る
+  const [seenRequired, setSeenRequired] = useState<{ id: string; required: number } | null>(null)
+  const [requiredNote, setRequiredNote] = useState('')
+  const nowRequired = query.data?.progress.required
+  if (
+    nowRequired !== undefined &&
+    (seenRequired?.id !== id || seenRequired.required !== nowRequired)
+  ) {
+    setSeenRequired({ id, required: nowRequired })
+    const diff = seenRequired?.id === id ? nowRequired - seenRequired.required : 0
+    const cause = saved ? `「${saved}」の答えで、` : '答えが変わったので、'
+    setRequiredNote(
+      diff === 0
+        ? ''
+        : `${cause}答える問いが ${Math.abs(diff)} 問${diff > 0 ? '増えました' : '減りました'}。`,
+    )
+  }
   // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
@@ -765,6 +797,7 @@ export function ProblemPage() {
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
+  const through = answeredThrough(problem, todo)
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectBadge: [BadgeTone, string] = problem.finished
     ? ['todo', '機械学習を使わない']
@@ -791,12 +824,25 @@ export function ProblemPage() {
           <Card title="要点">
             <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-3">
               <div>
-                <dt className="text-[13px] text-ink-2">答えた問い</dt>
+                <dt className="text-[13px] text-ink-2">進み具合</dt>
+                {/* 答えで問いが増えても下がらない節の単位で出し, 問いの数は小さく添える */}
                 <dd className="flex items-center gap-2 pt-1">
-                  <span className="text-xl font-semibold tabular-nums">
-                    {answered} / {required}
+                  <span className="text-xl font-semibold">
+                    {through >= SECTION_COUNT
+                      ? '全ての節に答えた'
+                      : through === 0
+                        ? 'これから答える'
+                        : `${through} の節まで答えた`}
                   </span>
-                  {required > 0 && answered === required && <Badge tone="done">そろった</Badge>}
+                  {required > 0 && answered === required && todo.length === 0 && (
+                    <Badge tone="done">そろった</Badge>
+                  )}
+                </dd>
+                <dd className="pt-1 text-[13px] text-ink-2 tabular-nums">
+                  答えた問い {answered} / {required}
+                </dd>
+                <dd role="status" aria-live="polite" className="pt-1 text-[13px] text-ink-2">
+                  {requiredNote}
                 </dd>
               </div>
               <div>
