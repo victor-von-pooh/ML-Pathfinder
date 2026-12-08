@@ -147,6 +147,21 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
   return counts
 }
 
+/**
+ * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
+ * 要点の進み具合に使う. 後の節の答えで後の節の問いが増えても下がらない (前の節の問いが増えたときは
+ * 下がり, 増えた節を要点の一言で出す)
+ */
+function answeredThrough(problem: Problem, todo: Finding[]): number {
+  const left = countBySection(problem, todo)
+  let through = 0
+  for (const section of problem.progress.sections) {
+    if (section.answered < section.required || (left[section.number] ?? 0) > 0) break
+    through = section.number
+  }
+  return through
+}
+
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
 function SectionList({
   problem,
@@ -397,11 +412,49 @@ export function ProblemPage() {
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
   const [saved, setSaved] = useState('')
+  // 答えたことで答える問いの数が変わったときの一言 (分母が増えても, なぜ, どの節で増えたかが
+  // 分かるように). 前に見た数は問題ごとに持ち, 数が変わった描画で文を作る. 理由は, この画面で
+  // 保存した結果 (問題のバージョン) と今の問題が同じときだけ, 保存した操作から作る
+  const [seenRequired, setSeenRequired] = useState<{
+    id: string
+    required: number
+    sections: Record<number, number>
+  } | null>(null)
+  const [requiredNote, setRequiredNote] = useState('')
+  const [cause, setCause] = useState<{ version: string; text: string } | null>(null)
+  const nowProgress = query.data?.progress
+  if (
+    nowProgress !== undefined &&
+    (seenRequired?.id !== id || seenRequired.required !== nowProgress.required)
+  ) {
+    const sections = Object.fromEntries(
+      nowProgress.sections.map((s) => [s.number, s.required]),
+    ) as Record<number, number>
+    setSeenRequired({ id, required: nowProgress.required, sections })
+    const diff = seenRequired?.id === id ? nowProgress.required - seenRequired.required : 0
+    const reason =
+      cause && cause.version === query.data?.version ? cause.text : '他の段階で答えが変わったので、'
+    // 数が変わった向きに変わった節
+    const changed = nowProgress.sections
+      .filter((s) => (s.required - (seenRequired?.sections[s.number] ?? 0)) * diff > 0)
+      .map((s) => s.number)
+    const where =
+      changed.length > 0
+        ? `${diff > 0 ? '増えた' : '減った'}のは ${changed.join('、')} の節です。`
+        : ''
+    setRequiredNote(
+      diff === 0
+        ? ''
+        : `${reason}答える問いが ${Math.abs(diff)} 問${diff > 0 ? '増えました' : '減りました'}。${where}`,
+    )
+  }
   // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
-  const store = (view: Problem) => {
+  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
+  const store = (view: Problem, reason?: string) => {
+    if (reason) setCause({ version: view.version, text: reason })
     client.setQueryData(['problem', id], view)
     client.setQueryData(['problem-version', id], { version: view.version })
     setReloaded(false)
@@ -442,8 +495,9 @@ export function ProblemPage() {
           : rest
       }),
     onSuccess: (view, { question }) => {
-      store(view)
-      setSaved(view.questions.find((q) => q.id === question)?.title ?? '')
+      const title = view.questions.find((q) => q.id === question)?.title ?? ''
+      store(view, `「${title}」に答えたので、`)
+      setSaved(title)
     },
   })
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
@@ -451,7 +505,7 @@ export function ProblemPage() {
     mutationKey: editing,
     mutationFn: (part: number | null) => api.detachData(id, part),
     onSuccess: (view) => {
-      store(view)
+      store(view, '手元のデータを外したので、')
       client.removeQueries({ queryKey: ['insight', id] })
       setSaved('手元のデータはどこにありますか')
     },
@@ -508,7 +562,7 @@ export function ProblemPage() {
         setShaping(result.shaping)
         return
       }
-      store(result.view)
+      store(result.view, '手元のデータを入れたので、')
       setSaved('手元のデータはどこにありますか')
     },
   })
@@ -543,7 +597,7 @@ export function ProblemPage() {
       options: Record<string, unknown>
     }) => api.attachData(id, path, part, options),
     onSuccess: (view) => {
-      store(view)
+      store(view, '手元のデータを入れたので、')
       setShaping(null)
       setSaved('手元のデータはどこにありますか')
     },
@@ -553,7 +607,7 @@ export function ProblemPage() {
     mutationFn: ({ path, part }: { path?: string; part: number | null }) =>
       api.readColumns(id, path, part),
     onSuccess: (view) => {
-      store(view)
+      store(view, '使えるデータの列を読んだので、')
       setSaved('使えるデータの列はどれですか')
     },
   })
@@ -561,7 +615,7 @@ export function ProblemPage() {
     mutationKey: editing,
     mutationFn: (name: string) => api.rename(id, name),
     onSuccess: (view) => {
-      store(view)
+      store(view, '名前を変えたので、')
       onProjectsChange()
       setRenaming(null)
     },
@@ -651,6 +705,7 @@ export function ProblemPage() {
   if (shownSection !== section) {
     setShownSection(section)
     setSaved('')
+    setRequiredNote('')
     setReloaded(false)
   }
   const { reset: resetAnswer } = answer
@@ -765,6 +820,7 @@ export function ProblemPage() {
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
+  const through = answeredThrough(problem, todo)
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectBadge: [BadgeTone, string] = problem.finished
     ? ['todo', '機械学習を使わない']
@@ -791,12 +847,27 @@ export function ProblemPage() {
           <Card title="要点">
             <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-3">
               <div>
-                <dt className="text-[13px] text-ink-2">答えた問い</dt>
+                <dt className="text-[13px] text-ink-2">進み具合</dt>
+                {/* 答えで問いが増えても下がらない節の単位で出し, 問いの数は小さく添える */}
                 <dd className="flex items-center gap-2 pt-1">
-                  <span className="text-xl font-semibold tabular-nums">
-                    {answered} / {required}
+                  <span className="text-xl font-semibold">
+                    {through >= SECTION_COUNT
+                      ? '全ての節に答えた'
+                      : through === 0
+                        ? 'これから答える'
+                        : `${through} の節まで答えた`}
                   </span>
-                  {required > 0 && answered === required && <Badge tone="done">そろった</Badge>}
+                  {required > 0 && answered === required && todo.length === 0 && (
+                    <Badge tone="done">そろった</Badge>
+                  )}
+                </dd>
+                <dd className="pt-1 text-[13px] text-ink-2 tabular-nums">
+                  答えた問い {answered} / {required}
+                </dd>
+                <dd className="pt-1 text-[13px] text-ink-2">
+                  <span role="status" aria-live="polite">
+                    {requiredNote}
+                  </span>
                 </dd>
               </div>
               <div>
@@ -978,7 +1049,7 @@ export function ProblemPage() {
                   selected={shownPart?.index ?? 0}
                   onSelect={selectPart}
                   onSaved={(view) => {
-                    store(view)
+                    store(view, '段を変えたので、')
                     setSaved('段')
                   }}
                   onExport={(index) => setExporting(index)}
