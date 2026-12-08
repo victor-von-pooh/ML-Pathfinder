@@ -321,6 +321,41 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
+  it('保存の文に, 保存したときの次に答える問いを添える', async () => {
+    const owner = questionOf('issue.owner', 1, '誰が困っていますか')
+    const todoOwner = {
+      level: 'error' as const,
+      id: 'issue.owner',
+      message: '「誰が困っていますか」に答えてください。',
+    }
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed(
+      {
+        ...MIXED,
+        questions: [MIXED.questions[0]!, owner, MIXED.questions[1]!],
+        findings: [MIXED.findings[0]!, todoOwner],
+      },
+      { ...MIXED, questions: [pain, owner, MIXED.questions[1]!], findings: [todoOwner] },
+    )
+    const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
+    fireEvent.change(box, { target: { value: '廃棄が多い' } })
+    fireEvent.blur(box)
+    expect(
+      await screen.findByText(
+        '「何に困っていますか」を保存しました。次は「誰が困っていますか」です。',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('節に答える問いが残っていなければ, 保存の文に次を添えない', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed(MIXED, { ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
+    const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
+    fireEvent.change(box, { target: { value: '廃棄が多い' } })
+    fireEvent.blur(box)
+    expect(await screen.findByText('「何に困っていますか」を保存しました。')).toBeInTheDocument()
+  })
+
   it('答えで問いが減ったときも, 理由と減った節を出す', async () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const fewer: Problem = {

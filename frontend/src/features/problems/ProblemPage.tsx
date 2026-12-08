@@ -1224,7 +1224,7 @@ export function ProblemPage() {
                 </div>
               )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
-                {saved && !answer.isPending && !columns.isPending
+                {saved?.title && !answer.isPending && !columns.isPending
                   ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
                   : ''}
               </p>
