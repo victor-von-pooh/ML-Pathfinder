@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Insight, Problem, Question, Shape } from '../../api/types'
+import type { Finding, Insight, Problem, Shape } from '../../api/types'
 import {
   Badge,
   Button,
@@ -22,7 +22,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { toLevers } from '../../lib/draft'
-import { nextTodo, splitTodo } from '../../lib/findings'
+import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -411,7 +411,9 @@ export function ProblemPage() {
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [saved, setSaved] = useState('')
+  // 保存の文 (title は保存した問い, next はそのときの次に答える問い. 描くたびに変わらないよう, 保存の
+  // 結果から求めて持つ)
+  const [saved, setSaved] = useState<{ title: string; next?: string } | null>(null)
   // 答えたことで答える問いの数が変わったときの一言 (分母が増えても, なぜ, どの節で増えたかが
   // 分かるように). 前に見た数は問題ごとに持ち, 数が変わった描画で文を作る. 理由は, この画面で
   // 保存した結果 (問題のバージョン) と今の問題が同じときだけ, 保存した操作から作る
@@ -467,6 +469,13 @@ export function ProblemPage() {
     // 答えが変わったら, データからの候補も読み直す
     client.invalidateQueries({ queryKey: ['insight', id] })
   }
+  // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
+  const note = (view: Problem, title: string) => {
+    const { todo } = splitTodo(view.questions, view.findings)
+    const todoIds = new Set(todo.map((f) => f.id))
+    const shown = view.questions.filter((q) => q.applies)
+    setSaved({ title, next: nextInSection(shown, todoIds, section, isSource).next?.title })
+  }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
   // 応答待ちの答え (キーは問題と問いの識別子). 列の印のように今の答えから次の答えを作る問いで,
@@ -500,7 +509,7 @@ export function ProblemPage() {
     onSuccess: (view, { question }) => {
       const title = view.questions.find((q) => q.id === question)?.title ?? ''
       store(view, `「${title}」に答えたので、`)
-      setSaved(title)
+      note(view, title)
     },
   })
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
@@ -510,7 +519,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view, '手元のデータを外したので、')
       client.removeQueries({ queryKey: ['insight', id] })
-      setSaved('手元のデータはどこにありますか')
+      note(view, '手元のデータはどこにありますか')
     },
   })
   // 選んだデータを入れる. そのままでは読めない CSV (案が要ると言うか, 読むと 400 になる) は,
@@ -566,7 +575,7 @@ export function ProblemPage() {
         return
       }
       store(result.view, '手元のデータを入れたので、')
-      setSaved('手元のデータはどこにありますか')
+      note(result.view, '手元のデータはどこにありますか')
     },
   })
   // 入れたデータの読み方を変える (入れたデータのコピーの案と今の読み方で開く)
@@ -602,7 +611,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view, '手元のデータを入れたので、')
       setShaping(null)
-      setSaved('手元のデータはどこにありますか')
+      note(view, '手元のデータはどこにありますか')
     },
   })
   const columns = useMutation({
@@ -611,7 +620,7 @@ export function ProblemPage() {
       api.readColumns(id, path, part),
     onSuccess: (view) => {
       store(view, '使えるデータの列を読んだので、')
-      setSaved('使えるデータの列はどれですか')
+      note(view, '使えるデータの列はどれですか')
     },
   })
   const rename = useMutation({
@@ -707,7 +716,7 @@ export function ProblemPage() {
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
     setShownSection(section)
-    setSaved('')
+    setSaved(null)
     setRequiredNote('')
     setReloaded(false)
   }
@@ -818,16 +827,12 @@ export function ProblemPage() {
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
-  // その後のまだ答えていない問いを畳む. 次に答える問いは, まだ答えていない必須の問いと, まだ入れて
-  // いない手元のデータの欄 (任意だが, 入れると後の問いの候補が出るので先に入れてもらう) のうち最初のもの.
-  // 確認の付いた問いは, 場所が見えるように畳まない
+  // まだ答えていない最初の必須の問いより後の, まだ答えていない問いを畳む (決め方は nextInSection).
+  // 確認の付いた問いは, 場所が見えるように畳まない. 必須の問いが残っていなければ, 節を終えたことにする
   const todoIds = new Set(todo.map((f) => f.id))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
-  const isWaiting = (q: Question) =>
-    todoIds.has(q.id) || (isSource(q.id) && q.applies && !q.answered)
   const foldedIn = (number: number): Set<string> => {
-    const questions = visible.filter((q) => q.section === number)
-    const first = questions.find(isWaiting)
+    const { questions, first } = nextInSection(visible, todoIds, number, isSource)
     return new Set(
       first && !revealed[`${id}:${number}`]
         ? questions
@@ -837,7 +842,7 @@ export function ProblemPage() {
         : [],
     )
   }
-  const nextHere = here.find(isWaiting)
+  const { first: todoHere, next: nextHere } = nextInSection(visible, todoIds, section, isSource)
   const folded = foldedIn(section)
   // 今の節の直すところの数 (節を終えたときの文に添える)
   const errorsHere = shownFindings.filter(
@@ -1086,7 +1091,7 @@ export function ProblemPage() {
                   onSelect={selectPart}
                   onSaved={(view) => {
                     store(view, '段を変えたので、')
-                    setSaved('段')
+                    note(view, '段')
                   }}
                   onExport={(index) => setExporting(index)}
                 />
@@ -1208,7 +1213,7 @@ export function ProblemPage() {
                   </Button>
                 </div>
               )}
-              {here.length > 0 && !nextHere && nextSection && (
+              {here.length > 0 && !todoHere && nextSection && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
                   <p className="flex-1 text-ink-2">
                     {`この節の必須の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
@@ -1220,7 +1225,7 @@ export function ProblemPage() {
               )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
                 {saved && !answer.isPending && !columns.isPending
-                  ? `「${saved}」を保存しました。${nextHere ? `次は「${nextHere.title}」です。` : ''}`
+                  ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
                   : ''}
               </p>
               <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">

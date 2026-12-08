@@ -382,13 +382,19 @@ describe('まだ答えていない問いと直すところ', () => {
       ...MIXED,
       questions: [
         source,
+        { ...questionOf('r', 1, '必須の問い'), required: true },
         later('a', '答えた問い', { value: 'x', answered: true }),
         later('b', '確認の付いた問い'),
         later('c', '空の任意の問い'),
       ],
-      findings: [{ level: 'warning', id: 'b', message: '見直してください。' }],
+      findings: [
+        { level: 'error', id: 'r', message: '「必須の問い」に答えてください。' },
+        { level: 'warning', id: 'b', message: '見直してください。' },
+      ],
     })
+    // 手元のデータの欄は, 後ろに必須の問いが残る間は先に答える問いにする
     expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '必須の問い' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: '答えた問い' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: '確認の付いた問い' })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: '空の任意の問い' })).toBeNull()
@@ -407,6 +413,13 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       await screen.findByRole('heading', { name: '2. 解けたと言える指標' }),
     ).toBeInTheDocument()
+  })
+  it('手元のデータを入れなくても, 必須の問いに全て答えれば次の節へ進める', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const source = { ...dataQuestion(null), section: 1 }
+    renderMixed({ ...MIXED, questions: [pain, source, MIXED.questions[1]!], findings: [] })
+    expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
+    expect(screen.queryByText('次に答える問い')).toBeNull()
   })
 })
 
@@ -807,8 +820,6 @@ describe('段に分けた問題', () => {
 
     // 段の一覧と段の見出し. 書き出しは段ごと
     const list = await screen.findByRole('list', { name: '段の並び' })
-    // 2 段目の手元のデータが次に答える問いになり, 後の問いは畳まれるので, 全て出す
-    fireEvent.click(screen.getByRole('button', { name: 'この節の問いを全て出す' }))
     expect(list).toHaveTextContent('天気')
     expect(list).toHaveTextContent('（最終の答え）')
     expect(screen.getByRole('heading', { name: '「傘」の段' })).toBeInTheDocument()
