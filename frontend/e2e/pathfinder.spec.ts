@@ -136,9 +136,11 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
 
-  // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる
+  // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる. 答えを消しただけなので,
+  // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
-  await expect(page.getByText(/直すところが 1 件残っています。書き出すときに/)).toBeVisible()
+  await expect(page.getByText(/まだ答えていない問いが 1 問あります。書き出すときに/)).toBeVisible()
+  await expect(page.getByRole('region', { name: '要点' }).getByText('食い違いなし')).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await expect(open).toBeEnabled()
   await open.click()
@@ -237,7 +239,10 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
   await expect(page.getByText(`「${questionTitle('ml.use')}」を保存しました`)).toBeVisible()
   // 6 の問いは, 役割が表の列の予測のときだけ出る
   await answerColumnPart(page)
-  await page.getByRole('button', { name: /^6\./ }).first().click()
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^6\b/ })
+    .click()
   const known = page.getByRole('textbox', { name: questionTitle('information.known') })
   await known.fill('promo\nweather')
   await known.blur()
@@ -349,16 +354,19 @@ test('1 行の欄は, 手で書いた答えの改行を空白にして出し, �
   expect(owner?.value).toBe('店長 副店長 と本部')
 })
 
-test('確かめから問いへ移ると, その入力に移る', async ({ page }) => {
+test('確認の次に答える問いへ移ると, その入力に移る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByLabel(/問題の名前/).fill('移る')
   await page.getByRole('button', { name: '作る', exact: true }).click()
+  // 別の節を開いていても, 確認の欄の次に答える問い (1 の節の最初の問い) へ移る
   await page
-    .getByRole('list', { name: '確認' })
-    .getByRole('button', { name: /解けたと言える指標 の問いへ/ })
-    .first()
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^2\b/ })
     .click()
-  await expect(page.getByRole('textbox', { name: questionTitle('issue.kpi.name') })).toBeFocused()
+  const checks = page.getByRole('region', { name: '確認' })
+  await expect(checks).toContainText(`次は 1 の節の「${questionTitle('issue.owner')}」です。`)
+  await checks.getByRole('button', { name: 'この問いへ移る' }).click()
+  await expect(page.getByRole('textbox', { name: questionTitle('issue.owner') })).toBeFocused()
 })
 
 test('手元のデータを入れると, 答えの候補が出て押すと答えになる', async ({ page }) => {
@@ -861,8 +869,9 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   const name = page.getByRole('textbox', { name: questionTitle('ml.parts.0.evaluation.name') })
   await expect(name).toHaveCount(0)
   await choose(page, questionTitle('ml.parts.0.evaluation.metric'), /^その他/)
-  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
-    questionTitle('ml.parts.0.evaluation.name'),
+  // 新しく問う指標の名前は, 確認の欄の頭に次に答える問いとして出る
+  await expect(page.getByRole('region', { name: '確認' })).toContainText(
+    `「${questionTitle('ml.parts.0.evaluation.name')}」です。`,
   )
   await write(page, questionTitle('ml.parts.0.evaluation.name'), 'wape')
   await choose(
@@ -2492,6 +2501,8 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   const errors = await errorsOf('data.source')
   expect(errors.map((finding) => finding.level)).toEqual(['error'])
   const list = page.getByRole('list', { name: '確認', exact: true })
+  // まだ答えていない問いは一覧に並べず, 欄の頭に残りの数を出す
+  const checks = page.getByRole('region', { name: '確認' })
   const item = list.getByRole('listitem').filter({ hasText: errors[0].message })
   await expect(item).toHaveCount(1)
 
@@ -2505,7 +2516,7 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   await expect(item).toHaveCount(0)
   // 機械学習を使うと決める前なので, 外すと手元のデータの欄は要らない問いに戻る
   await expect(field).toHaveCount(0)
-  await expect(list).toContainText(questionTitle('issue.pain'))
+  await expect(checks).toContainText('まだ答えていない問いが')
 
   // 手元のデータの項目が辞書でない間も, 確認から欄に移って外せる
   writeFileSync(file, 'format_version: 2\nname: 場所が数\ndata: [1, 2]\n')
@@ -2530,7 +2541,7 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   expect(attached.ok(), await attached.text()).toBe(true)
   await page.reload()
   await expect(item).toHaveCount(0)
-  await expect(list).toContainText(questionTitle('issue.pain'))
+  await expect(checks).toContainText('まだ答えていない問いが')
 })
 
 // 既製のモデルをそのまま使う問題は, 学習の欄が無く, 推論に出どころを出し, 学習しない骨組みを書き出す
