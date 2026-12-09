@@ -421,7 +421,7 @@ describe('ProjectDialog', () => {
       '仮のモデルでは作りません',
     )
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
-      '件数の上限まで人の確認',
+      '件数の上限まで行を確認に回します',
     )
     expect(screen.queryByText(/右の「データの分析」の値/)).toBeNull()
     unmount()
@@ -526,7 +526,7 @@ describe('ProjectDialog', () => {
       '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
-      '配る相手を無作為に分けて試して確かめます',
+      '配る相手を無作為に分けて試して確認します',
     )
     second.unmount()
 
@@ -593,7 +593,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/price_choices\.csv/)).toHaveTextContent(
       '弾力性 (値段を 1 % 上げたとき',
     )
-    expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段を試して確かめます')
+    expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段を試して確認します')
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent(
       '値段の候補と変える幅の上限は空 (config の price) のまま',
     )

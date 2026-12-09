@@ -47,7 +47,7 @@ function shortLabel(choices: Choice[], value: string): string {
 function groupRole(splits: Choice[], split: string | null): string | null {
   const grouped = splits.find((choice) => choice.value === split)?.grouped
   if (grouped === undefined) return null
-  return grouped ? '同じ値を同じ分割に' : '分割をまたぐ重なりを確かめる'
+  return grouped ? '同じ値を同じ分割に' : '分割をまたぐ重なりを確認する'
 }
 
 /** 役割の問いの答えの短い名前 (答えが無ければ null) */
@@ -408,22 +408,22 @@ function RankRow({ problem }: { problem: Problem }) {
   const rank = problem.handoff?.rank
   if (!rank) return null
   const rows: [string, string | null, string][] = [
-    ['利用者の列', rank.user, '利用者ごとにアイテムを並べる'],
+    ['ユーザーの列', rank.user, 'ユーザーごとにアイテムを並べる'],
     ['アイテムの列', rank.item, '並べるアイテム'],
-    ['反応の時刻の列', rank.time, '古い反応で学び、新しい反応で確かめる'],
+    ['反応の時刻の列', rank.time, '古い反応で学び、新しい反応で確認する'],
     ['反応の強さの列', rank.reaction, '0 より大きい行だけを反応とみなす'],
     [
       '表示だけのフラグの列',
       rank.shown,
-      '表示だけのアイテムを負の例にし、1 回の提示の中で選んだアイテムを上に並べたかも確かめる',
+      '表示だけのアイテムを負の例にし、1 回の提示の中で選んだアイテムを上に並べたかも確認する',
     ],
-    ['提示の列', rank.presentation, '同じ利用者と提示の行を 1 回の提示とみなす'],
+    ['提示の列', rank.presentation, '同じユーザーと提示の行を 1 回の提示とみなす'],
   ]
   // 答えていない列の言葉 (提示の列は表示だけのフラグの列があるときだけ)
   const absent: Record<string, string | undefined> = {
     反応の強さの列: '全ての行を反応とみなす',
     表示だけのフラグの列: '選んだ反応だけで学ぶ',
-    提示の列: rank.shown ? '同じ利用者と時刻の行を 1 回の提示とみなす' : undefined,
+    提示の列: rank.shown ? '同じユーザーと時刻の行を 1 回の提示とみなす' : undefined,
   }
   return (
     <div>
@@ -431,7 +431,7 @@ function RankRow({ problem }: { problem: Problem }) {
       <dd className="flex flex-col gap-1">
         <span>
           {rank.k !== null
-            ? `利用者ごとに上位 ${rank.k} 件を並べる (ランキングの件数 K。Recall@K と NDCG もこの K で数える)`
+            ? `ユーザーごとに上位 ${rank.k} 件を並べる (ランキングの件数 K。Recall@K と NDCG もこの K で数える)`
             : 'ランキングの件数 (K) はまだ答えていません'}
         </span>
         {rows.map(([name, value, role]) =>
@@ -781,7 +781,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           {anomaly.id ? (
             <span className="flex flex-wrap items-center gap-1">
-              行の id の列 <Code>{anomaly.id}</Code> (人が確かめた結果の記録が 1
+              行の id の列 <Code>{anomaly.id}</Code> (人が確認した結果の記録が 1
               行を指す。異常スコアには使わない)
             </span>
           ) : (
@@ -816,8 +816,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           </span>
           <span>
             {anomaly.capacity !== null
-              ? `人が 1 回に確かめる件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
-              : '人が 1 回に確かめる件数の上限はまだ答えていません'}
+              ? `人が 1 回に確認する件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
+              : '人が 1 回に確認する件数の上限はまだ答えていません'}
             {anomaly.k !== null && `、評価の上位 K 件の K は ${anomaly.k}`}
           </span>
           {distance && (
@@ -1048,7 +1048,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            効果は無作為に配った記録からの見積もりです。配った効果は、配る相手を無作為に分けて試して確かめます。
+            効果は無作為に配った記録からの見積もりです。配った効果は、配る相手を無作為に分けて試して確認します。
           </span>
         </dd>
       </div>
@@ -1241,7 +1241,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             (仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            選ぶ値段は試しに値段を変えた記録からの見積もりです。値段を変えた効果は、値段を試して確かめます。
+            選ぶ値段は試しに値段を変えた記録からの見積もりです。値段を変えた効果は、値段を試して確認します。
           </span>
         </dd>
       </div>
@@ -1440,7 +1440,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             (仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            発注の数は見積もりです。品切れの日の販売数は、需要より少なく記録されます。そのため、欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります。実際の損は、発注の後の販売数で確かめます。
+            発注の数は見積もりです。品切れの日の販売数は、需要より少なく記録されます。そのため、欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります。実際の損は、発注の後の販売数で確認します。
           </span>
         </dd>
       </div>

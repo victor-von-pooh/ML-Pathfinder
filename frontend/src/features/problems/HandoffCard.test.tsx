@@ -336,17 +336,17 @@ describe('HandoffCard', () => {
       <HandoffCard problem={problemWith(rank, questions)} splits={SPLITS} />,
     )
     expect(screen.getByText('役割: ランキング')).toBeInTheDocument()
-    expect(screen.getByText(/利用者ごとに上位 10 件を並べる/)).toHaveTextContent(
+    expect(screen.getByText(/ユーザーごとに上位 10 件を並べる/)).toHaveTextContent(
       'Recall@K と NDCG もこの K で数える',
     )
-    expect(screen.getByText(/利用者の列/)).toHaveTextContent(
-      '利用者の列 member (利用者ごとにアイテムを並べる)',
+    expect(screen.getByText(/ユーザーの列/)).toHaveTextContent(
+      'ユーザーの列 member (ユーザーごとにアイテムを並べる)',
     )
     expect(screen.getByText(/^アイテムの列/)).toHaveTextContent(
       'アイテムの列 item_id (並べるアイテム)',
     )
     expect(screen.getByText(/^反応の時刻の列/)).toHaveTextContent(
-      '反応の時刻の列 ts (古い反応で学び、新しい反応で確かめる)',
+      '反応の時刻の列 ts (古い反応で学び、新しい反応で確認する)',
     )
     expect(screen.getByText(/^反応の強さの列/)).toHaveTextContent(
       '反応の強さの列 qty (0 より大きい行だけを反応とみなす)',
@@ -381,7 +381,7 @@ describe('HandoffCard', () => {
       '表示だけのフラグの列 shown_only (表示だけのアイテムを負の例にし',
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
-      '提示の列: - (同じ利用者と時刻の行を 1 回の提示とみなす)',
+      '提示の列: - (同じユーザーと時刻の行を 1 回の提示とみなす)',
     )
     rerender(
       <HandoffCard
@@ -393,7 +393,7 @@ describe('HandoffCard', () => {
       />,
     )
     expect(screen.getByText(/^提示の列/)).toHaveTextContent(
-      '提示の列 impression_id (同じ利用者と提示の行を 1 回の提示とみなす)',
+      '提示の列 impression_id (同じユーザーと提示の行を 1 回の提示とみなす)',
     )
 
     // ランキングでなければ並べ方を出さない
@@ -940,7 +940,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/price_estimator\.json/)).toHaveTextContent('値段の推論パッケージ')
     // 意思決定の行も小数でなく %
     expect(screen.getByText(/^意思決定:/)).not.toHaveTextContent('0.05')
-    expect(screen.getByText(/値段を試して確かめます/)).toBeInTheDocument()
+    expect(screen.getByText(/値段を試して確認します/)).toBeInTheDocument()
     // 列の予測と効果の見積もりの欄と守る指標は出さない
     expect(screen.queryByText(/目的変数/)).not.toBeInTheDocument()
     expect(screen.queryByText(/^処置の列/)).not.toBeInTheDocument()
@@ -1607,7 +1607,7 @@ describe('HandoffCard', () => {
         <HandoffCard problem={column(split.value, 'customer')} splits={SPLITS} />,
       )
       expect(screen.getByText(/相手をまとめる列/)).toHaveTextContent(
-        split.grouped ? '(同じ値を同じ分割に)' : '(分割をまたぐ重なりを確かめる)',
+        split.grouped ? '(同じ値を同じ分割に)' : '(分割をまたぐ重なりを確認する)',
       )
       unmount()
     }
@@ -1633,7 +1633,7 @@ describe('HandoffCard', () => {
       )
       const row = screen.getByText(/相手をまとめる列/)
       expect(row).not.toHaveTextContent('同じ値を同じ分割に')
-      expect(row).not.toHaveTextContent('重なりを確かめる')
+      expect(row).not.toHaveTextContent('重なりを確認する')
       off()
     }
   })

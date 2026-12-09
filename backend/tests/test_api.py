@@ -170,7 +170,7 @@ def test_standalone_checks(
     # 頭だけの /api は配信の側の 404, 下の知らない経路は FastAPI の既定の
     # 404 (画面の errorText が経路のエラーと出す)
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません。"
+        "API のエンドポイント /api が見つかりません。"
     )
     assert client.get("/api/nothing").json()["detail"] == "Not Found"
 
