@@ -34,6 +34,8 @@ interface InputState {
   saving: boolean
   /** この問いの保存のエラー (エラーメッセージの id) */
   errorId?: string
+  /** 「次に答える問い」の印の id (次に答える問いのときだけ. 入力の説明につなぐ) */
+  nextId?: string
 }
 
 /** 保存した答えを文にする (空は空の文字列. 数の並びはカンマで区切る) */
@@ -51,6 +53,7 @@ function TextInput({
   onAnswer,
   saving,
   errorId,
+  nextId,
   multiline,
 }: InputState & { multiline: boolean }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
@@ -72,7 +75,7 @@ function TextInput({
     value: draft,
     'aria-busy': saving,
     'aria-invalid': !!errorId,
-    'aria-describedby': errorId,
+    'aria-describedby': describedBy(errorId, nextId),
     onChange: (event: { target: { value: string } }) => setDraft(event.target.value),
     onBlur: commit,
   }
@@ -95,7 +98,7 @@ function TextInput({
  * 保存した答えが今の選択肢 (役割などで絞られる) に無ければ, 目印を付けて出す.
  * 任意の問いは答えを外して空に戻せる
  */
-function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
+function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState) {
   const saved =
     question.value === null || question.value === undefined ? '' : String(question.value)
   const offered =
@@ -129,6 +132,7 @@ function ChoiceInput({ question, onAnswer, errorId, saving }: InputState) {
           <input
             type="radio"
             id={index === 0 ? `q-${question.id}` : undefined}
+            aria-describedby={nextId}
             name={question.id}
             value={choice.value}
             checked={current === choice.value}
@@ -163,6 +167,7 @@ function ColumnInput({
   known = columns,
   onAnswer,
   saving,
+  nextId,
 }: InputState & { columns: string[]; known?: string[] }) {
   if (question.kind === 'column') {
     const value = typeof question.value === 'string' ? question.value : ''
@@ -172,6 +177,7 @@ function ColumnInput({
         id={`q-${question.id}`}
         value={value}
         aria-busy={saving}
+        aria-describedby={nextId}
         onChange={(event) => onAnswer(event.target.value || null)}
         className={clsx(INPUT, 'h-8 max-w-72')}
       >
@@ -197,6 +203,7 @@ function ColumnInput({
           <input
             type="checkbox"
             id={index === 0 ? `q-${question.id}` : undefined}
+            aria-describedby={nextId}
             checked={chosen.includes(column)}
             onChange={(event) => {
               // 使えるデータの列の順で並べ, 外したものは除く
@@ -224,6 +231,7 @@ function ListInput({
   onAnswer,
   saving,
   errorId,
+  nextId,
   onReadColumns,
   dataAttached,
 }: InputState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
@@ -245,7 +253,7 @@ function ListInput({
         rows={Math.min(8, Math.max(3, draft.split('\n').length))}
         aria-busy={saving}
         aria-invalid={!!errorId}
-        aria-describedby={errorId}
+        aria-describedby={describedBy(errorId, nextId)}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         placeholder="1 行に 1 つ"
@@ -302,7 +310,7 @@ function ListInput({
 const LEVER_TEXT = clsx(INPUT, 'min-h-8 resize-y py-1.5 [field-sizing:content]')
 
 /** 要因と打てる手: 行を足して書き, 保存を押す */
-function LeversInput({ question, onAnswer, saving }: InputState) {
+function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
   const saved = toLevers(question.value)
   const [rows, setRows] = useState<Lever[]>(
     saved.length ? saved : [{ cause: '', lever: '', ml: false }],
@@ -325,6 +333,7 @@ function LeversInput({ question, onAnswer, saving }: InputState) {
             <textarea
               id={index === 0 ? `q-${question.id}` : undefined}
               aria-label={`要因 ${index + 1}`}
+              aria-describedby={index === 0 ? nextId : undefined}
               value={row.cause}
               onChange={(event) => update(index, { cause: event.target.value })}
               rows={1}
@@ -404,7 +413,13 @@ function toLinks(value: unknown): Link[] {
  * 段のつなぎ: 前の段の出力の列ごとに, この段のどの入力の列に入れるかを選んで保存を押す.
  * 入力の列はこの段の使える列から選ぶ (列が無ければ書く). 空はつながない
  */
-function LinksInput({ question, onAnswer, saving, columns }: InputState & { columns: string[] }) {
+function LinksInput({
+  question,
+  onAnswer,
+  saving,
+  nextId,
+  columns,
+}: InputState & { columns: string[] }) {
   const outputs = question.choices.filter(
     (choice): choice is typeof choice & { part: string; output: string } =>
       typeof choice.part === 'string' && typeof choice.output === 'string',
@@ -445,6 +460,7 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
               {columns.length > 0 ? (
                 <select
                   id={id}
+                  aria-describedby={nextId}
                   value={value}
                   onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
                   className={clsx(INPUT, 'h-8')}
@@ -463,6 +479,7 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
               ) : (
                 <input
                   id={id}
+                  aria-describedby={nextId}
                   value={value}
                   placeholder="列の名前（空はつながない）"
                   onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
@@ -490,7 +507,7 @@ function LinksInput({ question, onAnswer, saving, columns }: InputState & { colu
 }
 
 /** 意思決定: 型を選び, 損得と制約を書いて保存を押す (型を選び直すと消せる) */
-function DecisionInput({ question, onAnswer, saving }: InputState) {
+function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
   const value = question.value
   const saved =
     value && typeof value === 'object' && !Array.isArray(value) && 'type' in value
@@ -516,6 +533,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
       <select
         id={`q-${question.id}`}
         value={kind}
+        aria-describedby={nextId}
         onChange={(event) => setKind(event.target.value as Decision['type'] | '')}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
@@ -601,6 +619,7 @@ function DecisionInput({ question, onAnswer, saving }: InputState) {
 function SourceInput({
   question,
   saving,
+  nextId,
   overview,
   broken,
   onAttach,
@@ -627,6 +646,7 @@ function SourceInput({
           id={`q-${question.id}`}
           role="group"
           aria-labelledby={`t-${question.id}`}
+          aria-describedby={nextId}
           tabIndex={-1}
           className="font-mono text-sm break-all"
         >
@@ -723,6 +743,7 @@ function BaselineInput({
   onAnswer,
   saving,
   errorId,
+  nextId,
 }: InputState & { columns: string[] }) {
   const value = question.value
   const saved =
@@ -774,7 +795,7 @@ function BaselineInput({
         id={`q-${question.id}`}
         value={kind}
         aria-invalid={!!errorId || stuck}
-        aria-describedby={describedBy(errorId, stuck && stuckId, `h-${question.id}`)}
+        aria-describedby={describedBy(errorId, stuck && stuckId, `h-${question.id}`, nextId)}
         onChange={(event) => setKind(event.target.value)}
         className={clsx(INPUT, 'h-8 max-w-96')}
       >
@@ -959,6 +980,7 @@ export function QuestionField({
   onDetach,
   onReshape,
   candidates,
+  nextId,
 }: {
   question: Question
   columns: string[]
@@ -976,6 +998,8 @@ export function QuestionField({
   onReshape?: (path: string) => void
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
+  /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
+  nextId?: string
 }) {
   // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは, 使える列が
   // 変わったときも作り直す
@@ -989,7 +1013,7 @@ export function QuestionField({
     usesColumns ? choices : question.kind === 'links' ? columns : null,
   ])
   const errorId = error ? `e-${question.id}` : undefined
-  const state: InputState = { question, onAnswer, saving, errorId }
+  const state: InputState = { question, onAnswer, saving, errorId, nextId }
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')
     // 欄の形 (1 行か複数行か) は ML-Quest の問いが持つ

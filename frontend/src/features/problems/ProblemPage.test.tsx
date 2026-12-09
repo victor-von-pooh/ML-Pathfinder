@@ -1451,6 +1451,15 @@ describe('段に分けた問題', () => {
       </QueryClientProvider>,
     )
   }
+  /** renderChained で開き, スクロールした要素を返す */
+  function renderChainedScrolled(entry: string) {
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    renderChained(entry)
+    return { scrolled }
+  }
   /** 受け渡しの欄で選ばれている段のボタン */
   const shownHandoff = async () =>
     within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
@@ -1508,9 +1517,10 @@ describe('段に分けた問題', () => {
       await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
     ).toBeInTheDocument()
     // 既定の書き出す場所は, 問題の名前と段の名前から作る
-    expect(screen.getByLabelText('書き出すフォルダ (無ければ作る)')).toHaveValue(
-      '~/ml-projects/総菜を作る量 傘',
-    )
+    const path = screen.getByLabelText('書き出すフォルダ (無ければ作る)')
+    expect(path).toHaveValue('~/ml-projects/総菜を作る量 傘')
+    // handoff があっても, ダイアログの初めのフォーカスを問いの入力に取られない
+    await waitFor(() => expect(document.activeElement).toBe(path))
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent('?section=5&handoff=1'),
     )
@@ -1594,6 +1604,21 @@ describe('段に分けた問題', () => {
     expect(next).toHaveTextContent('「傘」の役割')
     expect(container.querySelectorAll('[data-next-question]')).toHaveLength(1)
     await waitFor(() => expect(scrolled).toContain(next))
+    // ユーザーがそのまま答えられるように, 問いの入力にフォーカスを移す
+    const field = next?.querySelector('[id^="q-"]')
+    expect(field).not.toBeNull()
+    expect(document.activeElement).toBe(field)
+    // スクリーンリーダーでも次に答える問いだと分かるように, 印を入力の説明につなぐ
+    const mark = screen.getByText('次に答える問い')
+    expect(field?.getAttribute('aria-describedby')?.split(' ')).toContain(mark.id)
+  })
+
+  it('検索の引数 handoff があっても, 次に答える問いが無ければスクロールもフォーカスの移動もしない', async () => {
+    const { scrolled } = renderChainedScrolled('/problems/aaaaaaaaaaaa?section=5&handoff=0')
+    await screen.findByText('「天気」の段')
+    expect(document.querySelector('[data-next-question]')).toBeNull()
+    expect(scrolled).toEqual([])
+    expect(document.activeElement).toBe(document.body)
   })
 
   it('検索の引数 handoff が無ければ, 全ての段から次に答える問いを選び, スクロールしない', async () => {
@@ -1603,6 +1628,7 @@ describe('段に分けた問題', () => {
       '「天気」の手元のデータ',
     )
     expect(scrolled).toEqual([])
+    expect(document.activeElement).toBe(document.body)
   })
 
   /**

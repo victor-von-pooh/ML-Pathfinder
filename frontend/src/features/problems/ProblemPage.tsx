@@ -746,18 +746,33 @@ export function ProblemPage() {
     insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
   // 確認から移る先の問い (節を出し直した後に入力へ移す)
   const jumping = useRef<Jump | null>(null)
-  // 外から検索の引数 handoff 付きで開いたとき (ML-Studio の「次にすること」など) は, その段の次に答える
-  // 問いを見える所に出す. 同じ問題, 節, 段では 1 回だけ (この画面で節や段を選んだときは動かさない)
+  // ML-Studio の「次にすること」などから検索の引数 handoff 付きで開いたときは, その段の次に答える問いを
+  // 見える所に出し, その問いの最初の入力にフォーカスを移す. ユーザーが答える欄を探さずに済むようにするため.
+  // 動かすのは同じ問題, 節, 段で 1 回だけ. この画面で節や段を選んだときは動かさない (select と selectPart
+  // が先に印を付ける). 書き出すダイアログを開くときと開いている間も動かさない (ダイアログの初めの
+  // フォーカスを取らないため)
   const handoffParam = params.get('handoff')
+  const exportParam = params.get('export')
   const scrolledTo = useRef<string | null>(null)
   const hasProblem = query.data !== undefined
+  const dialogOpen = exporting !== false || exportParam !== null
   useEffect(() => {
-    if (handoffParam === null || !hasProblem) return
+    if (handoffParam === null || !hasProblem || dialogOpen) return
     const key = `${id}:${section}:${handoffParam}`
     if (scrolledTo.current === key) return
+    const next = document.querySelector<HTMLElement>('[data-next-question]')
+    if (!next || next.closest('[hidden]')) return
+    // 入力の id は q- で始まる. 段のつなぎの問いでは, 前の段の出力ごとに列の欄がある
+    const field =
+      next.querySelector<HTMLElement>('[id^="q-"]') ??
+      next.querySelector<HTMLElement>('input, select, textarea, button')
+    if (!field) return
+    next.scrollIntoView({ block: 'center' })
+    // 上で問いを画面の中ほどに出したので, フォーカスを移すときはスクロールしない
+    field.focus({ preventScroll: true })
+    // 移せたときだけ印を付ける. 移せなかったときは, 書き出すダイアログを閉じたときなどにもう一度試す
     scrolledTo.current = key
-    document.querySelector('[data-next-question]')?.scrollIntoView({ block: 'center' })
-  }, [id, section, handoffParam, hasProblem])
+  }, [id, section, handoffParam, hasProblem, dialogOpen])
   const declinedCount = declined.size
   useEffect(() => {
     focusJumpTo(jumping, section)
@@ -1295,10 +1310,16 @@ export function ProblemPage() {
                       className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
                     >
                       {isNext && (
-                        <p className="mt-3 text-xs font-medium text-accent-text">次に答える問い</p>
+                        <p
+                          id={`n-${question.id}`}
+                          className="mt-3 text-xs font-medium text-accent-text"
+                        >
+                          次に答える問い
+                        </p>
                       )}
                       <QuestionField
                         question={question}
+                        nextId={isNext ? `n-${question.id}` : undefined}
                         columns={columnNamesOf(part)}
                         findings={shownFindings.filter(
                           // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
