@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Insight, Problem, Shape } from '../../api/types'
+import type { Finding, Insight, Problem, Question, Shape } from '../../api/types'
 import {
   Badge,
   Button,
@@ -21,6 +21,7 @@ import {
   Spinner,
   type BadgeTone,
 } from '../../components/common'
+import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { toLevers } from '../../lib/draft'
 import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
@@ -459,6 +460,19 @@ export function ProblemPage() {
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
   // 問いは, 押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと)
+  const [declined, decline] = useDeclined(id)
+  // 「答えない」を選んだときの文 (保存の文と同じ場所に出す)
+  const [skipNote, setSkipNote] = useState('')
+  // 次に答える問いの候補. まだ答えていない必須の問い (todoIds) と, 流れで問う任意の問いのうち
+  // まだ答えておらず「答えない」も選んでいないもの (答えで後が変わるので, 一度は順に出すため)
+  const pendingOf = (questions: Question[], todoIds: Set<string>, skip?: string) =>
+    new Set([
+      ...todoIds,
+      ...questions
+        .filter((q) => q.ask && q.applies && !q.answered && !declined.has(q.id) && q.id !== skip)
+        .map((q) => q.id),
+    ])
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
   const store = (view: Problem, reason?: string) => {
@@ -473,11 +487,13 @@ export function ProblemPage() {
     client.invalidateQueries({ queryKey: ['insight', id] })
   }
   // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
-  const note = (view: Problem, title: string) => {
+  // (skip は今「答えない」にした問い. 覚えた組にはまだ入っていないので外す)
+  const note = (view: Problem, title: string, skip?: string) => {
     const { todo } = splitTodo(view.questions, view.findings)
-    const todoIds = new Set(todo.map((f) => f.id))
     const shown = view.questions.filter((q) => q.applies)
-    setSaved({ title, next: nextInSection(shown, todoIds, section, isSource).next?.title })
+    const pending = pendingOf(shown, new Set(todo.map((f) => f.id)), skip)
+    setSkipNote('')
+    setSaved({ title, next: nextInSection(shown, pending, section, isSource).next?.title })
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
@@ -509,10 +525,15 @@ export function ProblemPage() {
           ? { ...rest, [key]: { ...entry, count: entry.count - 1 } }
           : rest
       }),
-    onSuccess: (view, { question }) => {
-      const title = view.questions.find((q) => q.id === question)?.title ?? ''
+    onSuccess: (view, { problem, question }) => {
+      const saved = view.questions.find((q) => q.id === question)
+      const title = saved?.title ?? ''
+      // 流れで問う任意の問いの答えを消したら, 「答えない」を選んだことにする (次に答える問いに
+      // 戻さないため)
+      const cleared = problem === id && saved?.ask === true && !saved.answered
+      if (cleared) decline(question)
       store(view, `「${title}」に答えたので、`)
-      note(view, title)
+      note(view, title, cleared ? question : undefined)
     },
   })
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
@@ -638,6 +659,8 @@ export function ProblemPage() {
   const remove = useMutation({
     mutationFn: () => api.remove(id),
     onSuccess: () => {
+      // 「答えない」を選んだ問いの記録も消す
+      forgetDeclined(id)
       client.invalidateQueries({ queryKey: ['problems'] })
       onProjectsChange()
       onProgressChange()
@@ -712,14 +735,16 @@ export function ProblemPage() {
     insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
   // 確認から移る先の問い (節を出し直した後に入力へ移す)
   const jumping = useRef<Jump | null>(null)
+  const declinedCount = declined.size
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section, revealed])
+  }, [section, revealed, declinedCount])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
     setShownSection(section)
     setSaved(null)
+    setSkipNote('')
     setRequiredNote('')
     setReloaded(false)
   }
@@ -830,9 +855,10 @@ export function ProblemPage() {
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
-  // まだ答えていない最初の必須の問いより後の, まだ答えていない問いを畳む (決め方は nextInSection).
-  // 確認の付いた問いは, 場所が見えるように畳まない. 必須の問いが残っていなければ, 節を終えたことにする
-  const todoIds = new Set(todo.map((f) => f.id))
+  // まだ答えていない最初の必須の問い (か流れで問う任意の問い) より後の, まだ答えていない問いを畳む
+  // (決め方は nextInSection). 確認の付いた問いは, 場所が見えるように畳まない. 必須の問いと流れで
+  // 問う任意の問いが残っていなければ, 節を終えたことにする
+  const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
   const foldedIn = (number: number): Set<string> => {
     const { questions, first } = nextInSection(visible, todoIds, number, isSource)
@@ -1187,6 +1213,36 @@ export function ProblemPage() {
                               )
                         }
                       />
+                      {isNext && question.ask && !question.answered && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                          <p id={`ask-${question.id}`} className="flex-1">
+                            任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。
+                          </p>
+                          <Button
+                            aria-describedby={`ask-${question.id}`}
+                            onClick={() => {
+                              // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
+                              // 節を終えたときの「先へ進む」へ
+                              const after = nextInSection(
+                                visible,
+                                pendingOf(visible, new Set(todo.map((f) => f.id)), question.id),
+                                section,
+                                isSource,
+                              ).next
+                              jumping.current = after
+                                ? { id: after.id, section }
+                                : { id: 'section-forward', section }
+                              decline(question.id)
+                              setSaved(null)
+                              setSkipNote(
+                                `「${question.title}」は答えないことにしました。${after ? `次は「${after.title}」です。` : ''}`,
+                              )
+                            }}
+                          >
+                            答えない
+                          </Button>
+                        </div>
+                      )}
                       {question.id === 'ml.parts.0.role' && !chained && (
                         <ExtraMlRows problem={problem} />
                       )}
@@ -1219,17 +1275,22 @@ export function ProblemPage() {
               {here.length > 0 && !todoHere && nextSection && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
                   <p className="flex-1 text-ink-2">
-                    {`この節の必須の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
+                    {`この節の問いは全て済みました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
                   </p>
-                  <Button icon={ArrowRight} onClick={() => select(nextSection.number)}>
+                  <Button
+                    id="field-section-forward"
+                    icon={ArrowRight}
+                    onClick={() => select(nextSection.number)}
+                  >
                     先へ進む
                   </Button>
                 </div>
               )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
-                {saved?.title && !answer.isPending && !columns.isPending
-                  ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
-                  : ''}
+                {skipNote ||
+                  (saved?.title && !answer.isPending && !columns.isPending
+                    ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
+                    : '')}
               </p>
               <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
                 {reloaded
