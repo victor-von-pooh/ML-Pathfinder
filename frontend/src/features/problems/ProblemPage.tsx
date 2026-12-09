@@ -796,10 +796,11 @@ export function ProblemPage() {
         : askedExport === '0'
           ? 0
           : null
-      // 機械学習を使わないで終えた問題は, 要点の欄に終えたことを出すので通知しない
-      if (index === null) setExportMissed(loaded.finished ? null : loaded.id)
+      // 機械学習を使わない問題は書き出さず, 要点の欄に終えたことか残りを出すので, ダイアログも通知も出さない
+      if (loaded.uses_ml === false) setExportMissed(null)
+      else if (index === null) setExportMissed(loaded.id)
       else if (isChained(loaded)) setExporting(index)
-      else if (!loaded.finished) setExporting(true)
+      else setExporting(true)
     }
     setParams(
       (current) => {
@@ -946,6 +947,12 @@ export function ProblemPage() {
   // 問い (流れで問う任意の問いは, 答えなくても書き出せるので数えない)
   const requiredLeft = new Set(todo.map((f) => f.id))
   const pendingQuestion = visible.find((q) => requiredLeft.has(q.id) && q.section !== section)
+  // 機械学習を使わない問題か (学習のプロジェクトを書き出さないので, 要点の欄に書き出すボタンを出さない)
+  const withoutMl = problem.uses_ml === false
+  // まだ答えていない最初の必須の問い (機械学習を使わない問題の要点の欄で, 残りへ案内する)
+  const firstLeft = visible.find((q) => requiredLeft.has(q.id))
+  const firstLeftTitle =
+    problem.progress.sections.find((s) => s.number === firstLeft?.section)?.title ?? ''
   // 最初の直すところの問い (答え終えたときの案内の「直すところへ」)
   const firstErrorQuestion = shownFindings
     .filter((f) => f.level === 'error')
@@ -972,7 +979,7 @@ export function ProblemPage() {
         : go.label
     : '学習のプロジェクトを書き出す'
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
-  const projectBadge: [BadgeTone, string] = problem.finished
+  const projectBadge: [BadgeTone, string] = withoutMl
     ? ['todo', '機械学習を使わない']
     : chained
       ? ['todo', '段ごとに書き出す']
@@ -1040,7 +1047,7 @@ export function ProblemPage() {
                 </dd>
               </div>
             </dl>
-            {!chained && !problem.finished && (
+            {!chained && !withoutMl && (
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 {go ? (
                   <>
@@ -1084,7 +1091,7 @@ export function ProblemPage() {
                 )}
               </div>
             )}
-            {chained && (
+            {chained && !withoutMl && (
               <p className="mt-4 text-[13px] text-ink-2">
                 段に分けた問題です。学習のプロジェクトは、5 の節の「段」の欄で段ごとに書き出します。
               </p>
@@ -1103,7 +1110,7 @@ export function ProblemPage() {
                     : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
                 : ''}
             </p>
-            {!chained && !problem.exportable && !problem.finished && (
+            {!chained && !problem.exportable && !withoutMl && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                 {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
                 {!problem.export_error
@@ -1153,6 +1160,41 @@ export function ProblemPage() {
                 機械学習を使わないと決めて終えました。続けるときは、5
                 の「機械学習を使いますか」を変えます。
               </p>
+            )}
+            {/* 機械学習を使わないがまだ終えていない問題は, 書き出すボタンの代わりに残りへ案内する
+                (答え終えたときの案内と同じ形) */}
+            {withoutMl && !problem.finished && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
+                <p className="flex-1">
+                  {firstLeft
+                    ? `機械学習を使わないと決めました。${
+                        firstLeft.section === section
+                          ? 'この節に、まだ答えていない問いがあります。'
+                          : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
+                      }答えると、問題の設定を終えられます。`
+                    : errorCount > 0
+                      ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、問題の設定を終えられます。${
+                          firstErrorQuestion === undefined
+                            ? '直すところは、確認の欄の一覧から開けます。'
+                            : ''
+                        }`
+                      : // 答え残しが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
+                        '機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'}
+                </p>
+                {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
+                {firstLeft ? (
+                  <Button icon={ArrowRight} onClick={() => jump(firstLeft.id)}>
+                    答えていない問いへ
+                  </Button>
+                ) : (
+                  errorCount > 0 &&
+                  firstErrorQuestion !== undefined && (
+                    <Button icon={ArrowRight} onClick={() => jump(firstErrorQuestion)}>
+                      直すところを開く
+                    </Button>
+                  )
+                )}
+              </div>
             )}
           </Card>
           {formatVersion !== undefined &&

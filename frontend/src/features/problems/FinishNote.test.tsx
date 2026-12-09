@@ -123,7 +123,7 @@ describe('FinishNote', () => {
   it('直すところが問いに結べなければ, 確認の欄から開くよう案内する', () => {
     show({ problem: { ...PROBLEM, exportable: false }, errorCount: 1, firstError: null })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '直すところが 1 件残っています。直すところは、確認の欄の一覧から開けます。直すと、学習のプロジェクトを書き出せます。',
+      '直すところが 1 件残っています。直すと、学習のプロジェクトを書き出せます。直すところは、確認の欄の一覧から開けます。',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })

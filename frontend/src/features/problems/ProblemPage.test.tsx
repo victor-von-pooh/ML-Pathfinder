@@ -228,6 +228,97 @@ describe('ProblemPage の経路', () => {
     expect(screen.getByTestId('search')).toHaveTextContent('?section=2&project=aaaaaaaaaaaa')
   })
 
+  /** 決まった問題を返す API で, 経路を見ながら開く */
+  function renderProblem(problem: Problem, entry: string) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/insight'))
+          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        return Promise.resolve(Response.json(problem))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Outside />
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it.each([
+    ['終えた', true],
+    ['終えていない', false],
+  ])(
+    '機械学習を使わないで%s問題は, export=0 で開いても書き出すダイアログも通知も出さずに引数を外す',
+    async (_, finished) => {
+      HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.open = true
+      }
+      renderProblem(
+        { ...PROBLEM, uses_ml: false, finished },
+        '/problems/aaaaaaaaaaaa?section=2&export=0',
+      )
+      await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByText(/書き出す段が見つかりませんでした/)).toBeNull()
+      expect(screen.queryByRole('button', { name: /書き出/ })).toBeNull()
+    },
+  )
+
+  it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true
+    }
+    renderProblem(
+      { ...PROBLEM, uses_ml: true, exportable: true },
+      '/problems/aaaaaaaaaaaa?section=2&export=0',
+    )
+    expect(
+      await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+  })
+
+  it('機械学習を使わない問題で答え残しも直すところも無いのに終えていなければ, 確認の欄へ案内する', async () => {
+    renderProblem(
+      { ...PROBLEM, uses_ml: false, finished: false, findings: [] },
+      '/problems/aaaaaaaaaaaa?section=2',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、問題の設定を終えられます。',
+    )
+    expect(within(summary).queryByRole('button')).toBeNull()
+  })
+
+  it('機械学習を使わない問題で今の節に答え残しがあれば, この節にあると案内する', async () => {
+    Element.prototype.scrollIntoView = () => undefined
+    renderProblem(
+      {
+        ...PROBLEM,
+        uses_ml: false,
+        finished: false,
+        findings: [
+          { level: 'error', id: 'issue.pain', message: '「何に困っていますか」に答えてください。' },
+        ],
+      },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。この節に、まだ答えていない問いがあります。答えると、問題の設定を終えられます。',
+    )
+    expect(within(summary).getByRole('button', { name: '答えていない問いへ' })).toBeInTheDocument()
+  })
+
   it('section が無いか範囲の外なら 1 の節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=11')
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
@@ -288,7 +379,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
     expect(note).toHaveTextContent(
-      'この節の問いは全て済みました。まだ答えていない問いが、1 の「課題」の節にあります。',
+      'この節の問いは全て済みました。1 の「課題」の節に、まだ答えていない問いがあります。',
     )
     fireEvent.click(within(note).getByRole('button', { name: '「課題」の節へ' }))
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
@@ -346,9 +437,55 @@ describe('まだ答えていない問いと直すところ', () => {
       '/problems/aaaaaaaaaaaa?section=2',
     )
     const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
-    expect(note).toHaveTextContent('まだ答えていない問いが、1 の「課題」の節にあります。')
+    expect(note).toHaveTextContent('1 の「課題」の節に、まだ答えていない問いがあります。')
     expect(within(note).getByRole('button', { name: '「課題」の節へ' })).toBeInTheDocument()
     expect(within(note).queryByRole('button', { name: '直すところへ' })).toBeNull()
+  })
+
+  it('機械学習を使わない問題は, 終えていなくても要点の欄に書き出すボタンを出さず, 残りの問いへ案内する', async () => {
+    // jsdom は scrollIntoView を持たない
+    Element.prototype.scrollIntoView = () => undefined
+    renderMixed(
+      {
+        ...MIXED,
+        uses_ml: false,
+        finished: false,
+        export_error: '機械学習を使わない問題は後続の段階に渡すものがありません',
+        findings: [MIXED.findings[0]!],
+      },
+      undefined,
+      '/problems/aaaaaaaaaaaa?section=2&export=0',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('機械学習を使わない')).toBeInTheDocument()
+    expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
+    expect(within(summary).queryByText(/後続の段階に渡すものがありません/)).toBeNull()
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。1 の「課題」の節に、まだ答えていない問いがあります。答えると、問題の設定を終えられます。',
+    )
+    // ML-Studio の「書き出す」の行き先 (export) で開いても, 書き出すダイアログを開かない
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(summary).getByRole('button', { name: '答えていない問いへ' }))
+    expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
+  })
+
+  it('機械学習を使わない問題で直すところだけが残れば, 要点の欄から直すところへ移る', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({
+      ...MIXED,
+      uses_ml: false,
+      finished: false,
+      questions: [pain, MIXED.questions[1]!],
+      findings: [
+        { level: 'error', id: 'issue.kpi.name', message: '指標が課題と食い違っています。' },
+      ],
+    })
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。直すところが 1 件残っています。直すと、問題の設定を終えられます。',
+    )
+    expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
+    expect(within(summary).getByRole('button', { name: '直すところを開く' })).toBeInTheDocument()
   })
 
   it('機械学習を使って最後の節まで答えると, 書き出すボタンでダイアログを開く', async () => {
@@ -1319,6 +1456,32 @@ describe('段に分けた問題', () => {
     within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
       pressed: true,
     })
+
+  it('機械学習を使わない段に分けた問題は, 段ごとに書き出す文も書き出すボタンも要点の欄に出さない', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        return Promise.resolve(Response.json({ ...CHAINED, uses_ml: false, finished: true }))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=1']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('機械学習を使わない')).toBeInTheDocument()
+    expect(within(summary).queryByText(/段ごとに書き出します/)).toBeNull()
+    expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
+    expect(summary).toHaveTextContent('機械学習を使わないと決めて終えました。')
+  })
 
   it('受け渡しの欄は検索の引数 handoff の段を開き, 段を選ぶと handoff だけを替える', async () => {
     renderChained('/problems/aaaaaaaaaaaa?section=5&part=%E5%82%98&handoff=0')
