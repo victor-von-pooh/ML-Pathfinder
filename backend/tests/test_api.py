@@ -167,8 +167,8 @@ def test_standalone_checks(
     assert client.get("/assets/a.js").text == "1"
     for path in ["/api", "/api/nothing", "/api/openapi.json", "/api/docs"]:
         assert client.get(path).status_code == 404, path
-    # 頭だけの /api は配信の側の 404, 下の知らない経路は FastAPI の既定の
-    # 404 (画面の errorText が経路のエラーと出す)
+    # 頭だけの /api は配信の側の 404, 下の知らないエンドポイントは FastAPI の
+    # 既定の 404 (画面の errorText がエンドポイントのエラーと出す)
     assert client.get("/api").json()["detail"] == (
         "API のエンドポイント /api が見つかりません。"
     )

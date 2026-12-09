@@ -38,11 +38,11 @@ describe('request のエラーの文 (殻の R12 の errorText)', () => {
     expect(error.message).toBe('path: 要ります\nranges.cost: 数ではありません')
   })
 
-  it('既定の 404 は経路のエラーとして出し, 画面の文はそのまま出す', async () => {
+  it('既定の 404 はエンドポイントのエラーとして出し, 画面の文はそのまま出す', async () => {
     const route = await failWith(
       Response.json({ detail: 'Not Found' }, { status: 404, statusText: 'Not Found' }),
     )
-    expect(route.message).toBe('API の経路が見つかりません (404)')
+    expect(route.message).toBe('API のエンドポイントが見つかりません (404)')
     const conflict = await failWith(
       Response.json({ detail: { message: '直すところが残っています' } }, { status: 409 }),
     )
