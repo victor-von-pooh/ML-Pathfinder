@@ -11,6 +11,7 @@ afterEach(cleanup)
 /** 機械学習を使い, 全ての問いに答えた問題 (段は 1 つ) */
 const PROBLEM = {
   id: 'aaaaaaaaaaaa',
+  progress: { answered: 0, required: 0, sections: [{ number: 5, title: '機械学習の役割' }] },
   name: '総菜を作る量',
   uses_ml: true,
   finished: false,
@@ -39,6 +40,7 @@ function goOf(state: 'none' | 'done' | 'stale'): ExportAction {
 
 function show(props: Partial<Parameters<typeof FinishNote>[0]> = {}) {
   const onJump = vi.fn()
+  const onSection = vi.fn()
   const onExport = vi.fn()
   render(
     <MemoryRouter>
@@ -50,12 +52,13 @@ function show(props: Partial<Parameters<typeof FinishNote>[0]> = {}) {
         firstError={null}
         go={null}
         onJump={onJump}
+        onSection={onSection}
         onExport={onExport}
         {...props}
       />
     </MemoryRouter>,
   )
-  return { onJump, onExport }
+  return { onJump, onSection, onExport }
 }
 
 describe('FinishNote', () => {
@@ -73,7 +76,7 @@ describe('FinishNote', () => {
   it('直すところが残っていても書き出せるときは, 書き出すときに一覧を見られると出す', () => {
     show({ openErrorCount: 2, errorCount: 2, firstError: 'issue.pain' })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '直すところが 2 件残っているので、書き出すときに一覧を見て、続けるかを選べます。',
+      '直すところが 2 件残っています。書き出すときに一覧が出るので、直さずに書き出すかを選べます。',
     )
     expect(screen.getByRole('button', { name: '書き出す' })).toBeEnabled()
   })
@@ -86,12 +89,21 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('書き出し済みで直すところが残れば, 数と直すところへ移るボタンを出す', () => {
+    const { onJump } = show({ go: goOf('done'), errorCount: 1, firstError: 'issue.pain' })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '全ての問いに答え、学習のプロジェクトも書き出し済みです。直すところが 1 件残っています。上の「データの分析の段階へ」で次の段階へ進めます。',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '直すところへ' }))
+    expect(onJump).toHaveBeenCalledWith('issue.pain')
+  })
+
   it('書き出した後に答えが変わっていれば, 書き出し直せると出してダイアログを開く', () => {
     const { onExport } = show({ go: goOf('stale') })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '書き出し直すと後続の段階が新しい答えを使えます。',
+      '全ての問いに答えました。書き出した後で答えが変わっています。書き出し直すと、後続の段階が新しい答えを使えます。',
     )
-    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    fireEvent.click(screen.getByRole('button', { name: '書き出し直す' }))
     expect(onExport).toHaveBeenCalledWith(true)
   })
 
@@ -108,12 +120,23 @@ describe('FinishNote', () => {
     expect(onJump).toHaveBeenCalledWith('issue.kpi.name')
   })
 
-  it('雛形を組めない理由だけが残れば, 理由の文を出してボタンは出さない', () => {
-    show({ problem: { ...PROBLEM, exportable: false, export_error: 'この型はまだ書き出せません' } })
+  it('直すところが問いに結べなければ, 確認の欄から開くよう案内する', () => {
+    show({ problem: { ...PROBLEM, exportable: false }, errorCount: 1, firstError: null })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。',
+      '直すところが 1 件残っています。直すところは、確認の欄の一覧から開けます。直すと、学習のプロジェクトを書き出せます。',
     )
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('雛形を組めない理由だけが残れば, 理由の文と, 答えを見直す 5 の節へ移るボタンを出す', () => {
+    const { onSection } = show({
+      problem: { ...PROBLEM, exportable: false, export_error: 'この型はまだ書き出せません' },
+    })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。書き出せる形にするには、5 の「機械学習の役割」の節で、役割や作り方などの答えを見直します。',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '「機械学習の役割」の節へ' }))
+    expect(onSection).toHaveBeenCalledWith(5)
   })
 
   it('段に分けた問題は, 段ごとに書き出すボタンを出す', () => {
@@ -127,7 +150,31 @@ describe('FinishNote', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '「天気」の段を書き出す' }))
     expect(onExport).toHaveBeenCalledWith(0)
-    expect(screen.getByRole('button', { name: '「傘」の段を書き出す' })).toBeDisabled()
+    // 押せない段の理由は, ボタンの下に文で出す
+    const blocked = screen.getByRole('button', { name: '「傘」の段を書き出す' })
+    expect(blocked).toBeDisabled()
+    expect(blocked).toHaveAccessibleDescription(
+      '「傘」の段は、まだ書き出せません。答えがそろっていません。',
+    )
+    expect(screen.getByRole('listitem')).toBeVisible()
+  })
+
+  it('段に分けた問題で直すところが残れば, 段のボタンの前に数と直すところへ移るボタンを出す', () => {
+    const parts = [
+      { index: 0, name: '天気', exportable: true, export_error: null },
+    ] as unknown as ProblemPart[]
+    const { onJump } = show({
+      problem: { ...PROBLEM, exportable: false, parts },
+      errorCount: 2,
+      firstError: 'ml.parts.0.task',
+    })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '全ての問いに答えました。直すところが 2 件残っています。学習のプロジェクトは段ごとに書き出します。',
+    )
+    const buttons = screen.getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['直すところへ', '「天気」の段を書き出す'])
+    fireEvent.click(buttons[0]!)
+    expect(onJump).toHaveBeenCalledWith('ml.parts.0.task')
   })
 
   it('機械学習を使わないで直すところが残れば, 直すと終えられると出す', () => {

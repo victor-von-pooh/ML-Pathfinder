@@ -942,7 +942,7 @@ export function ProblemPage() {
   const nextSection = problem.progress.sections.find(
     (s) => s.number > section && visible.some((q) => q.section === s.number),
   )
-  // 最後の節 (先へ進む先が無い節) の問いを答え終えたときに, 他の節に残る最初のまだ答えていない必須の
+  // 最後の節 (先へ進む先が無い節) の問いに答え終えたときに, 他の節に残る最初のまだ答えていない必須の
   // 問い (流れで問う任意の問いは, 答えなくても書き出せるので数えない)
   const requiredLeft = new Set(todo.map((f) => f.id))
   const pendingQuestion = visible.find((q) => requiredLeft.has(q.id) && q.section !== section)
@@ -1401,6 +1401,7 @@ export function ProblemPage() {
                   firstError={firstErrorQuestion ?? null}
                   go={go}
                   onJump={jump}
+                  onSection={select}
                   onExport={(index) => {
                     // ダイアログで書き出すので, 主なボタンで出たエラーは消す
                     goWrite.reset()

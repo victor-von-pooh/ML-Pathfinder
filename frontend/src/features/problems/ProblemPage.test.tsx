@@ -278,7 +278,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
   }
 
-  it('最後の節を答え終えても前の節に答え残しがあれば, その節へ移るボタンを出す', async () => {
+  it('最後の節の問いに答え終えても前の節に答え残しがあれば, その節へ移るボタンを出す', async () => {
     // jsdom は scrollIntoView を持たない
     Element.prototype.scrollIntoView = () => undefined
     renderMixed(
@@ -288,7 +288,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
     expect(note).toHaveTextContent(
-      'この節の問いは全て済みました。まだ答えていない問いが「1. 課題」の節にあります。',
+      'この節の問いは全て済みました。まだ答えていない問いが、1 の「課題」の節にあります。',
     )
     fireEvent.click(within(note).getByRole('button', { name: '「課題」の節へ' }))
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
@@ -309,10 +309,46 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
     expect(note).toHaveTextContent(
-      '機械学習を使わないと決めたので、学習のプロジェクトは書き出さずに、問題の設定をここで終えます。',
+      '機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。',
     )
     expect(within(note).getByRole('link', { name: '問題の一覧へ' })).toHaveAttribute('href', '/')
     expect(within(note).queryByRole('button')).toBeNull()
+  })
+
+  it('機械学習を使わないと決めても直すところが残れば, 終えたとせず直すところへ移るボタンを出す', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const kpi = { ...MIXED.questions[1]!, value: '売上', answered: true }
+    renderMixed(
+      {
+        ...MIXED,
+        uses_ml: false,
+        finished: false,
+        questions: [pain, kpi],
+        findings: [
+          { level: 'error', id: 'issue.kpi.name', message: '指標が課題と食い違っています。' },
+        ],
+      },
+      undefined,
+      '/problems/aaaaaaaaaaaa?section=2',
+    )
+    const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
+    expect(note).toHaveTextContent(
+      '問いは全て済みましたが、直すところが 1 件残っています。直すと、問題の設定を終えられます。',
+    )
+    expect(within(note).getByRole('button', { name: '直すところへ' })).toBeInTheDocument()
+    expect(within(note).queryByRole('link', { name: '問題の一覧へ' })).toBeNull()
+  })
+
+  it('機械学習を使わないと決めても, 他の節に答え残しがあればその節へ移るボタンを先に出す', async () => {
+    renderMixed(
+      { ...MIXED, uses_ml: false, finished: false, findings: [MIXED.findings[0]!] },
+      undefined,
+      '/problems/aaaaaaaaaaaa?section=2',
+    )
+    const note = await screen.findByRole('group', { name: '答え終えたときの案内' })
+    expect(note).toHaveTextContent('まだ答えていない問いが、1 の「課題」の節にあります。')
+    expect(within(note).getByRole('button', { name: '「課題」の節へ' })).toBeInTheDocument()
+    expect(within(note).queryByRole('button', { name: '直すところへ' })).toBeNull()
   })
 
   it('機械学習を使って最後の節まで答えると, 書き出すボタンでダイアログを開く', async () => {

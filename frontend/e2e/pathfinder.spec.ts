@@ -2755,7 +2755,7 @@ test('段の次にすることの行き先を開くと, その段の次に答え
   ).toHaveText(/傘/)
 })
 
-/** 節の問いを答え終えたら, 流れで問う任意の問いは「答えない」にして, 「先へ進む」で次の節へ */
+/** 節の問いに答え終えたら, 流れで問う任意の問いは「答えない」にして, 「先へ進む」で次の節へ */
 async function forward(page: Page) {
   const skip = page.getByRole('button', { name: '答えない' })
   while (await skip.isVisible()) await skip.click()
@@ -2795,7 +2795,7 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   await expect(note).toHaveCount(0)
   await write(page, questionTitle('ml.reason'), '担当の表を作れば、ルールで振り分けられるため')
   await expect(note).toContainText(
-    '機械学習を使わないと決めたので、学習のプロジェクトは書き出さずに、問題の設定をここで終えます。',
+    '機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。',
   )
   await expect(page.getByRole('button', { name: '先へ進む' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /書き出/ })).toHaveCount(0)
@@ -2808,7 +2808,7 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   )
 })
 
-// 機械学習を使うときも, 最後の節を答え終えると終わりの案内と書き出すボタンを出す.
+// 機械学習を使うときも, 最後の節の問いに答え終えると終わりの案内と書き出すボタンを出す.
 // ボタンは要点の欄と同じ書き出すダイアログを開く
 test('最後の節まで答えた問題は, 節の下の書き出すボタンで書き出すダイアログを開く', async ({
   page,
