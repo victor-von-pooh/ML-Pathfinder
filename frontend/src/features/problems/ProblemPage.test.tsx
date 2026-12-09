@@ -161,6 +161,31 @@ function renderAt(
 }
 
 describe('ProblemPage の経路', () => {
+  it('問題の読み込みに失敗しても, 検索の引数 export を外す', async () => {
+    // 読み直して開けたときに, 思わず書き出すダイアログが開かないように
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        return Promise.resolve(Response.json({ detail: '読めません' }, { status: 500 }))
+      }),
+    )
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=2&export=0']}>
+          <Outside />
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+  })
+
   it('検索の引数 section の節を開き, 替われば移る', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=2')
     expect(
@@ -1153,6 +1178,22 @@ describe('段に分けた問題', () => {
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent('?section=5&handoff=1'),
     )
+  })
+
+  it('検索の引数 export の段が範囲の外なら, 何も開かずに export だけを外して知らせる', async () => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    renderChained('/problems/aaaaaaaaaaaa?section=5&handoff=1&export=9')
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=5&handoff=1$/),
+    )
+    expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    expect(
+      screen.getByText(
+        '書き出す段が見つかりませんでした。5 の節の「段」の欄で、段を選んで書き出します。',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('検索の引数 part は段の番号として読まない', async () => {
