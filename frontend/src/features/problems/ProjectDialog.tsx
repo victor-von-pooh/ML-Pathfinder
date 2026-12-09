@@ -119,7 +119,7 @@ export function ProjectDialog({
     (type === 'column' || type === 'uplift' || type === 'price' || type === 'demand') &&
     decisionDropped(errors)
   const client = useQueryClient()
-  const { onStageChange, nextStage, onProgressChange } = useStage()
+  const { onStageChange, nextStage, onProgressChange, embedded } = useStage()
   // 書き出した後に移る段階 (ML-Studio が渡したときだけ. 単独では文だけ)
   const next = onStageChange && nextStage ? nextStage : null
   const write = useMutation({
@@ -181,10 +181,13 @@ export function ProjectDialog({
               : type === 'ready'
                 ? '既製のモデルの推論パッケージを作る雛形を書き出します。学習はしません。'
                 : '学習のプロジェクトの雛形を書き出します。'}
-          {/* ML-Studio の下では画面で次の段階に進むので, README の手順は案内しない */}
+          {/* ML-Studio の中では画面で次の段階に進むので, README の手順は案内しない (次の段階が
+              無いときも) */}
           {next
             ? `書き出したら、${STAGE_NAMES[next]}の段階に進めます。`
-            : readmeGuide(type, distance)}
+            : embedded
+              ? ''
+              : readmeGuide(type, distance)}
         </p>
         <details>
           <summary className="cursor-pointer">書き出すファイル</summary>
@@ -326,7 +329,7 @@ export function ProjectDialog({
           >
             <p className="mb-2 flex flex-wrap items-center gap-2">
               <Badge tone="done">書き出し済み</Badge>
-              <span>書き出しました。後続の段階は、問題に記録した場所を読みます。</span>
+              <span>書き出しました。次の段階は、この場所を自動で読みます。</span>
             </p>
             {next && (
               <div className="mb-2">

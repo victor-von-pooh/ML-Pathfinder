@@ -927,7 +927,7 @@ describe('ProjectDialog', () => {
       expect(details).toHaveTextContent('train.py')
     })
 
-    it('ML-Studio の下では README でなく次の段階を案内し, 単独では README を案内する', async () => {
+    it('ML-Studio の中では README でなく次の段階を案内する', async () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: 'data' })
       expect(
         screen.getByText(
@@ -938,7 +938,7 @@ describe('ProjectDialog', () => {
     })
 
     it('単独では README の手順を案内する', async () => {
-      await exportWith({})
+      await exportWith({ embedded: false })
       expect(
         screen.getByText(/^学習のプロジェクトの雛形を書き出します。README の手順で、/),
       ).toBeInTheDocument()
@@ -973,7 +973,7 @@ describe('ProjectDialog', () => {
       )
       const note = /前に書き出したファイルがあります/
       expect(
-        screen.getByText('書き出しました。後続の段階は、問題に記録した場所を読みます。'),
+        screen.getByText('書き出しました。次の段階は、この場所を自動で読みます。'),
       ).toBeInTheDocument()
       expect(screen.queryByText(note)).toBeNull()
       // 場所を変えて戻すと, 書き出し直しの注意が出る
@@ -985,6 +985,9 @@ describe('ProjectDialog', () => {
     it('nextStage が null ならボタンを出さない', async () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: null })
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
+      // ML-Studio の中では, 次の段階が無くても README の手順を案内しない
+      expect(screen.getByText('学習のプロジェクトの雛形を書き出します。')).toBeInTheDocument()
+      expect(screen.queryByText(/README の手順で/)).toBeNull()
     })
 
     it('onStageChange があっても nextStage が undefined ならボタンを出さない', async () => {
