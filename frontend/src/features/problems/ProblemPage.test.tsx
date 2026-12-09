@@ -552,6 +552,83 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
+  it('答えを消してから同じ問いにまた答えても, その後に消しても次に答える問いに戻さない', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+      required: false,
+      ask: true,
+    }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const findings = [
+      {
+        level: 'error' as const,
+        id: 'issue.owner',
+        message: '「誰の課題ですか」に答えてください。',
+      },
+    ]
+    const withValue = (value: string | null): Problem => ({
+      ...MIXED,
+      questions: [pain, { ...asked, value, answered: value !== null }, owner, MIXED.questions[1]!],
+      findings,
+    })
+    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に覚える)
+    const sentValues: (string | null)[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers')) {
+          const sent = JSON.parse(String(init?.body ?? '{}')) as { value?: string | null }
+          sentValues.push(sent.value ? sent.value : null)
+          return Promise.resolve(Response.json(withValue(sent.value ? sent.value : null)))
+        }
+        return Promise.resolve(Response.json(withValue('気温')))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    // 保存した値ごとに欄を作り直すので, 毎回探し直す
+    const field = () => screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    const save = async (value: string) => {
+      const box = await field()
+      fireEvent.change(box, { target: { value } })
+      fireEvent.blur(box)
+      expect(
+        await screen.findByText(
+          '「まとめて予測する列はありますか」を保存しました。次は「誰の課題ですか」です。',
+        ),
+      ).toBeInTheDocument()
+    }
+    // 消す, また答える, また消すの順に保存しても, 次に答える問いは必須の問いのまま
+    for (const [index, value] of ['', '湿度', ''].entries()) {
+      await save(value)
+      await waitFor(() => expect(sentValues).toHaveLength(index + 1))
+      expect(await field()).toHaveValue(value)
+      const marker = screen.getByText('次に答える問い')
+      expect(
+        within(marker.parentElement!).getByRole('textbox', { name: '誰の課題ですか' }),
+      ).toBeVisible()
+      expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
+    }
+    expect(sentValues).toEqual([null, '湿度', null])
+    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
+      'extra',
+    ])
+    localStorage.clear()
+  })
+
   it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない', async () => {
     localStorage.clear()
     localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['positive']))
