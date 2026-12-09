@@ -1425,7 +1425,9 @@ def part_error_section(
         直すところがあるかと, 問いに結べた直すところの最も前の節 (結べな
         ければ None)
     """
-    # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す
+    # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す. 取り
+    # 出した段の確認の識別子は, 2 段目以降でも ml.parts.0.* (ML-Quest の
+    # part_problem は段を 1 つ目に置くため)
     single = scoped(current, part)
     prefix = f"ml.parts.{part}."
     sections = {item["id"]: item["section"]
@@ -1449,6 +1451,46 @@ def part_error_section(
     result = (bool(errors), min(found) if found else None)
 
     return result
+
+
+def part_items(
+    current: dict[str, Any], items: list[dict[str, Any]], part: int
+) -> list[dict[str, Any]]:
+    """
+    段に分けた問題の問いから, 1 つの段で次にすることを決める問いを選ぶ関数
+
+    その段の問いと, 段に依らない問いのうち, その段を取り出した問題でも
+    要るものを残す (最後でない段は最終の答えの問いを持たないため). 段に
+    分けた問題だけの段に依らない問い (最終の答えを決める段など) は,
+    最後の段で残す
+
+    Parameters
+    ----------
+    current: dict[str, Any]
+        今の問題の設定 (段が 2 つ以上)
+    items: list[dict[str, Any]]
+        段に分けた問題の問いの並び
+    part: int
+        段の番号
+
+    Returns
+    ----------
+    chosen: list[dict[str, Any]]
+        残した問い (並びはそのまま)
+    """
+    # 取り出した段の問いの識別子と, そのうち今要るもの
+    own = ml_quest.questions(scoped(current, part))
+    known = {item["id"] for item in own}
+    needed = {item["id"] for item in own
+              if item["applies"] and item["required"]}
+    final = part == len(current["ml"]["parts"]) - 1
+    chosen = [item for item in items
+              if item.get("part") == part
+              or item.get("part") is None and (
+                  item["id"] in needed or final and item["id"] not in known
+              )]
+
+    return chosen
 
 
 def section_path(base: str, section: int, part: Optional[int]) -> str:
@@ -1552,12 +1594,15 @@ def next_step(
         label, detail, path (段階の頭からの行き先). することが無ければ
         None
     """
-    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ.
-    # 段に分けた問題の問いは段の番号 (part. 段に依らない問いは None) を持つ
+    # 段に分けた問題で書き出し済みの段には, 次にすることが無い (ML-Studio は
+    # 全ての段階が済むと後ろから次にすることを探すので, 済んだ段に残さない)
     base = f"/problems/{problem_id}"
+    if part is not None and state == "done":
+        return None
+    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
     items = ml_quest.questions(current)
     if part is not None:
-        items = [item for item in items if item.get("part") in (None, part)]
+        items = part_items(current, items, part)
     left = next((item for item in items if item["applies"]
                  and item["required"] and not item["answered"]), None)
     data = next((item for item in items
@@ -1588,10 +1633,11 @@ def next_step(
     if data is not None and part is not None:
         # 他の段にデータを入れた後でも分かるように, 段ごとに入れることを言う
         name = part_name(current, part)
-        detail = (f"「{name}」の段で足りないのはデータだけです。"
+        detail = (f"「{name}」の段は、答えがそろっていて、データだけが"
+                  "足りません。"
                   if left is None
-                  else f"「{name}」の段にデータを入れると、残りの問いの"
-                  "答えの候補が出ます。")
+                  else f"「{name}」の段に入れると、残りの問いの答えの候補が"
+                  "出ます。")
         return {"label": "この段のデータを選ぶ",
                 "detail": f"データは段ごとに入れます。{detail}",
                 "path": section_path(base, data["section"], part)}
@@ -1611,11 +1657,12 @@ def next_step(
         blocked = ml_quest.project_error(scoped(current, part)) is not None
         errors, section = part_error_section(current, part)
         if blocked or errors:
-            return {"label": "直すところを直す",
-                    "detail": ("確認で出た直すところを直すと書き出せます。"
+            return {"label": "確認で出た所を直す",
+                    "detail": ("確認で「直す」と出た所を直すと、書き出せます。"
                                if blocked else
-                               "書き出す前に、確認で出た直すところを直します。"),
-                    "path": (base if section is None
+                               "書き出す前に、確認で「直す」と出た所を"
+                               "直します。"),
+                    "path": (f"{base}?handoff={part}" if section is None
                              else section_path(base, section, part))}
     # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数 export
     # に段の番号. 段が 1 つの問題は 0). 段に分けた問題は, 段の欄のある 5 の節と,

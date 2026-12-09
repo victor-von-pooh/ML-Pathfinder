@@ -1268,6 +1268,73 @@ describe('段に分けた問題', () => {
     expect(await shownHandoff()).toHaveTextContent('傘')
   })
 
+  /** 1 段目と 2 段目に答え残しがあり, 1 段目の手元のデータも入っていない問題 */
+  const UNANSWERED: Problem = {
+    ...CHAINED,
+    questions: [
+      {
+        ...questionOf('ml.parts.0.data.source', 5, '「天気」の手元のデータ'),
+        part: 0,
+        kind: 'source',
+        required: false,
+      },
+      { ...questionOf('ml.parts.0.role', 5, '「天気」の役割'), part: 0 },
+      { ...questionOf('ml.parts.1.id', 5, '「傘」の名前'), part: 1, value: '傘', answered: true },
+      { ...questionOf('ml.parts.1.role', 5, '「傘」の役割'), part: 1 },
+    ],
+    findings: [
+      { level: 'error', id: 'ml.parts.0.role', message: '「天気」の役割に答えてください。' },
+      { level: 'error', id: 'ml.parts.1.role', message: '「傘」の役割に答えてください。' },
+    ],
+  }
+  /** 開始の URL (entry) で UNANSWERED を開き, スクロールした要素を返す */
+  function renderUnanswered(entry: string) {
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.includes('/insight'))
+          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        return Promise.resolve(Response.json(UNANSWERED))
+      }),
+    )
+    const view = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    return { scrolled, container: view.container }
+  }
+
+  it('検索の引数 handoff の段で次に答える問いを選び, その問いへスクロールする', async () => {
+    // ML-Studio の「次にすること」が「傘」の段を指すときは, 1 段目のデータの欄でなく 2 段目の問い
+    const { scrolled, container } = renderUnanswered('/problems/aaaaaaaaaaaa?section=5&handoff=1')
+    await screen.findByText('「傘」の役割')
+    const next = container.querySelector('[data-next-question]')
+    expect(next).toHaveTextContent('「傘」の役割')
+    expect(container.querySelectorAll('[data-next-question]')).toHaveLength(1)
+    await waitFor(() => expect(scrolled).toContain(next))
+  })
+
+  it('検索の引数 handoff が無ければ, 全ての段から次に答える問いを選び, スクロールしない', async () => {
+    const { scrolled, container } = renderUnanswered('/problems/aaaaaaaaaaaa?section=5')
+    await screen.findByText('「天気」の手元のデータ')
+    expect(container.querySelector('[data-next-question]')).toHaveTextContent(
+      '「天気」の手元のデータ',
+    )
+    expect(scrolled).toEqual([])
+  })
+
   /**
    * 列の印の問い (5 の節) を持つ問題の API. 答えの保存は release を呼ぶまで応答せず,
    * release(false) で失敗する. 保存した答えは問題ごとに持つ

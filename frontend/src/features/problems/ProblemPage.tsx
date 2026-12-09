@@ -477,6 +477,14 @@ export function ProblemPage() {
         .filter((q) => q.ask && q.applies && !q.answered && !declined.has(q.id) && q.id !== skip)
         .map((q) => q.id),
     ])
+  // 段に分けた問題を検索の引数 handoff で段を選んで開いたときは, 次に答える問いを, その段の問いと
+  // 段に依らない問いから選ぶ (ML-Studio の「次にすること」がその段を指すため). 引数が無いときと段が
+  // 1 つの問題は, 全ての問いから選ぶ
+  const focusOf = (view: Problem) => {
+    const part = isChained(view) ? askedHandoff(params.get('handoff'), view.parts.length) : null
+    return (questions: Question[]) =>
+      part === null ? questions : questions.filter((q) => [null, part].includes(localOf(q.id).part))
+  }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
   const store = (view: Problem, reason?: string) => {
@@ -497,7 +505,10 @@ export function ProblemPage() {
     const shown = view.questions.filter((q) => q.applies)
     const pending = pendingOf(shown, new Set(todo.map((f) => f.id)), skip)
     setSkipNote('')
-    setSaved({ title, next: nextInSection(shown, pending, section, isSource).next?.title })
+    setSaved({
+      title,
+      next: nextInSection(focusOf(view)(shown), pending, section, isSource).next?.title,
+    })
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
@@ -739,6 +750,18 @@ export function ProblemPage() {
     insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
   // 確認から移る先の問い (節を出し直した後に入力へ移す)
   const jumping = useRef<Jump | null>(null)
+  // 外から検索の引数 handoff 付きで開いたとき (ML-Studio の「次にすること」など) は, その段の次に答える
+  // 問いを見える所に出す. 同じ問題, 節, 段では 1 回だけ (この画面で節や段を選んだときは動かさない)
+  const handoffParam = params.get('handoff')
+  const scrolledTo = useRef<string | null>(null)
+  const hasProblem = query.data !== undefined
+  useEffect(() => {
+    if (handoffParam === null || !hasProblem) return
+    const key = `${id}:${section}:${handoffParam}`
+    if (scrolledTo.current === key) return
+    scrolledTo.current = key
+    document.querySelector('[data-next-question]')?.scrollIntoView({ block: 'center' })
+  }, [id, section, handoffParam, hasProblem])
   const declinedCount = declined.size
   useEffect(() => {
     focusJumpTo(jumping, section)
@@ -826,7 +849,9 @@ export function ProblemPage() {
         askedHandoff(params.get('handoff'), problem.parts.length) ?? problem.parts.length - 1
       ] ?? null)
     : null
-  const selectPart = (index: number) =>
+  const selectPart = (index: number) => {
+    // この画面で段を選んだときは, 次に答える問いへスクロールしない (選んだ欄が見えなくならないように)
+    scrolledTo.current = `${id}:${section}:${index}`
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -835,6 +860,7 @@ export function ProblemPage() {
       },
       { replace: true },
     )
+  }
   const title = problem.progress.sections.find((s) => s.number === section)?.title ?? ''
   // 手元のデータの項目の形のエラー (手で書いたファイル) があれば, 機械学習を使うと決める前でも
   // 手元のデータの欄を出す (外すか入れ直す道を残すため)
@@ -858,6 +884,8 @@ export function ProblemPage() {
   const failedId = answer.isError ? answer.variables?.question : undefined
   // 節は引数を置き換えて移す (履歴は増やさない. ML-Studio の検索の引数は残す). 片付けは下の effect
   const select = (number: number) => {
+    // この画面で節を選んだときは, 次に答える問いへスクロールしない (節の頭から読めるように)
+    scrolledTo.current = `${id}:${number}:${params.get('handoff')}`
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -893,8 +921,11 @@ export function ProblemPage() {
   // 問う任意の問いが残っていなければ, 節を終えたことにする
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
+  // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
+  const focused = focusOf(problem)
   const foldedIn = (number: number): Set<string> => {
-    const { questions, first } = nextInSection(visible, todoIds, number, isSource)
+    const { first } = nextInSection(focused(visible), todoIds, number, isSource)
+    const questions = visible.filter((q) => q.section === number)
     return new Set(
       first && !revealed[`${id}:${number}`]
         ? questions
@@ -904,7 +935,8 @@ export function ProblemPage() {
         : [],
     )
   }
-  const { first: todoHere, next: nextHere } = nextInSection(visible, todoIds, section, isSource)
+  const { next: nextHere } = nextInSection(focused(visible), todoIds, section, isSource)
+  const { first: todoHere } = nextInSection(visible, todoIds, section, isSource)
   const folded = foldedIn(section)
   // 今の節の直すところの数 (節を終えたときの文に添える)
   const errorsHere = shownFindings.filter(
@@ -1212,6 +1244,7 @@ export function ProblemPage() {
                     )}
                     <div
                       hidden={question.section !== section || folded.has(question.id)}
+                      data-next-question={isNext || undefined}
                       className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
                     >
                       {isNext && (
@@ -1281,7 +1314,7 @@ export function ProblemPage() {
                               // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
                               // 節を終えたときの「先へ進む」へ
                               const after = nextInSection(
-                                visible,
+                                focused(visible),
                                 pendingOf(visible, new Set(todo.map((f) => f.id)), question.id),
                                 section,
                                 isSource,

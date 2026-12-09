@@ -2728,3 +2728,29 @@ test('検索の引数 export で問題の画面を開くと, 書き出すダイ�
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   await expect(dialog).toBeHidden()
 })
+
+// ML-Studio の「次にすること」が段に分けた問題の 2 段目を指すとき (GET /progress の next.path) は,
+// 開いた画面でも 2 段目の次に答える問いに印を付け, そこまでスクロールする
+test('段の次にすることの行き先を開くと, その段の次に答える問いへスクロールする', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, FORECAST_SAMPLE)
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  const added = await page.request.post(`/api/problems/${id}/parts`, { data: { name: '傘' } })
+  expect(added.ok()).toBe(true)
+  const progress = await (
+    await page.request.get(`/api/progress?problem=${id}&part=${encodeURIComponent('傘')}`)
+  ).json()
+  expect(progress.next.path).toBe(`/problems/${id}?section=5&handoff=1`)
+
+  await page.goto(progress.next.path)
+  const next = page.locator('[data-next-question]')
+  await expect(next).toHaveCount(1)
+  await expect(next.locator('[id="field-ml.parts.1.from"]')).toHaveCount(1)
+  await expect(next).toBeInViewport()
+  // 受け渡しの欄も 2 段目
+  await expect(
+    page.getByRole('group', { name: '受け渡しを見る段' }).getByRole('button', { pressed: true }),
+  ).toHaveText(/傘/)
+})
