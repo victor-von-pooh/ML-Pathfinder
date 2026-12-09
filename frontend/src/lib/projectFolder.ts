@@ -1,11 +1,17 @@
-/** 問題の名前から作る, 書き出し先の安全なフォルダ名 (文字と数と - と _ 以外は - にまとめる) */
+/**
+ * 問題の名前から作る, 書き出し先の安全なフォルダ名. 空白は 1 つの空白のまま残し (読みやすくするため),
+ * 文字と数と空白と - と _ 以外は - にまとめる. 空白の隣の - は空白に寄せ, 先頭と末尾の空白, -, . は除く
+ */
 export function projectFolderName(name: string): string {
   const safe = name
     .normalize('NFKC')
-    .replace(/[^\p{L}\p{N}_-]+/gu, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
+    .replace(/\s+/gu, ' ')
+    .replace(/[^\p{L}\p{N}_ -]+/gu, '-')
+    .replace(/ -+|-+ /g, ' ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^[-. ]+|[-. ]+$/g, '')
   // 長い名前でも path が長くなりすぎないように
-  return safe.slice(0, 60).replace(/-+$/, '') || 'problem'
+  return safe.slice(0, 60).replace(/[- ]+$/, '') || 'problem'
 }
 
 /** 書き出し先の既定の保存場所 (ホームの下. 後続の段階は問題の記録から読むので, 入力し直す必要はない) */

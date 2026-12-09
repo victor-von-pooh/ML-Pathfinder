@@ -1239,7 +1239,7 @@ describe('段に分けた問題', () => {
     ).toBeInTheDocument()
     // 既定の書き出す場所は, 問題の名前と段の名前から作る
     expect(screen.getByLabelText('書き出すフォルダ (無ければ作る)')).toHaveValue(
-      '~/ml-projects/総菜を作る量-傘',
+      '~/ml-projects/総菜を作る量 傘',
     )
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent('?section=5&handoff=1'),
