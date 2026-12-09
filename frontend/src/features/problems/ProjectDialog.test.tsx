@@ -421,7 +421,7 @@ describe('ProjectDialog', () => {
       '仮のモデルでは作りません',
     )
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
-      '件数の上限まで人に回します',
+      '件数の上限まで行を確認に回します',
     )
     expect(screen.queryByText(/右の「データの分析」の値/)).toBeNull()
     unmount()
