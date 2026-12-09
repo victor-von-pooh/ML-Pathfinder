@@ -48,3 +48,16 @@ export function useDeclined(problemId: string): [Set<string>, (questionId: strin
   )
   return [new Set(current.ids), decline]
 }
+
+/**
+ * 問題の「答えない」を選んだ問いの記録を消す (問題を消したとき)
+ *
+ * @param problemId - 問題の識別子
+ */
+export function forgetDeclined(problemId: string): void {
+  try {
+    localStorage.removeItem(keyOf(problemId))
+  } catch {
+    // 消せない環境では残す (同じ識別子の問題は作られない)
+  }
+}

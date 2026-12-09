@@ -21,7 +21,7 @@ import {
   Spinner,
   type BadgeTone,
 } from '../../components/common'
-import { useDeclined } from '../../lib/declined'
+import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { toLevers } from '../../lib/draft'
 import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
@@ -487,10 +487,11 @@ export function ProblemPage() {
     client.invalidateQueries({ queryKey: ['insight', id] })
   }
   // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
-  const note = (view: Problem, title: string) => {
+  // (skip は今「答えない」にした問い. 覚えた組にはまだ入っていないので外す)
+  const note = (view: Problem, title: string, skip?: string) => {
     const { todo } = splitTodo(view.questions, view.findings)
     const shown = view.questions.filter((q) => q.applies)
-    const pending = pendingOf(shown, new Set(todo.map((f) => f.id)))
+    const pending = pendingOf(shown, new Set(todo.map((f) => f.id)), skip)
     setSkipNote('')
     setSaved({ title, next: nextInSection(shown, pending, section, isSource).next?.title })
   }
@@ -524,10 +525,15 @@ export function ProblemPage() {
           ? { ...rest, [key]: { ...entry, count: entry.count - 1 } }
           : rest
       }),
-    onSuccess: (view, { question }) => {
-      const title = view.questions.find((q) => q.id === question)?.title ?? ''
+    onSuccess: (view, { problem, question }) => {
+      const saved = view.questions.find((q) => q.id === question)
+      const title = saved?.title ?? ''
+      // 流れで問う任意の問いの答えを消したら, 「答えない」を選んだことにする (次に答える問いに
+      // 戻さないため)
+      const cleared = problem === id && saved?.ask === true && !saved.answered
+      if (cleared) decline(question)
       store(view, `「${title}」に答えたので、`)
-      note(view, title)
+      note(view, title, cleared ? question : undefined)
     },
   })
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
@@ -653,6 +659,8 @@ export function ProblemPage() {
   const remove = useMutation({
     mutationFn: () => api.remove(id),
     onSuccess: () => {
+      // 「答えない」を選んだ問いの記録も消す
+      forgetDeclined(id)
       client.invalidateQueries({ queryKey: ['problems'] })
       onProjectsChange()
       onProgressChange()
@@ -1267,7 +1275,7 @@ export function ProblemPage() {
               {here.length > 0 && !todoHere && nextSection && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
                   <p className="flex-1 text-ink-2">
-                    {`この節の必須の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
+                    {`この節の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
                   </p>
                   <Button
                     id="field-section-forward"

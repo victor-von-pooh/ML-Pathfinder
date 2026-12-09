@@ -441,7 +441,7 @@ describe('まだ答えていない問いと直すところ', () => {
     renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
     expect(
       await screen.findByText(
-        'この節の必須の問いには全て答えました。次は「解けたと言える指標」の節です。',
+        'この節の問いには全て答えました。次は「解けたと言える指標」の節です。',
       ),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '先へ進む' }))
@@ -509,6 +509,49 @@ describe('まだ答えていない問いと直すところ', () => {
     const forward = await screen.findByRole('button', { name: '先へ進む' })
     await waitFor(() => expect(forward).toHaveFocus())
     expect(screen.queryByText('次に答える問い')).toBeNull()
+  })
+
+  it('流れで問う任意の問いの答えを消したら, 「答えない」と同じく次に答える問いに戻さない', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+      required: false,
+      ask: true,
+    }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const findings = [
+      {
+        level: 'error' as const,
+        id: 'issue.owner',
+        message: '「誰の課題ですか」に答えてください。',
+      },
+    ]
+    const before = {
+      ...MIXED,
+      questions: [pain, { ...asked, value: '気温', answered: true }, owner, MIXED.questions[1]!],
+      findings,
+    }
+    const after = { ...before, questions: [pain, asked, owner, MIXED.questions[1]!] }
+    renderMixed(before, after)
+    const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    fireEvent.change(box, { target: { value: '' } })
+    fireEvent.blur(box)
+    expect(
+      await screen.findByText(
+        '「まとめて予測する列はありますか」を保存しました。次は「誰の課題ですか」です。',
+      ),
+    ).toBeInTheDocument()
+    const marker = screen.getByText('次に答える問い')
+    expect(
+      within(marker.parentElement!).getByRole('textbox', { name: '誰の課題ですか' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
+    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
+      'extra',
+    ])
+    localStorage.clear()
   })
 
   it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない', async () => {
