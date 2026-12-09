@@ -2612,6 +2612,8 @@ test('似た写真を探す問題は, 推論に検索の判断を出し, 検索�
     .fill(`${process.cwd()}/e2e/.work/search-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
+  // 手順は慣れた人向けなので「詳しく」の中に閉じてある
+  await dialog.getByText(/^詳しく/).click()
   await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
 })
 
@@ -2637,6 +2639,8 @@ test('既製の埋め込みのグループ分けの問題は, 推論にまとめ
     .fill(`${process.cwd()}/e2e/.work/ready-group-project`)
   await dialog.getByRole('button', { name: '書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('bundle.py')
+  // 手順は慣れた人向けなので「詳しく」の中に閉じてある
+  await dialog.getByText(/^詳しく/).click()
   await expect(dialog.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeVisible()
 })
 

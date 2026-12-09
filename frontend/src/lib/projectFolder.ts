@@ -14,6 +14,16 @@ export function projectFolderName(name: string): string {
   return safe.slice(0, 60).replace(/[- ]+$/, '') || 'problem'
 }
 
+/**
+ * 問題の名前に, フォルダ名にするときに替えるか取り除く記号があるか. 書き出すダイアログが, 名前と
+ * フォルダ名が違う理由を出すために使う. 名前は NFKC に直し, 空白をまとめてから見る (全角の英数字と
+ * 空白は NFKC で直るだけなので, 記号に数えない)
+ */
+export function hasReplacedSymbols(name: string): boolean {
+  const plain = name.normalize('NFKC').replace(/\s+/gu, ' ').trim()
+  return /[^\p{L}\p{N}_ -]/u.test(plain)
+}
+
 /** 書き出し先の既定の保存場所 (ホームの下. 後続の段階は問題の記録から読むので, 入力し直す必要はない) */
 export const DEFAULT_PROJECTS_DIR = '~/ml-projects'
 
