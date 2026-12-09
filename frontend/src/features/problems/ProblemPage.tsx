@@ -416,6 +416,8 @@ export function ProblemPage() {
   const [shaping, setShaping] = useState<Shaping | null>(null)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
+  // 主なボタンで書き出せたら, export の段が無かった通知を片付ける
+  if (goWrite.isSuccess && exportMissed !== null) setExportMissed(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   // 保存の文 (title は保存した問い, next はそのときの次に答える問い. 描くたびに変わらないよう, 保存の
   // 結果から求めて持つ)
@@ -922,13 +924,14 @@ export function ProblemPage() {
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo)
-  // 書き出すダイアログを開く要点の欄のボタンの名前 (export の段が無いときの通知で指す). 書き出し済みで
-  // 新しければ「場所を選んで書き出す」, 書き出している途中も押す前の名前で書く
+  // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
+  // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
+  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
   const exportButton = go
-    ? go.choose
-      ? '場所を選んで書き出す'
-      : go.writes
-        ? EXPORT_AND_GO
+    ? go.writes
+      ? EXPORT_AND_GO
+      : go.choose
+        ? '場所を選んで書き出す'
         : go.label
     : '学習のプロジェクトを書き出す'
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
@@ -1057,7 +1060,10 @@ export function ProblemPage() {
               {exportMissed === problem.id
                 ? chained
                   ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
-                  : `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
+                  : // ボタンが押せない (雛形を組めない) ときは押すように促さず, 理由の文を案内する
+                    problem.exportable
+                    ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
+                    : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
                 : ''}
             </p>
             {!chained && !problem.exportable && !problem.finished && (
@@ -1477,9 +1483,14 @@ export function ProblemPage() {
             problem={partProblem(problem, problem.parts[exporting])}
             part={exporting}
             onClose={() => setExporting(false)}
+            onWritten={() => setExportMissed(null)}
           />
         ) : (
-          <ProjectDialog problem={problem} onClose={() => setExporting(false)} />
+          <ProjectDialog
+            problem={problem}
+            onClose={() => setExporting(false)}
+            onWritten={() => setExportMissed(null)}
+          />
         ))}
     </>
   )

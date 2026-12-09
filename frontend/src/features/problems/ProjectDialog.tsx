@@ -53,11 +53,14 @@ export function ProjectDialog({
   problem,
   part,
   onClose,
+  onWritten,
 }: {
   problem: Problem
   /** 段に分けた問題で書き出す段の番号 (problem はその段だけを見る形. 段が 1 つなら省く) */
   part?: number
   onClose: () => void
+  /** 書き出せたときに呼ぶ (問題の画面の通知を片付けるため) */
+  onWritten?: () => void
 }) {
   const api = useApi()
   // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注, 方策の, 列の予測と違う既定の名前と次にすること
@@ -114,6 +117,7 @@ export function ProjectDialog({
       void client.invalidateQueries({ queryKey: ['progress', problem.id] })
       // 書き出した場所は後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
+      onWritten?.()
     },
     // 画面の一覧に無い直すところが見つかった (409) ら, 読み直して一覧を出す
     onError: (error) => {
