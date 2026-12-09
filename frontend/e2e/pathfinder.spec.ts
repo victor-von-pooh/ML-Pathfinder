@@ -2733,8 +2733,9 @@ test('検索の引数 export で問題の画面を開くと, 書き出すダイ�
   await expect(dialog).toBeHidden()
 })
 
-// ML-Studio の「次にすること」が段に分けた問題の 2 段目を指すとき (GET /progress の next.path) は,
-// 開いた画面でも 2 段目の次に答える問いに印を付け, そこまでスクロールする
+// ML-Studio の「次にすること」の行き先 (GET /progress の next.path) が段に分けた問題の 2 段目を
+// 指すとき, その行き先を開くと, 画面は 2 段目の次に答える問いに印を付ける. 画面はその問いまで
+// スクロールし, 問いの入力にフォーカスを移す
 test('段の次にすることの行き先を開くと, その段の次に答える問いへスクロールする', async ({
   page,
 }) => {
@@ -2753,6 +2754,8 @@ test('段の次にすることの行き先を開くと, その段の次に答え
   await expect(next).toHaveCount(1)
   await expect(next.locator('[id="field-ml.parts.1.from"]')).toHaveCount(1)
   await expect(next).toBeInViewport()
+  // ユーザーが入力欄を探さずにそのまま答えられるように, 問いの入力にフォーカスがある
+  await expect(next.locator(':focus')).toHaveCount(1)
   // 受け渡しの欄も 2 段目
   await expect(
     page.getByRole('group', { name: '受け渡しを見る段' }).getByRole('button', { pressed: true }),
