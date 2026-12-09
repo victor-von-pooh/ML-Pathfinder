@@ -1167,21 +1167,30 @@ export function ProblemPage() {
               <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
                 <p className="flex-1">
                   {firstLeft
-                    ? `機械学習を使わないと決めました。まだ答えていない問いが、${firstLeft.section} の「${firstLeftTitle}」の節にあります。答えると、問題の設定を終えられます。`
-                    : `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。${
-                        firstErrorQuestion === undefined
-                          ? '直すところは、確認の欄の一覧から開けます。'
-                          : ''
-                      }直すと、問題の設定を終えられます。`}
+                    ? `機械学習を使わないと決めました。${
+                        firstLeft.section === section
+                          ? 'この節に、まだ答えていない問いがあります。'
+                          : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
+                      }答えると、問題の設定を終えられます。`
+                    : errorCount > 0
+                      ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、問題の設定を終えられます。${
+                          firstErrorQuestion === undefined
+                            ? '直すところは、確認の欄の一覧から開けます。'
+                            : ''
+                        }`
+                      : // 答え残しが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
+                        '機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'}
                 </p>
+                {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
                 {firstLeft ? (
                   <Button icon={ArrowRight} onClick={() => jump(firstLeft.id)}>
-                    {`「${firstLeftTitle}」の節へ`}
+                    答えていない問いへ
                   </Button>
                 ) : (
+                  errorCount > 0 &&
                   firstErrorQuestion !== undefined && (
                     <Button icon={ArrowRight} onClick={() => jump(firstErrorQuestion)}>
-                      直すところへ
+                      直すところを開く
                     </Button>
                   )
                 )}

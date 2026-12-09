@@ -59,13 +59,10 @@ export function FinishNote({
 }) {
   // 「答えない」を押した後に focus を移す先 (節を終えたときの「先へ進む」と同じ識別子). 最初のボタンに付ける
   const id = 'field-section-forward'
-  // 直すところの文. 問いに結べない直すところは, 確認の欄から開くよう案内する
-  const errors =
-    errorCount > 0
-      ? `直すところが ${errorCount} 件残っています。${
-          firstError === null ? '直すところは、確認の欄の一覧から開けます。' : ''
-        }`
-      : ''
+  // 直すところの文. 問いに結べない直すところは, 文の最後で確認の欄から開くよう案内する
+  const errors = errorCount > 0 ? `直すところが ${errorCount} 件残っています。` : ''
+  const unlinked =
+    errorCount > 0 && firstError === null ? '直すところは、確認の欄の一覧から開けます。' : ''
   const fix = errorCount > 0 && firstError !== null && (
     <Button id={id} icon={ArrowRight} onClick={() => onJump(firstError)}>
       直すところへ
@@ -76,7 +73,7 @@ export function FinishNote({
   // 押せない段の理由 (ボタンの下に文で出す)
   let blockedParts: { index: number; label: string; reason: string }[] = []
   if (pending) {
-    text = `この節の問いは全て済みました。まだ答えていない問いが、${pending.section} の「${pending.title}」の節にあります。`
+    text = `この節の問いは全て済みました。${pending.section} の「${pending.title}」の節に、まだ答えていない問いがあります。`
     action = (
       <Button id={id} icon={ArrowRight} onClick={() => onJump(pending.id)}>
         {`「${pending.title}」の節へ`}
@@ -98,11 +95,13 @@ export function FinishNote({
         </Link>
       )
     } else {
-      text = `問いは全て済みましたが、${errors || 'まだ終えられません。確認の欄を見てください。'}直すと、問題の設定を終えられます。`
+      text = errors
+        ? `問いは全て済みましたが、${errors}直すと、問題の設定を終えられます。${unlinked}`
+        : '問いは全て済みましたが、まだ終えられません。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'
       action = fix
     }
   } else if (problem.parts.length > 0) {
-    text = `全ての問いに答えました。${errors}学習のプロジェクトは段ごとに書き出します。`
+    text = `全ての問いに答えました。${errors}学習のプロジェクトは段ごとに書き出します。${unlinked}`
     blockedParts = problem.parts
       .filter((part) => !part.exportable)
       .map((part) => ({
@@ -135,7 +134,7 @@ export function FinishNote({
         : ''
     if (go && !go.writes && go.choose) {
       // 書き出し済みで新しい. 主なボタンが次の段階へ移るだけなので, 同じボタンを重ねない
-      text = `全ての問いに答え、学習のプロジェクトも書き出し済みです。${errors}上の「${go.label}」で次の段階へ進めます。`
+      text = `全ての問いに答え、学習のプロジェクトも書き出し済みです。${errors}上の「${go.label}」で次の段階へ進めます。${unlinked}`
       action = fix
     } else {
       const stale = go !== null && !go.writes
@@ -157,7 +156,7 @@ export function FinishNote({
       )
     }
   } else if (errorCount > 0) {
-    text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。`
+    text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。${unlinked}`
     action = fix
   } else {
     // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の役割や作り方などの答えから決まる
