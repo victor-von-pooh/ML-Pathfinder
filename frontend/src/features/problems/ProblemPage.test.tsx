@@ -351,6 +351,52 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(note).queryByRole('button', { name: '直すところへ' })).toBeNull()
   })
 
+  it('機械学習を使わない問題は, 終えていなくても要点の欄に書き出すボタンを出さず, 残りの問いへ案内する', async () => {
+    // jsdom は scrollIntoView を持たない
+    Element.prototype.scrollIntoView = () => undefined
+    renderMixed(
+      {
+        ...MIXED,
+        uses_ml: false,
+        finished: false,
+        export_error: '機械学習を使わない問題は後続の段階に渡すものがありません',
+        findings: [MIXED.findings[0]!],
+      },
+      undefined,
+      '/problems/aaaaaaaaaaaa?section=2&export=0',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('機械学習を使わない')).toBeInTheDocument()
+    expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
+    expect(within(summary).queryByText(/後続の段階に渡すものがありません/)).toBeNull()
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。まだ答えていない問いが、1 の「課題」の節にあります。答えると、問題の設定を終えられます。',
+    )
+    // ML-Studio の「書き出す」の行き先 (export) で開いても, 書き出すダイアログを開かない
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(within(summary).getByRole('button', { name: '「課題」の節へ' }))
+    expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
+  })
+
+  it('機械学習を使わない問題で直すところだけが残れば, 要点の欄から直すところへ移る', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({
+      ...MIXED,
+      uses_ml: false,
+      finished: false,
+      questions: [pain, MIXED.questions[1]!],
+      findings: [
+        { level: 'error', id: 'issue.kpi.name', message: '指標が課題と食い違っています。' },
+      ],
+    })
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent(
+      '機械学習を使わないと決めました。直すところが 1 件残っています。直すと、問題の設定を終えられます。',
+    )
+    expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
+    expect(within(summary).getByRole('button', { name: '直すところへ' })).toBeInTheDocument()
+  })
+
   it('機械学習を使って最後の節まで答えると, 書き出すボタンでダイアログを開く', async () => {
     // showModal は jsdom に無いので足す
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
