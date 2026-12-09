@@ -1515,14 +1515,14 @@ def next_step(
     if state == "none":
         if recorded is not None:
             broken = not recorded or not Path(recorded).is_absolute()
-            return {"label": "書き出して次の段階へ",
+            return {"label": "書き出す",
                     "detail": ("書き出した場所の記録が壊れています。"
                                if broken else
                                "記録した場所に学習のプロジェクトがありません。"),
                     "path": export}
-        return {"label": "書き出して次の段階へ",
-                "detail": ("答えがそろったので、学習のプロジェクトを書き出して"
-                           "次の段階へ進めます。"),
+        return {"label": "書き出す",
+                "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
+                           "書き出した後に次の段階へ進めます。"),
                 "path": export}
     if state == "stale":
         return {"label": "書き出し直す",

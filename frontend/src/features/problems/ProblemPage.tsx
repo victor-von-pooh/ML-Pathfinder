@@ -759,7 +759,7 @@ export function ProblemPage() {
     resetDetach()
   }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
   // 検索の引数 export (書き出す段の番号. 段が 1 つの問題は 0) があれば, 書き出すダイアログを開く.
-  // ML-Studio の「次にすること」の「書き出して次の段階へ」と「書き出し直す」の行き先 (`next.path`).
+  // ML-Studio の「次にすること」の「書き出す」と「書き出し直す」の行き先 (`next.path`).
   // 開いたら引数を外す (閉じた後に帯のボタンで開き直せるように. 読み込み直しで開き直さないように)
   const askedExport = params.get('export')
   const loaded = query.data

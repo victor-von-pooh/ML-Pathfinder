@@ -5,7 +5,9 @@ import type { Problem } from '../../api/types'
 import { defaultProjectPath } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage, type StageKey } from '../../lib/stage'
 
-/** 書き出して次の段階へ移るボタンの文 (進捗の next.label と同じ) */
+/**
+ * 書き出して次の段階へ移るボタンの文 (進捗の next.label は, 押すとダイアログが開くだけなので「書き出す」)
+ */
 export const EXPORT_AND_GO = '書き出して次の段階へ'
 
 /** 書き出し直すボタンの文 (進捗の next.label と同じ) */

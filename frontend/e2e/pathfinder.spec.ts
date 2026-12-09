@@ -2712,7 +2712,7 @@ test('書き出すダイアログの欄に既定の場所と説明を出す', as
   await expect(dialog.getByText('入力し直す必要はありません')).toBeVisible()
 })
 
-// ML-Studio の「次にすること」の「書き出して次の段階へ」は, 検索の引数 export 付きの問題の画面を
+// ML-Studio の「次にすること」の「書き出す」は, 検索の引数 export 付きの問題の画面を
 // 行き先にする. 開くと書き出すダイアログが開き, 引数は外れて閉じた後も開き直さない
 test('検索の引数 export で問題の画面を開くと, 書き出すダイアログが開く', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')

@@ -628,7 +628,7 @@ def test_progress_next(
     # 答えとデータがそろえば書き出す. 骨組みを組めなければ直す
     ready = progress(problem_id)
     assert ready["state"] == "none"
-    assert ready["next"]["label"] == "書き出して次の段階へ"
+    assert ready["next"]["label"] == "書き出す"
     # 行き先は書き出すダイアログを開く問題の画面 (段が 1 つの問題は段の番号 0)
     assert ready["next"]["path"] == f"/problems/{problem_id}?export=0"
     with monkeypatch.context() as patch:
@@ -664,22 +664,22 @@ def test_progress_next(
     assert detached["state"] == "stale"
     assert detached["next"]["label"] == "データを選ぶ"
 
-    # 記録の場所に学習のプロジェクトが無ければ, 書き出して次の段階へ
+    # 記録の場所に学習のプロジェクトが無ければ, 書き出す
     # (画面は記録の場所に書き出す)
     client.post(f"{url}/data", json={"path": str(tmp_path / "churn.csv")})
     (target / "configs" / "default" / "train.yaml").unlink()
     gone = progress(problem_id)
     assert gone["state"] == "none"
-    assert gone["next"]["label"] == "書き出して次の段階へ"
+    assert gone["next"]["label"] == "書き出す"
 
-    # 記録の場所が壊れていれば, summary と合う文で書き出して次の段階へ.
+    # 記録の場所が壊れていれば, summary と合う文で書き出す.
     # 場所が文字でない記録は, 書き出していないと同じ
     place = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
     saved = yaml.safe_load(place.read_text())
     for value, label, words in [
-        ("", "書き出して次の段階へ", "壊れています"),
-        ("relative/place", "書き出して次の段階へ", "壊れています"),
-        (5, "書き出して次の段階へ", "書き出して次の段階へ進めます"),
+        ("", "書き出す", "壊れています"),
+        ("relative/place", "書き出す", "壊れています"),
+        (5, "書き出す", "書き出した後に次の段階へ進めます"),
     ]:
         saved["project"]["path"] = value
         place.write_text(yaml.safe_dump(saved, allow_unicode=True))
@@ -3620,7 +3620,7 @@ def test_parts(client: TestClient, tmp_path: Path,
     # 書き出しの値に差し替えて行き先を見る
     with monkeypatch.context() as patch:
         patch.setattr(api, "next_step", lambda problem_id, *_, **__: {
-            "label": "書き出して次の段階へ", "detail": "",
+            "label": "書き出す", "detail": "",
             "path": f"/problems/{problem_id}"
         })
         exporting = client.get("/api/progress", params={
@@ -3635,7 +3635,7 @@ def test_parts(client: TestClient, tmp_path: Path,
         ready = client.get("/api/progress", params={
             "problem": view["id"], "part": "判定"
         }).json()
-    assert ready["next"]["label"] == "書き出して次の段階へ"
+    assert ready["next"]["label"] == "書き出す"
     assert ready["next"]["path"] == (
         f"/problems/{view['id']}?section=5&handoff=1&export=1")
     whole = client.get("/api/progress",
