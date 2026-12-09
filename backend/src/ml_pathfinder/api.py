@@ -1297,6 +1297,9 @@ def get_progress(
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    if ml_quest.get_value(current, "ml.use") is False:
+        progress = declined_progress(problem, current)
+        return progress
     if ml_quest.is_chained(current):
         progress = chained_progress(store, problem, current, part)
         return progress
@@ -1305,6 +1308,47 @@ def get_progress(
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
                 "next": next_step(problem, current, state, recorded)}
+
+    return progress
+
+
+def declined_progress(
+    problem_id: str, current: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    機械学習を使わないと決めた問題の, 問題の設定の段階の進みを返す関数
+
+    学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 直すところ
+    (確認の error) が無ければ, 問題の設定はここで終わるので done にする
+    (後ろの 4 つの段階は不要 (skip) になり, ML-Studio は全ての段階が済んだと
+    出す)
+
+    Parameters
+    ----------
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定 (機械学習を使わない)
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        get_progress と同じ形
+    """
+    # 答え残しと直すところが無ければ終えた
+    finished = not any(item["level"] == "error"
+                       for item in ml_quest.check(current))
+    progress: dict[str, Any]
+    if finished:
+        progress = {"state": "done",
+                    "summary": "機械学習を使わないと決めて終えました。",
+                    "back": None, "next": None}
+        return progress
+    progress = {"state": "none",
+                "summary": ("機械学習を使わないと決めました。残りの問いに答え、"
+                            "直すところを直すと終えられます。"),
+                "back": None,
+                "next": next_step(problem_id, current, "none", None)}
 
     return progress
 
@@ -1643,8 +1687,15 @@ def next_step(
                 "path": section_path(base, data["section"], part)}
     if left is not None:
         return answer_step(left)
+    # 機械学習を使わない問題は書き出さない. 直すところが残れば直して終える
     if ml_quest.get_value(current, "ml.use") is False:
-        return None
+        if not any(item["level"] == "error"
+                   for item in ml_quest.check(current)):
+            return None
+        return {"label": "直すところを直す",
+                "detail": ("確認で出た直すところを直すと、問題の設定を"
+                           "終えられます。"),
+                "path": error_path(base, current, items)}
     if part is None:
         if ml_quest.project_error(current) is not None:
             return {"label": "直すところを直す",
