@@ -161,6 +161,18 @@ function renderAt(
 }
 
 describe('ProblemPage の経路', () => {
+  it('段が 1 つの問題で export が 0 でなければ, 何も開かずに上のボタンの名前で通知する', async () => {
+    renderAt('/problems/aaaaaaaaaaaa?section=2&export=1')
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+    expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    expect(
+      screen.getByText(
+        '書き出す段が見つかりませんでした。上の「学習のプロジェクトを書き出す」ボタンから書き出してください。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
+  })
+
   it('問題の読み込みに失敗しても, 検索の引数 export を外す', async () => {
     // 読み直して開けたときに, 思わず書き出すダイアログが開かないように
     vi.stubGlobal(
@@ -1180,7 +1192,7 @@ describe('段に分けた問題', () => {
     )
   })
 
-  it('検索の引数 export の段が範囲の外なら, 何も開かずに export だけを外して知らせる', async () => {
+  it('検索の引数 export の段が範囲の外なら, 何も開かずに export だけを外して通知する', async () => {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '')
     }
@@ -1191,7 +1203,7 @@ describe('段に分けた問題', () => {
     expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
     expect(
       screen.getByText(
-        '書き出す段が見つかりませんでした。5 の節の「段」の欄で、段を選んで書き出します。',
+        '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。',
       ),
     ).toBeInTheDocument()
   })

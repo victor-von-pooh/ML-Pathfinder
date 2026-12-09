@@ -30,7 +30,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { useExportAndGo } from './exportAndGo'
+import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
 import { ProjectDialog } from './ProjectDialog'
@@ -410,7 +410,7 @@ export function ProblemPage() {
   const section = askedSection(params.get('section')) ?? 1
   // 書き出すダイアログ (開いていなければ false. 段に分けた問題では書き出す段の番号)
   const [exporting, setExporting] = useState<boolean | number>(false)
-  // 検索の引数 export で開く段が無かった問題 (帯の「書き出す」を押して何も開かないと迷うので, 1 行で知らせる)
+  // 検索の引数 export で開く段が無かった問題 (帯の「書き出す」を押して何も開かないと迷うので, 1 行で通知する)
   const [exportMissed, setExportMissed] = useState<string | null>(null)
   // 「読み方を決める」で開いている CSV (path は入れる場所. 読み方を変えるときは入れたデータのコピー)
   const [shaping, setShaping] = useState<Shaping | null>(null)
@@ -775,7 +775,7 @@ export function ProblemPage() {
         : askedExport === '0'
           ? 0
           : null
-      // 機械学習を使わないで終えた問題は, 要点の欄に終えたことを出すので知らせない
+      // 機械学習を使わないで終えた問題は, 要点の欄に終えたことを出すので通知しない
       if (index === null) setExportMissed(loaded.finished ? null : loaded.id)
       else if (isChained(loaded)) setExporting(index)
       else if (!loaded.finished) setExporting(true)
@@ -922,6 +922,15 @@ export function ProblemPage() {
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo)
+  // 書き出すダイアログを開く要点の欄のボタンの名前 (export の段が無いときの通知で指す). 書き出し済みで
+  // 新しければ「場所を選んで書き出す」, 書き出している途中も押す前の名前で書く
+  const exportButton = go
+    ? go.choose
+      ? '場所を選んで書き出す'
+      : go.writes
+        ? EXPORT_AND_GO
+        : go.label
+    : '学習のプロジェクトを書き出す'
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectBadge: [BadgeTone, string] = problem.finished
     ? ['todo', '機械学習を使わない']
@@ -1047,8 +1056,8 @@ export function ProblemPage() {
             >
               {exportMissed === problem.id
                 ? chained
-                  ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、段を選んで書き出します。'
-                  : '書き出す段が見つかりませんでした。上のボタンから書き出します。'
+                  ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
+                  : `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
                 : ''}
             </p>
             {!chained && !problem.exportable && !problem.finished && (
