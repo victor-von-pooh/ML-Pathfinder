@@ -103,6 +103,11 @@ export interface Question {
   applies: boolean
   /** 複数行の欄で答えるか (ML-Quest の問いの欄の形. 文の問いだけ真になりうる) */
   multiline: boolean
+  /**
+   * 任意でも流れの中で一度は問うか (ML-Quest の ask. 答えで後が変わる任意の問いだけ真).
+   * 真なら, 必須の問いと同じく「次に答える問い」になり, 「答えない」を選べる
+   */
+  ask?: boolean
   /** 段に分けた問題での段の番号 (課題に 1 つの問いは null. 段が 1 つの問題では無い) */
   part?: number | null
 }

@@ -449,6 +449,83 @@ describe('まだ答えていない問いと直すところ', () => {
       await screen.findByRole('heading', { name: '2. 解けたと言える指標' }),
     ).toBeInTheDocument()
   })
+  it('答えで後が変わる任意の問い (ask) も次に答える問いにし, 「答えない」で次へ進む', async () => {
+    localStorage.clear()
+    // jsdom は scrollIntoView を持たない
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+      required: false,
+      ask: true,
+    }
+    const plain: Question = { ...questionOf('plain', 1, '空の任意の問い'), required: false }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    renderMixed({
+      ...MIXED,
+      questions: [pain, asked, plain, owner, MIXED.questions[1]!],
+      findings: [
+        { level: 'error', id: 'issue.owner', message: '「誰の課題ですか」に答えてください。' },
+      ],
+    })
+    // 必須の問いより前の, 流れで問う任意の問いが次に答える問いになり, 後ろは畳む
+    const marker = await screen.findByText('次に答える問い')
+    const askedBox = marker.parentElement!
+    expect(
+      within(askedBox).getByRole('textbox', { name: 'まとめて予測する列はありますか' }),
+    ).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: '誰の課題ですか' })).toBeNull()
+    // 「答えない」を押すと, 次の必須の問いへ移る. 選んだことは問題ごとに覚える
+    fireEvent.click(within(askedBox).getByRole('button', { name: '答えない' }))
+    expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
+    expect(
+      screen.getByText(
+        '「まとめて予測する列はありますか」には答えずに進みます。次は「誰の課題ですか」です。',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toHaveFocus(),
+    )
+    expect(screen.getByRole('textbox', { name: 'まとめて予測する列はありますか' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
+    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
+      'extra',
+    ])
+  })
+
+  it('必須の問いに全て答えても, 流れで問う任意の問いが残れば先へ進むを出さない', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({ ...MIXED, questions: [pain, asked, MIXED.questions[1]!], findings: [] })
+    expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '先へ進む' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '答えない' }))
+    const forward = await screen.findByRole('button', { name: '先へ進む' })
+    await waitFor(() => expect(forward).toHaveFocus())
+    expect(screen.queryByText('次に答える問い')).toBeNull()
+  })
+
+  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない', async () => {
+    localStorage.clear()
+    localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['positive']))
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({ ...MIXED, questions: [pain, asked, MIXED.questions[1]!], findings: [] })
+    expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
+    expect(screen.queryByText('次に答える問い')).toBeNull()
+    localStorage.clear()
+  })
+
   it('手元のデータを入れなくても, 必須の問いに全て答えれば次の節へ進める', async () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const source = { ...dataQuestion(null), section: 1 }
