@@ -1,0 +1,193 @@
+import { ArrowRight, FolderOutput, List } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+
+import type { Problem } from '../../api/types'
+import { Button } from '../../components/common'
+import { withPeriod } from '../../lib/format'
+import { partLabel } from '../../lib/parts'
+import { STAGE_NAMES } from '../../lib/stage'
+import type { ExportAction } from './exportAndGo'
+
+/** 他の節に残っている, まだ答えていない問い */
+export interface PendingQuestion {
+  /** 問いの識別子 */
+  id: string
+  /** 節の番号 */
+  section: number
+  /** 節の名前 */
+  title: string
+}
+
+/**
+ * 最後の節の問いに答え終えたときに, 節の問いの下に出す終わりの案内.
+ * 「先へ進む」の行き先が無い節 (機械学習を使わないと答えた 5 の節, 使うときの最後の節) で,
+ * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
+ * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
+ * 「書き出す」と同じ流れ)
+ *
+ * @param problem - 問題
+ * @param pending - 他の節に残っている, まだ答えていない最初の必須の問い (無ければ null)
+ * @param errorCount - 直すところの数 (まだ答えていない問いは除く)
+ * @param openErrorCount - 書き出すときに一覧に出る直すところの数 (まだ答えていない問いは除く)
+ * @param firstError - 最初の直すところの問いの識別子 (問いに結べなければ null)
+ * @param go - ML-Studio の下で答えがそろったときの主なボタンの動き (無ければ null)
+ * @param onJump - 問いへ移る
+ * @param onSection - 節へ移る
+ * @param onExport - 書き出すダイアログを開く (段に分けた問題は段の番号)
+ */
+export function FinishNote({
+  problem,
+  pending,
+  errorCount,
+  openErrorCount,
+  firstError,
+  go,
+  onJump,
+  onSection,
+  onExport,
+}: {
+  problem: Problem
+  pending: PendingQuestion | null
+  errorCount: number
+  openErrorCount: number
+  firstError: string | null
+  go: ExportAction | null
+  onJump: (questionId: string) => void
+  onSection: (section: number) => void
+  onExport: (index: true | number) => void
+}) {
+  // 「答えない」を押した後に focus を移す先 (節を終えたときの「先へ進む」と同じ識別子). 最初のボタンに付ける
+  const id = 'field-section-forward'
+  // 直すところの文. 問いに結べない直すところは, 確認の欄から開くよう案内する
+  const errors =
+    errorCount > 0
+      ? `直すところが ${errorCount} 件残っています。${
+          firstError === null ? '直すところは、確認の欄の一覧から開けます。' : ''
+        }`
+      : ''
+  const fix = errorCount > 0 && firstError !== null && (
+    <Button id={id} icon={ArrowRight} onClick={() => onJump(firstError)}>
+      直すところへ
+    </Button>
+  )
+  let text: string
+  let action: ReactNode = null
+  // 押せない段の理由 (ボタンの下に文で出す)
+  let blockedParts: { index: number; label: string; reason: string }[] = []
+  if (pending) {
+    text = `この節の問いは全て済みました。まだ答えていない問いが、${pending.section} の「${pending.title}」の節にあります。`
+    action = (
+      <Button id={id} icon={ArrowRight} onClick={() => onJump(pending.id)}>
+        {`「${pending.title}」の節へ`}
+      </Button>
+    )
+  } else if (problem.uses_ml === false) {
+    // 後ろの段階は全て要らず, 学習のプロジェクトも組めないので, 書き出さずに終える
+    if (problem.finished) {
+      text =
+        '問いは全て済みました。機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。使わない理由は、この問題の答えに残っています。'
+      action = (
+        <Link
+          id={id}
+          to="/"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-[15px] font-medium hover:bg-line/40"
+        >
+          <List className="size-4" aria-hidden />
+          問題の一覧へ
+        </Link>
+      )
+    } else {
+      text = `問いは全て済みましたが、${errors || 'まだ終えられません。確認の欄を見てください。'}直すと、問題の設定を終えられます。`
+      action = fix
+    }
+  } else if (problem.parts.length > 0) {
+    text = `全ての問いに答えました。${errors}学習のプロジェクトは段ごとに書き出します。`
+    blockedParts = problem.parts
+      .filter((part) => !part.exportable)
+      .map((part) => ({
+        index: part.index,
+        label: partLabel(part),
+        reason: withPeriod(part.export_error ?? '答えがそろうと書き出せます'),
+      }))
+    action = (
+      <>
+        {fix}
+        {problem.parts.map((part) => (
+          <Button
+            key={part.index}
+            id={!fix && part.index === 0 ? id : undefined}
+            icon={FolderOutput}
+            disabled={!part.exportable}
+            aria-describedby={part.exportable ? undefined : `finish-part-${part.index}`}
+            onClick={() => onExport(part.index)}
+          >
+            {`「${partLabel(part)}」の段を書き出す`}
+          </Button>
+        ))}
+      </>
+    )
+  } else if (problem.exportable) {
+    // 書き出すときに一覧が出る直すところ
+    const open =
+      openErrorCount > 0
+        ? `直すところが ${openErrorCount} 件残っています。書き出すときに一覧が出るので、直さずに書き出すかを選べます。`
+        : ''
+    if (go && !go.writes && go.choose) {
+      // 書き出し済みで新しい. 主なボタンが次の段階へ移るだけなので, 同じボタンを重ねない
+      text = `全ての問いに答え、学習のプロジェクトも書き出し済みです。${errors}上の「${go.label}」で次の段階へ進めます。`
+      action = fix
+    } else {
+      const stale = go !== null && !go.writes
+      text = stale
+        ? `全ての問いに答えました。書き出した後で答えが変わっています。書き出し直すと、後続の段階が新しい答えを使えます。${open}`
+        : `全ての問いに答えました。これで学習のプロジェクトを書き出せます。${open}${
+            go ? `書き出した後は${STAGE_NAMES[go.stage]}の段階へ進めます。` : ''
+          }`
+      action = (
+        <Button
+          id={id}
+          variant="primary"
+          icon={FolderOutput}
+          disabled={go?.busy}
+          onClick={() => onExport(true)}
+        >
+          {stale ? '書き出し直す' : '書き出す'}
+        </Button>
+      )
+    }
+  } else if (errorCount > 0) {
+    text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。`
+    action = fix
+  } else {
+    // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の役割や作り方などの答えから決まる
+    const role = problem.progress.sections.find((s) => s.number === 5)?.title ?? '機械学習の役割'
+    text = `全ての問いに答えましたが、まだ書き出せません。${
+      problem.export_error ? withPeriod(problem.export_error) : ''
+    }書き出せる形にするには、5 の「${role}」の節で、役割や作り方などの答えを見直します。`
+    action = (
+      <Button id={id} icon={ArrowRight} onClick={() => onSection(5)}>
+        {`「${role}」の節へ`}
+      </Button>
+    )
+  }
+  return (
+    <div
+      role="group"
+      aria-label="答え終えたときの案内"
+      className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm"
+    >
+      <p className="flex-1 text-ink-2">{text}</p>
+      {action}
+      {blockedParts.length > 0 && (
+        <ul className="w-full text-xs text-ink-2">
+          {blockedParts.map((part) => (
+            <li key={part.index} id={`finish-part-${part.index}`}>
+              {`「${part.label}」の段は、まだ書き出せません。${part.reason}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

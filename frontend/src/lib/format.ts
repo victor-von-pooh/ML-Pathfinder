@@ -32,3 +32,8 @@ export function shortPath(path: string, home?: string | null): string {
   if (path.startsWith(`${root}/`)) return `~${path.slice(root.length)}`
   return path
 }
+
+/** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある. 既にあれば重ねない) */
+export function withPeriod(text: string): string {
+  return text.endsWith('.') || text.endsWith('。') ? text : `${text}。`
+}

@@ -637,9 +637,7 @@ def problem_view(
         "ready": (all(part["handoff"] is not None for part in parts)
                   if chained else whole["handoff"] is not None),
         "parts": parts,
-        "finished": uses is False and not any(
-            item["level"] == "error" for item in findings
-        ),
+        "finished": finished_without_ml(problem, findings),
     }
 
     return view
@@ -1270,7 +1268,9 @@ def get_progress(
 
     書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
     答えが変わったかから決める. 問題の設定の段階は全ての問題で要り, 前提の
-    物が無く, 長く動く処理も無いので skip, blocked, running は返さない
+    物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
+    機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
+    答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ)
 
     Parameters
     ----------
@@ -1297,6 +1297,9 @@ def get_progress(
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    if ml_quest.get_value(current, "ml.use") is False:
+        progress = declined_progress(problem, current)
+        return progress
     if ml_quest.is_chained(current):
         progress = chained_progress(store, problem, current, part)
         return progress
@@ -1305,6 +1308,78 @@ def get_progress(
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
                 "next": next_step(problem, current, state, recorded)}
+
+    return progress
+
+
+def finished_without_ml(
+    problem: dict[str, Any],
+    findings: Optional[list[dict[str, Any]]] = None
+) -> bool:
+    """
+    機械学習を使わないと決めて, 問題の設定を終えたかを返す関数
+
+    機械学習を使わないと答え, 確認に error が無ければ終えた. ML-Quest の
+    確認は, 答えていない必須の問いも error にするので, 答え残しも含めて見る
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    findings: Optional[list[dict[str, Any]]] = None
+        確認 (ml_quest.check の結果. 無ければここで求める)
+
+    Returns
+    ----------
+    finished: bool
+        終えたか
+    """
+    # 使わないと答えた問題だけ, 確認の error を見る
+    if ml_quest.get_value(problem, "ml.use") is not False:
+        return False
+    if findings is None:
+        findings = ml_quest.check(problem)
+    finished = not any(item["level"] == "error" for item in findings)
+
+    return finished
+
+
+def declined_progress(
+    problem_id: str, current: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    機械学習を使わないと決めた問題で, 問題の設定の段階がどこまで進んだかを
+    返す関数
+
+    学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 直すところ
+    (確認の error) が無ければ, 問題の設定はここで終わるので done にする.
+    後ろの 4 つの段階は不要 (skip) になるので, ML-Studio は全ての段階が
+    済んだと出す
+
+    Parameters
+    ----------
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定 (機械学習を使わない)
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        get_progress と同じ形
+    """
+    # 確認に error が無ければ終えた (答えていない必須の問いも error に入る)
+    progress: dict[str, Any]
+    if finished_without_ml(current):
+        progress = {"state": "done",
+                    "summary": "機械学習を使わないと決めて終えました。",
+                    "back": None, "next": None}
+        return progress
+    progress = {"state": "none",
+                "summary": ("機械学習を使わないと決めました。残りの問いに答え、"
+                            "直すところを直すと、問題の設定を終えられます。"),
+                "back": None,
+                "next": next_step(problem_id, current, "none", None)}
 
     return progress
 
@@ -1643,8 +1718,14 @@ def next_step(
                 "path": section_path(base, data["section"], part)}
     if left is not None:
         return answer_step(left)
+    # 機械学習を使わない問題は書き出さない. 直すところが残れば直して終える
     if ml_quest.get_value(current, "ml.use") is False:
-        return None
+        if finished_without_ml(current):
+            return None
+        return {"label": "直すところを直す",
+                "detail": ("確認で出た直すところを直すと、問題の設定を"
+                           "終えられます。"),
+                "path": error_path(base, current, items)}
     if part is None:
         if ml_quest.project_error(current) is not None:
             return {"label": "直すところを直す",

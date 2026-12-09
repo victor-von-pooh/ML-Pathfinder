@@ -25,12 +25,13 @@ import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { toLevers } from '../../lib/draft'
 import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
-import { formatTime } from '../../lib/format'
+import { formatTime, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
+import { FinishNote } from './FinishNote'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
 import { ProjectDialog } from './ProjectDialog'
@@ -104,11 +105,6 @@ const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
   error: 'fail',
   warning: 'warn',
   info: 'todo',
-}
-
-/** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある. 既にあれば重ねない) */
-function withPeriod(text: string): string {
-  return text.endsWith('.') || text.endsWith('。') ? text : `${text}。`
 }
 
 /**
@@ -946,6 +942,15 @@ export function ProblemPage() {
   const nextSection = problem.progress.sections.find(
     (s) => s.number > section && visible.some((q) => q.section === s.number),
   )
+  // 最後の節 (先へ進む先が無い節) の問いに答え終えたときに, 他の節に残る最初のまだ答えていない必須の
+  // 問い (流れで問う任意の問いは, 答えなくても書き出せるので数えない)
+  const requiredLeft = new Set(todo.map((f) => f.id))
+  const pendingQuestion = visible.find((q) => requiredLeft.has(q.id) && q.section !== section)
+  // 最初の直すところの問い (答え終えたときの案内の「直すところへ」)
+  const firstErrorQuestion = shownFindings
+    .filter((f) => f.level === 'error')
+    .map((f) => findingQuestion(problem, f.id)?.id)
+    .find((questionId) => questionId !== undefined)
   const warningCount = shownFindings.filter((f) => f.level === 'warning').length
   // 書き出せない理由 (ML-Quest の文) が, まだ答えていない問いの催促だけか. 直すところが無く,
   // 理由の文がまだ答えていない問いの確認の文を含むときだけ (型を書き出せないなど, 答えても
@@ -1375,6 +1380,34 @@ export function ProblemPage() {
                     先へ進む
                   </Button>
                 </div>
+              )}
+              {here.length > 0 && !todoHere && !nextSection && (
+                <FinishNote
+                  problem={problem}
+                  pending={
+                    pendingQuestion
+                      ? {
+                          id: pendingQuestion.id,
+                          section: pendingQuestion.section,
+                          title:
+                            problem.progress.sections.find(
+                              (s) => s.number === pendingQuestion.section,
+                            )?.title ?? '',
+                        }
+                      : null
+                  }
+                  errorCount={errorCount}
+                  openErrorCount={openErrors.length}
+                  firstError={firstErrorQuestion ?? null}
+                  go={go}
+                  onJump={jump}
+                  onSection={select}
+                  onExport={(index) => {
+                    // ダイアログで書き出すので, 主なボタンで出たエラーは消す
+                    goWrite.reset()
+                    setExporting(index)
+                  }}
+                />
               )}
               <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
                 {skipNote ||

@@ -699,6 +699,100 @@ def test_progress_next(
     assert progress(plain["id"])["next"] is None
 
 
+def test_progress_declined(client: TestClient) -> None:
+    """
+    機械学習を使わないと決めた問題の GET /progress が, 書き出しを求めず,
+    答え終えたら済み (done) を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 答え終えた問題は済み. 次にすることは無い (後ろの段階は全て不要)
+    def progress(identifier: str) -> dict[str, Any]:
+        response = client.get("/api/progress", params={"problem": identifier})
+        assert response.status_code == 200
+        return dict(response.json())
+
+    plain = client.post("/api/problems", json={
+        "example": NO_ML_SAMPLE}).json()
+    assert plain["finished"] is True
+    assert progress(plain["id"]) == {
+        "state": "done", "summary": "機械学習を使わないと決めて終えました。",
+        "back": None, "next": None,
+    }
+
+    # 理由が空なら, 書き出すのでなく問いに答える
+    url = f"/api/problems/{plain['id']}"
+    client.put(f"{url}/answers", json={"id": "ml.reason", "value": None})
+    left = progress(plain["id"])
+    assert left["state"] == "none"
+    assert "終えられます" in left["summary"]
+    assert left["next"]["label"] == "問いに答える"
+    assert left["next"]["path"] == f"/problems/{plain['id']}?section=5"
+
+    # 答え残しの無い直すところは, 直すところを直す
+    client.put(f"{url}/answers", json={"id": "ml.reason", "value": "規則で足りる"})
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ml_quest, "check", lambda problem: [
+            {"level": "error", "id": "issue.pain", "message": "エラー"},
+        ])
+        fix = progress(plain["id"])
+        assert fix["state"] == "none"
+        assert fix["next"]["label"] == "直すところを直す"
+        assert fix["next"]["path"] == f"/problems/{plain['id']}?section=1"
+    assert progress(plain["id"])["state"] == "done"
+
+
+def test_progress_declined_chained(client: TestClient) -> None:
+    """
+    段に分けた問題で機械学習を使わないと答えると, 段 (part) を選んでも
+    選ばなくても, 書き出しを求めずに済み (done) を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 段を足してから, 機械学習を使わないと答える
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    added = client.post(f"{url}/parts", json={"name": "傘"})
+    assert added.status_code == 200, added.text
+    answered = client.put(f"{url}/answers",
+                          json={"id": "ml.use", "value": False})
+    assert answered.status_code == 200, answered.text
+    assert len(answered.json()["parts"]) == 2
+    assert answered.json()["finished"] is True
+    for params in [{}, {"part": "傘"}]:
+        response = client.get("/api/progress",
+                              params={"problem": view["id"], **params})
+        assert response.status_code == 200
+        assert response.json() == {
+            "state": "done",
+            "summary": "機械学習を使わないと決めて終えました。",
+            "back": None, "next": None,
+        }
+
+    # 理由が空なら, 段を選んでも問いに答える (書き出すではない)
+    client.put(f"{url}/answers", json={"id": "ml.reason", "value": None})
+    left = client.get("/api/progress",
+                      params={"problem": view["id"], "part": "傘"}).json()
+    assert left["state"] == "none"
+    assert left["summary"].endswith("直すところを直すと、問題の設定を終えられます。")
+    assert left["next"]["label"] == "問いに答える"
+
+
 class FakeProcess:
     """
     osascript の代わりの子プロセス (止めるまで待つこともできる)

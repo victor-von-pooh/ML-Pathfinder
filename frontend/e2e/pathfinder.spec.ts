@@ -2754,3 +2754,75 @@ test('段の次にすることの行き先を開くと, その段の次に答え
     page.getByRole('group', { name: '受け渡しを見る段' }).getByRole('button', { pressed: true }),
   ).toHaveText(/傘/)
 })
+
+/** 節の問いに答え終えたら, 流れで問う任意の問いは「答えない」にして, 「先へ進む」で次の節へ */
+async function forward(page: Page) {
+  const skip = page.getByRole('button', { name: '答えない' })
+  while (await skip.isVisible()) await skip.click()
+  await page.getByRole('button', { name: '先へ進む' }).click()
+}
+
+// 5 の節で機械学習を使わないと答えると後の節に問いが無いので, 「先へ進む」の代わりに終わりの案内を
+// 出す. 学習のプロジェクトは書き出さず, 進捗は済み (done) で次にすることは無い
+test('新しく作って機械学習を使わないと答えると, 書き出さずに終えると案内して一覧に戻れる', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('問い合わせの振り分け')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '問い合わせの振り分け' })).toBeVisible()
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  await write(page, questionTitle('issue.owner'), 'サポートの窓口の担当者')
+  await write(page, questionTitle('issue.pain'), '問い合わせを部署に振り分けるのに時間がかかる')
+  await write(page, questionTitle('issue.current'), '担当者が読んで手で振り分けている')
+  await forward(page)
+  await write(page, questionTitle('issue.kpi.name'), '振り分けにかかる時間')
+  await choose(page, questionTitle('issue.kpi.better'), /小さい/)
+  await forward(page)
+  await page.getByLabel('要因 1').fill('問い合わせの種類ごとの担当が決まっていない')
+  await page.getByLabel('打てる手 1').fill('種類ごとの担当の表を作る')
+  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
+  await forward(page)
+  await write(page, questionTitle('action.what'), '問い合わせを送る部署')
+  await write(page, questionTitle('action.who'), '窓口の担当者')
+  await write(page, questionTitle('action.when'), '問い合わせが届いたとき')
+  await forward(page)
+
+  // 理由に答えるまでは案内を出さない
+  await choose(page, questionTitle('ml.use'), 'いいえ')
+  const note = page.getByRole('group', { name: '答え終えたときの案内' })
+  await expect(note).toHaveCount(0)
+  await write(page, questionTitle('ml.reason'), '担当の表を作れば、ルールで振り分けられるため')
+  await expect(note).toContainText(
+    '機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。',
+  )
+  await expect(page.getByRole('button', { name: '先へ進む' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /書き出/ })).toHaveCount(0)
+  const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
+  expect(progress).toMatchObject({ state: 'done', next: null })
+
+  await note.getByRole('link', { name: '問題の一覧へ' }).click()
+  await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText(
+    '機械学習を使わないで終えた',
+  )
+})
+
+// 機械学習を使うときも, 最後の節の問いに答え終えると終わりの案内と書き出すボタンを出す.
+// ボタンは要点の欄と同じ書き出すダイアログを開く
+test('最後の節まで答えた問題は, 節の下の書き出すボタンで書き出すダイアログを開く', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, FORECAST_SAMPLE)
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^10\b/ })
+    .click()
+  const note = page.getByRole('group', { name: '答え終えたときの案内' })
+  await expect(note).toContainText(
+    '全ての問いに答えました。これで学習のプロジェクトを書き出せます。',
+  )
+  await note.getByRole('button', { name: '書き出す', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeVisible()
+})
