@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Finding, Problem, Question } from '../../api/types'
 import { StageContext, type StageValue } from '../../lib/stage'
-import { defaultProjectPath, projectFolderName } from '../../lib/projectFolder'
+import { defaultProjectPath, hasReplacedSymbols, projectFolderName } from '../../lib/projectFolder'
 import { ProjectDialog } from './ProjectDialog'
 
 /** 正解の種類の問い (受け渡しの値が無くても答えから読む) */
@@ -87,6 +87,26 @@ describe('ProjectDialog', () => {
       screen.getByText(/後続の段階は問題の記録から場所を読むので、入力し直す必要はありません/),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/実験の名前/)).toBeInTheDocument()
+    // 名前に記号が無ければ, 替えた理由は出さない
+    expect(screen.queryByText(/フォルダ名に使えないもの/)).toBeNull()
+  })
+
+  it('名前の記号をフォルダ名で替えたときは, その理由を欄の下に出す', () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectDialog
+          problem={{ ...problemWith([]), name: '解約の引き止め (2)' }}
+          onClose={() => undefined}
+        />
+      </QueryClientProvider>,
+    )
+    const path = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
+    expect(path.value).toBe('~/ml-projects/解約の引き止め 2')
+    const note = /名前の記号のうち、フォルダ名に使えないものは「-」に替えるか取り除いています。/
+    expect(screen.getByText(note)).toBeInTheDocument()
+    // 自分で場所を変えたら出さない
+    fireEvent.change(path, { target: { value: '/x' } })
+    expect(screen.queryByText(note)).toBeNull()
   })
 
   it('書き出し済みの問題は記録の場所を既定にする', () => {
@@ -148,6 +168,9 @@ describe('ProjectDialog', () => {
       '3 日後に折り畳み傘を持っていくか 1 段目',
     )
     expect(projectFolderName(' a\t\tb / c. ')).toBe('a b c')
+    // 記号があるか (全角の英数字と空白は NFKC で直るので, 替えたと見せない)
+    expect(hasReplacedSymbols('解約の引き止め (2)')).toBe(true)
+    expect(hasReplacedSymbols('ｖ１　住宅_価格-予測')).toBe(false)
     expect(projectFolderName('a-b_c')).toBe('a-b_c')
     expect(projectFolderName('../a/b')).toBe('a-b')
     expect(projectFolderName('  ')).toBe('problem')
@@ -318,7 +341,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.getByText(/アイテムの列と役割から/)).toBeInTheDocument()
-    expect(screen.getByText(/反応の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
@@ -366,9 +389,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, applies: false }, role, method, OWNER],
     })
     expect(screen.getByText(/役割とグループの数から/)).toBeInTheDocument()
-    expect(
-      screen.getByText(/グループ分けする表とモデルの定義を置いて学習します/),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
@@ -407,7 +428,7 @@ describe('ProjectDialog', () => {
       questions: [kind, role, method, source, score, OWNER],
     })
     expect(screen.getByText(/役割と異常スコアの決め方から/)).toBeInTheDocument()
-    expect(screen.getByText(/異常の検知の表とモデルの定義を置いて学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
@@ -440,7 +461,6 @@ describe('ProjectDialog', () => {
         OWNER,
       ],
     })
-    expect(screen.getByText(/異常スコアを数えます \(学習はしません\)/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
       target: { value: '/x' },
     })
@@ -475,7 +495,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, OWNER],
     })
     expect(screen.getByText(/結果の列と役割から/)).toBeInTheDocument()
-    expect(screen.getByText(/介入の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
     expect(screen.getByText(/配る数の上限を付けずに/)).toBeInTheDocument()
     expect(screen.queryByText(/意思決定の既定値を付けずに/)).toBeNull()
     fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
@@ -545,7 +565,7 @@ describe('ProjectDialog', () => {
       ],
     })
     expect(screen.queryByText(/介入の記録の表/)).toBeNull()
-    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
   })
 
   it('価格の最適化は, 値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
@@ -573,7 +593,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, value: null }, role, method, autonomous, collect, varied, OWNER],
     })
     expect(screen.getByText(/販売数の列と役割から/)).toBeInTheDocument()
-    expect(screen.getByText(/値段を変えた記録の表とモデルの定義を置いて/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
     expect(screen.getByText(/値段の候補と変える幅の上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
     )
@@ -620,7 +640,7 @@ describe('ProjectDialog', () => {
       ],
     })
     expect(screen.queryByText(/値段を変えた記録の表/)).toBeNull()
-    expect(screen.getByText(/介入の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
   })
 
   it('需要の予測と発注は, 需要の記録の表の次にすることと実験の名前と, 損と上限の注意を出す', async () => {
@@ -640,7 +660,7 @@ describe('ProjectDialog', () => {
       questions: [{ ...KIND, value: 'demand' }, role, method, OWNER],
     })
     expect(screen.getByText(/日ごとの販売数の列と役割から/)).toBeInTheDocument()
-    expect(screen.getByText(/需要の記録の表とモデルの定義を置いて/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
     expect(screen.getByText(/発注の判断の損と上限を付けずに/)).toHaveTextContent(
       '空のままでは学習の前に止まります',
     )
@@ -726,6 +746,59 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeInTheDocument()
   })
 
+  it('異常の検知の距離の型は, 書き出す前の頭の説明で学習しないことを出す', () => {
+    const kind: Question = { ...KIND, value: 'anomaly' }
+    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'predict' }
+    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'scratch' }
+    const source: Question = { ...KIND, id: 'ml.parts.0.target.source', value: 'none' }
+    const score: Question = { ...KIND, id: 'ml.parts.0.anomaly.score', value: 'distance' }
+    const { unmount } = renderDialog({
+      ...problemWith([]),
+      skeleton_type: 'anomaly',
+      data_table: false,
+      questions: [kind, role, method, source, score, OWNER],
+    })
+    expect(
+      screen.getByText(
+        '正常の行の中心と散らばりから異常スコアを数える雛形を書き出します。学習はしません。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
+      ),
+    ).toBeInTheDocument()
+    unmount()
+    // オートエンコーダーは学習するので, 学習のプロジェクトの説明のまま
+    renderDialog({
+      ...problemWith([]),
+      skeleton_type: 'anomaly',
+      data_table: false,
+      questions: [kind, role, method, source, { ...score, value: 'autoencoder' }, OWNER],
+    })
+    expect(screen.getByText(/^学習のプロジェクトの雛形を書き出します。/)).toBeInTheDocument()
+    expect(screen.queryByText(/学習はしません/)).toBeNull()
+  })
+
+  it('既製のモデルの 3 つの型は, 単独でも 2 文目で次の段階への進み方を出す', () => {
+    const cases = [
+      ['ready', '既製のモデルの推論パッケージを作る雛形を書き出します。'],
+      [
+        'search',
+        '既製のモデルの埋め込みで、似た写真を探す推論パッケージを作る雛形を書き出します。',
+      ],
+      ['group_ready', '既製のモデルの埋め込みで写真をグループに分ける雛形を書き出します。'],
+    ] as const
+    for (const [type, first] of cases) {
+      const { unmount } = renderDialog({
+        ...problemWith([]),
+        skeleton_type: type,
+        data_table: false,
+      })
+      expect(
+        screen.getByText(
+          `${first}学習はしません。${'次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。'}`,
+        ),
+      ).toBeInTheDocument()
+      unmount()
+    }
+  })
+
   it('既製のモデルは, 一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
@@ -808,7 +881,7 @@ describe('ProjectDialog', () => {
       questions: [role, autonomous, env('CartPole-v1'), OWNER],
     })
     expect(screen.getByText(/環境の登録名か env から/)).toBeInTheDocument()
-    expect(screen.getByText(/環境と安全上の制約を整えて方策を学習します/)).toBeInTheDocument()
+    expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
     // 書き出すファイルの一覧に, 方策のモデルと自作の環境を出す
     expect(screen.getByText('model.py')).toBeInTheDocument()
     expect(screen.getByText('env.py (登録名が無いとき)')).toBeInTheDocument()
@@ -937,12 +1010,16 @@ describe('ProjectDialog', () => {
       expect(screen.queryByText(/README の手順で/)).toBeNull()
     })
 
-    it('単独では README の手順を案内する', async () => {
+    it('単独でも README の手順でなく, ML-Studio で次の段階に進めることを案内する', async () => {
       await exportWith({ embedded: false })
       expect(
-        screen.getByText(/^学習のプロジェクトの雛形を書き出します。README の手順で、/),
+        screen.getByText(
+          '学習のプロジェクトの雛形を書き出します。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
+        ),
       ).toBeInTheDocument()
-      expect(screen.queryByText(/段階に進めます/)).toBeNull()
+      expect(screen.queryByText(/README の手順で/)).toBeNull()
+      // 手順は慣れた人向けなので, 単独でも「詳しく」の中で閉じておく
+      expect(screen.getByText(/^詳しく/).closest('details')).not.toHaveAttribute('open')
     })
 
     it('書き出した直後は, 前に書き出したファイルがあるという注意を出さない', async () => {
@@ -999,8 +1076,6 @@ describe('ProjectDialog', () => {
       await exportWith({})
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
       expect(screen.getByText(/^次にすること \(書き出した/)).toBeInTheDocument()
-      // 単独では手順が次の行き先なので開いておく
-      expect(screen.getByText(/^詳しく/).closest('details')).toHaveAttribute('open')
     })
   })
 })

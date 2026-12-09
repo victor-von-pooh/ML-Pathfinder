@@ -4,7 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
-import { defaultProjectPath } from '../../lib/projectFolder'
+import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { PathField } from '../../components/PathPicker'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
@@ -48,30 +48,6 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
   return found ? `${found.section}. ${found.title}` : null
 }
 
-/** ML-Studio の外で単独で使うときの, 書き出した後の README の手順の案内 (既製のモデルの型は無し) */
-function readmeGuide(type: keyof typeof DEFAULT_NAMES, distance: boolean): string {
-  if (type === 'group_ready' || type === 'search' || type === 'ready') return ''
-  const how =
-    type === 'policy'
-      ? '環境と安全上の制約を整えて方策を学習します。'
-      : type === 'rank'
-        ? '反応の表とモデルの定義を置いて学習します。'
-        : type === 'group'
-          ? 'グループ分けする表とモデルの定義を置いて学習します。'
-          : type === 'anomaly' && distance
-            ? '異常の検知の表を置いて異常スコアを数えます (学習はしません)。'
-            : type === 'anomaly'
-              ? '異常の検知の表とモデルの定義を置いて学習します。'
-              : type === 'uplift'
-                ? '介入の記録の表とモデルの定義を置いて、効果を見積もります。'
-                : type === 'price'
-                  ? '値段を変えた記録の表とモデルの定義を置いて、値段を選びます。'
-                  : type === 'demand'
-                    ? '需要の記録の表とモデルの定義を置いて、発注の数を決めます。'
-                    : 'データセットとモデルの定義を置いて学習します。'
-  return `README の手順で、${how}`
-}
-
 /** 学習のプロジェクトの骨組みを書き出すダイアログ */
 export function ProjectDialog({
   problem,
@@ -100,6 +76,12 @@ export function ProjectDialog({
   const envId = answerOf(problem, 'ml.parts.0.env_id')?.trim() || null
   // 書き出し済みなら記録の場所 (書き出し直しで別の場所を作らない)
   const [path, setPath] = useState(() => defaultProjectPath(problem))
+  // 名前とフォルダ名が違う理由を欄の下に出すか. 出すのは, 欄の値が名前から作った既定の場所のままで,
+  // 名前にフォルダ名で替える記号があるとき
+  const named =
+    !problem.project?.path?.startsWith('/') &&
+    path === defaultProjectPath({ name: problem.name }) &&
+    hasReplacedSymbols(problem.name)
   // 開いたら書き出すディレクトリの欄に focus を置く (最初に打つ欄のため)
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
@@ -180,14 +162,16 @@ export function ProjectDialog({
               ? '既製のモデルの埋め込みで、似た写真を探す推論パッケージを作る雛形を書き出します。学習はしません。'
               : type === 'ready'
                 ? '既製のモデルの推論パッケージを作る雛形を書き出します。学習はしません。'
-                : '学習のプロジェクトの雛形を書き出します。'}
-          {/* ML-Studio の中では画面で次の段階に進むので, README の手順は案内しない (次の段階が
-              無いときも) */}
+                : type === 'anomaly' && distance
+                  ? '正常の行の中心と散らばりから異常スコアを数える雛形を書き出します。学習はしません。'
+                  : '学習のプロジェクトの雛形を書き出します。'}
+          {/* 使う人は README のコマンドでなく画面で次の段階へ進むので, README の手順は案内しない.
+              単独で作った問題も ML-Studio で開ける (問題の保存場所の既定が同じ) */}
           {next
             ? `書き出したら、${STAGE_NAMES[next]}の段階に進めます。`
             : embedded
               ? ''
-              : readmeGuide(type, distance)}
+              : '次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。'}
         </p>
         <details>
           <summary className="cursor-pointer">書き出すファイル</summary>
@@ -218,7 +202,11 @@ export function ProjectDialog({
             write.reset()
           }}
           pickFiles={false}
-          hint="学習のスクリプト、データセット、モデルの定義の保存場所をここに作ります。後続の段階は問題の記録から場所を読むので、入力し直す必要はありません。"
+          hint={`学習のスクリプト、データセット、モデルの定義の保存場所をここに作ります。後続の段階は問題の記録から場所を読むので、入力し直す必要はありません。${
+            named
+              ? '名前の記号のうち、フォルダ名に使えないものは「-」に替えるか取り除いています。'
+              : ''
+          }`}
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -338,9 +326,8 @@ export function ProjectDialog({
                 </Button>
               </div>
             )}
-            {/* 場所, ファイル, 手順は慣れた人向け (ML-Studio の下では閉じておく. 単独では手順が
-                次の行き先なので開いておく) */}
-            <details open={!next} className="text-xs">
+            {/* 場所, ファイル, 手順は慣れた人向けなので閉じておく (使う人は画面で次の段階へ進む) */}
+            <details className="text-xs">
               <summary className="cursor-pointer text-ink-2">
                 詳しく (書き出した場所、ファイル、次にすること)
               </summary>
