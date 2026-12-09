@@ -142,7 +142,13 @@ describe('ProjectDialog', () => {
 
   it('フォルダ名は安全な文字だけにし, 長さを抑える', () => {
     expect(projectFolderName('あ'.repeat(100))).toHaveLength(60)
-    expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め-2')
+    expect(projectFolderName('解約の引き止め (2)')).toBe('解約の引き止め 2')
+    // 空白は残す (段の名前を足した既定の場所も読める形に)
+    expect(projectFolderName('3 日後に折り畳み傘を持っていくか 1 段目')).toBe(
+      '3 日後に折り畳み傘を持っていくか 1 段目',
+    )
+    expect(projectFolderName(' a\t\tb / c. ')).toBe('a b c')
+    expect(projectFolderName('a-b_c')).toBe('a-b_c')
     expect(projectFolderName('../a/b')).toBe('a-b')
     expect(projectFolderName('  ')).toBe('problem')
     // 書き出し済みなら記録の場所. 記録が空か相対パス (壊れている) なら名前から作った場所
@@ -919,6 +925,61 @@ describe('ProjectDialog', () => {
       const details = screen.getByText(/^詳しく/).closest('details')
       expect(details).not.toHaveAttribute('open')
       expect(details).toHaveTextContent('train.py')
+    })
+
+    it('ML-Studio の下では README でなく次の段階を案内し, 単独では README を案内する', async () => {
+      await exportWith({ onStageChange: vi.fn(), nextStage: 'data' })
+      expect(
+        screen.getByText(
+          '学習のプロジェクトの雛形を書き出します。書き出したら、データの分析の段階に進めます。',
+        ),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/README の手順で/)).toBeNull()
+    })
+
+    it('単独では README の手順を案内する', async () => {
+      await exportWith({})
+      expect(
+        screen.getByText(/^学習のプロジェクトの雛形を書き出します。README の手順で、/),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/段階に進めます/)).toBeNull()
+    })
+
+    it('書き出した直後は, 前に書き出したファイルがあるという注意を出さない', async () => {
+      // 書き出すと記録の場所が今の場所と同じになる (読み直した問題の設定)
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/project')
+          ? Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } })
+          : Response.json({}),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      const problem = problemWith([])
+      const client = new QueryClient()
+      const { rerender } = render(
+        <QueryClientProvider client={client}>
+          <ProjectDialog problem={problem} onClose={() => undefined} />
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
+      fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+      await screen.findByRole('button', { name: '書き出し済み' })
+      rerender(
+        <QueryClientProvider client={client}>
+          <ProjectDialog
+            problem={{ ...problem, project: { path: '/x', dataset: null, model_spec: null } }}
+            onClose={() => undefined}
+          />
+        </QueryClientProvider>,
+      )
+      const note = /前に書き出したファイルがあります/
+      expect(
+        screen.getByText('書き出しました。後続の段階は、問題に記録した場所を読みます。'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(note)).toBeNull()
+      // 場所を変えて戻すと, 書き出し直しの注意が出る
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/y' } })
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
+      expect(screen.getByText(note)).toBeInTheDocument()
     })
 
     it('nextStage が null ならボタンを出さない', async () => {

@@ -48,6 +48,30 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
   return found ? `${found.section}. ${found.title}` : null
 }
 
+/** ML-Studio の外で単独で使うときの, 書き出した後の README の手順の案内 (既製のモデルの型は無し) */
+function readmeGuide(type: keyof typeof DEFAULT_NAMES, distance: boolean): string {
+  if (type === 'group_ready' || type === 'search' || type === 'ready') return ''
+  const how =
+    type === 'policy'
+      ? '環境と安全上の制約を整えて方策を学習します。'
+      : type === 'rank'
+        ? '反応の表とモデルの定義を置いて学習します。'
+        : type === 'group'
+          ? 'グループ分けする表とモデルの定義を置いて学習します。'
+          : type === 'anomaly' && distance
+            ? '異常の検知の表を置いて異常スコアを数えます (学習はしません)。'
+            : type === 'anomaly'
+              ? '異常の検知の表とモデルの定義を置いて学習します。'
+              : type === 'uplift'
+                ? '介入の記録の表とモデルの定義を置いて、効果を見積もります。'
+                : type === 'price'
+                  ? '値段を変えた記録の表とモデルの定義を置いて、値段を選びます。'
+                  : type === 'demand'
+                    ? '需要の記録の表とモデルの定義を置いて、発注の数を決めます。'
+                    : 'データセットとモデルの定義を置いて学習します。'
+  return `README の手順で、${how}`
+}
+
 /** 学習のプロジェクトの骨組みを書き出すダイアログ */
 export function ProjectDialog({
   problem,
@@ -156,25 +180,11 @@ export function ProjectDialog({
               ? '既製のモデルの埋め込みで、似た写真を探す推論パッケージを作る雛形を書き出します。学習はしません。'
               : type === 'ready'
                 ? '既製のモデルの推論パッケージを作る雛形を書き出します。学習はしません。'
-                : `学習のプロジェクトの雛形を書き出します。README の手順で、${
-                    type === 'policy'
-                      ? '環境と安全上の制約を整えて方策を学習します。'
-                      : type === 'rank'
-                        ? '反応の表とモデルの定義を置いて学習します。'
-                        : type === 'group'
-                          ? 'グループ分けする表とモデルの定義を置いて学習します。'
-                          : type === 'anomaly' && distance
-                            ? '異常の検知の表を置いて異常スコアを数えます (学習はしません)。'
-                            : type === 'anomaly'
-                              ? '異常の検知の表とモデルの定義を置いて学習します。'
-                              : type === 'uplift'
-                                ? '介入の記録の表とモデルの定義を置いて、効果を見積もります。'
-                                : type === 'price'
-                                  ? '値段を変えた記録の表とモデルの定義を置いて、値段を選びます。'
-                                  : type === 'demand'
-                                    ? '需要の記録の表とモデルの定義を置いて、発注の数を決めます。'
-                                    : 'データセットとモデルの定義を置いて学習します。'
-                  }`}
+                : '学習のプロジェクトの雛形を書き出します。'}
+          {/* ML-Studio の下では画面で次の段階に進むので, README の手順は案内しない */}
+          {next
+            ? `書き出したら、${STAGE_NAMES[next]}の段階に進めます。`
+            : readmeGuide(type, distance)}
         </p>
         <details>
           <summary className="cursor-pointer">書き出すファイル</summary>
@@ -225,7 +235,7 @@ export function ProjectDialog({
           <input
             type="checkbox"
             checked={overwrite}
-            aria-describedby={again && !overwrite ? 'overwrite-note' : undefined}
+            aria-describedby={again && !overwrite && !write.data ? 'overwrite-note' : undefined}
             onChange={(event) => {
               setOverwrite(event.target.checked)
               write.reset()
@@ -238,7 +248,8 @@ export function ProjectDialog({
           {type === 'policy' ? '、model.py、env.py' : ''}、入れたデータをコピーした data/)
           を上書きする
         </label>
-        {again && !overwrite && (
+        {/* 書き出した直後は記録の場所が今の場所と同じになるが, 今書いた物なので出さない */}
+        {again && !overwrite && !write.data && (
           <p id="overwrite-note" className="-mt-2 pl-6 text-xs text-ink-2">
             この場所には前に書き出したファイルがあります。書き出し直すには「上書きする」に印を付けてください。手で書き換えたファイルも、新しく書き出す中身に置き換わります。
           </p>
