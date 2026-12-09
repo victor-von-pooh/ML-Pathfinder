@@ -1216,12 +1216,12 @@ export function ProblemPage() {
                       {isNext && question.ask && !question.answered && (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                           <p id={`ask-${question.id}`} className="flex-1">
-                            任意の問いですが、答えで後の結果が変わるので、ここで確認します。無ければ「答えない」を押して次へ進みます。
+                            任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。
                           </p>
                           <Button
                             aria-describedby={`ask-${question.id}`}
                             onClick={() => {
-                              // 次に答える問いへ focus を移す (押したボタンが消えるため). 無ければ
+                              // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
                               // 節を終えたときの「先へ進む」へ
                               const after = nextInSection(
                                 visible,
@@ -1235,7 +1235,7 @@ export function ProblemPage() {
                               decline(question.id)
                               setSaved(null)
                               setSkipNote(
-                                `「${question.title}」には答えずに進みます。${after ? `次は「${after.title}」です。` : ''}`,
+                                `「${question.title}」は答えないことにしました。${after ? `次は「${after.title}」です。` : ''}`,
                               )
                             }}
                           >
@@ -1275,7 +1275,7 @@ export function ProblemPage() {
               {here.length > 0 && !todoHere && nextSection && (
                 <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
                   <p className="flex-1 text-ink-2">
-                    {`この節の問いには全て答えました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
+                    {`この節の問いは全て済みました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
                   </p>
                   <Button
                     id="field-section-forward"

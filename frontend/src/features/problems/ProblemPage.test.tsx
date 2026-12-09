@@ -440,9 +440,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
     expect(
-      await screen.findByText(
-        'この節の問いには全て答えました。次は「解けたと言える指標」の節です。',
-      ),
+      await screen.findByText('この節の問いは全て済みました。次は「解けたと言える指標」の節です。'),
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '先へ進む' }))
     expect(
@@ -480,7 +478,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
     expect(
       screen.getByText(
-        '「まとめて予測する列はありますか」には答えずに進みます。次は「誰の課題ですか」です。',
+        '「まとめて予測する列はありますか」は答えないことにしました。次は「誰の課題ですか」です。',
       ),
     ).toBeInTheDocument()
     await waitFor(() =>
