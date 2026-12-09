@@ -63,7 +63,7 @@ async function expectOnlyNotice(page: Page, text: string) {
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
   const item = page.getByRole('list', { name: '確認', exact: true }).getByRole('listitem')
-  await expect(item).toContainText('お知らせ')
+  await expect(item).toContainText('通知')
   await expect(item).toContainText(text)
 }
 
@@ -610,7 +610,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await expect(sections.first()).toContainText('決め手')
   await expect(sections.first()).toContainText('今のやり方の損（30 日あたり）')
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
-  await expect(page.getByRole('list', { name: 'お知らせ' })).toContainText('予測')
+  await expect(page.getByRole('list', { name: '通知' })).toContainText('予測')
 
   // 幅のエラーは, ML-Quest の文を画面のエラーに出す
   await page.getByLabel('1 単位余ったときの損の上').fill('100')
@@ -1468,12 +1468,12 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
   await openHandoff(page)
   await expect(card).toContainText('役割: ランキング')
-  await expect(card).toContainText('利用者ごとに上位 10 件を並べる')
-  await expect(card.getByText(/^利用者の列/)).toHaveText(
-    /利用者の列\s*member\s*\(利用者ごとにアイテムを並べる\)/,
+  await expect(card).toContainText('ユーザーごとに上位 10 件を並べる')
+  await expect(card.getByText(/^ユーザーの列/)).toHaveText(
+    /ユーザーの列\s*member\s*\(ユーザーごとにアイテムを並べる\)/,
   )
   await expect(card.getByText(/^反応の時刻の列/)).toHaveText(
-    /反応の時刻の列\s*ts\s*\(古い反応で学び、新しい反応で確かめる\)/,
+    /反応の時刻の列\s*ts\s*\(古い反応で学び、新しい反応で確認する\)/,
   )
   await expect(card.getByText(/分割は時刻の順/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/two_tower_retrieval/)
