@@ -14,7 +14,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
-from ml_quest.parts import chained_key
+from ml_quest.parts import chained_key, part_name
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
@@ -1316,9 +1316,10 @@ def chained_progress(
     """
     段に分けた問題の, 問題の設定の段階の進みを返す関数
 
-    問いは問題で 1 つの並びなので, 答え残しは段に依らず先に出す. 書き出しは
-    段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ全ての
-    段から決める (どれかが古ければ stale, 全て書き出し済みなら done)
+    書き出しは段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ
+    全ての段から決める (どれかが古ければ stale, 全て書き出し済みなら done).
+    次にすることは, 決めた段の問い, データ, 直すところ, 書き出しと, 段に依らない
+    問いから決める (他の段の答え残しとデータは, その段で出す)
 
     Parameters
     ----------
@@ -1354,7 +1355,7 @@ def chained_progress(
     if label is not None and len(indexes) > 1:
         summary = f"「{label}」の段: {summary}"
 
-    # 次にすることは, 答え残しとデータを問題の全てから, 書き出しを選んだ段から
+    # 次にすることは, 選んだ段の問い, データ, 書き出しと, 段に依らない問いから
     base = f"/problems/{problem_id}"
     single = scoped(current, index)
     record = project_of(single)
@@ -1398,6 +1399,125 @@ def error_path(
             return f"{base}?section={sections[target]}"
 
     return base
+
+
+def part_error_section(
+    current: dict[str, Any], part: int
+) -> tuple[bool, Optional[int]]:
+    """
+    段に分けた問題の 1 つの段に, 直すところ (確認の error) があるかと,
+    その最初の節を返す関数
+
+    取り出した段の確認 (段の答えと, その段に掛かる段に依らない答え) と,
+    段に分けた問題の確認のうちその段の場所 (ml.parts.<番号>. の下. 前の段との
+    つなぎなど) に付くものを見る
+
+    Parameters
+    ----------
+    current: dict[str, Any]
+        今の問題の設定 (段が 2 つ以上)
+    part: int
+        段の番号
+
+    Returns
+    ----------
+    result: tuple[bool, Optional[int]]
+        直すところがあるかと, 問いに結べた直すところの最も前の節 (結べな
+        ければ None)
+    """
+    # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す. 取り
+    # 出した段の確認の識別子は, 2 段目以降でも ml.parts.0.* (ML-Quest の
+    # part_problem は段を 1 つ目に置くため)
+    single = scoped(current, part)
+    prefix = f"ml.parts.{part}."
+    sections = {item["id"]: item["section"]
+                for item in ml_quest.questions(single)}
+    sections.update({item["id"]: item["section"]
+                     for item in ml_quest.questions(current)
+                     if item.get("part") == part})
+    errors = [finding["id"] for finding in ml_quest.check(single)
+              if finding["level"] == "error"]
+    errors += [finding["id"] for finding in ml_quest.check(current)
+               if finding["level"] == "error"
+               and finding["id"].startswith(prefix)]
+    found = []
+    for target in errors:
+        for tail in ("data.origin", "data"):
+            if target == tail or target.endswith(f".{tail}"):
+                target = target[:len(target) - len(tail)] + "data.source"
+                break
+        if target in sections:
+            found.append(sections[target])
+    result = (bool(errors), min(found) if found else None)
+
+    return result
+
+
+def part_items(
+    current: dict[str, Any], items: list[dict[str, Any]], part: int
+) -> list[dict[str, Any]]:
+    """
+    段に分けた問題の問いから, 1 つの段で次にすることを決める問いを選ぶ関数
+
+    その段の問いと, 段に依らない問いのうち, その段を取り出した問題でも
+    要るものを残す (最後でない段は最終の答えの問いを持たないため). 段に
+    分けた問題だけの段に依らない問い (最終の答えを決める段など) は,
+    最後の段で残す
+
+    Parameters
+    ----------
+    current: dict[str, Any]
+        今の問題の設定 (段が 2 つ以上)
+    items: list[dict[str, Any]]
+        段に分けた問題の問いの並び
+    part: int
+        段の番号
+
+    Returns
+    ----------
+    chosen: list[dict[str, Any]]
+        残した問い (並びはそのまま)
+    """
+    # 取り出した段の問いの識別子と, そのうち今要るもの
+    own = ml_quest.questions(scoped(current, part))
+    known = {item["id"] for item in own}
+    needed = {item["id"] for item in own
+              if item["applies"] and item["required"]}
+    final = part == len(current["ml"]["parts"]) - 1
+    chosen = [item for item in items
+              if item.get("part") == part
+              or item.get("part") is None and (
+                  item["id"] in needed or final and item["id"] not in known
+              )]
+
+    return chosen
+
+
+def section_path(base: str, section: int, part: Optional[int]) -> str:
+    """
+    問題の画面で節を開く行き先を返す関数
+
+    Parameters
+    ----------
+    base: str
+        問題の画面の行き先
+    section: int
+        開く節
+    part: Optional[int]
+        段に分けた問題で見る段の番号 (段が 1 つの問題は None)
+
+    Returns
+    ----------
+    path: str
+        節の引数 (section) と, 段に分けた問題では受け渡しの欄の段の引数
+        (handoff) 付きの行き先
+    """
+    # 段の欄と受け渡しの欄でもその段を開く
+    path = f"{base}?section={section}"
+    if part is not None:
+        path += f"&handoff={part}"
+
+    return path
 
 
 def progress_state(
@@ -1450,7 +1570,9 @@ def next_step(
     ML-Studio の「次にすること」(label, detail, path) を決める関数
 
     問いの並びのまま進める (1 から 4 の節はデータ無しで答える順のまま).
-    答え残し, データ, 書き出しの順に見る
+    答え残し, データ, 書き出しの順に見る. 段に分けた問題では, その段の問いと
+    段に依らない問いだけを見る (他の段の答え残しとデータで, その段ですること
+    が隠れないように)
 
     Parameters
     ----------
@@ -1464,7 +1586,7 @@ def next_step(
         書き出しの記録の場所 (記録が無いか場所が文字でなければ None.
         progress_state の文と合わせるため)
     part: Optional[int] = None
-        段に分けた問題で書き出しを見る段の番号
+        段に分けた問題で見る段の番号 (段が 1 つの問題は None)
 
     Returns
     ----------
@@ -1472,9 +1594,15 @@ def next_step(
         label, detail, path (段階の頭からの行き先). することが無ければ
         None
     """
-    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
+    # 段に分けた問題で書き出し済みの段には, 次にすることが無い (ML-Studio は
+    # 全ての段階が済むと後ろから次にすることを探すので, 済んだ段に残さない)
     base = f"/problems/{problem_id}"
+    if part is not None and state == "done":
+        return None
+    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
     items = ml_quest.questions(current)
+    if part is not None:
+        items = part_items(current, items, part)
     left = next((item for item in items if item["applies"]
                  and item["required"] and not item["answered"]), None)
     data = next((item for item in items
@@ -1486,27 +1614,56 @@ def next_step(
         title = ml_quest.SECTIONS[number]
         return {"label": "問いに答える",
                 "detail": f"「{number}. {title}」に答えていない問いがあります。",
-                "path": f"{base}?section={number}"}
+                "path": section_path(base, number, part)}
 
-    if left is not None and (data is None
-                             or left["section"] < data["section"]):
+    # 段に分けた問題は, 段の手元のデータの問いが段の問いの途中にあり, 画面は
+    # 最初の答え残しより後の問いを畳むので, 節でなく問いの並びで比べる (画面
+    # の「次に答える問い」と同じ問いを指すように)
+    if left is not None and (data is None or (
+        left["section"] < data["section"] if part is None
+        else items.index(left) < items.index(data)
+    )):
         return answer_step(left)
-    if data is not None:
+    if data is not None and part is None:
         detail = ("課題は答え済みです。足りないのはデータだけです。"
                   if left is None
                   else "データを入れると、残りの問いの答えの候補が出ます。")
         return {"label": "データを選ぶ", "detail": detail,
-                "path": f"{base}?section={data['section']}"}
+                "path": section_path(base, data["section"], part)}
+    if data is not None and part is not None:
+        # 他の段にデータを入れた後でも分かるように, 段ごとに入れることを言う
+        name = part_name(current, part)
+        detail = (f"「{name}」の段は、答えがそろっていて、データだけが"
+                  "足りません。"
+                  if left is None
+                  else f"「{name}」の段に入れると、残りの問いの答えの候補が"
+                  "出ます。")
+        return {"label": "この段のデータを選ぶ",
+                "detail": f"データは段ごとに入れます。{detail}",
+                "path": section_path(base, data["section"], part)}
     if left is not None:
         return answer_step(left)
     if ml_quest.get_value(current, "ml.use") is False:
         return None
-    if ml_quest.project_error(
-        current if part is None else scoped(current, part)
-    ) is not None:
-        return {"label": "直すところを直す",
-                "detail": "確認で出た直すところを直すと書き出せます。",
-                "path": error_path(base, current, items)}
+    if part is None:
+        if ml_quest.project_error(current) is not None:
+            return {"label": "直すところを直す",
+                    "detail": "確認で出た直すところを直すと書き出せます。",
+                    "path": error_path(base, current, items)}
+    else:
+        # 段に分けた問題は, 雛形を組めても直すところが残れば先に直す (前の段
+        # とのつなぎや最終の答えの直すところを残して書き出すと, 段をつないだ
+        # 推論で食い違うため)
+        blocked = ml_quest.project_error(scoped(current, part)) is not None
+        errors, section = part_error_section(current, part)
+        if blocked or errors:
+            return {"label": "確認で出た所を直す",
+                    "detail": ("確認で「直す」と出た所を直すと、書き出せます。"
+                               if blocked else
+                               "書き出す前に、確認で「直す」と出た所を"
+                               "直します。"),
+                    "path": (f"{base}?handoff={part}" if section is None
+                             else section_path(base, section, part))}
     # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数 export
     # に段の番号. 段が 1 つの問題は 0). 段に分けた問題は, 段の欄のある 5 の節と,
     # 受け渡しの欄でその段を開く
