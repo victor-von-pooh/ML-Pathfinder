@@ -1208,7 +1208,7 @@ export function ProblemPage() {
                       {isNext && question.ask && !question.answered && (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                           <p id={`ask-${question.id}`} className="flex-1">
-                            任意の問いです。答えによって後が変わるので、ここで確認します。無ければ「答えない」を押して次へ進みます。
+                            任意の問いですが、答えで後の結果が変わるので、ここで確認します。無ければ「答えない」を押して次へ進みます。
                           </p>
                           <Button
                             aria-describedby={`ask-${question.id}`}
