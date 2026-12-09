@@ -1507,24 +1507,27 @@ def next_step(
         return {"label": "直すところを直す",
                 "detail": "確認で出た直すところを直すと書き出せます。",
                 "path": error_path(base, current, items)}
-    # 書き出していなければ, 問題の画面の「書き出して次の段階へ」の 1 回で
-    # 既定の場所 (記録があればその場所) に書き出して次の段階へ移る
+    # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数 export
+    # に段の番号. 段が 1 つの問題は 0). 段に分けた問題は, 段の欄のある 5 の節と,
+    # 受け渡しの欄でその段を開く
+    export = (f"{base}?export=0" if part is None
+              else f"{base}?section=5&handoff={part}&export={part}")
     if state == "none":
         if recorded is not None:
             broken = not recorded or not Path(recorded).is_absolute()
-            return {"label": "書き出して次の段階へ",
+            return {"label": "書き出す",
                     "detail": ("書き出した場所の記録が壊れています。"
                                if broken else
                                "記録した場所に学習のプロジェクトがありません。"),
-                    "path": base}
-        return {"label": "書き出して次の段階へ",
-                "detail": ("答えがそろったので、学習のプロジェクトを書き出して"
-                           "次の段階へ進めます。"),
-                "path": base}
+                    "path": export}
+        return {"label": "書き出す",
+                "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
+                           "書き出した後に次の段階へ進めます。"),
+                "path": export}
     if state == "stale":
         return {"label": "書き出し直す",
                 "detail": "書き出した後に問題の答えが変わりました。",
-                "path": base}
+                "path": export}
 
     return None
 

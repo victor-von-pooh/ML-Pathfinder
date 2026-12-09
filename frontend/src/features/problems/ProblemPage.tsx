@@ -30,7 +30,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { useExportAndGo } from './exportAndGo'
+import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
 import { ProjectDialog } from './ProjectDialog'
@@ -410,10 +410,14 @@ export function ProblemPage() {
   const section = askedSection(params.get('section')) ?? 1
   // 書き出すダイアログ (開いていなければ false. 段に分けた問題では書き出す段の番号)
   const [exporting, setExporting] = useState<boolean | number>(false)
+  // 検索の引数 export で開く段が無かった問題 (帯の「書き出す」を押して何も開かないと迷うので, 1 行で通知する)
+  const [exportMissed, setExportMissed] = useState<string | null>(null)
   // 「読み方を決める」で開いている CSV (path は入れる場所. 読み方を変えるときは入れたデータのコピー)
   const [shaping, setShaping] = useState<Shaping | null>(null)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
+  // 主なボタンで書き出せたら, export の段が無かった通知を片付ける
+  if (goWrite.isSuccess && exportMissed !== null) setExportMissed(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   // 保存の文 (title は保存した問い, next はそのときの次に答える問い. 描くたびに変わらないよう, 保存の
   // 結果から求めて持つ)
@@ -758,6 +762,35 @@ export function ProblemPage() {
     resetAttach()
     resetDetach()
   }, [section, resetAnswer, resetColumns, resetAttach, resetDetach])
+  // 検索の引数 export (書き出す段の番号. 段が 1 つの問題は 0) があれば, 書き出すダイアログを開く.
+  // ML-Studio の「次にすること」の「書き出す」と「書き出し直す」の行き先 (`next.path`).
+  // 開いたら引数を外す (閉じた後に帯のボタンで開き直せるように. 読み込み直しで開き直さないように).
+  // 読み込みに失敗したときも外す (読み直して開けたときに, 思わずダイアログが開かないように)
+  const askedExport = params.get('export')
+  const loaded = query.data
+  const loadFailed = query.isError
+  useEffect(() => {
+    if (askedExport === null || (loaded === undefined && !loadFailed)) return
+    if (loaded !== undefined) {
+      const index = isChained(loaded)
+        ? askedHandoff(askedExport, loaded.parts.length)
+        : askedExport === '0'
+          ? 0
+          : null
+      // 機械学習を使わないで終えた問題は, 要点の欄に終えたことを出すので通知しない
+      if (index === null) setExportMissed(loaded.finished ? null : loaded.id)
+      else if (isChained(loaded)) setExporting(index)
+      else if (!loaded.finished) setExporting(true)
+    }
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete('export')
+        return next
+      },
+      { replace: true },
+    )
+  }, [askedExport, loaded, loadFailed, setParams])
   // 手元のデータが入っているか (段に分けていない問題の欄に出す)
   const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
   // 読み込み中も見出しを置く (名前が分かるまでは識別子)
@@ -891,6 +924,16 @@ export function ProblemPage() {
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo)
+  // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
+  // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
+  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
+  const exportButton = go
+    ? go.writes
+      ? EXPORT_AND_GO
+      : go.choose
+        ? '場所を選んで書き出す'
+        : go.label
+    : '学習のプロジェクトを書き出す'
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectBadge: [BadgeTone, string] = problem.finished
     ? ['todo', '機械学習を使わない']
@@ -1009,6 +1052,20 @@ export function ProblemPage() {
                 段に分けた問題です。学習のプロジェクトは、5 の節の「段」の欄で段ごとに書き出します。
               </p>
             )}
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-2 text-[13px] text-warning-text empty:hidden"
+            >
+              {exportMissed === problem.id
+                ? chained
+                  ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
+                  : // ボタンが押せない (雛形を組めない) ときは押すように促さず, 理由の文を案内する
+                    problem.exportable
+                    ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
+                    : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
+                : ''}
+            </p>
             {!chained && !problem.exportable && !problem.finished && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                 {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
@@ -1426,9 +1483,14 @@ export function ProblemPage() {
             problem={partProblem(problem, problem.parts[exporting])}
             part={exporting}
             onClose={() => setExporting(false)}
+            onWritten={() => setExportMissed(null)}
           />
         ) : (
-          <ProjectDialog problem={problem} onClose={() => setExporting(false)} />
+          <ProjectDialog
+            problem={problem}
+            onClose={() => setExporting(false)}
+            onWritten={() => setExportMissed(null)}
+          />
         ))}
     </>
   )

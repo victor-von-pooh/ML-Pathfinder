@@ -2711,3 +2711,20 @@ test('書き出すダイアログの欄に既定の場所と説明を出す', as
   )
   await expect(dialog.getByText('入力し直す必要はありません')).toBeVisible()
 })
+
+// ML-Studio の「次にすること」の「書き出す」は, 検索の引数 export 付きの問題の画面を
+// 行き先にする. 開くと書き出すダイアログが開き, 引数は外れて閉じた後も開き直さない
+test('検索の引数 export で問題の画面を開くと, 書き出すダイアログが開く', async ({ page }) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, FORECAST_SAMPLE)
+  await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
+  await page.goto(`${page.url().split('?')[0]}?export=0`)
+  const dialog = page.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+  await expect(dialog).toBeVisible()
+  await expect(page).not.toHaveURL(/export=/)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
+  await expect(dialog).toBeHidden()
+})

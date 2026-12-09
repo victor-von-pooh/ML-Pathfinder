@@ -161,6 +161,44 @@ function renderAt(
 }
 
 describe('ProblemPage の経路', () => {
+  it('段が 1 つの問題で export が 0 でなく, まだ書き出せなければ, 押すよう促さずに理由を案内する', async () => {
+    // 雛形を組めない問題では, 上のボタンは押せない
+    renderAt('/problems/aaaaaaaaaaaa?section=2&export=1')
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+    expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    expect(
+      screen.getByText(
+        '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
+  })
+
+  it('問題の読み込みに失敗しても, 検索の引数 export を外す', async () => {
+    // 読み直して開けたときに, 思わず書き出すダイアログが開かないように
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        return Promise.resolve(Response.json({ detail: '読めません' }, { status: 500 }))
+      }),
+    )
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=2&export=0']}>
+          <Outside />
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+  })
+
   it('検索の引数 section の節を開き, 替われば移る', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=2')
     expect(
@@ -730,7 +768,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     return calls
   }
 
-  function renderWith(value: Partial<StageValue>) {
+  function renderWith(value: Partial<StageValue>, entry = '/problems/aaaaaaaaaaaa') {
     const stage: StageValue = {
       project: null,
       onProjectChange: () => undefined,
@@ -742,7 +780,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <StageContext.Provider value={stage}>
-          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Outside />
             <Routes>
               <Route path="/problems/:id" element={<ProblemPage />} />
             </Routes>
@@ -821,6 +860,72 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(screen.queryByRole('button', { name: '場所を選んで書き出す' })).toBeNull()
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
     expect(onStageChange).not.toHaveBeenCalled()
+  })
+
+  it('検索の引数 export=0 で開くと, 書き出さずに書き出すダイアログを開いて引数を外す', async () => {
+    // ML-Studio の「次にすること」の「書き出して次の段階へ」の行き先
+    const calls = stubExport('none')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=0')
+    expect(
+      await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/))
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+    expect(onStageChange).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['none', '書き出して次の段階へ'],
+    ['stale', '書き出し直す'],
+    ['done', '場所を選んで書き出す'],
+  ])(
+    '段が 1 つの問題で export の段が無ければ, 進捗が %s のときは「%s」ボタンを指して通知する',
+    async (state, button) => {
+      stubExport(state)
+      renderWith({ onStageChange: vi.fn(), nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=1')
+      expect(
+        await screen.findByText(
+          `書き出す段が見つかりませんでした。上の「${button}」ボタンから書き出してください。`,
+        ),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: button })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    },
+  )
+
+  it('ML-Studio の外では「学習のプロジェクトを書き出す」ボタンを指して通知する', async () => {
+    stubExport('none')
+    renderWith({}, '/problems/aaaaaaaaaaaa?export=1')
+    expect(
+      await screen.findByText(
+        '書き出す段が見つかりませんでした。上の「学習のプロジェクトを書き出す」ボタンから書き出してください。',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('export の段が無かった通知は, 主なボタンで書き出せたら消す', async () => {
+    stubExport('none')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=1')
+    expect(await screen.findByText(/^書き出す段が見つかりませんでした。/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '書き出して次の段階へ' }))
+    await waitFor(() => expect(onStageChange).toHaveBeenCalledWith('data'))
+    await waitFor(() =>
+      expect(screen.queryByText(/^書き出す段が見つかりませんでした。/)).toBeNull(),
+    )
+  })
+
+  it('export の段が無かった通知は, ダイアログで書き出せたら消す', async () => {
+    stubExport('done')
+    renderWith({ onStageChange: vi.fn(), nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=1')
+    expect(await screen.findByText(/^書き出す段が見つかりませんでした。/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '場所を選んで書き出す' }))
+    const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    fireEvent.click(within(dialog).getByRole('button', { name: /^書き出す$/ }))
+    await waitFor(() =>
+      expect(screen.queryByText(/^書き出す段が見つかりませんでした。/)).toBeNull(),
+    )
   })
 
   it('直すところが残れば, 書き出さずに確認のダイアログを開く', async () => {
@@ -1121,6 +1226,40 @@ describe('段に分けた問題', () => {
       expect(screen.getByTestId('search')).toHaveTextContent('?section=5&part=%E5%82%98&handoff=1'),
     )
     expect(await shownHandoff()).toHaveTextContent('傘')
+  })
+
+  it('検索の引数 export の段の書き出すダイアログを開き, export だけを外す', async () => {
+    // ML-Studio の「次にすること」の「書き出して次の段階へ」の行き先
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    renderChained('/problems/aaaaaaaaaaaa?section=5&handoff=1&export=1')
+    expect(
+      await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
+    ).toBeInTheDocument()
+    // 既定の書き出す場所は, 問題の名前と段の名前から作る
+    expect(screen.getByLabelText('書き出すフォルダ (無ければ作る)')).toHaveValue(
+      '~/ml-projects/総菜を作る量-傘',
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('?section=5&handoff=1'),
+    )
+  })
+
+  it('検索の引数 export の段が範囲の外なら, 何も開かずに export だけを外して通知する', async () => {
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '')
+    }
+    renderChained('/problems/aaaaaaaaaaaa?section=5&handoff=1&export=9')
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=5&handoff=1$/),
+    )
+    expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    expect(
+      screen.getByText(
+        '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('検索の引数 part は段の番号として読まない', async () => {
