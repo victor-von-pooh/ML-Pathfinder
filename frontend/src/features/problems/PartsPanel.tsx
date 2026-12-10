@@ -125,7 +125,9 @@ export function PartsPanel({
           })}
         </ol>
       )}
-      {canAdd ? (
+      {canAdd && problem.add_part_error ? (
+        <p className="text-xs text-ink-2">{problem.add_part_error}</p>
+      ) : canAdd ? (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
