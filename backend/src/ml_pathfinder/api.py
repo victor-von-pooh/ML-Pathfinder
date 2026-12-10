@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
 from ml_quest.parts import chained_key, part_name
+from ml_quest.questions import HORIZON_MODES
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
@@ -637,10 +638,109 @@ def problem_view(
         "ready": (all(part["handoff"] is not None for part in parts)
                   if chained else whole["handoff"] is not None),
         "parts": parts,
+        "add_part_error": add_part_error(problem),
         "finished": finished_without_ml(problem, findings),
     }
 
     return view
+
+
+def short_label(choices: list[dict[str, Any]], value: Any) -> str:
+    """
+    選択肢の値から, 括弧の説明を除いた短い名前を返す関数
+
+    Parameters
+    ----------
+    choices: list[dict[str, Any]]
+        ML-Quest の選択肢の並び (value と label)
+    value: Any
+        答えの値
+
+    Returns
+    ----------
+    label: str
+        「クラスタリング」のような短い名前 (選択肢に無ければ値の文字)
+    """
+    found = next((choice["label"] for choice in choices
+                  if choice["value"] == value), str(value))
+    label = str(found).split(" (")[0]
+
+    return label
+
+
+def add_part_error(problem: dict[str, Any]) -> Optional[str]:
+    """
+    段を足せない理由を返す関数
+
+    足すと今の最後の段が前の段になるので, 前の段に置けない段では足せない.
+    置けるかは ML-Quest の確認で決める (段を足した問題の設定を作って確認
+    し, 今の最後の段に前の段の決まりのエラーが出るか). 決まりを複製すると,
+    足せたのに後で確認に引っかかる食い違いが起きるため. 役割と正解の種類に
+    答えていないうちは足せる (答えていない問いは確認の欄に出る)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    reason: Optional[str]
+        足せない理由と直し方の文 (足せるか, 役割がまだ無ければ None)
+    """
+    # 最後の段を段が 1 つの問題と同じ形で取り出す
+    parts = problem.get("ml", {}).get("parts") or []
+    if not parts:
+        return None
+    last = len(parts) - 1
+    chained = ml_quest.is_chained(problem)
+    single = ml_quest.part_problem(problem, last) if chained else problem
+    role = ml_quest.active_value(single, "ml.parts.0.role")
+    kind = ml_quest.active_value(single, "ml.parts.0.target.kind")
+    if role is None or (role == "predict" and kind is None):
+        return None
+
+    # 段を足した設定を ML-Quest で確認し, 今の最後の段のエラーを見る
+    names = {part_name(problem, index) for index in range(len(parts))}
+    probe_name = next(f"段{number}" for number in range(len(parts) + 2, 1000)
+                      if f"段{number}" not in names)
+    try:
+        probe = ml_quest.add_part(problem, probe_name)
+    except ValueError:
+        return None
+    keys = {f"ml.parts.{last}.role", f"ml.parts.{last}.horizon_mode"}
+    refused = {item["id"] for item in ml_quest.check(probe)
+               if item["level"] == "error" and item["id"] in keys
+               and "前の段に" in item["message"]}
+    if not refused:
+        return None
+
+    # 理由と直し方 (段が 1 つなら, どの段かは書かない)
+    prefix = f"最後の「{part_name(problem, last)}」の段は、" if chained else ""
+    rule = ("段を足すと今の段が前の段になりますが、前の段にできるのは表の列を"
+            "予測する段だけです。")
+    if f"ml.parts.{last}.role" not in refused:
+        mode = short_label(HORIZON_MODES, "point")
+        return (f"{prefix}何期先までをまとめて当てるので、後ろに段を足せません"
+                "。段を足すと今の段が前の段になりますが、何期先までをまとめて"
+                "当てる段は出力の列が期ごとに分かれるので、前の段にできません"
+                f"。足したいときは、何期先の当て方を「{mode}」に変えてください"
+                "。")
+    if role != "predict":
+        what = f"役割が「{short_label(ml_quest.ROLES, role)}」なので"
+        fix = "役割を「予測する」に変えてください。"
+    elif kind != "column":
+        label = short_label(ml_quest.TARGET_KINDS, kind)
+        what = f"{label}を予測するので"
+        fix = (f"正解の種類を「{short_label(ml_quest.TARGET_KINDS, 'column')}"
+               f"」に変えてください。{label}を予測する段は、最後の段にだけ"
+               "置けます。")
+    else:
+        what = "既製のモデルをそのまま使うので"
+        fix = ("作り方を、既製のモデルをそのまま使う以外のものに変えて"
+               "ください。")
+
+    return f"{prefix}{what}、後ろに段を足せません。{rule}足したいときは、{fix}"
 
 
 def part_view(
@@ -1920,12 +2020,16 @@ def add_part(
     Raises
     ----------
     HTTPException
-        名前が空か既にある場合と, 役割がまだ無い場合は 400
+        名前が空か既にある場合, 役割がまだ無い場合と, 今の最後の段が前の
+        段に置けない場合 (add_part_error) は 400
     """
     # 段が 1 つから 2 つになると, 手元のデータと書き出しの記録は 1 段目へ
     store = get_store(request)
     with EDIT_LOCK:
         problem = load_or_404(store, problem_id)
+        refused = add_part_error(problem)
+        if refused is not None:
+            raise HTTPException(status_code=400, detail=refused)
         try:
             updated = ml_quest.add_part(problem, body.name)
         except ValueError as error:

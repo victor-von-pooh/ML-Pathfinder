@@ -478,6 +478,11 @@ export interface Problem {
   version: string
   /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
   parts: ProblemPart[]
+  /**
+   * 段を足せない理由 (今の最後の段が前の段に置けない段のとき. 足せるか, 役割がまだ無ければ null).
+   * 足すボタンの代わりに出す
+   */
+  add_part_error?: string | null
 }
 
 /** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */

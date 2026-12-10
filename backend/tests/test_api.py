@@ -4135,3 +4135,122 @@ def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
     assert client.post(f"{url}/shape", json={
         "path": str(plain), "part": 1
     }).json()["options"] is None
+
+
+def test_add_part_refused(client: TestClient) -> None:
+    """
+    今の最後の段が前の段に置けない段なら, 段を足す前に理由と直し方を出し,
+    足すのも断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        TestClient (API を呼ぶクライアント)
+
+    Returns
+    ----------
+    None
+    """
+    # 列の予測の段は足せる (理由は無い)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    assert view["add_part_error"] is None
+
+    # 役割がクラスタリングの問題は, 足す前から理由を出し, 足すのも断る
+    grouped = client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.role", "value": "group"
+    }).json()
+    reason = (
+        "役割が「クラスタリング」なので、後ろに段を足せません。段を足すと今の"
+        "段が前の段になりますが、前の段にできるのは表の列を予測する段だけ"
+        "です。足したいときは、役割を「予測する」に変えてください。"
+    )
+    assert grouped["add_part_error"] == reason
+    refused = client.post(f"{url}/parts", json={"name": "潜在空間"})
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == reason
+    assert client.get(url).json()["parts"] == []
+
+    # 列の予測に戻すと足せる. 足した段の役割で, 次に足せるかが決まる
+    client.put(f"{url}/answers", json={"id": "ml.parts.0.role",
+                                       "value": "predict"})
+    added = client.post(f"{url}/parts", json={"name": "判定"})
+    assert added.status_code == 200, added.text
+    assert added.json()["add_part_error"] is None
+
+    # 足した段の正解の種類に答えていないうちは足せる (確認の欄に出る)
+    unanswered = client.put(f"{url}/answers", json={
+        "id": "ml.parts.1.role", "value": "predict"
+    }).json()
+    assert unanswered["add_part_error"] is None
+    pointed = client.put(f"{url}/answers", json={
+        "id": "ml.parts.1.target.kind", "value": "point_cloud"
+    }).json()
+    assert pointed["add_part_error"] == (
+        "最後の「判定」の段は、点群を予測するので、後ろに段を足せません。段"
+        "を足すと今の段が前の段になりますが、前の段にできるのは表の列を予測"
+        "する段だけです。足したいときは、正解の種類を「表の列」に変えて"
+        "ください。点群を予測する段は、最後の段にだけ置けます。"
+    )
+
+
+@pytest.mark.parametrize("answers, refused", [
+    # 役割に答えていない, 予測で正解の種類に答えていないうちは足せる
+    ({}, False),
+    ({"role": "predict"}, False),
+    # 列の予測は, 正解の出どころが無くても前の段の決まりには当たらない
+    ({"role": "predict", "target.kind": "column",
+      "target.source": "none"}, False),
+    ({"role": "predict", "target.kind": "column",
+      "horizon_mode": "point"}, False),
+    # 正解の無い異常の検知は, 表の列の予測でないので足せない
+    ({"role": "predict", "target.kind": "anomaly"}, True),
+    ({"role": "predict", "target.kind": "column",
+      "method": "pretrained"}, True),
+    ({"role": "predict", "target.kind": "column",
+      "horizon_mode": "range"}, True),
+    *[({"role": role}, True) for role in
+      ("generate", "rank", "group", "effect")],
+])
+def test_add_part_error_matches_quest(
+    answers: dict[str, str], refused: bool
+) -> None:
+    """
+    段を足せない理由が出るかが, 段を足した後の ML-Quest の確認の前の段の
+    エラーと食い違わないことを確かめる関数
+
+    Parameters
+    ----------
+    answers: dict[str, str]
+        段の問いの答え (ml.parts.0. の後ろの場所と値)
+    refused: bool
+        足せない理由が出るか
+
+    Returns
+    ----------
+    None
+    """
+    # 見本の問題の 1 段目の答えを入れ替える (答えていない問いは消す)
+    problem = ml_quest.example_problem(FORECAST_SAMPLE)
+    part = problem["ml"]["parts"][0]
+    for key in ("role", "target", "method", "horizon_mode"):
+        part.pop(key, None)
+    for key, value in answers.items():
+        *heads, tail = key.split(".")
+        place = part
+        for head in heads:
+            place = place.setdefault(head, {})
+        place[tail] = value
+    reason = api.add_part_error(problem)
+    assert (reason is not None) == refused, reason
+
+    # 役割と正解の種類に答えていれば, 足した後の確認と同じ答えになる
+    if "role" in answers and (answers["role"] != "predict"
+                              or "target.kind" in answers):
+        probe = ml_quest.add_part(problem, "次の段")
+        errors = [item for item in ml_quest.check(probe)
+                  if item["level"] == "error"
+                  and item["id"].startswith("ml.parts.0.")
+                  and "前の段に" in item["message"]]
+        assert bool(errors) == refused, errors
