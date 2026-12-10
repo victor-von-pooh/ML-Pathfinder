@@ -186,7 +186,7 @@ ML-Pathfinder の今の設計と決まりをまとめる. まだやっていな�
 | `apiBase` | `string` | API の接頭辞 (例 `/api/problem`). API の呼び出しと `problem.yaml` の保存のリンクは全てこの下 | `"/api"` |
 | `project` | `string \| null` | ML-Studio で選んだ問題の識別子. null なら一覧 | `null` |
 | `onProjectChange` | `(project: string \| null) => void` | 部品の中で問題を開いたとき (作ったか取り込んだ後に開いたときも) に識別子で, `project` の問題を消したときに null で呼ぶ | 何もしない |
-| `onProjectsChange` | `() => void` | 一覧が変わったとき (作った, 取り込んだ, 名前を変えた, 消した) に呼ぶ | 何もしない |
+| `onProjectsChange` | `() => void` | 一覧が変わったとき (作った, 取り込んだ, 名前を変えた, 消した, 段を足したか消した) に呼ぶ. 段の増減は一覧の行の `parts` を変えるので, 答えの保存の `onProgressChange` に加えて呼ぶ (ML-Studio が段の欄を出し直すため) | 何もしない |
 | `embedded` | `boolean` | ML-Studio の下か. true ならアプリの名前とライトモードとダークモードの切り替えを出さない (左の欄の「問題の設定」と, 狭い画面の上の一覧への移動は出す) | `false` |
 | `onStageChange` | `((stage: StageKey) => void) \| undefined` | 問題の画面の「書き出して次の段階へ」で書き出した後と, 書き出し済みの「<次の段階の名前>の段階へ」, 書き出すダイアログの「<次の段階の名前>の段階へ」を押したときに, 次の段階の鍵 (`nextStage`) で呼ぶ | 渡さない (問題の画面は「学習のプロジェクトを書き出す」だけを出し, ダイアログはボタンを出さずに文だけを出す) |
 | `nextStage` | `StageKey \| null \| undefined` | 次の段階の行き先. ML-Studio が段階の進捗から渡す. null は, この後に必要な段階が無い (ボタンを出さない) | 渡さない |
