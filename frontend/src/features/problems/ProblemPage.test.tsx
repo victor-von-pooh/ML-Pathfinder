@@ -1387,13 +1387,22 @@ describe('段に分けた問題', () => {
         return Promise.resolve(Response.json(CHAINED))
       }),
     )
+    const stage: StageValue = {
+      project: null,
+      onProjectChange: () => undefined,
+      onProjectsChange: vi.fn(),
+      embedded: false,
+      onProgressChange: vi.fn(),
+    }
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
-          <Routes>
-            <Route path="/problems/:id" element={<ProblemPage />} />
-          </Routes>
-        </MemoryRouter>
+        <StageContext.Provider value={stage}>
+          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemPage />} />
+            </Routes>
+          </MemoryRouter>
+        </StageContext.Provider>
       </QueryClientProvider>,
     )
 
@@ -1427,6 +1436,9 @@ describe('段に分けた問題', () => {
         body: { name: '服' },
       }),
     )
+    // 段の増減は問題の一覧を変えるので, 答えの保存と違い一覧が変わったことも知らせる
+    await waitFor(() => expect(stage.onProjectsChange).toHaveBeenCalledTimes(1))
+    expect(stage.onProgressChange).toHaveBeenCalled()
   })
 
   /** 段に分けた問題を開始の URL (entry) で開く (API は全て CHAINED を返す) */

@@ -1270,6 +1270,9 @@ export function ProblemPage() {
                   selected={shownPart?.index ?? 0}
                   onSelect={selectPart}
                   onSaved={(view) => {
+                    // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
+                    // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
+                    onProjectsChange()
                     store(view, '段を変えたので、')
                     note(view, '段')
                   }}
