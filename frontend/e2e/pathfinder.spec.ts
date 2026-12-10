@@ -2474,19 +2474,26 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   )
 })
 
-test('意思決定のある問題は 7 の節で行動の言い方と数え方を書け, 保存される', async ({ page }) => {
+test('意思決定のある問題は 7 の節で行動の言い方, 数え方, 損の単位を書け, 保存される', async ({
+  page,
+}) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^7\b/ }).click()
   const action = page.getByRole('textbox', { name: contains(questionTitle('action.terms.action')) })
   const unit = page.getByRole('textbox', { name: contains(questionTitle('action.terms.unit')) })
-  await action.fill('連絡する')
+  const lossUnit = page.getByRole('textbox', {
+    name: contains(questionTitle('action.terms.loss_unit')),
+  })
+  // 見本には模範の答えが入っている. 見本と違う値に書き換える
+  await expect(lossUnit).toHaveValue('円')
+  await action.fill('に連絡する')
   await action.blur()
   await expect(
     page.getByText(`「${questionTitle('action.terms.action')}」を保存しました`),
   ).toBeVisible()
-  await unit.fill('人')
+  await unit.fill('名')
   await unit.blur()
   await expect(
     page.getByText(`「${questionTitle('action.terms.unit')}」を保存しました`),
@@ -2494,11 +2501,14 @@ test('意思決定のある問題は 7 の節で行動の言い方と数え方�
   // 書いた言葉は問題の設定のファイルに残り, 読み直しても欄に出る
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
-  expect(readFileSync(file, 'utf-8')).toMatch(/terms:\s+action: 連絡する\s+unit: 人/)
+  expect(readFileSync(file, 'utf-8')).toMatch(
+    /terms:\s+action: に連絡する\s+unit: 名\s+loss_unit: 円/,
+  )
   await page.reload()
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  await expect(action).toHaveValue('連絡する')
-  await expect(unit).toHaveValue('人')
+  await expect(action).toHaveValue('に連絡する')
+  await expect(unit).toHaveValue('名')
+  await expect(lossUnit).toHaveValue('円')
 })
 
 test('データの場所が文字でないファイルは, 確認に形のエラーを 1 件だけ出し, 欄から外せる', async ({
