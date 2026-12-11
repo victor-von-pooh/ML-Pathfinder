@@ -437,7 +437,7 @@ describe('ProjectDialog', () => {
       '学習用は正常の行だけ',
     )
     expect(screen.getByText(/tabular_autoencoder/)).toBeInTheDocument()
-    expect(screen.getByText(/上位 K 件の適合率と PR-AUC/)).toBeInTheDocument()
+    expect(screen.getByText(/上位 K 件の precision と PR-AUC/)).toBeInTheDocument()
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).toHaveTextContent(
       '仮のモデルでは作りません',
     )

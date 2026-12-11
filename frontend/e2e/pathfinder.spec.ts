@@ -1087,7 +1087,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   ])
   expect(readFileSync(`${named}/configs/default/train.yaml`, 'utf8')).toContain('id: "Hopper-v5"')
   expect(existsSync(`${named}/env.py`)).toBe(false)
-  // 方策で損失を選んだ設定もそのまま開いて書き出せ, 監視は valid/loss を小さく
+  // 方策で loss を選んだ設定もそのまま開いて書き出せ, 監視は valid/loss を小さく
   const lossConfig = readFileSync(`${named}/configs/default/train.yaml`, 'utf8')
   expect(lossConfig).toMatch(/^ {2}monitor: valid\/loss$/m)
   expect(lossConfig).toMatch(/^ {2}mode: min$/m)
@@ -1809,7 +1809,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     'オートエンコーダーの再構成の誤差',
   )
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
-  await expect(card.getByText(/上位 K 件の適合率と PR-AUC/)).toBeVisible()
+  await expect(card.getByText(/上位 K 件の precision と PR-AUC/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
     /valid\/average_precision\s*\(異常スコアの順の異常の当たり\)/,
@@ -1822,7 +1822,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   const target = await exportProject(page, 'anomaly-project', [
     '異常の検知の表をデータセットの書き出し先',
     'tabular_autoencoder',
-    '上位 K 件の適合率と PR-AUC',
+    '上位 K 件の precision と PR-AUC',
     '異常スコアを出す推論パッケージ',
   ])
   for (const name of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/sensors.csv'])
@@ -2191,7 +2191,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
-  // 8 の節で売れた数の平均絶対誤差を答える (評価の上位の割合は問わない)
+  // 8 の節で売れた数の MAE を答える (評価の上位の割合は問わない)
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await choose(
     page,
@@ -2394,13 +2394,13 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(page.getByText('未保存')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
-  // 8 の節で分位点の損失を答える
+  // 8 の節で pinball loss を答える
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await chooseValue(page, questionTitle('ml.parts.0.evaluation.metric'), 'loss')
   await write(
     page,
     questionTitle('ml.parts.0.evaluation.link'),
-    '分位点の損失が小さいほど, 発注の数の損の見込みが当たる',
+    'pinball loss が小さいほど, 発注の数の損の見込みが当たる',
   )
 
   // 確認に直すところが無く, 書き出せる

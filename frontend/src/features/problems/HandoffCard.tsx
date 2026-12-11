@@ -827,7 +827,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           <span className="text-xs text-ink-2">
             {labeled
-              ? '評価は、異常の行のある分割で上位 K 件の適合率と PR-AUC を数えます。異常の割合が小さいと、適合率は低く出ます。'
+              ? '評価は、異常の行のある分割で上位 K 件の precision と PR-AUC を数えます。異常の割合が小さいと、precision は低く出ます。'
               : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
           </span>
         </dd>
@@ -1272,7 +1272,7 @@ function orderLevel(decision: Decision | null): number | null {
 /**
  * 需要の予測と発注の値 (受け渡しの demand があるときだけ). 列の予測の欄と分け, 商品の id,
  * 日付, 売れた数, 在庫の数の列, 先の期間の日数と学ぶ水準, 損の比から決まる水準 τ, 分位点の誤差と
- * 損失と発注の数の損の比べで数える評価と, 発注の判断を言葉で出す (列の予測の量を決める型と違う
+ * pinball loss と発注の数の損の比べで数える評価と, 発注の判断を言葉で出す (列の予測の量を決める型と違う
  * 言葉のため)
  */
 function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[] }) {
@@ -1396,7 +1396,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             つの損は、商品 1 つあたりの同じお金の単位で書く。
           </span>
           <span className="text-xs text-ink-2">
-            {'評価は、0.5 の分位点の誤差と分位点の損失を数えます。'}
+            {'評価は、0.5 の分位点の誤差と pinball loss を数えます。'}
             {'実際の需要での発注の数の損は、前の期間と同じ数を発注した損と比べて数えます。'}
           </span>
         </dd>

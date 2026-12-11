@@ -2717,7 +2717,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
                        ("demand.columns", ["category"]),
                        ("demand.horizon", "7"),
                        ("evaluation.metric", "loss"),
-                       ("evaluation.link", "分位点の損失が小さいほど発注の"
+                       ("evaluation.link", "pinball loss が小さいほど発注の"
                         "損の見込みが当たる")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
