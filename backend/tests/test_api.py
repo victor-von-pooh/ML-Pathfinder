@@ -3016,7 +3016,7 @@ def test_requires_and_policy(
     assert [item["name"] for item in view["requires"]] == ["rl", "mujoco"]
     first = view["requires"][0]
     assert first["source"] == "ml_quest" and first["install"] is None
-    assert "Gymnasium" in first["label"] and "ML-Found" in first["note"]
+    assert "Gymnasium" in first["label"] and "「学習の準備」" in first["note"]
 
     # 残りに答えると, 受け渡しに要る機能と守りが乗る (行動の範囲と止める
     # 条件は名前と数の並び)

@@ -67,9 +67,7 @@ FOUND: dict[str, Optional[Callable[..., list[dict[str, Any]]]]] = {}
 
 # ML-Found が入っていない場合の入れ方の補足
 FEATURE_NOTE = (
-    "入れ方と足りないかの確認は、学習・評価の段階が使う ML-Found の登録簿が"
-    "持ちます。学習の環境で ML-Found の describe_requirements を呼ぶと、"
-    "入れ方のコマンドか公式の手順が分かります。"
+    "入れ方と足りないかは、学習・評価の段階の「学習の準備」で確認できます。"
 )
 
 
