@@ -244,7 +244,7 @@ describe('HandoffCard', () => {
       choice('ml.parts.0.role', 'generate', [['generate', '作る (生成)']]),
       choice('ml.parts.0.target.kind', 'table', [['table', '表']]),
       choice('ml.parts.0.evaluation.metric', 'column_distance', [
-        ['loss', '検証用の分割での損失 (小さいほど良い)'],
+        ['loss', 'loss (検証用の分割。小さいほど良い)'],
         ['column_distance', '作った表と本物の表の列ごとの分布の近さ (小さいほど良い)'],
       ]),
     ]
@@ -264,15 +264,13 @@ describe('HandoffCard', () => {
       ...POINT_CLOUD,
       training: { ...POINT_CLOUD.training, metric: 'loss', monitor: 'valid/loss' },
     }
-    // 選択肢は ML-Quest が今の役割に合うものに絞って返す (点群なら検証用の分割での損失)
+    // 選択肢は ML-Quest が今の役割に合うものに絞って返す (点群なら検証用の分割の loss)
     const metric = choice('ml.parts.0.evaluation.metric', 'loss', [
-      ['loss', '検証用の分割での損失 (小さいほど良い)'],
+      ['loss', 'loss (検証用の分割。小さいほど良い)'],
     ])
     const { rerender } = render(<HandoffCard problem={problemWith(loss, [metric])} />)
-    expect(screen.getByText(/監視する指標/)).toHaveTextContent(
-      '監視する指標 valid/loss (検証用の分割での損失)',
-    )
-    expect(screen.queryByText(/交差エントロピー|報酬/)).not.toBeInTheDocument()
+    expect(screen.getByText(/監視する指標/)).toHaveTextContent('監視する指標 valid/loss (loss)')
+    expect(screen.queryByText(/cross-entropy|報酬/)).not.toBeInTheDocument()
 
     // 問いが要らないときと, 答えが渡す指標と違うときは添えない (違う説明を出さない)
     rerender(<HandoffCard problem={problemWith(loss, [{ ...metric, applies: false }])} />)
@@ -281,8 +279,8 @@ describe('HandoffCard', () => {
       <HandoffCard
         problem={problemWith(loss, [
           choice('ml.parts.0.evaluation.metric', 'chamfer', [
-            ['chamfer', '点群の近さ (Chamfer 距離. 小さいほど良い)'],
-            ['loss', '検証用の分割での損失 (小さいほど良い)'],
+            ['chamfer', 'Chamfer 距離 (小さいほど良い)'],
+            ['loss', 'loss (検証用の分割。小さいほど良い)'],
           ]),
         ])}
       />,
@@ -452,7 +450,7 @@ describe('HandoffCard', () => {
       stability,
       {
         ...choice('ml.parts.0.evaluation.metric', 'silhouette', [
-          ['silhouette', 'グループのまとまり (シルエット係数。大きいほど良い)'],
+          ['silhouette', 'シルエット係数 (大きいほど良い)'],
         ]),
         section: 8,
       },
@@ -475,7 +473,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
-      '監視する指標 valid/silhouette (グループのまとまり)',
+      '監視する指標 valid/silhouette (シルエット係数)',
     )
     expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent('グループの中心')
     expect(screen.getByText(/ガードレール指標を問いません/)).toBeInTheDocument()
