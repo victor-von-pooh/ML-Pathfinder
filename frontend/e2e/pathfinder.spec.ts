@@ -1158,7 +1158,9 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^8\b/ })
     .click()
-  await expect(metric.getByLabel(/^評価のエピソードの報酬の和の平均/)).toHaveCount(0)
+  await expect(
+    metric.getByLabel(startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'reward'))),
+  ).toHaveCount(0)
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     /報酬の和の平均.*合いません/,
   )

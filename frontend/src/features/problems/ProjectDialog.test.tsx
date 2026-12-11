@@ -398,7 +398,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
     expect(await screen.findByText(/グループ分けする表 \(1 行が 1 つの対象/)).toBeInTheDocument()
     expect(screen.getByText(/contrastive_encoder/)).toBeInTheDocument()
-    expect(screen.getByText(/グループのまとまり \(大きいほど良い\)/)).toHaveTextContent(
+    expect(screen.getByText(/シルエット係数 \(大きいほど良い\)/)).toHaveTextContent(
       'グループの要約',
     )
     expect(screen.getByText(/推論パッケージは作りません/)).toHaveTextContent(
