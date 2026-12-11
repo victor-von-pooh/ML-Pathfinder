@@ -1436,7 +1436,7 @@ export function ProblemPage() {
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                           <p id={`choose-${question.id}`} className="flex-1">
                             列は 2
-                            つ以上選べます。全て選んだら「選び終えた」を押すと、次の問いへ進みます。
+                            つ以上選べます。必要な列を選んだら「選び終えた」を押すと、次の問いへ進みます。
                           </p>
                           <Button
                             aria-describedby={`choose-${question.id}`}
