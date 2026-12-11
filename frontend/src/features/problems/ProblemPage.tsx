@@ -1309,6 +1309,14 @@ export function ProblemPage() {
                     ? problem.parts[part]
                     : undefined
                 const isNext = question.id === nextHere?.id
+                // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
+                // 名前を書く欄のときは, 欄を離れたときに全ての名前をまとめて保存するので, 文の問いと
+                // 同じく保存したら次へ移す
+                const cands = candidatesOf(question.id)
+                const pickable = columnNamesOf(part).filter(
+                  (name) => cands === undefined || cands.includes(name),
+                )
+                const checkable = question.kind === 'columns' && pickable.length > 0
                 // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
                 // 前の段の下に並ばないように)
                 const partFolded = visible
@@ -1375,7 +1383,7 @@ export function ProblemPage() {
                         onAnswer={(value) => {
                           // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
                           // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
-                          if (question.kind === 'columns' && (isNext || choosingId === question.id))
+                          if (checkable && (isNext || choosingId === question.id))
                             setChoosing(value === null ? null : `${id}:${question.id}`)
                           answer.mutate({ problem: id, question: question.id, value })
                         }}

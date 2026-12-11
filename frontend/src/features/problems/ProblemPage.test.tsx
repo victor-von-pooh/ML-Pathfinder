@@ -773,15 +773,16 @@ describe('まだ答えていない問いと直すところ', () => {
     ])
   })
 
-  it('列を 2 つ以上選べる問いは, 1 つ目に印を付けても「選び終えた」を押すまで次に答える問いのままにする', async () => {
+  /** 使えるデータの列 (names) と, 流れで問う列の問いを持つ問題を開く. 答えは送った値を返す */
+  function renderColumnsAsk(names: string[] | null) {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const columns: Question = {
       ...questionOf('information.columns', 1, '使えるデータの列はどれですか'),
       kind: 'list',
-      value: ['humidity', 'pressure'],
-      answered: true,
+      value: names,
+      answered: names !== null,
     }
     const owner = questionOf('issue.owner', 1, '誰の課題ですか')
     const todoOwner = {
@@ -830,6 +831,10 @@ describe('まだ答えていない問いと直すところ', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+  }
+
+  it('列を 2 つ以上選べる問いは, 1 つ目に印を付けても「選び終えた」を押すまで次に答える問いのままにする', async () => {
+    renderColumnsAsk(['humidity', 'pressure'])
     const box = () => screen.getByText('次に答える問い').parentElement!
     await screen.findByText('次に答える問い')
     // 1 つ目に印を付けても, 次に答える問いは移らず, 「選び終えた」が出る
@@ -857,6 +862,21 @@ describe('まだ答えていない問いと直すところ', () => {
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toHaveFocus(),
     )
+    expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
+  })
+
+  it('列が分からず名前を書く欄では「選び終えた」を出さず, 保存したら次へ移る', async () => {
+    renderColumnsAsk(null)
+    const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
+    fireEvent.change(box, { target: { value: 'humidity\npressure' } })
+    fireEvent.blur(box)
+    expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
+    expect(
+      screen.getByText(
+        '「まとめて予測する列はありますか」を保存しました。次は「誰の課題ですか」です。',
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
   })
 
