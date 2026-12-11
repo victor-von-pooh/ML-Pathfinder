@@ -29,6 +29,9 @@ const WORDS: [RegExp, string][] = [
 /** 画面の文に出る関数の名前 (コードを書かない人には意味が分からない) */
 const FUNCTION = /(?<![\w.])describe_[a-z_]+|(?<![\w.])[a-z]+(?:_[a-z0-9]+)+\(/g
 
+/** 画面に出してよい関数の名前 (ファイルと名前の組と, その理由). 今は無い */
+const ALLOWED = new Set<string>([])
+
 /** 日本語を含む文字列だけを画面の文とみなす (英字だけの鍵や値を除くため) */
 const JAPANESE = /[぀-ヿ一-鿿]/
 
@@ -43,9 +46,8 @@ export function foundWords(text: string): string[] {
   const found = WORDS.flatMap(([pattern, instead]) =>
     [...text.matchAll(pattern)].map((match) => `${match[0]} (→ ${instead})`),
   )
-  // 複数行の文字列は書き出すコードの雛形, # で始まる文字列はコードの例の中のコメントなので,
-  // 関数の名前を見ない
-  if (!text.trim().includes('\n') && !text.trim().startsWith('#'))
+  // 複数行の文字列は書き出すコードの雛形なので, 関数の名前を見ない
+  if (!text.trim().includes('\n'))
     found.push(...[...text.matchAll(FUNCTION)].map((match) => `${match[0]} (関数の名前)`))
   return found
 }
@@ -79,7 +81,9 @@ test('frontend の画面の文に, 使わない語と関数の名前が無い', 
   expect(Object.keys(SOURCES).length).toBeGreaterThan(10)
   const problems = Object.entries(SOURCES).flatMap(([path, source]) =>
     screenTexts(path, source).flatMap(({ line, text }) =>
-      foundWords(text).map((word) => `${path}:${line}: ${word}`),
+      foundWords(text)
+        .filter((word) => !ALLOWED.has(`${path} ${word.split(' ')[0]}`))
+        .map((word) => `${path}:${line}: ${word}`),
     ),
   )
   expect(problems).toEqual([])
@@ -96,7 +100,7 @@ test('使わない語の形と, 使ってよい言い方を見分ける', () => 
     'describe_groups (関数の名前)',
   ])
   expect(foundWords('x = load_items(path)\n# 雛形')).toEqual([])
-  expect(foundWords('# 推論では read_items(path) で読む')).toEqual([])
+  expect(foundWords('# 推論では read_items(path) で読む')).toEqual(['read_items( (関数の名前)'])
   // コメントは見ない
   expect(screenTexts('a.ts', "// 利用者\nconst a = 'ユーザー'")).toEqual([
     { line: 2, text: 'ユーザー' },
