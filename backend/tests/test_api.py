@@ -3087,6 +3087,62 @@ def test_requires_and_policy(
     assert [item["name"] for item in view["requires"]] == ["rl", "mujoco"]
 
 
+def test_check_data(client: TestClient, tmp_path: Path) -> None:
+    """
+    手元のデータを入れる前の確認が, 読めない理由, 使わないもの, 時間と
+    メモリの目安を返し, 何もコピーしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 圧縮ファイルは読めない. 理由と直し方が ML-EDA の文で出て, 目安は無い
+    archive = tmp_path / "images.zip"
+    archive.write_bytes(b"PK\x05\x06" + b"\0" * 18)
+    found = client.post("/api/data/check", json={"path": str(archive)})
+    assert found.status_code == 200
+    body = found.json()
+    assert body["readable"] is False and body["seconds"] is None
+    assert body["reason"].startswith("images.zip は圧縮ファイル")
+
+    # 表は大きさから時間とメモリの目安
+    table = tmp_path / "shop.csv"
+    pd.DataFrame({"a": range(1000), "b": range(1000)}).to_csv(table,
+                                                              index=False)
+    body = client.post("/api/data/check", json={"path": str(table)}).json()
+    size = table.stat().st_size
+    assert body["readable"] is True and body["bytes"] == size
+    assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
+    assert body["memory"] == [size * f for f in api.MEMORY_FACTORS]
+
+    # 画像のフォルダに置いた表は使わないと通知し, 目安はファイルの数から
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    for index in range(3):
+        (photos / f"{index}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (photos / "labels.csv").write_text("file,label\n0.png,a\n",
+                                       encoding="utf-8")
+    body = client.post("/api/data/check", json={"path": str(photos)}).json()
+    assert body["readable"] is True and body["memory"] is None
+    assert body["notes"][0].startswith("labels.csv は使っていません。")
+    assert body["seconds"] == [4 * each for each in api.ITEM_SECONDS]
+
+    # 無い場所と相対パスは 400. 保存場所には何もコピーしない
+    none = client.post("/api/data/check",
+                       json={"path": str(tmp_path / "none.csv")})
+    assert none.status_code == 400
+    relative = client.post("/api/data/check", json={"path": "data.csv"})
+    assert relative.status_code == 400
+    assert not list((tmp_path / "home").rglob("*.csv"))
+
+
 def test_browse(client: TestClient, tmp_path: Path) -> None:
     """
     ディレクトリの中身を, プロジェクトとデータセットの目印付きで返すことを

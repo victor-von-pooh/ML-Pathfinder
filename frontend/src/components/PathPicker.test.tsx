@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { PickedCheck } from '../lib/dataCheck'
 import { PathPicker } from './PathPicker'
 
 beforeAll(() => {
@@ -152,5 +153,65 @@ describe('PathPicker の Finder で選ぶ', () => {
     expect(await screen.findByRole('list', { name: 'フォルダの中身' })).toBeInTheDocument()
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/finder', expect.anything()))
     expect(screen.queryByRole('button', { name: /Finder で選ぶ/ })).toBeNull()
+  })
+})
+
+describe('PathPicker の選んだ場所の確認', () => {
+  function renderChecked(checkPicked: (path: string) => Promise<PickedCheck>) {
+    const onPick = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PathPicker
+          title="手元のデータを選ぶ"
+          onClose={() => undefined}
+          onPick={onPick}
+          checkPicked={checkPicked}
+        />
+      </QueryClientProvider>,
+    )
+    return { onPick }
+  }
+
+  it('読めない場所は理由を出し, 「選ぶ」を押せない', async () => {
+    stubFinder(false, chosen(null))
+    const reason =
+      'a.csv のデータは 0 行です (見出しの行しかありません)。データの行を足してから選んでください。'
+    const { onPick } = renderChecked(() =>
+      Promise.resolve({ blocked: true, messages: [{ tone: 'error', text: reason }] }),
+    )
+    fireEvent.click(await screen.findByText('a.csv'))
+    expect(await screen.findByText(reason)).toBeTruthy()
+    const pick = screen.getByRole('button', { name: '選ぶ' }) as HTMLButtonElement
+    expect(pick.disabled).toBe(true)
+    fireEvent.click(pick)
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('読める場所は通知と目安を出し, 「選ぶ」で選べる', async () => {
+    stubFinder(false, chosen(null))
+    const { onPick } = renderChecked(() =>
+      Promise.resolve({
+        blocked: false,
+        messages: [{ tone: 'info', text: '入れるのに 1〜5 分ほどかかります。' }],
+      }),
+    )
+    fireEvent.click(await screen.findByText('a.csv'))
+    expect(await screen.findByText('入れるのに 1〜5 分ほどかかります。')).toBeTruthy()
+    const pick = screen.getByRole('button', { name: '選ぶ' }) as HTMLButtonElement
+    await waitFor(() => expect(pick.disabled).toBe(false))
+    fireEvent.click(pick)
+    expect(onPick).toHaveBeenCalledWith('/home/u/a.csv')
+  })
+
+  it('Finder で選んだ場所も, すぐには選ばず確認を出す', async () => {
+    stubFinder(true, chosen('/Users/u/images.zip'))
+    const reason =
+      'images.zip は圧縮ファイルなので読めません。展開して、できたフォルダを選んでください。'
+    const { onPick } = renderChecked(() =>
+      Promise.resolve({ blocked: true, messages: [{ tone: 'error', text: reason }] }),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Finder で選ぶ (ファイル)' }))
+    expect(await screen.findByText(reason)).toBeTruthy()
+    expect(onPick).not.toHaveBeenCalled()
   })
 })

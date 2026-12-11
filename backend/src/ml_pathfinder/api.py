@@ -1078,6 +1078,66 @@ def get_info() -> dict[str, Any]:
     return info
 
 
+# 手元のデータを入れるのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
+# (コピー, 読み込み, データの確認の合計. 表は 17 MB で約 4 秒, 176 MB で
+# 15〜90 秒. 画像は 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの. 表は
+# 1 秒に読める大きさ (速い時と遅い時), ファイルの集まりは 1 件の秒数
+TABLE_RATES = (10_000_000, 2_000_000)
+ITEM_SECONDS = (0.004, 0.010)
+
+# 表のように 1 つのファイルを丸ごと読む読み込み (時間とメモリは大きさで決まる)
+TABLE_LOADERS = ("csv", "json", "parquet", "excel", "npy", "text_lines")
+
+# 表を読むのに使うメモリの, ファイルの大きさに対する倍率 (100 万行の CSV で
+# 測った値に幅を持たせたもの)
+MEMORY_FACTORS = (2, 4)
+
+
+@router.post("/data/check")
+def check_data(body: PathRequest) -> dict[str, Any]:
+    """
+    手元のデータを入れる前に, 読めるか, 読めない理由と直し方, 使わない
+    もの, 大きさ, 時間とメモリの目安を返す関数
+
+    コピーも読み込みもしないので, 大きなデータでもすぐに返す
+
+    Parameters
+    ----------
+    body: PathRequest
+        データの場所
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
+        truncated, loader) と, seconds (入れるのにかかる秒の目安の
+        [短い, 長い]. 読めなければ None), memory (表を読むのに使う
+        メモリのバイトの目安の [少ない, 多い]. 表でなければ None)
+
+    Raises
+    ----------
+    HTTPException
+        場所が無いか, 調べられない場合は 400
+    """
+    # 確認は ML-EDA. 目安は大きさとファイルの数から
+    path = local_path(body.path)
+    try:
+        eda = importlib.import_module("ml_eda")
+        found: dict[str, Any] = dict(eda.check_place(path))
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    seconds: Optional[list[float]] = None
+    memory: Optional[list[int]] = None
+    if found["readable"] and found["loader"] in TABLE_LOADERS:
+        seconds = [found["bytes"] / rate for rate in TABLE_RATES]
+        memory = [found["bytes"] * factor for factor in MEMORY_FACTORS]
+    elif found["readable"]:
+        seconds = [found["files"] * each for each in ITEM_SECONDS]
+    result = {**found, "seconds": seconds, "memory": memory}
+
+    return result
+
+
 @router.get("/browse")
 def browse(path: str = "~") -> dict[str, Any]:
     """

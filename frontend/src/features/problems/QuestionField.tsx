@@ -2,7 +2,16 @@ import clsx from 'clsx'
 import { Database, FileSpreadsheet, Plus, Save, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 
-import type { Decision, Finding, Insight, Lever, Question, Suggestion } from '../../api/types'
+import { useApi } from '../../api/client'
+import type {
+  DataCheck,
+  Decision,
+  Finding,
+  Insight,
+  Lever,
+  Question,
+  Suggestion,
+} from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
 import { Badge, Button, ErrorBox, FieldError, type BadgeTone } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
@@ -15,6 +24,7 @@ import {
   splitLines,
   toLevers,
 } from '../../lib/draft'
+import { durationText, pickedCheck } from '../../lib/dataCheck'
 import { LEVEL_NAMES } from '../../lib/labels'
 
 /** 入力の共通の見た目 */
@@ -612,6 +622,9 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
   )
 }
 
+// 入れている間に時間の目安を出す下限の秒 (選んだときの確認と同じ)
+const ESTIMATE_SECONDS = 15
+
 /**
  * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
  * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
@@ -636,6 +649,16 @@ function SourceInput({
   candidates?: string[]
 }) {
   const [picking, setPicking] = useState(false)
+  const api = useApi()
+  // 選んだ場所ごとの確認の結果 (入れている間に, 時間の目安を出すため)
+  const checks = useRef(new Map<string, DataCheck>())
+  const [estimate, setEstimate] = useState<[number, number] | null>(null)
+  // 入れ終えたら (失敗も) 目安を消す (保存の状態が変わった描画で直す)
+  const [wasSaving, setWasSaving] = useState(saving)
+  if (saving !== wasSaving) {
+    setWasSaving(saving)
+    if (!saving) setEstimate(null)
+  }
   const value = typeof question.value === 'string' ? question.value : ''
   // 場所が文字でない間も外せるように (入れ直す以外の道)
   const detachable = !!value || broken
@@ -677,6 +700,11 @@ function SourceInput({
           </Button>
         )}
       </div>
+      {saving && estimate && estimate[1] >= ESTIMATE_SECONDS && (
+        <p role="status" className="text-xs text-ink-2">
+          データを保存先にコピーして読んでいます。目安は {durationText(estimate)}です。
+        </p>
+      )}
       {overview && (
         <p className="text-xs text-ink-2">
           {overview.rows.toLocaleString()} 行、{overview.columns} 列（
@@ -695,12 +723,20 @@ function SourceInput({
           title="手元のデータを選ぶ"
           description={
             <>
-              <p>表のファイル、画像のフォルダ、データセットのフォルダを選べます。</p>
+              <p>
+                表のファイル (csv、xlsx
+                など)、画像のフォルダ、文のファイル、データセットのフォルダを選べます。
+              </p>
+              <p>選ぶと、読めるかと、入れるのにかかる時間の目安が下に出ます。</p>
               <p>選んだデータは、問題の設定の保存先にコピーします。</p>
               <details className="mt-1">
                 <summary className="cursor-pointer">詳しく</summary>
                 <ul className="mt-1 list-disc pl-5">
                   <li>画像のフォルダは、フォルダの行を選んで「選ぶ」を押す。</li>
+                  <li>
+                    画像のラベルは、クラスごとのフォルダ (cat、dog など)
+                    に分けて付ける。ラベルを書いた表のファイルは使わない。
+                  </li>
                   <li>
                     データセットとは、データの分析の段階で「ファイルの組を書き出す」を使って書き出したフォルダ
                     (dataset.yaml がある)。画像と領域の組か、撮影と点群の組。
@@ -716,8 +752,14 @@ function SourceInput({
             </>
           }
           onClose={() => setPicking(false)}
+          checkPicked={async (path) => {
+            const check = await api.checkData(path)
+            checks.current.set(path, check)
+            return pickedCheck(check)
+          }}
           onPick={(path) => {
             setPicking(false)
+            setEstimate(checks.current.get(path)?.seconds ?? null)
             onAttach(path)
           }}
         />

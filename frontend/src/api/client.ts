@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react'
 import { errorText } from '../components/common-utils'
 
 import type {
+  DataCheck,
   FinderInfo,
   FinderKind,
   FinderResult,
@@ -71,6 +72,8 @@ export function createApi(base: string) {
       request<FinderResult>(`${base}/finder`, json('POST', { kind })),
     // 開いている Finder のダイアログを閉じる (待っている chooseInFinder は null を返す)
     stopFinder: () => request<{ stopped: boolean }>(`${base}/finder`, { method: 'DELETE' }),
+    // 手元のデータを入れる前の確認 (コピーも読み込みもしない)
+    checkData: (path: string) => request<DataCheck>(`${base}/data/check`, json('POST', { path })),
     problems: () => request<ProblemItem[]>(`${base}/problems`),
     problem: (id: string) => request<Problem>(`${base}/problems/${id}`),
     problemVersion: (id: string) => request<{ version: string }>(`${base}/problems/${id}/version`),
