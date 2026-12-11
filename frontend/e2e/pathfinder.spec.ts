@@ -53,12 +53,12 @@ async function write(page: Page, title: string, text: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
-// テスト用の問題の設定で出るお知らせ (直すところではない. 時系列の予測で決める時点の値として使う列,
+// テスト用の問題の設定で出る通知 (直すところではない. 時系列の予測で決める時点の値として使う列,
 // 介入の記録の割り当て方の偏り)
 const FORECAST_NOTICE = '目的の値は決める時点で 2 期前の分までしか分からないのに'
 const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
 
-/** 確認がお知らせ 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
+/** 確認が通知 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
 async function expectOnlyNotice(page: Page, text: string) {
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
@@ -2692,7 +2692,7 @@ test('クーポンを配る相手の問題は, 全て答えた状態で開き, �
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, EFFECT_SAMPLE)
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
-  // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りのお知らせだけ)
+  // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りの通知だけ)
   await expectOnlyNotice(page, EFFECT_NOTICE)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')
