@@ -510,7 +510,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('上位 K 割の効果の差')
     expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('でたらめに配るよりどれだけ良いか')
     expect(screen.getByText(/介入の記録の表をデータセットの書き出し先/)).toHaveTextContent(
-      '種類の列は one_hot で数の列にします',
+      '種類の列は「ワンホットエンコード」の手順で数の列にします',
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の高い順に上限の数まで',
