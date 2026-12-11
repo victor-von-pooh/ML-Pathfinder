@@ -46,7 +46,7 @@ describe('ProblemsPage の空の一覧', () => {
       'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md',
     )
     expect(flow.querySelector('li')).toHaveTextContent(
-      '問題の設定: 問題を作り、手元のデータを入れて「書き出して次の段階へ」を押す',
+      '問題の設定: 問題を作り、手元のデータを入れて問いに答える。答えがそろったら「書き出す」を押す',
     )
   })
 

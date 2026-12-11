@@ -81,7 +81,8 @@ export function ProblemsPage() {
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>
-                        問題の設定: 問題を作り、手元のデータを入れて「書き出して次の段階へ」を押す。
+                        問題の設定:
+                        問題を作り、手元のデータを入れて問いに答える。答えがそろったら「書き出す」を押す。
                       </li>
                       <li>データの分析</li>
                       <li>モデルの作成・選定</li>
