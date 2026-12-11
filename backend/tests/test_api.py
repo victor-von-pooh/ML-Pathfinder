@@ -3805,7 +3805,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         "label": "書き出す",
         "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
                    "書き出した後に次の段階へ進めます。"),
-        "path": f"{base}?section=5&handoff=0&export=0"
+        "path": f"{base}?section=5&handoff=0&export=0",
+        "part": "1 段目"
     }
     # 書き出し済みの段には次にすることが無い
     assert client.post(f"{url}/project", json={
@@ -3819,7 +3820,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     assert next_of("傘") == {
         "label": "問いに答える",
         "detail": "「5. 機械学習の役割」に答えていない問いがあります。",
-        "path": f"{base}?section=5&handoff=1"
+        "path": f"{base}?section=5&handoff=1",
+        "part": "傘"
     }
     # 段を選ばなければ, まだ書き出していない段で決める
     assert next_of(None) == next_of("傘")
@@ -3839,7 +3841,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         "label": "この段のデータを選ぶ",
         "detail": ("データは段ごとに入れます。「傘」の段に入れると、"
                    "残りの問いの答えの候補が出ます。"),
-        "path": f"{base}?section=5&handoff=1"
+        "path": f"{base}?section=5&handoff=1",
+        "part": "傘"
     }
 
     # 2 段目にデータを入れると, 2 段目の答え残しの節へ
@@ -3853,7 +3856,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     assert next_of("傘") == {
         "label": "問いに答える",
         "detail": "「5. 機械学習の役割」に答えていない問いがあります。",
-        "path": f"{base}?section=5&handoff=1"
+        "path": f"{base}?section=5&handoff=1",
+        "part": "傘"
     }
 
     # 答えがそろっても, 書き出せる段に直すところが残れば先に直す. 前の段との
@@ -3872,7 +3876,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     assert next_of("傘") == {
         "label": "確認で出た所を直す",
         "detail": "書き出す前に、確認で「直す」と出た所を直します。",
-        "path": f"{base}?section=5&handoff=1"
+        "path": f"{base}?section=5&handoff=1",
+        "part": "傘"
     }
 
     # 雛形を組めない直すところは, 直すと書き出せると言う
@@ -3894,7 +3899,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         "label": "書き出す",
         "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
                    "書き出した後に次の段階へ進めます。"),
-        "path": f"{base}?section=5&handoff=1&export=1"
+        "path": f"{base}?section=5&handoff=1&export=1",
+        "part": "傘"
     }
 
     # 書き出した段の答えが変われば, その段の書き出すダイアログで書き出し直す
@@ -3904,7 +3910,136 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     assert next_of("1 段目") == {
         "label": "書き出し直す",
         "detail": "書き出した後に問題の答えが変わりました。",
-        "path": f"{base}?section=5&handoff=0&export=0"
+        "path": f"{base}?section=5&handoff=0&export=0",
+        "part": "1 段目"
+    }
+
+
+def test_progress_next_other_part_first(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段に分けた問題で, 選んだ段の答え残しより前の節に他の段の必須の問いが
+    残っていれば, 次にすること (next) がその段の問いを指すことを確認する関数
+
+    1 段目を 8 の節まで答え終えても, 「傘」の段の 8 の節の問いが残って
+    いれば, ML-Studio のバーは 9 の節ではなく「傘」の段の 8 の節を指す
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本に 2 段目「傘」を足し, 傘の段を 7 の節まで答える
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    base = f"/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.post(f"{url}/parts", json={"name": "傘"})
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.current", "value": {"type": "lag", "periods": 3}
+    })
+    for key, value in [
+        ("from", [{"part": "1 段目", "output": "sales",
+                   "column": "sales_forecast"}]),
+        ("role", "predict"), ("unit", "row"), ("output", "class"),
+        ("target.source", "column"), ("method", "scratch"),
+        ("target.kind", "column"), ("what", "傘が要るか"), ("item", "1 日"),
+    ]:
+        assert client.put(f"{url}/answers", json={
+            "id": f"ml.parts.1.{key}", "value": value
+        }).status_code == 200
+    rain = tmp_path / "rain.csv"
+    pd.DataFrame({"date": ["2025-01-01", "2025-01-02", "2025-01-03"],
+                  "temp": [10.0, 12.5, 8.0], "rain": [0.0, 3.5, 1.0],
+                  "umbrella": [0, 1, 1]}).to_csv(rain, index=False)
+    assert client.post(f"{url}/data", json={
+        "path": str(rain), "part": 1
+    }).status_code == 200
+    for key, value in [
+        ("ml.parts.1.task", "classification"),
+        ("ml.parts.1.target.column", "umbrella"),
+        ("ml.parts.1.baseline", "いつも傘を持っていかない"),
+        ("ml.parts.1.information.known", ["temp"]),
+        ("action.part", "傘"),
+    ]:
+        assert client.put(f"{url}/answers", json={
+            "id": key, "value": value
+        }).status_code == 200
+    # 1 段目は 9 の節の問いを 1 つ残す
+    client.put(f"{url}/answers",
+               json={"id": "verification.method", "value": None})
+    left = {item["id"]: item["section"]
+            for item in client.get(url).json()["questions"]
+            if item["applies"] and item["required"] and not item["answered"]}
+    assert left == {"ml.parts.1.evaluation.metric": 8,
+                    "verification.method": 9}
+
+    def next_of(part: str) -> Optional[dict[str, Any]]:
+        step: Optional[dict[str, Any]] = client.get("/api/progress", params={
+            "problem": view["id"], "part": part
+        }).json()["next"]
+        return step
+
+    # 1 段目の次にすることも, 前の節に残る傘の段の問いを指す. 段の名前は
+    # 「傘」になる
+    assert next_of("1 段目") == {
+        "label": "問いに答える",
+        "detail": ("「傘」の段の「8. 学習で見る指標」に、答えていない問いが"
+                   "あります。先にこの問いに答えてください。"),
+        "path": f"{base}?section=8&handoff=1",
+        "part": "傘",
+    }
+    # 傘の段は, 自分の段の問いなので段の名前を文に入れない
+    assert next_of("傘") == {
+        "label": "問いに答える",
+        "detail": "「8. 学習で見る指標」に答えていない問いがあります。",
+        "path": f"{base}?section=8&handoff=1",
+        "part": "傘",
+    }
+
+    # 傘の段の問いに答えると, 1 段目は自分の 9 の節へ戻る
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.1.evaluation.metric", "value": "accuracy"
+    })
+    assert next_of("1 段目") == {
+        "label": "問いに答える",
+        "detail": "「9. 効果の確認方法」に答えていない問いがあります。",
+        "path": f"{base}?section=9&handoff=0",
+        "part": "1 段目",
+    }
+
+    # 段の番号が無い 7 の節の問い (最終の答えをどの段から決めるか) は, 最後の
+    # 段でだけ見る. 1 段目の次にすることは傘の段の問いとして指し, 傘の段の
+    # 次にすることも同じ問いを飛ばさずに指す
+    client.put(f"{url}/answers", json={"id": "action.part", "value": None})
+    assert next_of("1 段目") == {
+        "label": "問いに答える",
+        "detail": ("「傘」の段の「7. 損得と制約」に、答えていない問いが"
+                   "あります。先にこの問いに答えてください。"),
+        "path": f"{base}?section=7&handoff=1",
+        "part": "傘",
+    }
+    assert next_of("傘") == {
+        "label": "問いに答える",
+        "detail": "「7. 損得と制約」に答えていない問いがあります。",
+        "path": f"{base}?section=7&handoff=1",
+        "part": "傘",
     }
 
 

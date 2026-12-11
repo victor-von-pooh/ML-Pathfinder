@@ -613,7 +613,8 @@ export interface StageProgress {
   state: 'none' | 'done' | 'stale'
   summary: string
   back: null
-  next: { label: string; detail: string; path: string | null } | null
+  /** 次にすること. part は段に分けた問題で指す段の名前 (段が 1 つの問題には無い) */
+  next: { label: string; detail: string; path: string | null; part?: string } | null
 }
 
 /** 「読み方を決める」の列ごとの案 (ML-EDA の suggest_shape の columns) */

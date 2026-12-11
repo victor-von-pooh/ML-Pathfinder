@@ -1744,10 +1744,53 @@ def next_step(
     """
     ML-Studio の「次にすること」(label, detail, path) を決める関数
 
+    決め方は part_step. 段に分けた問題では, 指す段の名前 (part) を添える
+    (ML-Studio が, 他の段の問いを指すときもバーにその段の名前を出せるように)
+
+    Parameters
+    ----------
+    problem_id: str
+        識別子
+    current: dict[str, Any]
+        今の問題の設定
+    state: str
+        進みの状態 (none, done, stale)
+    recorded: Optional[str]
+        書き出しの記録の場所 (記録が無いか場所が文字でなければ None)
+    part: Optional[int] = None
+        段に分けた問題で見る段の番号 (段が 1 つの問題は None)
+
+    Returns
+    ----------
+    step: Optional[dict[str, Any]]
+        label, detail, path と, 段に分けた問題では part (指す段の名前).
+        することが無ければ None
+    """
+    # 他の段の問いを指すときは, part_step がその段の番号を添える
+    step = part_step(problem_id, current, state, recorded, part)
+    if step is None or part is None:
+        return step
+    target = step.pop("target", part)
+    step = {**step, "part": part_name(current, target)}
+
+    return step
+
+
+def part_step(
+    problem_id: str, current: dict[str, Any], state: str,
+    recorded: Optional[str], part: Optional[int] = None
+) -> Optional[dict[str, Any]]:
+    """
+    「次にすること」(label, detail, path) を決める関数. next_step から呼ばれる
+
     問いの並びのまま進める (1 から 4 の節はデータ無しで答える順のまま).
-    答え残し, データ, 書き出しの順に見る. 段に分けた問題では, その段の問いと
-    段に依らない問いだけを見る (他の段の答え残しとデータで, その段ですること
-    が隠れないように)
+    答えていない問い, データ, 書き出しの順に見る. 段に分けた問題では, その段
+    の問いと, どの段にも関係する問いだけを見る (他の段の答えていない問いと
+    データで, その段ですることが隠れないように). ただし, その段で最初に答えて
+    いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
+    問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
+    節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
+    できるので, 他の段の問いを待たない
 
     Parameters
     ----------
@@ -1766,8 +1809,8 @@ def next_step(
     Returns
     ----------
     step: Optional[dict[str, Any]]
-        label, detail, path (段階の頭からの行き先). することが無ければ
-        None
+        label, detail, path (段階の頭からの行き先). 他の段の問いを指す
+        ときは target (その段の番号) も. することが無ければ None
     """
     # 段に分けた問題で書き出し済みの段には, 次にすることが無い (ML-Studio は
     # 全ての段階が済むと後ろから次にすることを探すので, 済んだ段に残さない)
@@ -1775,21 +1818,59 @@ def next_step(
     if part is not None and state == "done":
         return None
     # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
-    items = ml_quest.questions(current)
-    if part is not None:
-        items = part_items(current, items, part)
+    every = ml_quest.questions(current)
+    items = every if part is None else part_items(current, every, part)
     left = next((item for item in items if item["applies"]
                  and item["required"] and not item["answered"]), None)
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
 
-    def answer_step(item: dict[str, Any]) -> dict[str, Any]:
+    def answer_step(
+        item: dict[str, Any], at: Optional[int] = part
+    ) -> dict[str, Any]:
         number = item["section"]
         title = ml_quest.SECTIONS[number]
-        return {"label": "問いに答える",
-                "detail": f"「{number}. {title}」に答えていない問いがあります。",
-                "path": section_path(base, number, part)}
+        detail = f"「{number}. {title}」に答えていない問いがあります。"
+        if at != part and at is not None:
+            detail = (f"「{part_name(current, at)}」の段の「{number}. {title}」"
+                      "に、答えていない問いがあります。先にこの問いに答えて"
+                      "ください。")
+        step: dict[str, Any] = {"label": "問いに答える", "detail": detail,
+                                "path": section_path(base, number, at)}
+        if at != part:
+            step["target"] = at
+        return step
+
+    def owner_of(item: dict[str, Any]) -> Optional[int]:
+        # 段の番号が無い問いは, どの段にも関係する問い. part_items で, その
+        # 問いを見る最初の段を探し, その段の問いとして指す. 最後の段でだけ見る
+        # 問い (最終の答えをどの段から決めるか) は, 最後の段になる. どの段でも
+        # 見ない問いは指さない. 指した段の次にすることが, その問いを飛ばす
+        # ため
+        owner: Optional[int] = item.get("part")
+        if owner is not None:
+            return owner
+        for index in range(len(current["ml"]["parts"])):
+            if any(entry["id"] == item["id"]
+                   for entry in part_items(current, every, index)):
+                return index
+        return None
+
+    # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
+    # 問いのどちらかより前の節に残る, 他の段の必須の問い
+    if part is not None and (left is not None or data is not None):
+        bound = min(item["section"] for item in (left, data)
+                    if item is not None)
+        own = {item["id"] for item in items}
+        for item in every:
+            if (item["id"] in own or not item["applies"]
+                    or not item["required"] or item["answered"]
+                    or item["section"] >= bound):
+                continue
+            owner = owner_of(item)
+            if owner is not None:
+                return answer_step(item, owner)
 
     # 段に分けた問題は, 段の手元のデータの問いが段の問いの途中にあり, 画面は
     # 最初の答え残しより後の問いを畳むので, 節でなく問いの並びで比べる (画面
