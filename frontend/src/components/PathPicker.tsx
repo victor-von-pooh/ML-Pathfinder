@@ -115,6 +115,8 @@ export function PathPicker({
     placeholderData: keepPreviousData,
   })
   const [picked, setPicked] = useState<string | null>(null)
+  // 「移動」で打った場所を調べている間 (まだ前のフォルダの一覧が出ている)
+  const [moving, setMoving] = useState(false)
   const check = useQuery({
     queryKey: ['picked-check', picked],
     queryFn: () => checkPicked!(picked!),
@@ -161,13 +163,18 @@ export function PathPicker({
           const value = typed.trim()
           if (!value) return
           setMissing('')
-          api.browse(value).then(
-            () => setDir(value),
-            () =>
-              pickFiles
-                ? setPicked(value)
-                : setMissing(`${value} はフォルダではないか、開けません。`),
-          )
+          // 打った場所を調べている間は, 前のフォルダを選べないようにする
+          setMoving(true)
+          api
+            .browse(value)
+            .then(
+              () => setDir(value),
+              () =>
+                pickFiles
+                  ? setPicked(value)
+                  : setMissing(`${value} はフォルダではないか、開けません。`),
+            )
+            .finally(() => setMoving(false))
         }}
       >
         <label className="sr-only" htmlFor="picker-path">
@@ -230,7 +237,7 @@ export function PathPicker({
           <Button
             variant="ghost"
             className="ml-auto"
-            disabled={listing.isPlaceholderData}
+            disabled={listing.isPlaceholderData || moving}
             onClick={() => setPicked(listing.data.path)}
           >
             このフォルダを選ぶ

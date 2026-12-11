@@ -248,4 +248,40 @@ describe('PathPicker のこのフォルダを選ぶ', () => {
     fireEvent.click(screen.getByRole('button', { name: '選ぶ' }))
     expect(onPick).toHaveBeenCalledWith('/home/u/sub')
   })
+
+  it('「移動」で打った場所を調べている間も押せない', async () => {
+    // 打った場所の最初の問い合わせだけを finish まで待たせる
+    let finish: () => void = () => undefined
+    let held = false
+    const sub = { ...LISTING, path: '/home/u/sub', parent: '/home/u', entries: [] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = decodeURIComponent(String(input))
+        if (url.endsWith('/finder')) return Promise.resolve(Response.json({ available: false }))
+        if (url.includes('/home/u/sub')) {
+          if (held) return Promise.resolve(Response.json(sub))
+          held = true
+          return new Promise<Response>((resolve) => {
+            finish = () => resolve(Response.json(sub))
+          })
+        }
+        return Promise.resolve(Response.json(LISTING))
+      }),
+    )
+    const { onPick } = renderPicker({ pickDirs: true })
+    const here = (await screen.findByRole('button', {
+      name: 'このフォルダを選ぶ',
+    })) as HTMLButtonElement
+    await waitFor(() => expect(here.disabled).toBe(false))
+    fireEvent.change(screen.getByLabelText('パス'), { target: { value: '/home/u/sub' } })
+    fireEvent.click(screen.getByRole('button', { name: '移動' }))
+    await waitFor(() => expect(here.disabled).toBe(true))
+    act(() => finish())
+    await waitFor(() => expect(here.disabled).toBe(false))
+    await waitFor(() => expect(screen.getAllByText('/home/u/sub').length).toBeGreaterThan(0))
+    fireEvent.click(here)
+    fireEvent.click(screen.getByRole('button', { name: '選ぶ' }))
+    expect(onPick).toHaveBeenCalledWith('/home/u/sub')
+  })
 })
