@@ -529,14 +529,23 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     assert stale["state"] == "stale" and stale["back"] is None
     assert "答えが変わりました" in stale["summary"]
 
-    # コピーの元がこの問題でない (同じ場所に別の問題を書き出した) か,
-    # コピーが無いか読めなければ, 古いと出さずに done で分からないと書く
+    # コピーの元がこの問題でない (同じ場所に別の問題を書き出した) なら,
+    # この問題からは書き出していないので none で書き出す文
     copy_path = target / "problem.yaml"
     copy = yaml.safe_load(copy_path.read_text())
     copy["origin"] = str(tmp_path / "other" / "problem.yaml")
     copy_path.write_text(yaml.safe_dump(copy, allow_unicode=True))
     other = progress()
-    assert other["state"] == "done" and "分かりません" in other["summary"]
+    assert other["state"] == "none" and "別の問題" in other["summary"]
+    assert other["next"] is not None
+
+    # 元が書いていないか, コピーが無いか読めなければ, 古いと出さずに done で
+    # 分からないと書く
+    del copy["origin"]
+    copy_path.write_text(yaml.safe_dump(copy, allow_unicode=True))
+    unwritten = progress()
+    assert unwritten["state"] == "done"
+    assert "分かりません" in unwritten["summary"]
     copy_path.write_text(": [壊れた")
     assert progress()["state"] == "done"
     copy_path.unlink()
@@ -1149,7 +1158,7 @@ def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
 def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     """
     GET /progress が使えないコピーと壊れた記録で止まらず, 古いと出さずに
-    返すことを確かめる関数
+    返し, 調べられない学習のプロジェクトでは 422 を返すことを確かめる関数
 
     Parameters
     ----------
@@ -1192,13 +1201,14 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     unknown()
     copy_path.unlink()
 
-    # コピーの元の循環リンクで落ちない
+    # コピーの元の循環リンクで落ちない (Python の版により, 元を調べられずに
+    # 新しさ不明か, 別の問題として none)
     loop = tmp_path / "loop"
     loop.symlink_to(loop)
     copy = yaml.safe_load(saved)
     copy["origin"] = str(loop / "problem.yaml")
     copy_path.write_text(yaml.safe_dump(copy, allow_unicode=True))
-    unknown()
+    assert progress()["state"] in ("done", "none")
 
     # 元が文字でない
     copy["origin"] = 5
@@ -1207,11 +1217,15 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     copy_path.write_text(saved)
     assert progress()["state"] == "done"
 
-    # 権限が無くて学習のプロジェクトを調べられないとき (root は除く)
+    # 権限が無くて学習のプロジェクトを調べられないときは, 済みと見せずに
+    # 読めないものとして 422 (root は除く)
     if os.geteuid() != 0:
         target.chmod(0)
         try:
-            unknown()
+            denied = client.get("/api/progress",
+                                params={"problem": problem_id})
+            assert denied.status_code == 422
+            assert "調べられません" in denied.json()["detail"]
         finally:
             target.chmod(0o755)
 
