@@ -67,7 +67,7 @@ export async function openSample(page: Page, name: string): Promise<void> {
 
 /**
  * 後続の段階に渡す値の「詳しく」を開く (渡せないうちは「詳しく」が無いので何もしない).
- * 開いたかは欄が覚えているので, 答えで欄の形が替わっても開いたまま
+ * 開いたかは欄が持っているので, 答えで欄の形が替わっても開いたまま
  */
 export async function openHandoff(page: Page): Promise<void> {
   const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')

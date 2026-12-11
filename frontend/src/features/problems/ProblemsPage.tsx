@@ -38,7 +38,7 @@ export function ProblemsPage() {
   const api = useApi()
   const navigate = useNavigate()
   const { embedded, onProjectsChange, onProgressChange } = useStage()
-  // 作るか取り込んだら, ML-Studio に一覧の変化を知らせて開く (開いた知らせは問題の設定の画面が出す)
+  // 作るか取り込んだら, ML-Studio に一覧の変化を知らせて開く (開いた通知は問題の設定の画面が出す)
   const opened = (view: Problem) => {
     onProjectsChange()
     onProgressChange()

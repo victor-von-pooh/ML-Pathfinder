@@ -102,7 +102,7 @@ function stubApi(status: { answers?: number; remove?: number } = {}) {
   return fetchMock
 }
 
-/** ML-Studio に載せたときの形 (経路の頭 `/problem`, API の頭 `/api/problem`) で描く */
+/** ML-Studio に載せたときの形 (パスの頭 `/problem`, API の頭 `/api/problem`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -153,7 +153,7 @@ describe('StageApp', () => {
     expect(onProjectChange).not.toHaveBeenCalled()
   })
 
-  it('殻が project を替えると, その問題の設定を開き直す', async () => {
+  it('ML-Studio が project を替えると, その問題の設定を開き直す', async () => {
     stubApi()
     const { rerender, onProjectChange, onProjectsChange } = renderStage({
       project: 'aaaaaaaaaaaa',
@@ -188,7 +188,7 @@ describe('StageApp', () => {
     await waitFor(() => expect(onProjectChange).toHaveBeenCalledWith('bbbbbbbbbbbb'))
   })
 
-  it('殻が project を替えても履歴を増やさない', async () => {
+  it('ML-Studio が project を替えても履歴を増やさない', async () => {
     stubApi()
     const { rerender, onProjectChange, onProjectsChange } = renderStage({ project: 'aaaaaaaaaaaa' })
     await screen.findByRole('heading', { name: '総菜を作る量' })
@@ -264,7 +264,7 @@ describe('StageApp', () => {
     expect(screen.getAllByRole('link', { name: '問題の設定' }).length).toBeGreaterThan(0)
   })
 
-  it('読むだけの明暗は html のクラスを書き換えず, 殻の切り替えを読み直す', async () => {
+  it('読むだけの明暗は html のクラスを書き換えず, ML-Studio の切り替えを読み直す', async () => {
     function Shown() {
       return <p>{useTheme().theme}</p>
     }

@@ -173,9 +173,9 @@ export interface Rank {
   reaction: string | null
   /** 表示だけのフラグの列 (答えていなければ null. 選んだ反応だけで学ぶ) */
   shown: string | null
-  /** 提示の列 (答えていなければ null. 同じ利用者と時刻の行を 1 回の提示とみなす) */
+  /** 提示の列 (答えていなければ null. 同じユーザーと時刻の行を 1 回の提示とみなす) */
   presentation: string | null
-  /** 利用者ごとに並べる件数 (Recall@K と NDCG の K) */
+  /** ユーザーごとに並べる件数 (Recall@K と NDCG の K) */
   k: number | null
 }
 
@@ -370,7 +370,7 @@ export interface Handoff {
     horizon_mode?: 'point' | 'range' | null
     /** 守る指標 (列の予測でなければ null) */
     guard?: Guard | null
-    /** 既製のモデルをそのまま使うときの一式づくりの値 (使わなければ null) */
+    /** 既製のモデルをそのまま使うときの推論パッケージ作りの値 (使わなければ null) */
     ready: ReadyModel | null
   }
   /** 要る機能の名前 (ML-Quest の FEATURES) */
@@ -522,7 +522,7 @@ export interface ProblemItem {
 export interface Info {
   format_version: number
   sections: { number: number; title: string }[]
-  /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
+  /** このアプリを動かしているユーザーのホーム (場所を ~ から書くため) */
   home: string
   /** 受け渡しの分割の値と説明 (ML-Quest の SPLITS) */
   splits: Choice[]

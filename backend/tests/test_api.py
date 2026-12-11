@@ -38,7 +38,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを保存場所にしたアプリの利用者を作る関数
+    一時ディレクトリを保存場所にしたアプリのユーザーを作る関数
 
     Parameters
     ----------
@@ -48,7 +48,7 @@ def client(tmp_path: Path) -> TestClient:
     Returns
     ----------
     client: TestClient
-        トークン付きの利用者
+        トークン付きのユーザー
     """
     # トークンをヘッダーで渡す
     app = create_app(data_dir=tmp_path / "home", token=TOKEN,
@@ -62,7 +62,7 @@ def test_info_home_is_the_server_home(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """
-    /api/info が, アプリを動かしている利用者のホームを返すことを確かめる関数
+    /api/info が, アプリを動かしているユーザーのホームを返すことを確かめる関数
 
     Parameters
     ----------
@@ -179,7 +179,7 @@ def test_standalone_checks(
         head = client.head(path)
         assert head.status_code == 200 and head.content == b"", path
 
-    # NUL の字や長すぎる名前のように調べられない経路も index.html
+    # NUL の字や長すぎる名前のように調べられないパスも index.html
     for path in ["/a%00b", "/" + "a" * 300, "/a/" + "b" * 300 + "/c"]:
         assert client.get(path).text == "画面", path
 
@@ -279,7 +279,7 @@ def test_create_answer_and_list(client: TestClient) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
 
     Returns
     ----------
@@ -331,7 +331,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -371,7 +371,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     assert open_example()["name"] == example
     assert len(names()) == len(set(names())) == 4
 
-    # 指定した名前はそのまま (同じ名前でも番号を付けない). 利用者が付けた
+    # 指定した名前はそのまま (同じ名前でも番号を付けない). ユーザーが付けた
     # 「(5)」の形の名前も使われている名前として数える
     assert open_example(name=example)["name"] == example
     created = client.post("/api/problems",
@@ -446,7 +446,7 @@ def test_version(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -489,7 +489,7 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -573,13 +573,13 @@ def test_progress_next(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    GET /progress の次にすること (next) が, 答え残し, データ, 書き出し, 古さ
+    GET /progress の次にすること (next) が, 答えていない問い, データ, 書き出し, 古さ
     の順に決まり, 状態を変えないことを確かめる関数
 
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -608,7 +608,7 @@ def test_progress_next(
         "path": f"/problems/{problem_id}?section=5",
     }
 
-    # データより後の節に答え残しがあっても, 先にデータを選ぶ (候補が出る
+    # データより後の節に答えていない問いがあっても, 先にデータを選ぶ (候補が出る
     # ため). データを入れるとその節の問いへ
     later = next(item for item in view["questions"]
                  if item["applies"] and item["required"]
@@ -745,7 +745,7 @@ def test_progress_declined(client: TestClient) -> None:
     assert left["next"]["label"] == "問いに答える"
     assert left["next"]["path"] == f"/problems/{plain['id']}?section=5"
 
-    # 答え残しの無い直すところは, 直すところを直す
+    # 答えていない問いの無い直すところは, 直すところを直す
     client.put(f"{url}/answers", json={"id": "ml.reason", "value": "規則で足りる"})
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(ml_quest, "check", lambda problem: [
@@ -838,7 +838,7 @@ class FakeProcess:
 @pytest.fixture
 def local_client(tmp_path: Path) -> TestClient:
     """
-    手元の画面 (127.0.0.1) から呼ぶ利用者を作る関数
+    手元の画面 (127.0.0.1) から呼ぶユーザーを作る関数
 
     Parameters
     ----------
@@ -848,7 +848,7 @@ def local_client(tmp_path: Path) -> TestClient:
     Returns
     ----------
     client: TestClient
-        トークン付きの, 127.0.0.1 からの利用者
+        トークン付きの, 127.0.0.1 からのユーザー
     """
     # 接続の相手を 127.0.0.1 にする
     app = create_app(data_dir=tmp_path / "home", token=TOKEN,
@@ -864,16 +864,16 @@ def test_finder(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """
-    Finder のダイアログの経路が, 使えるか, 手元の画面だけか, 選んだ場所, 選ばず
+    Finder のダイアログのエンドポイントが, 使えるか, 手元の画面だけか, 選んだ場所, 選ばず
     に閉じた, 失敗, 時間切れ, 開いている途中, 別の Origin を扱うことを
     確かめる関数 (osascript は差し替える)
 
     Parameters
     ----------
     client: TestClient
-        手元でない利用者
+        手元でないユーザー
     local_client: TestClient
-        手元の画面の利用者
+        手元の画面のユーザー
     monkeypatch: pytest.MonkeyPatch
         使えるかと osascript の差し替え
     caplog: pytest.LogCaptureFixture
@@ -971,7 +971,7 @@ def test_finder_local_hosts(
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        手元でない利用者
+        手元でないユーザー
     monkeypatch: pytest.MonkeyPatch
         使えるかの差し替え
 
@@ -999,7 +999,7 @@ def test_finder_local_hosts(
 
 def test_finder_stop_while_starting(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    子プロセスを始めてから覚えるまでの間に来た止める知らせでも, 開いた
+    子プロセスを始めてから記録するまでの間に来た止める通知でも, 開いた
     直後に止めて None を返すことを確かめる関数
 
     Parameters
@@ -1070,7 +1070,7 @@ def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1128,7 +1128,7 @@ def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1163,7 +1163,7 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1201,7 +1201,7 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
     unknown()
     copy_path.unlink()
 
-    # コピーの元の循環リンクで落ちない (Python の版により, 元を調べられずに
+    # コピーの元の循環リンクで落ちない (Python のバージョンにより, 元を調べられずに
     # 新しさ不明か, 別の問題として none)
     loop = tmp_path / "loop"
     loop.symlink_to(loop)
@@ -1249,7 +1249,7 @@ def test_example_handoff_and_project(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1361,7 +1361,7 @@ def test_project_with_open_errors(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1448,18 +1448,18 @@ def test_project_with_data_errors(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    入れたデータの確認の error が直すところの一覧に入り, 覚えた分析を
+    入れたデータの確認の error が直すところの一覧に入り, キャッシュした分析を
     書き出しまで使い回し, 確かめて書き出しても既にあるファイルと相対
     パスは 400 にすることを確かめる関数
 
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        分析の呼び出しの数え (覚えた結果を使い回すかの確認)
+        分析の呼び出しの数え (キャッシュした結果を使い回すかの確認)
 
     Returns
     ----------
@@ -1486,7 +1486,7 @@ def test_project_with_data_errors(
     assert data_errors
     assert all(item in view["open_errors"] for item in data_errors)
 
-    # 覚えた分析を, 詳しい画面, 候補, 書き出し (記録の後も) で使い回す
+    # キャッシュした分析を, 詳しい画面, 候補, 書き出し (記録の後も) で使い回す
     counted = CountedInspect(ml_quest.inspect_data)
     monkeypatch.setattr(ml_quest, "inspect_data", counted)
     monkeypatch.setattr(ml_quest.skeleton, "inspect_data", counted)
@@ -1518,7 +1518,7 @@ def test_view_unreadable_data(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -1601,7 +1601,7 @@ def denied(*args: Any, **kwargs: Any) -> Any:
 
 def test_insight_key_directory(tmp_path: Path) -> None:
     """
-    覚えた分析の鍵が, ディレクトリのデータの中のファイルの変化で変わり,
+    キャッシュした分析の鍵が, ディレクトリのデータの中のファイルの変化で変わり,
     プロジェクトの記録では変わらないことを確かめる関数
 
     Parameters
@@ -1637,7 +1637,7 @@ def test_columns_import_and_download(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1679,7 +1679,7 @@ def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1782,7 +1782,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1869,7 +1869,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -1949,7 +1949,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2076,7 +2076,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2221,7 +2221,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2297,7 +2297,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["drop"] == ["memo"]
     assert handoff["inference"]["decision"] == {"type": "triage",
                                                 "capacity": 5}
-    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのはユーザー)
     assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_autoencoder"
     assert handoff["training"]["monitor"] == "valid/average_precision"
@@ -2343,7 +2343,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2435,7 +2435,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["drop"] == ["used"]
     assert handoff["inference"]["decision"] == {"type": "treat",
                                                 "budget": 50}
-    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのはユーザー)
     assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_uplift"
     assert handoff["model"]["outputs"] == 1
@@ -2463,9 +2463,9 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     assert readme == (again / "README.md").read_text(encoding="utf-8")
 
     # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
-    # 骨組みの学習のスクリプトの決め方も変わる. 推論の一式は S-learner でも
+    # 骨組みの学習のスクリプトの決め方も変わる. 推論パッケージは S-learner でも
     # 実験の inference/ に作る (処置の列を入力の終わりに足した 1 つの予測の
-    # 一式. ML-Inference の推論の一式のバージョン 18)
+    # 推論パッケージ. ML-Inference のパッケージのバージョン 18)
     view = client.put(f"{url}/answers",
                       json={"id": f"{part}.uplift.learner",
                             "value": "s_learner"}).json()
@@ -2508,7 +2508,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2605,7 +2605,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
     assert handoff["inference"]["decision"] == {
         "type": "price", "candidates": [-0.1, -0.05, 0, 0.05, 0.1],
         "max_change": 0.1}
-    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのはユーザー)
     assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_price"
     assert handoff["model"]["outputs"] == 1
@@ -2654,7 +2654,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2762,7 +2762,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert handoff["inference"]["decision"] == {
         "type": "order", "shortage_cost": 3, "holding_cost": 1,
         "max_order": 60}
-    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのは利用者)
+    # ガードレール指標は渡すが, 推論の段階では数えない (確かめるのはユーザー)
     assert handoff["inference"]["guard"]["counted"] is None
     assert handoff["model"]["example"] == "tabular_demand"
     assert handoff["model"]["outputs"] == 4
@@ -2816,7 +2816,7 @@ def test_guard_counted(client: TestClient) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
 
     Returns
     ----------
@@ -2861,13 +2861,13 @@ def test_guard_counted(client: TestClient) -> None:
 
 def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
     """
-    ML-EDA のバージョン 2 のデータセットのディレクトリを入れ, 知らせと骨組みの
+    ML-EDA のバージョン 2 のデータセットのディレクトリを入れ, 通知と骨組みの
     書き出しを確かめる関数
 
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -2989,7 +2989,7 @@ def test_requires_and_policy(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     monkeypatch: pytest.MonkeyPatch
         ML-Found の有無を差し替えるツール
 
@@ -3095,7 +3095,7 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3132,7 +3132,7 @@ def test_broken_files(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3201,11 +3201,11 @@ def test_data_and_insight(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        分析の呼び出しの置き換え (覚えた結果を返すかの確認)
+        分析の呼び出しの置き換え (キャッシュした結果を返すかの確認)
 
     Returns
     ----------
@@ -3244,7 +3244,7 @@ def test_data_and_insight(
     ids = {item["id"] for item in found["suggestions"]}
     assert {f"{part}.target.column", f"{part}.time_column"} <= ids
 
-    # 目的の列を答えると漏れの疑いが確認に出る. 同じ答えなら覚えたもの
+    # 目的の列を答えると漏れの疑いが確認に出る. 同じ答えならキャッシュしたもの
     client.put(f"{url}/answers", json={"id": f"{part}.target.column",
                                        "value": "sales"})
     found = client.get(f"{url}/insight").json()
@@ -3285,7 +3285,7 @@ def test_read_columns_from_attached(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3349,7 +3349,7 @@ def test_attach_again(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3400,7 +3400,7 @@ def test_attach_races(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -3449,7 +3449,7 @@ def deleting_attach(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     url: str
         問題の設定の URL
     original: Callable[..., dict]
@@ -3488,7 +3488,7 @@ def nested_attach(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     url: str
         問題の設定の URL
     other: Path
@@ -3530,7 +3530,7 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3624,7 +3624,7 @@ def test_parts(client: TestClient, tmp_path: Path,
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -3724,7 +3724,7 @@ def test_parts(client: TestClient, tmp_path: Path,
     }).json()
     assert left["state"] == "none"
     # 書き出しの次にすること (next.path) は, 受け渡しの欄の段を検索の引数 handoff で持つ
-    # (part は ML-Studio が段の名前に使う). 答え残しがあるので, next_step を
+    # (part は ML-Studio が段の名前に使う). 答えていない問いがあるので, next_step を
     # 書き出しの値に差し替えて行き先を見る
     with monkeypatch.context() as patch:
         patch.setattr(api, "next_step", lambda problem_id, *_, **__: {
@@ -3774,7 +3774,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -3828,9 +3828,9 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 200
     assert next_of("1 段目") is None
 
-    # 足したばかりの 2 段目は, 2 段目の最初の答え残しの節をその段で開く (他の
+    # 足したばかりの 2 段目は, 2 段目の最初の答えていない問いの節をその段で開く (他の
     # 段のデータを選ぶようには言わない. 段のデータの問いは段の問いの途中に
-    # あり, 前の答え残しより後の問いは畳まれるので, 先に答え残しへ)
+    # あり, 前の答えていない問いより後の問いは畳まれるので, 先に答えていない問いへ)
     assert next_of("傘") == {
         "label": "問いに答える",
         "detail": "「5. 機械学習の役割」に答えていない問いがあります。",
@@ -3859,7 +3859,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         "part": "傘"
     }
 
-    # 2 段目にデータを入れると, 2 段目の答え残しの節へ
+    # 2 段目にデータを入れると, 2 段目の答えていない問いの節へ
     rain = tmp_path / "rain.csv"
     pd.DataFrame({"date": ["2025-01-01", "2025-01-02", "2025-01-03"],
                   "temp": [10.0, 12.5, 8.0], "rain": [0.0, 3.5, 1.0],
@@ -3933,7 +3933,7 @@ def test_progress_next_other_part_first(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    段に分けた問題で, 選んだ段の答え残しより前の節に他の段の必須の問いが
+    段に分けた問題で, 選んだ段の答えていない問いより前の節に他の段の必須の問いが
     残っていれば, 次にすること (next) がその段の問いを指すことを確認する関数
 
     1 段目を 8 の節まで答え終えても, 「傘」の段の 8 の節の問いが残って
@@ -4119,7 +4119,7 @@ def test_shape_and_attach_with_options(
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -4200,7 +4200,7 @@ def test_shape_not_csv(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -4245,7 +4245,7 @@ def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
     Parameters
     ----------
     client: TestClient
-        利用者
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 

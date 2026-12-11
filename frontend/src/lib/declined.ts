@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react'
 
-/** 「答えない」を選んだ問いを覚える localStorage のキー (問題ごと) */
+/** 「答えない」を選んだ問いを保存する localStorage のキー (問題ごと) */
 function keyOf(problemId: string): string {
   return `pathfinder-declined:${problemId}`
 }
 
-/** 覚えた問いの識別子 (読めなければ空) */
+/** 保存した問いの識別子 (読めなければ空) */
 function load(problemId: string): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(keyOf(problemId)) ?? '[]')
@@ -16,7 +16,7 @@ function load(problemId: string): string[] {
 }
 
 /**
- * 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問いを問題ごとに覚える.
+ * 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問いを問題ごとに保存する.
  * 答えではないので問題のファイルには書かず, この画面だけが使う (再読み込みしても, 同じ問いを
  * 「次に答える問い」に戻さないように localStorage に置く)
  *
@@ -39,7 +39,7 @@ export function useDeclined(problemId: string): [Set<string>, (questionId: strin
         try {
           localStorage.setItem(keyOf(problemId), JSON.stringify(ids))
         } catch {
-          // 保存できない環境でも, 開いている間は覚える
+          // 保存できない環境でも, 開いている間はメモリに持つ
         }
         return { id: problemId, ids }
       })

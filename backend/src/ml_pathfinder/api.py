@@ -30,7 +30,7 @@ EDIT_LOCK = threading.Lock()
 # 名前に使える長さ
 MAX_NAME = 80
 
-# データからの候補を覚えておく数と鍵
+# データからの候補をキャッシュする数と鍵
 INSIGHT_CACHE_SIZE = 16
 INSIGHTS: OrderedDict[str, dict[str, Any]] = OrderedDict()
 INSIGHT_LOCK = threading.Lock()
@@ -476,7 +476,7 @@ def found_describer() -> Optional[Callable[..., list[dict[str, Any]]]]:
     describe: Optional[Callable[..., list[dict[str, Any]]]]
         登録簿の関数, 入っていないか読めない場合は None
     """
-    # 1 回だけ読み込みを試し, 結果を覚えておく (PyTorch などの読み込みの
+    # 1 回だけ読み込みを試し, 結果をキャッシュする (PyTorch などの読み込みの
     # 失敗も入っていないものとして扱う)
     if "describe" not in FOUND:
         try:
@@ -1055,7 +1055,7 @@ def get_info() -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        sections, home (動かしている利用者のホーム), format_version, splits (受け渡しの分割の値と
+        sections, home (動かしているユーザーのホーム), format_version, splits (受け渡しの分割の値と
         説明とグループを使うか. ML-Quest の SPLITS), sensitivity_fields
         (意思決定の型ごとの, 幅を渡せる損得と制約の項目. ML-Quest の
         SENSITIVITY_FIELDS)
@@ -1065,7 +1065,7 @@ def get_info() -> dict[str, Any]:
         "format_version": ml_quest.FORMAT_VERSION,
         "sections": [{"number": number, "title": title}
                      for number, title in ml_quest.SECTIONS.items()],
-        # このアプリを動かしている利用者のホームの実パス (画面が場所を ~ から書くため. 記録や表示の
+        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~ から書くため. 記録や表示の
         # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
         "home": str(Path.home().resolve()),
         "splits": [{"value": item["value"], "label": item["label"],
@@ -1418,7 +1418,7 @@ def finished_without_ml(
     機械学習を使わないと決めて, 問題の設定を終えたかを返す関数
 
     機械学習を使わないと答え, 確認に error が無ければ終えた. ML-Quest の
-    確認は, 答えていない必須の問いも error にするので, 答え残しも含めて見る
+    確認は, 答えていない必須の問いも error にするので, 答えていない問いも含めて見る
 
     Parameters
     ----------
@@ -1491,8 +1491,8 @@ def chained_progress(
 
     書き出しは段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ
     全ての段から決める (どれかが古ければ stale, 全て書き出し済みなら done).
-    次にすることは, 決めた段の問い, データ, 直すところ, 書き出しと, 段に依らない
-    問いから決める (他の段の答え残しとデータは, その段で出す)
+    次にすることは, 決めた段の問い, データ, 直すところ, 書き出しと, 段に関係のない
+    問いから決める (他の段の答えていない問いとデータは, その段で出す)
 
     Parameters
     ----------
@@ -1528,7 +1528,7 @@ def chained_progress(
     if label is not None and len(indexes) > 1:
         summary = f"「{label}」の段: {summary}"
 
-    # 次にすることは, 選んだ段の問い, データ, 書き出しと, 段に依らない問いから
+    # 次にすることは, 選んだ段の問い, データ, 書き出しと, 段に関係のない問いから
     base = f"/problems/{problem_id}"
     single = scoped(current, index)
     record = project_of(single)
@@ -1581,7 +1581,7 @@ def part_error_section(
     段に分けた問題の 1 つの段に, 直すところ (確認の error) があるかと,
     その最初の節を返す関数
 
-    取り出した段の確認 (段の答えと, その段に掛かる段に依らない答え) と,
+    取り出した段の確認 (段の答えと, その段に掛かる段に関係のない答え) と,
     段に分けた問題の確認のうちその段の場所 (ml.parts.<番号>. の下. 前の段との
     つなぎなど) に付くものを見る
 
@@ -1632,9 +1632,9 @@ def part_items(
     """
     段に分けた問題の問いから, 1 つの段で次にすることを決める問いを選ぶ関数
 
-    その段の問いと, 段に依らない問いのうち, その段を取り出した問題でも
+    その段の問いと, 段に関係のない問いのうち, その段を取り出した問題でも
     要るものを残す (最後でない段は最終の答えの問いを持たないため). 段に
-    分けた問題だけの段に依らない問い (最終の答えを決める段など) は,
+    分けた問題だけの段に関係のない問い (最終の答えを決める段など) は,
     最後の段で残す
 
     Parameters
@@ -1824,7 +1824,7 @@ def part_step(
     base = f"/problems/{problem_id}"
     if part is not None and state == "done":
         return None
-    # 要る問いの最初の答え残しと, 今要るのに入っていない手元のデータ
+    # 要る問いの最初の答えていない問いと, 今要るのに入っていない手元のデータ
     every = ml_quest.questions(current)
     items = every if part is None else part_items(current, every, part)
     left = next((item for item in items if item["applies"]
@@ -1880,7 +1880,7 @@ def part_step(
                 return answer_step(item, owner)
 
     # 段に分けた問題は, 段の手元のデータの問いが段の問いの途中にあり, 画面は
-    # 最初の答え残しより後の問いを畳むので, 節でなく問いの並びで比べる (画面
+    # 最初の答えていない問いより後の問いを畳むので, 節でなく問いの並びで比べる (画面
     # の「次に答える問い」と同じ問いを指すように)
     if left is not None and (data is None or (
         left["section"] < data["section"] if part is None
@@ -2600,7 +2600,7 @@ def load_attached(
 
 def insight_key(problem_id: str, problem: dict[str, Any]) -> str:
     """
-    データからの候補を覚えておく鍵を作る関数
+    データからの候補をキャッシュする鍵を作る関数
 
     Parameters
     ----------
@@ -2616,7 +2616,7 @@ def insight_key(problem_id: str, problem: dict[str, Any]) -> str:
         場所, 大きさ, 更新の時刻. ディレクトリは中のファイルまで) をつない
         だ文字列
     """
-    # ML-Quest が open_errors と make_project で覚えた結果を確かめる目印と
+    # ML-Quest が open_errors と make_project でキャッシュした結果を確かめる目印と
     # 同じにする (食い違うと, 古い結果を返し続けるか毎回求め直すため).
     # 場所を調べる権限が無ければ答えの全てで
     try:
@@ -2706,7 +2706,7 @@ def get_insight(
     insight: dict[str, Any]
         overview, suggestions, findings (データを入れていなければ空)
     """
-    # 分析は重いので, データと答えが同じ間は覚えた結果の返却
+    # 分析は重いので, データと答えが同じ間はキャッシュした結果の返却
     whole = load_or_404(get_store(request), problem_id)
     found = insight_of(problem_id, scoped(whole, part))
     insight = {
@@ -2720,7 +2720,7 @@ def get_insight(
 
 def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     """
-    入れたデータの分析 (ML-Quest の inspect_data) を, 覚えた結果か求めて
+    入れたデータの分析 (ML-Quest の inspect_data) を, キャッシュした結果か求めて
     返す関数
 
     Parameters
@@ -2736,7 +2736,7 @@ def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
         overview, suggestions, findings と, 求めた元の目印 key (データを
         入れていなければ空で key 無し)
     """
-    # データと答えが同じ間は覚えた結果
+    # データと答えが同じ間はキャッシュした結果
     key = insight_key(problem_id, problem)
     with INSIGHT_LOCK:
         cached = INSIGHTS.get(key)
@@ -2796,7 +2796,7 @@ def open_errors_of(
     problem: dict[str, Any]
         問題の設定 (骨組みを組めるもの)
     inspected: Optional[dict[str, Any]]
-        覚えたデータの分析 (insight_of)
+        キャッシュしたデータの分析 (insight_of)
 
     Returns
     ----------
@@ -2893,7 +2893,7 @@ def write_project(
         直すところが残っていて accept_errors でなければ 409 (detail に
         message と open_errors)
     """
-    # 組めるなら, 重いデータの分析は鍵の外で先に求めて覚える (他の保存を
+    # 組めるなら, 重いデータの分析は鍵の外で先に求めてキャッシュする (他の保存を
     # 長く止めないように. 鍵の中で答えかデータが変わっていれば, 目印が違う
     # ので鍵の中で求め直す). 組めなければ 400 なので分析しない
     store = get_store(request)
@@ -2948,7 +2948,7 @@ def refuse_open_errors(
     problem: dict[str, Any]
         問題の設定
     inspected: Optional[dict[str, Any]]
-        覚えたデータの分析 (insight_of. 組めなければ None)
+        キャッシュしたデータの分析 (insight_of. 組めなければ None)
     accept: bool
         「それでも書き出す」と確かめたか
 

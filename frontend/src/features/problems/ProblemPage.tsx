@@ -393,7 +393,7 @@ export function ProblemPage() {
     shell.current = { project, onProjectChange }
   }, [project, onProjectChange])
   const opened = query.isSuccess
-  // 開けたら ML-Studio の画面に知らせる (ML-Studio での選択と同じなら知らせない. 知らせが行き来し続けないため)
+  // 開けたら ML-Studio の画面に知らせる (ML-Studio での選択と同じなら知らせない. 通知が行き来し続けないため)
   useEffect(() => {
     if (opened && shell.current.project !== id) shell.current.onProjectChange(id)
   }, [opened, id])
@@ -454,7 +454,7 @@ export function ProblemPage() {
         : `${reason}答える問いが ${Math.abs(diff)} 問${diff > 0 ? '増えました' : '減りました'}。${where}`,
     )
   }
-  // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (知らせのため. 値の
+  // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (通知のため. 値の
   // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
@@ -474,7 +474,7 @@ export function ProblemPage() {
         .map((q) => q.id),
     ])
   // 節の次に答える問い (nextInSection). 段に分けた問題を検索の引数 handoff で段を選んで開いたときは,
-  // その段の問いと段に依らない問いから先に選ぶ (ML-Studio の「次にすること」がその段を指すため).
+  // その段の問いと段に関係のない問いから先に選ぶ (ML-Studio の「次にすること」がその段を指すため).
   // その段の問いが節に残っていなければ, 他の段の問いから選ぶ (他の段の必須の問いが残るのに, 次に
   // 答える問いが消えて, 何に答えればよいか分からなくならないように). 引数が無いときと段が 1 つの
   // 問題は, 全ての問いから選ぶ
@@ -491,7 +491,7 @@ export function ProblemPage() {
         : nextInSection(questions, todoIds, number, isSource)
     }
   }
-  // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
+  // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
   const store = (view: Problem, reason?: string) => {
     if (reason) setCause({ version: view.version, text: reason })
@@ -505,7 +505,7 @@ export function ProblemPage() {
     client.invalidateQueries({ queryKey: ['insight', id] })
   }
   // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
-  // (skip は今「答えない」にした問い. 覚えた組にはまだ入っていないので外す)
+  // (skip は今「答えない」にした問い. 記録した組にはまだ入っていないので外す)
   const note = (view: Problem, title: string, skip?: string) => {
     const { todo } = splitTodo(view.questions, view.findings)
     const shown = view.questions.filter((q) => q.applies)
@@ -706,7 +706,7 @@ export function ProblemPage() {
   const { refetch } = query
   useEffect(() => {
     if (!localVersion || !remoteVersion || localVersion === remoteVersion || busy) return
-    // 読み直す間にさらに変わっても, 読み直した目印で覚え直す
+    // 読み直す間にさらに変わっても, 読み直した目印で記録し直す
     void refetch().then((result) => {
       const fresh = result.data?.version
       if (!fresh || fresh === localVersion) return
@@ -716,7 +716,7 @@ export function ProblemPage() {
     })
   }, [localVersion, remoteVersion, busy, refetch, client, id])
 
-  // 入れたデータからの候補 (保存のたびに store で読み直す. 分析はサーバーが覚えている).
+  // 入れたデータからの候補 (保存のたびに store で読み直す. 分析はサーバーがキャッシュしている).
   // 場所が文字列でない (手で書いたファイルの取り込みなど) ときも, 読めないことの確認を出す
   // ために取りに行く
   // 段に分けた問題では段ごとに求め, 候補と確認は段の場所の識別子で 1 つの並びにする
@@ -1203,7 +1203,7 @@ export function ProblemPage() {
                             ? '直すところは、確認の欄の一覧から開けます。'
                             : ''
                         }`
-                      : // 答え残しが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
+                      : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
                         '機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'}
                 </p>
                 {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}

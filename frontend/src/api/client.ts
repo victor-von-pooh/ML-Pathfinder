@@ -57,7 +57,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 /**
- * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/problem` など) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/problem` など) の下に送る呼び出す関数のまとまりを作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  */
@@ -134,13 +134,13 @@ export function createApi(base: string) {
   }
 }
 
-/** 呼び出しの一式の型 */
+/** 呼び出す関数のまとまりの型 */
 export type Api = ReturnType<typeof createApi>
 
-/** ルートの部品が決めた呼び出しの一式 (部品の外では単独の頭 `/api`) */
+/** ルートの部品が決めた呼び出す関数のまとまり (部品の外では単独の頭 `/api`) */
 export const ApiContext = createContext<Api>(createApi('/api'))
 
-/** ルートの部品が決めた API の頭の下に送る呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の下に送る呼び出す関数のまとまりを使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

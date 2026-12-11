@@ -29,13 +29,13 @@ const DEFAULT_NAMES = {
   demand: '日ごとの販売数の列と役割',
   // 英字の後は空けて読む
   policy: '環境の登録名か env ',
-  // 一式の名前は, 省略するとモデルと重みの名前から
+  // 推論パッケージの名前は, 省略するとモデルと重みの名前から
   ready: 'モデルと重みの名前',
   search: 'モデルの名前と返す件数',
   group_ready: 'モデルの名前とグループの数',
 } as const
 
-/** 損得と制約 (action.decision) に直すところが残るか (残れば推論の一式に意思決定の既定値を付けない) */
+/** 損得と制約 (action.decision) に直すところが残るか (残れば推論パッケージに意思決定の既定値を付けない) */
 function decisionDropped(errors: Finding[]): boolean {
   return errors.some((f) => f.id === 'action.decision' || f.id.startsWith('action.decision.'))
 }
@@ -86,7 +86,7 @@ export function ProjectDialog({
   const pathInput = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [overwrite, setOverwrite] = useState(false)
-  // 「それでも書き出す」は確かめた一覧の目印で覚える (一覧が変われば確かめ直す)
+  // 「それでも書き出す」は確かめた一覧の目印で記録する (一覧が変われば確かめ直す)
   const errors = problem.open_errors
   const signature = errors.map((f) => `${f.id}\u0000${f.message}`).join('\u0001')
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -94,7 +94,7 @@ export function ProjectDialog({
   // 問題の確認で出た直すところが残ると推論の段階に渡す値を作れない (入れたデータの確認
   // だけなら作れるが, 直すまでつながない). ML-Quest の README の書き分けと同じ
   const checked = problem.handoff === null
-  // ファイルの組, 画像と表の生成, 並べる, まとめる, 方策の一式は意思決定を持たないので, 損得と制約の
+  // ファイルの組, 画像と表の生成, 並べる, まとめる, 方策パッケージは意思決定を持たないので, 損得と制約の
   // 注意は列の予測, 効果の見積もり (配る数の上限), 価格の最適化 (値段の候補と変える幅の上限),
   // 需要の予測と発注 (発注の判断の損と上限) だけ
   const dropped =
@@ -116,7 +116,7 @@ export function ProjectDialog({
         part,
       }),
     // 書き出した場所は問題の設定に保存されるので, 読み直して受け渡しの値に出す (読み直した
-    // 目印と同じなので, 他で変わった知らせは出ない)
+    // 目印と同じなので, 他で変わった通知は出ない)
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['problem', problem.id] })
       // 同じ場所に書き出すと問題の目印は変わらないので, 問題の画面のボタンが読む進捗も読み直す
