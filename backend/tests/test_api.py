@@ -3122,6 +3122,15 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
     assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
     assert body["memory"] == [size * f for f in api.MEMORY_FACTORS]
 
+    # 列の多い表 (見出しだけで 64 KB を超える) も, データの行があれば読める
+    wide = tmp_path / "wide.csv"
+    count = 8000
+    wide.write_text(",".join(f"feature_{i:06d}" for i in range(count))
+                    + "\n" + ",".join(["1"] * count) + "\n",
+                    encoding="utf-8")
+    body = client.post("/api/data/check", json={"path": str(wide)}).json()
+    assert body["readable"] is True, body["reason"]
+
     # 画像のフォルダに置いた表は使わないと通知し, 目安はファイルの数から
     photos = tmp_path / "photos"
     photos.mkdir()

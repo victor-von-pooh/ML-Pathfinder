@@ -76,11 +76,11 @@ describe('pickedCheck', () => {
       ...BASE,
       files: 5000,
       truncated: true,
-      seconds: [20, 50],
+      seconds: [400, 1000],
       memory: null,
     })
     expect(result.messages[0]?.text).toBe(
-      'このフォルダにはファイルが 5,000 個以上あり、入れるのに 1 分以上かかります。保存先にコピーしてから、全体を読むためです。',
+      'このフォルダにはファイルが 5,000 個以上あり、入れるのに 6 分以上かかります。保存先にコピーしてから、全体を読むためです。',
     )
   })
 })
