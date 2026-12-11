@@ -607,7 +607,7 @@ describe('ProjectDialog', () => {
       await screen.findByText(/値段を変えた記録の表をデータセットの書き出し先/),
     ).toHaveTextContent('試しに変えた記録 (無作為に近い) を前提にする')
     expect(screen.getByText(/値段を変えた記録の表をデータセットの書き出し先/)).toHaveTextContent(
-      'describe_price',
+      '値段と他の列の偏りを、データの分析の段階で確認します',
     )
     expect(screen.getByText(/tabular_price/)).toHaveTextContent('販売数の予測 units')
     expect(screen.getByText(/price_choices\.csv/)).toHaveTextContent(
@@ -672,7 +672,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
     expect(
       await screen.findByText(/需要の記録の表 \(1 行が商品と発注を決める日/),
-    ).toHaveTextContent('describe_demand')
+    ).toHaveTextContent('在庫が 0 の日を、データの分析の段階で確認します')
     expect(screen.getByText(/tabular_demand/)).toHaveTextContent('分位点 quantiles')
     expect(screen.getByText(/demand_orders\.csv/)).toHaveTextContent('前の期間と同じ数の発注の損')
     expect(screen.getByText(/demand_estimator\.json/)).toHaveTextContent(
