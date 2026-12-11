@@ -71,14 +71,22 @@ def without_fields(token: str) -> str:
     prefix = re.match(r"[A-Za-z]*", token)
     if prefix is None or "f" not in prefix.group(0).lower():
         return token
-    text, depth = [], 0
-    for char in token.replace("{{", "").replace("}}", ""):
+    # 欄の外の {{ と }} は文字の { と } なので 1 つ残し, 欄の中の {} (入れ子の
+    # 書式指定) は深さで数える
+    text, depth, index = [], 0, 0
+    while index < len(token):
+        char = token[index]
+        if depth == 0 and token[index:index + 2] in ("{{", "}}"):
+            text.append(char)
+            index += 2
+            continue
         if char == "{":
             depth += 1
         elif char == "}" and depth > 0:
             depth -= 1
         elif depth == 0:
             text.append(char)
+        index += 1
 
     return "".join(text)
 
@@ -139,7 +147,12 @@ def python_strings(path: Path) -> Iterator[tuple[int, str]]:
     kinds = {tokenize.STRING, getattr(tokenize, "FSTRING_MIDDLE", -1)}
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
         if token.type in kinds and token.start[0] not in docstrings:
-            yield token.start[0], without_fields(token.string)
+            # 3.12 からの FSTRING_MIDDLE は欄の外の文字だけで, 引用符も
+            # 接頭辞も無いので, without_fields をかけない
+            text = token.string
+            if token.type == tokenize.STRING:
+                text = without_fields(text)
+            yield token.start[0], text
 
 
 def test_backend_strings() -> None:
@@ -208,4 +221,28 @@ def test_found_words() -> None:
         "read_items( (関数の名前)",
     ]
     assert without_fields('f"値は {range_text(x)} です"') == 'f"値は  です"'
+    assert without_fields('f"一式 {x!r:>{w}} 殻"') == 'f"一式  殻"'
+    assert without_fields('f"{{一式}} {x}"') == 'f"{一式} "'
     assert without_fields('"{range_text(x)}"') == '"{range_text(x)}"'
+
+
+def test_python_strings(tmp_path: Path) -> None:
+    """
+    f 文字列の欄の外の文字を, Python のバージョンに依らず返すことを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時のフォルダ
+
+    Returns
+    ----------
+    None
+    """
+    path = tmp_path / "sample.py"
+    path.write_text(
+        'a = f"一式 {x!r:>{w}} 殻"\nb = f"fit {{x}} 窓 {y}"\n',
+        encoding="utf-8",
+    )
+    text = " ".join(text for _, text in python_strings(path))
+    assert "殻" in text and "fit {" in text and "窓" in text
