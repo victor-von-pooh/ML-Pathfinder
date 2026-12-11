@@ -215,3 +215,37 @@ describe('PathPicker の選んだ場所の確認', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 })
+
+describe('PathPicker のこのフォルダを選ぶ', () => {
+  it('移った先の一覧が届くまでは押せず, 届いたら移った先のフォルダを選ぶ', async () => {
+    // 下のフォルダの一覧は finish まで返さない
+    let finish: () => void = () => undefined
+    const sub = { ...LISTING, path: '/home/u/sub', parent: '/home/u', entries: [] }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = decodeURIComponent(String(input))
+        if (url.endsWith('/finder')) return Promise.resolve(Response.json({ available: false }))
+        if (url.includes('/home/u/sub'))
+          return new Promise<Response>((resolve) => {
+            finish = () => resolve(Response.json(sub))
+          })
+        return Promise.resolve(
+          Response.json({
+            ...LISTING,
+            entries: [{ name: 'sub', path: '/home/u/sub', is_dir: true, size: 0 }],
+          }),
+        )
+      }),
+    )
+    const { onPick } = renderPicker({ pickDirs: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'sub を開く' }))
+    const here = screen.getByRole('button', { name: 'このフォルダを選ぶ' }) as HTMLButtonElement
+    await waitFor(() => expect(here.disabled).toBe(true))
+    act(() => finish())
+    await waitFor(() => expect(here.disabled).toBe(false))
+    fireEvent.click(here)
+    fireEvent.click(screen.getByRole('button', { name: '選ぶ' }))
+    expect(onPick).toHaveBeenCalledWith('/home/u/sub')
+  })
+})

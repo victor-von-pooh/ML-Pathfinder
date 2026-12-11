@@ -225,8 +225,14 @@ export function PathPicker({
           ホーム
         </Button>
         <span className="truncate font-mono">{listing.data?.path}</span>
+        {/* 移った先の一覧が届くまでは前のフォルダの一覧なので選べない (前のフォルダを選ばないため) */}
         {pickDirs && listing.data && (
-          <Button variant="ghost" className="ml-auto" onClick={() => setPicked(listing.data.path)}>
+          <Button
+            variant="ghost"
+            className="ml-auto"
+            disabled={listing.isPlaceholderData}
+            onClick={() => setPicked(listing.data.path)}
+          >
             このフォルダを選ぶ
           </Button>
         )}
