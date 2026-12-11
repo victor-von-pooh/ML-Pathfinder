@@ -464,14 +464,21 @@ export function ProblemPage() {
   const [declined, decline] = useDeclined(id)
   // 「答えない」を選んだときの文 (保存の文と同じ場所に出す)
   const [skipNote, setSkipNote] = useState('')
+  // 列を 2 つ以上選べる問い (kind が columns) のうち, 次に答える問いとして印を付け始めた問い
+  // (キーは問題と問いの識別子). 1 つ目の印で答えたことになっても, 「選び終えた」を押すまでは次に
+  // 答える問いのままにする (2 つ目を選ぶ前に次の問いへ移ると, 答え終えたように見えるため)
+  const [choosing, setChoosing] = useState<string | null>(null)
+  const choosingId = choosing?.startsWith(`${id}:`) ? choosing.slice(id.length + 1) : null
   // 次に答える問いの候補. まだ答えていない必須の問い (todoIds) と, 流れで問う任意の問いのうち
-  // まだ答えておらず「答えない」も選んでいないもの (答えで後が変わるので, 一度は順に出すため)
+  // まだ答えておらず「答えない」も選んでいないもの (答えで後が変わるので, 一度は順に出すため) と,
+  // 印を付けている途中の列を選ぶ問い
   const pendingOf = (questions: Question[], todoIds: Set<string>, skip?: string) =>
     new Set([
       ...todoIds,
       ...questions
         .filter((q) => q.ask && q.applies && !q.answered && !declined.has(q.id) && q.id !== skip)
         .map((q) => q.id),
+      ...questions.filter((q) => q.id === choosingId && q.applies).map((q) => q.id),
     ])
   // 節の次に答える問い (nextInSection). 段に分けた問題を検索の引数 handoff で段を選んで開いたときは,
   // その段の問いと段に関係のない問いから先に選ぶ (ML-Studio の「次にすること」がその段を指すため).
@@ -511,10 +518,9 @@ export function ProblemPage() {
     const shown = view.questions.filter((q) => q.applies)
     const pending = pendingOf(shown, new Set(todo.map((f) => f.id)), skip)
     setSkipNote('')
-    setSaved({
-      title,
-      next: nextOf(view)(shown, pending, section).next?.title,
-    })
+    const next = nextOf(view)(shown, pending, section).next
+    // 印を付けている途中の問いが次に答える問いのままなら, 「次は」を添えない (同じ問いを指すため)
+    setSaved({ title, next: next?.title === title ? undefined : next?.title })
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
   const editing = ['problem-edit', id]
@@ -784,9 +790,10 @@ export function ProblemPage() {
     scrolledTo.current = key
   }, [id, section, handoffParam, hasProblem, dialogOpen])
   const declinedCount = declined.size
+  // 「答えない」と「選び終えた」で次に答える問いが替わったら, その問いへ入力の位置を移す
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section, revealed, declinedCount])
+  }, [section, revealed, declinedCount, choosing])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -1365,9 +1372,13 @@ export function ProblemPage() {
                         }
                         onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
                         error={failedId === question.id ? (answer.error?.message ?? null) : null}
-                        onAnswer={(value) =>
+                        onAnswer={(value) => {
+                          // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
+                          // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
+                          if (question.kind === 'columns' && (isNext || choosingId === question.id))
+                            setChoosing(value === null ? null : `${id}:${question.id}`)
                           answer.mutate({ problem: id, question: question.id, value })
-                        }
+                        }}
                         onReadColumns={
                           isColumns(question.id)
                             ? (path) => columns.mutate({ path, part })
@@ -1410,6 +1421,35 @@ export function ProblemPage() {
                             }}
                           >
                             答えない
+                          </Button>
+                        </div>
+                      )}
+                      {isNext && choosingId === question.id && question.answered && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                          <p id={`choose-${question.id}`} className="flex-1">
+                            列は 2
+                            つ以上選べます。選び終えたら「選び終えた」を押すと、次の問いへ進みます。
+                          </p>
+                          <Button
+                            aria-describedby={`choose-${question.id}`}
+                            disabled={savingId === question.id}
+                            onClick={() => {
+                              // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
+                              // 節を終えたときの「先へ進む」へ
+                              const rest = pendingOf(visible, new Set(todo.map((f) => f.id)))
+                              rest.delete(question.id)
+                              const after = focused(visible, rest, section).next
+                              jumping.current = after
+                                ? { id: after.id, section }
+                                : { id: 'section-forward', section }
+                              setChoosing(null)
+                              setSaved(null)
+                              setSkipNote(
+                                `「${question.title}」を選び終えました。${after ? `次は「${after.title}」です。` : ''}`,
+                              )
+                            }}
+                          >
+                            選び終えた
                           </Button>
                         </div>
                       )}

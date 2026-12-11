@@ -773,6 +773,93 @@ describe('まだ答えていない問いと直すところ', () => {
     ])
   })
 
+  it('列を 2 つ以上選べる問いは, 1 つ目に印を付けても「選び終えた」を押すまで次に答える問いのままにする', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const columns: Question = {
+      ...questionOf('information.columns', 1, '使えるデータの列はどれですか'),
+      kind: 'list',
+      value: ['humidity', 'pressure'],
+      answered: true,
+    }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const todoOwner = {
+      level: 'error' as const,
+      id: 'issue.owner',
+      message: '「誰の課題ですか」に答えてください。',
+    }
+    // 保存した答えを返す問題 (印の数だけ答えが増える)
+    const view = (value: unknown): Problem => ({
+      ...MIXED,
+      questions: [
+        pain,
+        columns,
+        {
+          ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+          kind: 'columns',
+          required: false,
+          ask: true,
+          value,
+          answered: Array.isArray(value) && value.length > 0,
+        },
+        owner,
+        MIXED.questions[1]!,
+      ],
+      findings: [todoOwner],
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (init?.method === 'PUT')
+          return Promise.resolve(
+            Response.json(view((JSON.parse(String(init.body)) as { value: unknown }).value)),
+          )
+        return Promise.resolve(Response.json(view(null)))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const box = () => screen.getByText('次に答える問い').parentElement!
+    await screen.findByText('次に答える問い')
+    // 1 つ目に印を付けても, 次に答える問いは移らず, 「選び終えた」が出る
+    fireEvent.click(within(box()).getByRole('checkbox', { name: /humidity/ }))
+    expect(await within(box()).findByRole('button', { name: '選び終えた' })).toBeVisible()
+    expect(within(box()).getByRole('checkbox', { name: /humidity/ })).toBeChecked()
+    expect(
+      screen.getByText('「まとめて予測する列はありますか」を保存しました。'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: '誰の課題ですか' })).toBeNull()
+    // 2 つ目も同じ問いのまま選べる
+    fireEvent.click(within(box()).getByRole('checkbox', { name: 'pressure' }))
+    await waitFor(() =>
+      expect(within(box()).getByRole('checkbox', { name: 'pressure' })).toBeChecked(),
+    )
+    expect(within(box()).getByRole('checkbox', { name: /humidity/ })).toBeChecked()
+    // 「選び終えた」を押すと, 次の必須の問いへ移る
+    fireEvent.click(within(box()).getByRole('button', { name: '選び終えた' }))
+    expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
+    expect(
+      screen.getByText(
+        '「まとめて予測する列はありますか」を選び終えました。次は「誰の課題ですか」です。',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toHaveFocus(),
+    )
+    expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
+  })
+
   it('必須の問いに全て答えても, 流れで問う任意の問いが残れば先へ進むを出さない', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
