@@ -1579,8 +1579,8 @@ describe('段に分けた問題', () => {
       { level: 'error', id: 'ml.parts.1.role', message: '「傘」の役割に答えてください。' },
     ],
   }
-  /** 開始の URL (entry) で UNANSWERED を開き, スクロールした要素を返す */
-  function renderUnanswered(entry: string) {
+  /** 開始の URL (entry) で問題 (既定は UNANSWERED) を開き, スクロールした要素を返す */
+  function renderUnanswered(entry: string, problem: Problem = UNANSWERED) {
     const scrolled: Element[] = []
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this)
@@ -1593,7 +1593,7 @@ describe('段に分けた問題', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.includes('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        return Promise.resolve(Response.json(UNANSWERED))
+        return Promise.resolve(Response.json(problem))
       }),
     )
     const view = render(
@@ -1623,6 +1623,24 @@ describe('段に分けた問題', () => {
     // スクリーンリーダーでも次に答える問いだと分かるように, 印を入力の説明につなぐ
     const mark = screen.getByText('次に答える問い')
     expect(field?.getAttribute('aria-describedby')?.split(' ')).toContain(mark.id)
+  })
+
+  it('検索の引数 handoff の段の問いが節に残っていなければ, 他の段の問いを次に答える問いにする', async () => {
+    // 「傘」の段の問いに答え終えても, 「天気」の段の必須の問いが残る間は, 次に答える問いを消さない
+    // (何に答えればよいか分からなくならないように)
+    const { container } = renderUnanswered('/problems/aaaaaaaaaaaa?section=5&handoff=1', {
+      ...UNANSWERED,
+      questions: UNANSWERED.questions.map((q) =>
+        q.id === 'ml.parts.1.role' || q.id === 'ml.parts.0.data.source'
+          ? { ...q, value: 'x', answered: true }
+          : q,
+      ),
+      findings: UNANSWERED.findings.filter((f) => f.id !== 'ml.parts.1.role'),
+    })
+    await screen.findByText('「天気」の役割')
+    const next = container.querySelectorAll('[data-next-question]')
+    expect(next).toHaveLength(1)
+    expect(next[0]).toHaveTextContent('「天気」の役割')
   })
 
   it('検索の引数 handoff があっても, 次に答える問いが無ければスクロールもフォーカスの移動もしない', async () => {

@@ -473,13 +473,23 @@ export function ProblemPage() {
         .filter((q) => q.ask && q.applies && !q.answered && !declined.has(q.id) && q.id !== skip)
         .map((q) => q.id),
     ])
-  // 段に分けた問題を検索の引数 handoff で段を選んで開いたときは, 次に答える問いを, その段の問いと
-  // 段に依らない問いから選ぶ (ML-Studio の「次にすること」がその段を指すため). 引数が無いときと段が
-  // 1 つの問題は, 全ての問いから選ぶ
-  const focusOf = (view: Problem) => {
+  // 節の次に答える問い (nextInSection). 段に分けた問題を検索の引数 handoff で段を選んで開いたときは,
+  // その段の問いと段に依らない問いから先に選ぶ (ML-Studio の「次にすること」がその段を指すため).
+  // その段の問いが節に残っていなければ, 他の段の問いから選ぶ (他の段の必須の問いが残るのに, 次に
+  // 答える問いが消えて, 何に答えればよいか分からなくならないように). 引数が無いときと段が 1 つの
+  // 問題は, 全ての問いから選ぶ
+  const nextOf = (view: Problem) => {
     const part = isChained(view) ? askedHandoff(params.get('handoff'), view.parts.length) : null
-    return (questions: Question[]) =>
-      part === null ? questions : questions.filter((q) => [null, part].includes(localOf(q.id).part))
+    return (questions: Question[], todoIds: Set<string>, number: number) => {
+      const own =
+        part === null
+          ? questions
+          : questions.filter((q) => [null, part].includes(localOf(q.id).part))
+      const found = nextInSection(own, todoIds, number, isSource)
+      return found.first || part === null
+        ? found
+        : nextInSection(questions, todoIds, number, isSource)
+    }
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も覚える)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
@@ -503,7 +513,7 @@ export function ProblemPage() {
     setSkipNote('')
     setSaved({
       title,
-      next: nextInSection(focusOf(view)(shown), pending, section, isSource).next?.title,
+      next: nextOf(view)(shown, pending, section).next?.title,
     })
   }
   // 問題の設定を書き換える操作 (読み直しはこれらの途中は待つ)
@@ -934,9 +944,9 @@ export function ProblemPage() {
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
   // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
-  const focused = focusOf(problem)
+  const focused = nextOf(problem)
   const foldedIn = (number: number): Set<string> => {
-    const { first } = nextInSection(focused(visible), todoIds, number, isSource)
+    const { first } = focused(visible, todoIds, number)
     const questions = visible.filter((q) => q.section === number)
     return new Set(
       first && !revealed[`${id}:${number}`]
@@ -947,7 +957,7 @@ export function ProblemPage() {
         : [],
     )
   }
-  const { next: nextHere } = nextInSection(focused(visible), todoIds, section, isSource)
+  const { next: nextHere } = focused(visible, todoIds, section)
   const { first: todoHere } = nextInSection(visible, todoIds, section, isSource)
   const folded = foldedIn(section)
   // 今の節の直すところの数 (節を終えたときの文に添える)
@@ -1384,11 +1394,10 @@ export function ProblemPage() {
                             onClick={() => {
                               // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
                               // 節を終えたときの「先へ進む」へ
-                              const after = nextInSection(
-                                focused(visible),
+                              const after = focused(
+                                visible,
                                 pendingOf(visible, new Set(todo.map((f) => f.id)), question.id),
                                 section,
-                                isSource,
                               ).next
                               jumping.current = after
                                 ? { id: after.id, section }
