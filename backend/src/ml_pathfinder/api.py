@@ -1080,8 +1080,11 @@ def get_info() -> dict[str, Any]:
 
 # 手元のデータを入れるのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
 # (コピー, 読み込み, データの確認の合計. 表は 17 MB で約 4 秒, 176 MB で
-# 15〜90 秒. 画像は 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの. 表は
-# 1 秒に読める大きさ (速い時と遅い時), ファイルの集まりは 1 件の秒数
+# 15〜90 秒. 画像は 1 枚 4 KB を 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの.
+# TABLE_RATES は表が 1 秒に読める大きさ (速い時, 遅い時). ITEM_SECONDS は
+# ファイルの集まりの 1 件あたりの秒数 (短い時, 長い時). ファイルの集まりは
+# 1 件が大きいとコピーに時間がかかるので, 合計の大きさを TABLE_RATES で
+# 割った秒を下限にする
 TABLE_RATES = (10_000_000, 2_000_000)
 ITEM_SECONDS = (0.004, 0.010)
 
@@ -1135,7 +1138,9 @@ def check_data(body: PathRequest) -> dict[str, Any]:
         seconds = [found["bytes"] / rate for rate in TABLE_RATES]
         memory = [found["bytes"] * factor for factor in MEMORY_FACTORS]
     elif found["readable"]:
-        seconds = [found["files"] * each for each in ITEM_SECONDS]
+        # 小さいファイルが多ければ件数, 大きいファイルなら大きさで決まる
+        seconds = [max(found["files"] * each, found["bytes"] / rate)
+                   for each, rate in zip(ITEM_SECONDS, TABLE_RATES, strict=True)]
     result = {**found, "seconds": seconds, "memory": memory}
 
     return result

@@ -3090,7 +3090,7 @@ def test_requires_and_policy(
 def test_check_data(client: TestClient, tmp_path: Path) -> None:
     """
     手元のデータを入れる前の確認が, 読めない理由, 使わないもの, 時間と
-    メモリの目安を返し, 何もコピーしないことを確かめる関数
+    メモリの目安を返し, 何もコピーしないことを確認する関数
 
     Parameters
     ----------
@@ -3134,7 +3134,10 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
     assert body["notes"][0].startswith(
         "表のファイル 1 個 (labels.csv) は使っていません。"
     )
-    assert body["seconds"] == [4 * each for each in api.ITEM_SECONDS]
+    assert body["seconds"] == [
+        max(4 * each, body["bytes"] / rate)
+        for each, rate in zip(api.ITEM_SECONDS, api.TABLE_RATES, strict=True)
+    ]
 
     # 無い場所と相対パスは 400. 保存場所には何もコピーしない
     none = client.post("/api/data/check",
@@ -3143,6 +3146,41 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
     relative = client.post("/api/data/check", json={"path": "data.csv"})
     assert relative.status_code == 400
     assert not list((tmp_path / "home").rglob("*.csv"))
+
+
+def test_check_data_large_files(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    1 件が大きいファイルの集まりでは, 時間の目安を件数でなく大きさから
+    出すことを確認する関数 (4 MB の写真 300 枚で, 件数からだと 1〜3 秒)
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の確認を, 大きな写真のフォルダの値を返すものに替える
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1.2 GB を 1 秒に 10 MB, 2 MB で読むので 120 秒と 600 秒
+    size = 300 * 4_000_000
+
+    def photos(path: Any) -> dict:
+        return {"readable": True, "reason": None, "notes": [], "bytes": size,
+                "files": 300, "truncated": False, "loader": "image_folder"}
+
+    monkeypatch.setattr(ml_eda, "check_place", photos)
+    body = client.post("/api/data/check",
+                       json={"path": str(tmp_path)}).json()
+    assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
+    assert body["seconds"] == [120, 600]
+    assert body["memory"] is None
 
 
 def test_data_check_not_blocking(

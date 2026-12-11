@@ -24,7 +24,7 @@ import {
   splitLines,
   toLevers,
 } from '../../lib/draft'
-import { durationText, pickedCheck } from '../../lib/dataCheck'
+import { checkDuration, pickedCheck } from '../../lib/dataCheck'
 import { LEVEL_NAMES } from '../../lib/labels'
 
 /** 入力の共通の見た目 */
@@ -652,7 +652,7 @@ function SourceInput({
   const api = useApi()
   // 選んだ場所ごとの確認の結果 (入れている間に, 時間の目安を出すため)
   const checks = useRef(new Map<string, DataCheck>())
-  const [estimate, setEstimate] = useState<[number, number] | null>(null)
+  const [estimate, setEstimate] = useState<DataCheck | null>(null)
   // 入れ終えたら (失敗も) 目安を消す (保存の状態が変わった描画で直す)
   const [wasSaving, setWasSaving] = useState(saving)
   if (saving !== wasSaving) {
@@ -700,9 +700,9 @@ function SourceInput({
           </Button>
         )}
       </div>
-      {saving && estimate && estimate[1] >= ESTIMATE_SECONDS && (
+      {saving && estimate?.seconds && estimate.seconds[1] >= ESTIMATE_SECONDS && (
         <p role="status" className="text-xs text-ink-2">
-          データを保存先にコピーして読んでいます。目安は {durationText(estimate)}です。
+          データを保存先にコピーして読んでいます。目安は {checkDuration(estimate)}です。
         </p>
       )}
       {overview && (
@@ -725,9 +725,9 @@ function SourceInput({
             <>
               <p>
                 表のファイル (csv、xlsx
-                など)、画像のフォルダ、文のファイル、データセットのフォルダを選べます。
+                など)、画像のフォルダ、テキストのファイル、データセットのフォルダを選べます。
               </p>
-              <p>選ぶと、読めるかと、入れるのにかかる時間の目安が下に出ます。</p>
+              <p>選ぶと、読めるかどうかと、入れるのにかかる時間の目安が下に出ます。</p>
               <p>選んだデータは、問題の設定の保存先にコピーします。</p>
               <details className="mt-1">
                 <summary className="cursor-pointer">詳しく</summary>
@@ -759,7 +759,7 @@ function SourceInput({
           }}
           onPick={(path) => {
             setPicking(false)
-            setEstimate(checks.current.get(path)?.seconds ?? null)
+            setEstimate(checks.current.get(path) ?? null)
             onAttach(path)
           }}
         />

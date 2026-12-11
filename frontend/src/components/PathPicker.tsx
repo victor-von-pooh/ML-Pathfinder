@@ -126,7 +126,7 @@ export function PathPicker({
     gcTime: 0,
     retry: false,
   })
-  // 確認が済むまでと, 読めない場所と, 確認できない場所は選べない
+  // 確認が済むまでは選べない. 読めない場所と, 確認できない場所も選べない
   const checking =
     !!checkPicked && !!picked && (check.isPending || !!check.error || !!check.data?.blocked)
   const [missing, setMissing] = useState('')
@@ -323,7 +323,7 @@ export function PathPicker({
       </div>
       {checkPicked && picked && (
         <div className="mt-2 space-y-1 text-xs" aria-live="polite">
-          {check.isPending && <p className="text-ink-3">選んだデータを確認しています…</p>}
+          {check.isPending && <p className="text-ink-3">選んだデータを確認しています。</p>}
           {check.error && <ErrorBox error={check.error} live={false} />}
           {check.data?.messages.map((message) => (
             <p
