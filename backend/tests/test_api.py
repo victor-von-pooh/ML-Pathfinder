@@ -3145,6 +3145,50 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
     assert not list((tmp_path / "home").rglob("*.csv"))
 
 
+def test_data_check_not_blocking(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    大きなデータの確認に時間がかかっている間も, 他の API が返ることを
+    確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の確認を, 合図まで待つものに替える
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 確認が待っている間に /api/info を呼ぶ. 確認がイベントループを止めて
+    # いれば, info は確認が終わるまで返らない
+    started = threading.Event()
+    release = threading.Event()
+    real = ml_eda.check_place
+
+    def slow(path: Any) -> dict:
+        started.set()
+        release.wait(10)
+        return real(path)
+
+    monkeypatch.setattr(ml_eda, "check_place", slow)
+    table = tmp_path / "shop.csv"
+    table.write_text("a,b\n1,2\n", encoding="utf-8")
+    # with で 1 つのイベントループを共有する (無いと要求ごとに別のループ)
+    with client, ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(client.post, "/api/data/check",
+                              json={"path": str(table)})
+        assert started.wait(5)
+        assert client.get("/api/info").status_code == 200
+        assert not waiting.done()
+        release.set()
+        assert waiting.result(10).json()["readable"] is True
+
 def test_browse(client: TestClient, tmp_path: Path) -> None:
     """
     ディレクトリの中身を, プロジェクトとデータセットの目印付きで返すことを
