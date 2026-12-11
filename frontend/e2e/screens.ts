@@ -53,7 +53,7 @@ async function section(page: Page, n: number) {
 
 async function shot(page: Page, name: string) {
   await openHandoff(page)
-  // 保存の知らせが消え, 場所の置き換えが済むのを待つ
+  // 保存の通知が消え, 場所の置き換えが済むのを待つ
   await page.waitForTimeout(4500)
   await page.mouse.move(0, 0)
   await page.screenshot({ path: `${out}/${name}.png` })

@@ -53,12 +53,12 @@ async function write(page: Page, title: string, text: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
-// テスト用の問題の設定で出るお知らせ (直すところではない. 時系列の予測で決める時点の値として使う列,
+// テスト用の問題の設定で出る通知 (直すところではない. 時系列の予測で決める時点の値として使う列,
 // 介入の記録の割り当て方の偏り)
 const FORECAST_NOTICE = '目的の値は決める時点で 2 期前の分までしか分からないのに'
 const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
 
-/** 確認がお知らせ 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
+/** 確認が通知 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
 async function expectOnlyNotice(page: Page, text: string) {
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
@@ -68,7 +68,7 @@ async function expectOnlyNotice(page: Page, text: string) {
 }
 
 /**
- * 学習のプロジェクトを書き出し, ダイアログの知らせに文があるかを確かめて閉じ, 書き出した場所を返す
+ * 学習のプロジェクトを書き出し, ダイアログの通知に文があるかを確かめて閉じ, 書き出した場所を返す
  * (直すところが無いとき)
  */
 async function exportProject(page: Page, name: string, texts: string[] = []): Promise<string> {
@@ -173,7 +173,7 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
   expect(readme).toContain('書き出した時点で残っていた直すところ')
 })
 
-// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らない経路
+// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らないパス
 test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアログは欄に focus を置いて Esc で戻る', async ({
   page,
 }) => {
@@ -207,7 +207,7 @@ test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアロ�
   await page.mouse.click(5, 5)
   await expect(dialog).toHaveCount(0)
 
-  // 知らない経路は「ページが見つかりません」と段階の頭へのリンク
+  // 知らないパスは「ページが見つかりません」と段階の頭へのリンク
   await page.goto('/nowhere')
   await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toBeVisible()
   await page.getByRole('link', { name: '問題の一覧へ戻る' }).click()
@@ -413,7 +413,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(page.getByText('120 行、4 列')).toBeVisible()
 
-  // 列を書き換えた後でも, 「データのファイルから読む」は窓を開かず入れたデータの列に戻す
+  // 列を書き換えた後でも, 「データのファイルから読む」はダイアログを開かず入れたデータの列に戻す
   await write(page, questionTitle('information.columns'), 'x')
   const names = page.getByRole('textbox', {
     name: questionTitle('information.columns'),
@@ -514,7 +514,7 @@ test('説明の行がある CSV は, 読み方を決めて入れられ, 後か�
   await expect(page.getByText(/30 行、3 列/)).toBeVisible()
 })
 
-test('手元のデータが無いときは, 「データのファイルから読む」でファイルを選ぶ窓が開く', async ({
+test('手元のデータが無いときは, 「データのファイルから読む」でファイルを選ぶダイアログが開く', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -1353,7 +1353,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
 test('並べると画面で答え, 反応の表を入れると, 列と件数を選べて並べるの骨組みを書き出す', async ({
   page,
 }) => {
-  // 利用者, 品物, 時刻, 反応の強さの列の反応の表
+  // ユーザー, 品物, 時刻, 反応の強さの列の反応の表
   const rows = ['member,item_id,ts,qty']
   for (let index = 0; index < 200; index++)
     rows.push(`m${index % 7},i${index % 11},${index},${index % 3}`)
@@ -2585,7 +2585,9 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
 })
 
 // 既製のモデルをそのまま使う問題は, 学習の欄が無く, 推論に出どころを出し, 学習しない骨組みを書き出す
-test('既製のモデルの問題は, 学習の欄を出さず, 推論の一式の骨組みを書き出す', async ({ page }) => {
+test('既製のモデルの問題は, 学習の欄を出さず, 推論パッケージの骨組みを書き出す', async ({
+  page,
+}) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, READY_SAMPLE)
   await expect(page.getByRole('heading', { name: READY_SAMPLE })).toBeVisible()
@@ -2606,7 +2608,7 @@ test('既製のモデルの問題は, 学習の欄を出さず, 推論の一式�
 })
 
 // 似た写真を探す問題は, 学習の欄が無く, 推論に出どころと検索の判断を出し, 学習しない骨組みを書き出す
-test('似た写真を探す問題は, 推論に検索の判断を出し, 検索の一式の骨組みを書き出す', async ({
+test('似た写真を探す問題は, 推論に検索の判断を出し, 検索の推論パッケージの骨組みを書き出す', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -2632,8 +2634,8 @@ test('似た写真を探す問題は, 推論に検索の判断を出し, 検索�
   await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
 })
 
-// 既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す
-test('既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの一式の骨組みを書き出す', async ({
+// 既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの推論パッケージの骨組みを書き出す
+test('既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの推論パッケージの骨組みを書き出す', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -2690,7 +2692,7 @@ test('クーポンを配る相手の問題は, 全て答えた状態で開き, �
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, EFFECT_SAMPLE)
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
-  // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りのお知らせだけ)
+  // 確認の欄が描かれ, 食い違いも足りない答えも無い (割り当て方の偏りの通知だけ)
   await expectOnlyNotice(page, EFFECT_NOTICE)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await exportProject(page, 'uplift-sample-project')

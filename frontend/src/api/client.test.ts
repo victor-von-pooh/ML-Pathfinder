@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('request のエラーの文 (殻の R12 の errorText)', () => {
+describe('request のエラーの文 (ML-Studio の R12 の errorText)', () => {
   it('入力の検証のエラー (422) は欄ごとに 1 行にする', async () => {
     const error = await failWith(
       Response.json(

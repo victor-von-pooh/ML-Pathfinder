@@ -37,7 +37,7 @@ function renderEmpty(embedded: boolean) {
 }
 
 describe('ProblemsPage の空の一覧', () => {
-  it('殻の下では 5 つの段階の流れと, チュートリアルへの案内を出す', async () => {
+  it('ML-Studio の下では 5 つの段階の流れと, チュートリアルへの案内を出す', async () => {
     renderEmpty(true)
     const flow = await screen.findByRole('list', { name: '5 つの段階の流れ' })
     expect(flow.querySelectorAll('li')).toHaveLength(5)

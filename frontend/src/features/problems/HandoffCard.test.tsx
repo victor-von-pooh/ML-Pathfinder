@@ -157,7 +157,7 @@ describe('HandoffCard の要点と詳しく', () => {
     )
     const { rerender } = plainRender(wrap(problemWith(COLUMN, [])))
     fireEvent.click(screen.getByText('詳しく'))
-    // 開いた知らせ (toggle) はブラウザが後で送る
+    // 開いた通知 (toggle) はブラウザが後で送る
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     rerender(wrap(problemWith(POINT_CLOUD, [])))
     expect(screen.getByText(/^役割:/)).toBeVisible()
@@ -777,7 +777,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('値の差')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
 
-    // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論の一式
+    // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージ
     const learner = choice('ml.parts.0.uplift.learner', 's_learner', [
       ['t_learner', '処置群と対照群で 2 つの予測を別々に学ぶ (T-learner)'],
       ['s_learner', '処置の列を入力の終わりに足して 1 つの予測で学ぶ (S-learner)'],

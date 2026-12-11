@@ -120,7 +120,7 @@ function badField(ranges: Record<string, { low: string; high: string }>): string
   return null
 }
 
-/** 求めた結論の変わり方 (今の値, 知らせ, 決め手の順の項目) */
+/** 求めた結論の変わり方 (今の値, 通知, 決め手の順の項目) */
 function SensitivityResult({ result }: { result: Sensitivity }) {
   const fields = bySwing(result)
   const top = fields[0]

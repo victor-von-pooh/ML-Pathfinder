@@ -120,7 +120,7 @@ function stubApi(source: { value: string | null } = { value: null }) {
   )
 }
 
-/** 画面の外から経路を替えるボタン (ML-Studio の「次にすること」の代わり) と, 今の移動の state */
+/** 画面の外からパスを替えるボタン (ML-Studio の「次にすること」の代わり) と, 今の移動の state */
 function Outside() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -160,7 +160,7 @@ function renderAt(
   return client
 }
 
-describe('ProblemPage の経路', () => {
+describe('ProblemPage のパス', () => {
   it('段が 1 つの問題で export が 0 でなく, まだ書き出せなければ, 押すよう促さずに理由を案内する', async () => {
     // 雛形を組めない問題では, 上のボタンは押せない
     renderAt('/problems/aaaaaaaaaaaa?section=2&export=1')
@@ -228,7 +228,7 @@ describe('ProblemPage の経路', () => {
     expect(screen.getByTestId('search')).toHaveTextContent('?section=2&project=aaaaaaaaaaaa')
   })
 
-  /** 決まった問題を返す API で, 経路を見ながら開く */
+  /** 決まった問題を返す API で, パスを見ながら開く */
   function renderProblem(problem: Problem, entry: string) {
     vi.stubGlobal(
       'fetch',
@@ -287,7 +287,7 @@ describe('ProblemPage の経路', () => {
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
   })
 
-  it('機械学習を使わない問題で答え残しも直すところも無いのに終えていなければ, 確認の欄へ案内する', async () => {
+  it('機械学習を使わない問題で答えていない問いも直すところも無いのに終えていなければ, 確認の欄へ案内する', async () => {
     renderProblem(
       { ...PROBLEM, uses_ml: false, finished: false, findings: [] },
       '/problems/aaaaaaaaaaaa?section=2',
@@ -299,7 +299,7 @@ describe('ProblemPage の経路', () => {
     expect(within(summary).queryByRole('button')).toBeNull()
   })
 
-  it('機械学習を使わない問題で今の節に答え残しがあれば, この節にあると案内する', async () => {
+  it('機械学習を使わない問題で今の節に答えていない問いがあれば, この節にあると案内する', async () => {
     Element.prototype.scrollIntoView = () => undefined
     renderProblem(
       {
@@ -369,7 +369,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
   }
 
-  it('最後の節の問いに答え終えても前の節に答え残しがあれば, その節へ移るボタンを出す', async () => {
+  it('最後の節の問いに答え終えても前の節に答えていない問いがあれば, その節へ移るボタンを出す', async () => {
     // jsdom は scrollIntoView を持たない
     Element.prototype.scrollIntoView = () => undefined
     renderMixed(
@@ -430,7 +430,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(note).queryByRole('link', { name: '問題の一覧へ' })).toBeNull()
   })
 
-  it('機械学習を使わないと決めても, 他の節に答え残しがあればその節へ移るボタンを先に出す', async () => {
+  it('機械学習を使わないと決めても, 他の節に答えていない問いがあればその節へ移るボタンを先に出す', async () => {
     renderMixed(
       { ...MIXED, uses_ml: false, finished: false, findings: [MIXED.findings[0]!] },
       undefined,
@@ -755,7 +755,7 @@ describe('まだ答えていない問いと直すところ', () => {
       within(askedBox).getByRole('textbox', { name: 'まとめて予測する列はありますか' }),
     ).toBeVisible()
     expect(screen.queryByRole('textbox', { name: '誰の課題ですか' })).toBeNull()
-    // 「答えない」を押すと, 次の必須の問いへ移る. 選んだことは問題ごとに覚える
+    // 「答えない」を押すと, 次の必須の問いへ移る. 選んだことは問題ごとに記録する
     fireEvent.click(within(askedBox).getByRole('button', { name: '答えない' }))
     expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
     expect(
@@ -856,7 +856,7 @@ describe('まだ答えていない問いと直すところ', () => {
       questions: [pain, { ...asked, value, answered: value !== null }, owner, MIXED.questions[1]!],
       findings,
     })
-    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に覚える)
+    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に記録する)
     const sentValues: (string | null)[] = []
     vi.stubGlobal(
       'fetch',
@@ -1560,7 +1560,7 @@ describe('段に分けた問題', () => {
     expect(await shownHandoff()).toHaveTextContent('傘')
   })
 
-  /** 1 段目と 2 段目に答え残しがあり, 1 段目の手元のデータも入っていない問題 */
+  /** 1 段目と 2 段目に答えていない問いがあり, 1 段目の手元のデータも入っていない問題 */
   const UNANSWERED: Problem = {
     ...CHAINED,
     questions: [

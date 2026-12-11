@@ -351,7 +351,7 @@ describe('QuestionField', () => {
       value: null,
       answered: false,
     }
-    /** ファイルを選ぶ窓の一覧は返らないまま待たせる */
+    /** ファイルを選ぶダイアログの一覧は返らないまま待たせる */
     const show = (dataAttached: boolean, onReadColumns: (path?: string) => void) => {
       vi.stubGlobal(
         'fetch',
@@ -384,7 +384,7 @@ describe('QuestionField', () => {
     })
     afterEach(() => vi.unstubAllGlobals())
 
-    it('手元のデータが入っていれば, 窓を開かず入れたデータから直に読む', () => {
+    it('手元のデータが入っていれば, ダイアログを開かず入れたデータから直に読む', () => {
       const onRead = vi.fn()
       show(true, onRead)
       expect(screen.queryByRole('button', { name: 'データのファイルから読む' })).toBeNull()
@@ -403,7 +403,7 @@ describe('QuestionField', () => {
       expect(onRead).not.toHaveBeenCalled()
     })
 
-    it('手元のデータが入っていなければ, ファイルを選ぶ窓を開く', () => {
+    it('手元のデータが入っていなければ, ファイルを選ぶダイアログを開く', () => {
       const onRead = vi.fn()
       show(false, onRead)
       expect(screen.queryByRole('button', { name: '別のファイルから読む' })).toBeNull()

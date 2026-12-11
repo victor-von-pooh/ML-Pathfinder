@@ -9,7 +9,7 @@ import { ThemeProvider } from './lib/theme'
 
 /** 問題の設定の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
-  /** 画面の経路の頭 (例 `/problem`). 単独では `""` */
+  /** 画面のパスの頭 (例 `/problem`). 単独では `""` */
   basename: string
   /** API の頭 (例 `/api/problem`). 単独では `/api` */
   apiBase: string
@@ -35,18 +35,18 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // エラーの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などのユーザー側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },
   })
 }
 
-/** 問題の設定の画面の経路 (basename を除いた形) */
+/** 問題の設定の画面のパス (basename を除いた形) */
 const problemPath = (id: string) => `/problems/${encodeURIComponent(id)}`
 
 /**
- * 受け取った project に合わせて経路を移す
+ * 受け取った project に合わせてパスを移す
  *
  * 履歴は増やさず置き換える (ML-Studio が URL の検索の引数に問題を持つので, 戻る・進むで余分な履歴を作らないため).
  * project が変わったときだけ移す (部品の中の移動で ML-Studio での選択に引き戻さないため). 単独で最初に
@@ -55,7 +55,7 @@ const problemPath = (id: string) => `/problems/${encodeURIComponent(id)}`
 function FollowProject({ project, embedded }: { project: string | null; embedded: boolean }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  // 経路は移動のたびに変わるので, 移すかを決めるときだけ読む
+  // パスは移動のたびに変わるので, 移すかを決めるときだけ読む
   const path = useRef(pathname)
   useLayoutEffect(() => {
     path.current = pathname

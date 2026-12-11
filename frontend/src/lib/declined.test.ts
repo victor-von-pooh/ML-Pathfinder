@@ -15,7 +15,7 @@ describe('useDeclined', () => {
     expect([...result.current[0]]).toEqual(['positive'])
     rerender({ id: 'bbbbbbbbbbbb' })
     expect([...result.current[0]]).toEqual(['extra'])
-    // 替わった先で選んだ問いは, 替わった先の問題にだけ覚える
+    // 替わった先で選んだ問いは, 替わった先の問題にだけ記録する
     act(() => result.current[1]('group_column'))
     expect([...result.current[0]]).toEqual(['extra', 'group_column'])
     expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')!)).toEqual([

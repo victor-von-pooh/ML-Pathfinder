@@ -44,12 +44,12 @@ class Process(Protocol):
 
 
 # 今開いているダイアログの子プロセスと, その出し入れの鍵 (止めるため).
-# 子プロセスを始めるのも鍵の中 (始めて覚えるまでの間の止める知らせを
+# 子プロセスを始めるのも鍵の中 (始めて記録するまでの間の止める通知を
 # 落とさないため)
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
 
-# 止める知らせを受けた子プロセス (始めた直後でも止める)
+# 止める通知を受けた子プロセス (始めた直後でも止める)
 STOPPED: list[Process] = []
 
 
@@ -199,7 +199,7 @@ def choose(kind: str) -> Optional[str]:
             if stopped:
                 STOPPED.remove(process)
     code = process.returncode
-    # 止めた (止める知らせを受けたかシグナルで終わった) か, 選ばずに閉じたら
+    # 止めた (止める通知を受けたかシグナルで終わった) か, 選ばずに閉じたら
     # None
     if stopped or (code is not None and code < 0):
         return None

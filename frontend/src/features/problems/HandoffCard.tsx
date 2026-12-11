@@ -220,7 +220,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
   const decision = problem.handoff?.inference.decision
   if (!ready) return null
   // 判断の言葉は問いの選択肢から (引けなければ型の名前のまま). 待ち時間の上限は問いの答えから
-  // (受け渡しの判断は件数だけで, 上限は骨組みの config で一式に渡すため)
+  // (受け渡しの判断は件数だけで, 上限は骨組みの config で推論パッケージに渡すため)
   const search = decision?.type === 'search'
   // 既製の埋め込みの群分け (クラスタリングで既製のモデル) は, 群の数と数え方を問いの答えから読む
   // (受け渡しの group は空. 骨組みが問題の設定の答えを config に書くため)
@@ -401,7 +401,7 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
 }
 
 /**
- * 並べ方 (ランキングで学習するときだけ). 利用者ごとに上位何件を並べるかと, 反応の表の列の役割を
+ * 並べ方 (ランキングで学習するときだけ). ユーザーごとに上位何件を並べるかと, 反応の表の列の役割を
  * 問いの言葉で出す (列の名前だけでは, どの列を何に使うかが分からないため)
  */
 function RankRow({ problem }: { problem: Problem }) {
@@ -894,7 +894,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
       ? shortLabel(question.choices, uplift.outcome_kind)
       : uplift.outcome_kind
   const amount = uplift.outcome_kind === 'amount'
-  // 効果の決め方 (S-learner は処置の列を入力の終わりに足した 1 つの予測で, 推論の一式もその形)
+  // 効果の決め方 (S-learner は処置の列を入力の終わりに足した 1 つの予測で, 推論パッケージもその形)
   const sLearner = uplift.learner === 's_learner'
   const learnerQuestion = problem.questions.find((q) => q.id === `${PART}.uplift.learner`)
   const learnerName = sLearner ? 'S-learner' : 'T-learner'

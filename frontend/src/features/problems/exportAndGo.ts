@@ -36,7 +36,7 @@ export interface ExportAction {
  *
  * 書き出していなければ既定の場所 (記録があればその場所) に書き出してから移り, 書き出し済みで
  * 新しければそのまま移る. 書き出した後に答えが変わった (stale) ときと, 直すところが残るときは,
- * 上書きと確認を利用者が決めるのでダイアログを開く. ML-Studio に載せていない, 次の段階が無い,
+ * 上書きと確認の扱いはユーザーが決めるので, ダイアログを開く. ML-Studio に載せていない, 次の段階が無い,
  * 雛形を組めないときは null (今まで通り「学習のプロジェクトを書き出す」のダイアログだけ)
  */
 export function useExportAndGo(problem: Problem | undefined, openDialog: () => void) {

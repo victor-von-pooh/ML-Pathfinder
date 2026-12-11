@@ -203,7 +203,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
     const closes = screen.getAllByRole('button', { name: '閉じる' })
     await waitFor(() => closes.forEach((close) => expect(close).toBeDisabled()))
-    // Esc の知らせ (cancel) はブラウザに閉じさせない (既定の動きを止める)
+    // Esc の通知 (cancel) はブラウザに閉じさせない (既定の動きを止める)
     const cancel = new Event('cancel', { cancelable: true })
     fireEvent(dialog, cancel)
     expect(cancel.defaultPrevented).toBe(true)
@@ -243,7 +243,7 @@ describe('ProjectDialog', () => {
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
     expect(JSON.parse(String(init.body))).toMatchObject({ path: '/x', accept_errors: true })
 
-    // 書き出した後は, 場所などを変えるまで押せない. 領域の一式も確かめて書き出したと添える
+    // 書き出した後は, 場所などを変えるまで押せない. 領域の推論パッケージも確かめて書き出したと添える
     expect(await screen.findByRole('button', { name: '書き出し済み' })).toBeDisabled()
     expect(screen.getByText(/inference\/ に推論パッケージを作るので/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
@@ -526,7 +526,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/tabular_uplift_s/)).toBeNull()
     unmount()
 
-    // S-learner は, 処置の列を足した入力の雛形と, 処置の列を入力の終わりに足した 1 つの予測の推論の一式を出す
+    // S-learner は, 処置の列を足した入力の雛形と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージを出す
     const learner: Question = { ...KIND, id: 'ml.parts.0.uplift.learner', value: 's_learner' }
     const second = renderDialog({
       ...problemWith([]),
@@ -695,7 +695,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/既製のモデルの推論パッケージを作る雛形/)).toBeInTheDocument()
   })
 
-  it('似た写真を探すは, 索引と一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
+  it('似た写真を探すは, 索引と推論パッケージ作りの次にすることを出し, 学習の言葉を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
     )
@@ -799,7 +799,7 @@ describe('ProjectDialog', () => {
     }
   })
 
-  it('既製のモデルは, 一式づくりの次にすることを出し, 学習の言葉を出さない', async () => {
+  it('既製のモデルは, 推論パッケージ作りの次にすることを出し, 学習の言葉を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
     )
