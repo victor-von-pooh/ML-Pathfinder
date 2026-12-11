@@ -1714,6 +1714,11 @@ def progress_state(
     ----------
     result: tuple[str, str]
         状態 (none, done, stale) と短い文
+
+    Raises
+    ----------
+    HTTPException
+        記録の場所を調べられなければ 422
     """
     # 記録が無い, 壊れている, 記録の場所に学習のプロジェクトが無い場合は
     # none
@@ -1727,8 +1732,12 @@ def progress_state(
     try:
         exists = is_project(Path(path))
     except OSError as error:
+        # 調べられないのに済みと見せないよう, 他の段階と同じく読めない扱い
         LOGGER.warning("学習のプロジェクトを調べられません", exc_info=error)
-        return "done", UNKNOWN
+        raise HTTPException(
+            422, "書き出した学習のプロジェクトを調べられません。"
+            "場所の権限を確かめてください。"
+        ) from error
     if not exists:
         return "none", ("記録した場所に学習のプロジェクトが無いので、"
                         "書き出してください。")
@@ -1955,6 +1964,10 @@ def part_step(
 UNKNOWN = ("学習のプロジェクトを書き出し済みです。"
            "問題の答えが変わったかは、コピーが使えず分かりません。")
 
+# 記録した場所に, 別の問題から書き出した学習のプロジェクトがあるときの文
+OTHER = ("記録した場所の学習のプロジェクトは別の問題から書き出したものなので、"
+         "この問題から書き出してください。")
+
 
 def copy_state(
     store: Store, problem_id: str, current: dict[str, Any], path: Path
@@ -1976,8 +1989,10 @@ def copy_state(
     Returns
     ----------
     result: tuple[str, str]
-        状態 (done か stale) と短い文. コピーが無い, 読めない, コピーの元が
-        この問題でない場合は, 古いと出さずに done で新しさが分からない文
+        状態 (none, done, stale) と短い文. コピーの元が別の問題なら none
+        (この問題からは書き出していないため). コピーが無い, 読めない,
+        元が書いていないか調べられない場合は, 古いと出さずに done で
+        新しさが分からない文
     """
     # 目印が無いものは古いと出さない
     unknown = ("done", UNKNOWN)
@@ -1988,10 +2003,12 @@ def copy_state(
             return unknown
         copy = ml_quest.load_problem(place)
         origin = copy.get("origin")
-        if not isinstance(origin, str) or Path(origin).resolve() != (
+        if not isinstance(origin, str):
+            return unknown
+        if Path(origin).resolve() != (
             store.place(problem_id) / "problem.yaml"
         ).resolve():
-            return unknown
+            return "none", OTHER
         same = ml_quest.answer_version(copy) == ml_quest.answer_version(
             current
         )
