@@ -1,10 +1,22 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowUp, Database, File, Folder, FolderSearch, Home, Package } from 'lucide-react'
+import {
+  ArrowUp,
+  CircleAlert,
+  Database,
+  File,
+  Folder,
+  FolderSearch,
+  Home,
+  Info,
+  Package,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 
 import { useApi } from '../api/client'
 import type { FinderKind } from '../api/types'
+import type { PickedCheck } from '../lib/dataCheck'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
@@ -78,6 +90,7 @@ export function PathPicker({
   start = '~',
   onClose,
   onPick,
+  checkPicked,
 }: {
   title: string
   description?: ReactNode
@@ -86,6 +99,11 @@ export function PathPicker({
   start?: string
   onClose: () => void
   onPick: (path: string) => void
+  /**
+   * 選んだ場所を「選ぶ」の前に確認する (手元のデータを入れる前に, 読めない理由や大きさの目安を出すため).
+   * blocked なら「選ぶ」を押せない. 渡すと, Finder で選んだ場所もすぐには選ばず, 確認を出す
+   */
+  checkPicked?: (path: string) => Promise<PickedCheck>
 }) {
   const api = useApi()
   const [dir, setDir] = useState(start)
@@ -97,6 +115,20 @@ export function PathPicker({
     placeholderData: keepPreviousData,
   })
   const [picked, setPicked] = useState<string | null>(null)
+  // 「移動」で打った場所を調べている間 (まだ前のフォルダの一覧が出ている)
+  const [moving, setMoving] = useState(false)
+  const check = useQuery({
+    queryKey: ['picked-check', picked],
+    queryFn: () => checkPicked!(picked!),
+    enabled: !!picked && !!checkPicked,
+    // 選び直すたびに今のファイルを見る (置き直した後に古い結果を出さないため)
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
+  // 確認が済むまでは選べない. 読めない場所と, 確認できない場所も選べない
+  const checking =
+    !!checkPicked && !!picked && (check.isPending || !!check.error || !!check.data?.blocked)
   const [missing, setMissing] = useState('')
   // 開いたらパスを打つ欄に focus を置く (打って移るのが最初の操作のため)
   const pathInput = useRef<HTMLInputElement>(null)
@@ -131,13 +163,18 @@ export function PathPicker({
           const value = typed.trim()
           if (!value) return
           setMissing('')
-          api.browse(value).then(
-            () => setDir(value),
-            () =>
-              pickFiles
-                ? setPicked(value)
-                : setMissing(`${value} はフォルダではないか、開けません。`),
-          )
+          // 打った場所を調べている間は, 前のフォルダを選べないようにする
+          setMoving(true)
+          api
+            .browse(value)
+            .then(
+              () => setDir(value),
+              () =>
+                pickFiles
+                  ? setPicked(value)
+                  : setMissing(`${value} はフォルダではないか、開けません。`),
+            )
+            .finally(() => setMoving(false))
         }}
       >
         <label className="sr-only" htmlFor="picker-path">
@@ -172,7 +209,10 @@ export function PathPicker({
               onSuccess: (result) => {
                 // 選び終えたので, この後に閉じても Finder を止めに行かない
                 waitingNow.current = false
-                if (result.path) onPick(result.path)
+                if (result.path) {
+                  if (checkPicked) setPicked(result.path)
+                  else onPick(result.path)
+                }
               },
             })
           }
@@ -192,8 +232,14 @@ export function PathPicker({
           ホーム
         </Button>
         <span className="truncate font-mono">{listing.data?.path}</span>
+        {/* 移った先の一覧が届くまでは前のフォルダの一覧なので選べない (前のフォルダを選ばないため) */}
         {pickDirs && listing.data && (
-          <Button variant="ghost" className="ml-auto" onClick={() => setPicked(listing.data.path)}>
+          <Button
+            variant="ghost"
+            className="ml-auto"
+            disabled={listing.isPlaceholderData || moving}
+            onClick={() => setPicked(listing.data.path)}
+          >
             このフォルダを選ぶ
           </Button>
         )}
@@ -269,12 +315,38 @@ export function PathPicker({
         </span>
         <Button
           variant="primary"
-          disabled={!picked || waiting}
+          disabled={!picked || waiting || checking}
           onClick={() => picked && onPick(picked)}
         >
           選ぶ
         </Button>
       </div>
+      {checkPicked && picked && (
+        <div className="mt-2 space-y-1 text-xs" aria-live="polite">
+          {check.isPending && <p className="text-ink-3">選んだデータを確認しています。</p>}
+          {check.error && <ErrorBox error={check.error} live={false} />}
+          {check.data?.messages.map((message) => (
+            <p
+              key={message.text}
+              className={clsx(
+                'flex items-start gap-1.5',
+                message.tone === 'error' && 'text-critical-text',
+                message.tone === 'warning' && 'text-warning-text',
+                message.tone === 'info' && 'text-ink-2',
+              )}
+            >
+              {message.tone === 'error' ? (
+                <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              ) : message.tone === 'warning' ? (
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              ) : (
+                <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              )}
+              {message.text}
+            </p>
+          ))}
+        </div>
+      )}
     </Dialog>
   )
 }

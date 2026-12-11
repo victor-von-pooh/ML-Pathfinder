@@ -3087,6 +3087,155 @@ def test_requires_and_policy(
     assert [item["name"] for item in view["requires"]] == ["rl", "mujoco"]
 
 
+def test_check_data(client: TestClient, tmp_path: Path) -> None:
+    """
+    手元のデータを入れる前の確認が, 読めない理由, 使わないもの, 時間と
+    メモリの目安を返し, 何もコピーしないことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 圧縮ファイルは読めない. 理由と直し方が ML-EDA の文で出て, 目安は無い
+    archive = tmp_path / "images.zip"
+    archive.write_bytes(b"PK\x05\x06" + b"\0" * 18)
+    found = client.post("/api/data/check", json={"path": str(archive)})
+    assert found.status_code == 200
+    body = found.json()
+    assert body["readable"] is False and body["seconds"] is None
+    assert body["reason"].startswith("images.zip は圧縮ファイル")
+
+    # 表は大きさから時間とメモリの目安
+    table = tmp_path / "shop.csv"
+    pd.DataFrame({"a": range(1000), "b": range(1000)}).to_csv(table,
+                                                              index=False)
+    body = client.post("/api/data/check", json={"path": str(table)}).json()
+    size = table.stat().st_size
+    assert body["readable"] is True and body["bytes"] == size
+    assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
+    assert body["memory"] == [size * f for f in api.MEMORY_FACTORS]
+
+    # 列の多い表 (見出しだけで 64 KB を超える) も, データの行があれば読める
+    wide = tmp_path / "wide.csv"
+    count = 8000
+    wide.write_text(",".join(f"feature_{i:06d}" for i in range(count))
+                    + "\n" + ",".join(["1"] * count) + "\n",
+                    encoding="utf-8")
+    body = client.post("/api/data/check", json={"path": str(wide)}).json()
+    assert body["readable"] is True, body["reason"]
+
+    # 画像のフォルダに置いた表は使わないと通知し, 目安はファイルの数から
+    photos = tmp_path / "photos"
+    photos.mkdir()
+    for index in range(3):
+        (photos / f"{index}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (photos / "labels.csv").write_text("file,label\n0.png,a\n",
+                                       encoding="utf-8")
+    body = client.post("/api/data/check", json={"path": str(photos)}).json()
+    assert body["readable"] is True and body["memory"] is None
+    assert body["notes"][0].startswith(
+        "表のファイル 1 個 (labels.csv) は使っていません。"
+    )
+    assert body["seconds"] == [
+        max(4 * each, body["bytes"] / rate)
+        for each, rate in zip(api.ITEM_SECONDS, api.TABLE_RATES, strict=True)
+    ]
+
+    # 無い場所と相対パスは 400. 保存場所には何もコピーしない
+    none = client.post("/api/data/check",
+                       json={"path": str(tmp_path / "none.csv")})
+    assert none.status_code == 400
+    relative = client.post("/api/data/check", json={"path": "data.csv"})
+    assert relative.status_code == 400
+    assert not list((tmp_path / "home").rglob("*.csv"))
+
+
+def test_check_data_large_files(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    1 件が大きいファイルの集まりでは, 時間の目安を件数でなく大きさから
+    出すことを確認する関数 (4 MB の写真 300 枚で, 件数からだと 1〜3 秒)
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の確認を, 大きな写真のフォルダの値を返すものに替える
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1.2 GB を 1 秒に 10 MB, 2 MB で読むので 120 秒と 600 秒
+    size = 300 * 4_000_000
+
+    def photos(path: Any) -> dict:
+        return {"readable": True, "reason": None, "notes": [], "bytes": size,
+                "files": 300, "truncated": False, "loader": "image_folder"}
+
+    monkeypatch.setattr(ml_eda, "check_place", photos)
+    body = client.post("/api/data/check",
+                       json={"path": str(tmp_path)}).json()
+    assert body["seconds"] == [size / rate for rate in api.TABLE_RATES]
+    assert body["seconds"] == [120, 600]
+    assert body["memory"] is None
+
+
+def test_data_check_not_blocking(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    大きなデータの確認に時間がかかっている間も, 他の API が返ることを
+    確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        ML-EDA の確認を, 合図まで待つものに替える
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 確認が待っている間に /api/info を呼ぶ. 確認がイベントループを止めて
+    # いれば, info は確認が終わるまで返らない
+    started = threading.Event()
+    release = threading.Event()
+    real = ml_eda.check_place
+
+    def slow(path: Any) -> dict:
+        started.set()
+        release.wait(10)
+        return real(path)
+
+    monkeypatch.setattr(ml_eda, "check_place", slow)
+    table = tmp_path / "shop.csv"
+    table.write_text("a,b\n1,2\n", encoding="utf-8")
+    # with で 1 つのイベントループを共有する (無いと要求ごとに別のループ)
+    with client, ThreadPoolExecutor(1) as pool:
+        waiting = pool.submit(client.post, "/api/data/check",
+                              json={"path": str(table)})
+        assert started.wait(5)
+        assert client.get("/api/info").status_code == 200
+        assert not waiting.done()
+        release.set()
+        assert waiting.result(10).json()["readable"] is True
+
 def test_browse(client: TestClient, tmp_path: Path) -> None:
     """
     ディレクトリの中身を, プロジェクトとデータセットの目印付きで返すことを
@@ -3122,6 +3271,21 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
         f"フォルダ {(tmp_path / 'none').resolve()} が見つかりません。"
         "場所を選び直してください。"
     )
+
+    # 中を読めないフォルダは 403 で, 何をすればよいかを添える
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o000)
+    try:
+        refused = client.get("/api/browse", params={"path": str(locked)})
+    finally:
+        locked.chmod(0o755)
+    if os.geteuid() != 0:
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == (
+            "locked には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。"
+        )
 
 
 def test_broken_files(client: TestClient, tmp_path: Path) -> None:

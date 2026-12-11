@@ -1078,6 +1078,74 @@ def get_info() -> dict[str, Any]:
     return info
 
 
+# 手元のデータを入れるのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
+# (コピー, 読み込み, データの確認の合計. 表は 17 MB で約 4 秒, 176 MB で
+# 15〜90 秒. 画像は 1 枚 4 KB を 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの.
+# TABLE_RATES は表が 1 秒に読める大きさ (速い時, 遅い時). ITEM_SECONDS は
+# ファイルの集まりの 1 件あたりの秒数 (短い時, 長い時). ファイルの集まりは
+# 1 件が大きいとコピーに時間がかかるので, 合計の大きさを TABLE_RATES で
+# 割った秒を下限にする
+TABLE_RATES = (10_000_000, 2_000_000)
+ITEM_SECONDS = (0.004, 0.010)
+
+# 表のように 1 つのファイルを丸ごと読む読み込み (時間とメモリは大きさで決まる)
+TABLE_LOADERS = ("csv", "json", "parquet", "excel", "npy", "text_lines")
+
+# 表を読むのに使うメモリの, ファイルの大きさに対する倍率 (100 万行の CSV で
+# 測った値に幅を持たせたもの)
+MEMORY_FACTORS = (2, 4)
+
+
+@router.post("/data/check")
+def check_data(body: PathRequest) -> dict[str, Any]:
+    """
+    手元のデータを入れる前に, 読めるか, 読めない理由と直し方, 使わない
+    もの, 大きさ, 時間とメモリの目安を返す関数
+
+    コピーも読み込みもせず, ファイルの数と大きさ, 先頭だけを見る (画像
+    10 万枚で数秒. ファイルの情報が OS のキャッシュに無い 1 回目は数十秒).
+    async でない def なので FastAPI のスレッドで走り, 確認の間も他の
+    API は止まらない
+
+    Parameters
+    ----------
+    body: PathRequest
+        データの場所
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
+        truncated, loader) と, seconds (入れるのにかかる秒の目安の
+        [短い, 長い]. 読めなければ None), memory (表を読むのに使う
+        メモリのバイトの目安の [少ない, 多い]. 表でなければ None)
+
+    Raises
+    ----------
+    HTTPException
+        場所が無いか, 調べられない場合は 400
+    """
+    # 確認は ML-EDA. 目安は大きさとファイルの数から
+    path = local_path(body.path)
+    try:
+        eda = importlib.import_module("ml_eda")
+        found: dict[str, Any] = dict(eda.check_place(path))
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    seconds: Optional[list[float]] = None
+    memory: Optional[list[int]] = None
+    if found["readable"] and found["loader"] in TABLE_LOADERS:
+        seconds = [found["bytes"] / rate for rate in TABLE_RATES]
+        memory = [found["bytes"] * factor for factor in MEMORY_FACTORS]
+    elif found["readable"]:
+        # 小さいファイルが多ければ件数, 大きいファイルなら大きさで決まる
+        seconds = [max(found["files"] * each, found["bytes"] / rate)
+                   for each, rate in zip(ITEM_SECONDS, TABLE_RATES, strict=True)]
+    result = {**found, "seconds": seconds, "memory": memory}
+
+    return result
+
+
 @router.get("/browse")
 def browse(path: str = "~") -> dict[str, Any]:
     """
@@ -1113,8 +1181,12 @@ def browse(path: str = "~") -> dict[str, Any]:
         children = [entry_of(c) for c in target.iterdir()
                     if not c.name.startswith(".")]
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません。読める場所を選び直すか、"
-            "その場所の権限を確認してください。") from error
+        name = target.name or str(target)
+        raise HTTPException(
+            403,
+            f"{name} には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。",
+        ) from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]
