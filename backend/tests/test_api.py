@@ -3131,7 +3131,9 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
                                        encoding="utf-8")
     body = client.post("/api/data/check", json={"path": str(photos)}).json()
     assert body["readable"] is True and body["memory"] is None
-    assert body["notes"][0].startswith("labels.csv は使っていません。")
+    assert body["notes"][0].startswith(
+        "表のファイル 1 個 (labels.csv) は使っていません。"
+    )
     assert body["seconds"] == [4 * each for each in api.ITEM_SECONDS]
 
     # 無い場所と相対パスは 400. 保存場所には何もコピーしない

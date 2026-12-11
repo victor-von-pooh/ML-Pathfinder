@@ -25,7 +25,7 @@ describe('pickedCheck', () => {
   })
 
   it('使わないものの通知を出す', () => {
-    const note = 'labels.csv は使っていません。'
+    const note = '表のファイル 1 個 (labels.csv) は使っていません。'
     expect(pickedCheck({ ...BASE, notes: [note] }).messages).toEqual([
       { tone: 'warning', text: note },
     ])
