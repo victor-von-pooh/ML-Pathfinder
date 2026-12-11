@@ -193,7 +193,7 @@ await write(page, '正解を作る今の処理の名前は何ですか', '今の
 await choose(page, 'どう作りますか (作り方)', /^一から学習/)
 await choose(page, '正解 (出力) の種類は何ですか', /^点群/)
 await write(page, '何を出させますか', '形の点群')
-await write(page, '1 件は何ですか', '1 回の撮影')
+await write(page, '1 件は、この課題では具体的に何ですか', '1 回の撮影')
 await write(page, '機械学習を使わない比べる相手は何ですか', '今の計算')
 await pick(page, /^clouds\s*データセット$/)
 await expect(
