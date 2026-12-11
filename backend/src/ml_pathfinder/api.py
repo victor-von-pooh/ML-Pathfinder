@@ -1176,8 +1176,12 @@ def browse(path: str = "~") -> dict[str, Any]:
         children = [entry_of(c) for c in target.iterdir()
                     if not c.name.startswith(".")]
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません。読める場所を選び直すか、"
-            "その場所の権限を確認してください。") from error
+        name = target.name or str(target)
+        raise HTTPException(
+            403,
+            f"{name} には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。",
+        ) from error
     visible = sorted((e for e in children if e is not None),
                      key=entry_order)
     entries = visible[:1000]

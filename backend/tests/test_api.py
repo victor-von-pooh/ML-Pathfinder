@@ -3225,6 +3225,21 @@ def test_browse(client: TestClient, tmp_path: Path) -> None:
         "場所を選び直してください。"
     )
 
+    # 中を読めないフォルダは 403 で, 何をすればよいかを添える
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o000)
+    try:
+        refused = client.get("/api/browse", params={"path": str(locked)})
+    finally:
+        locked.chmod(0o755)
+    if os.geteuid() != 0:
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == (
+            "locked には、読み出しの権限がありません。権限を付けるか、"
+            "別のフォルダを選んでください。"
+        )
+
 
 def test_broken_files(client: TestClient, tmp_path: Path) -> None:
     """
