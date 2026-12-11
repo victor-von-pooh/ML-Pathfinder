@@ -1105,7 +1105,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await choose(
     page,
     questionTitle('ml.parts.0.evaluation.metric'),
-    /^評価のエピソードの報酬の和の平均 \(/,
+    startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'reward')),
   )
   await expectOnlyNotice(page, EFFECT_NOTICE)
   const reward = await exportProject(page, 'policy-reward')
@@ -1158,7 +1158,9 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^8\b/ })
     .click()
-  await expect(metric.getByLabel(/^評価のエピソードの報酬の和の平均/)).toHaveCount(0)
+  await expect(
+    metric.getByLabel(startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'reward'))),
+  ).toHaveCount(0)
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     /報酬の和の平均.*合いません/,
   )
@@ -1444,7 +1446,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   }
   await write(page, questionTitle('ml.parts.0.rank.k'), '10')
 
-  // 8 の節で順位の良さを選ぶ
+  // 8 の節で NDCG を選ぶ
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await choose(
     page,
@@ -1477,9 +1479,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   )
   await expect(card.getByText(/分割は時刻の順/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/two_tower_retrieval/)
-  await expect(card.getByText(/監視する指標/)).toHaveText(
-    /監視する指標\s*valid\/ndcg\s*\(順位の良さ\)/,
-  )
+  await expect(card.getByText(/監視する指標/)).toHaveText(/監視する指標\s*valid\/ndcg\s*\(NDCG\)/)
 
   // 書き出すと, ランキングの手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'rank-project', [
@@ -1597,7 +1597,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     startsWith(choiceLabel('ml.parts.0.group.stability', 'sample')),
   )
 
-  // 8 の節で群のまとまりを選ぶ
+  // 8 の節でシルエット係数を選ぶ
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await choose(
     page,
@@ -1640,7 +1640,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(card.getByText(/分割は無作為/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/contrastive_encoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
-    /監視する指標\s*valid\/silhouette\s*\(グループのまとまり\)/,
+    /監視する指標\s*valid\/silhouette\s*\(シルエット係数\)/,
   )
   await expect(card.getByText(/ガードレール指標を問いません/)).toBeVisible()
   await expect(card).not.toContainText(/ガードレール指標:/)
@@ -1783,7 +1783,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await write(page, questionTitle('ml.parts.0.anomaly.capacity'), '5')
   await expect(page.getByText(questionTitle('action.decision'), { exact: true })).toHaveCount(0)
 
-  // 8 の節で PR-AUC (度合いの順の異常の当たり) を選ぶ
+  // 8 の節で PR-AUC を選ぶ
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await choose(
     page,
@@ -1811,9 +1811,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
   await expect(card.getByText(/上位 K 件の precision と PR-AUC/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
-  await expect(card.getByText(/監視する指標/)).toHaveText(
-    /valid\/average_precision\s*\(異常スコアの順の異常の当たり\)/,
-  )
+  await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/average_precision\s*\(PR-AUC\)/)
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
   await expect(card.getByText(/異常スコアの高い順に、件数の上限まで/)).toBeVisible()
   await expect(card).not.toContainText(/目的変数/)
@@ -2681,6 +2679,20 @@ test('図形の写真の仕分けの問題は, 画像のフォルダを入れて
   await expect(picker).toHaveCount(0)
   await expect(page.getByText(/8 行/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
+
+  // 最良を選ぶ指標を accuracy にすると, 今のやり方の値の問いの題が指標の名前で問う
+  // (8 の節は全て答えてあり畳む問いが無いので, 畳んだ問いを出さずに選ぶ)
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^8\b/ })
+    .click()
+  const metricTitle = questionTitle('ml.parts.0.evaluation.metric')
+  await page
+    .getByRole('radiogroup', { name: metricTitle, exact: true })
+    .locator('input[value="accuracy"]')
+    .check()
+  await expect(page.getByText(`「${metricTitle}」を保存しました`)).toBeVisible()
+  await expect(page.getByText(/で、accuracy はいくつですか \(分かれば\)/)).toBeVisible()
 
   const dir = await exportProject(page, 'shapes-project')
   expect(existsSync(`${dir}/train.py`)).toBe(true)
