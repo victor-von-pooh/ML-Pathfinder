@@ -65,7 +65,7 @@ describe('ProblemsPage の空の一覧', () => {
 })
 
 describe('ProblemsPage の一覧の行', () => {
-  it('進み具合を問いの数でなく, 答え終えた節で出す', async () => {
+  it('進み具合を問いの数でなく, 止まった節とその節に残る問いの数で出す', async () => {
     const sections = Array.from({ length: 10 }, (_, i) => ({
       number: i + 1,
       title: `節 ${i + 1}`,
@@ -88,6 +88,7 @@ describe('ProblemsPage の一覧の行', () => {
               errors: 0,
               parts: [],
               through: 4,
+              left: 3,
             },
           ]),
         ),
@@ -100,7 +101,7 @@ describe('ProblemsPage の一覧の行', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(await screen.findByText('4 の節まで答えた')).toBeInTheDocument()
+    expect(await screen.findByText('次は 5 の節 (残り 3 問)')).toBeInTheDocument()
     expect(screen.queryByText(/答えた問い/)).toBeNull()
   })
 })

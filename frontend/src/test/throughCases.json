@@ -1,0 +1,323 @@
+{
+  "_説明": "一覧の進み具合 (backend の answered_through) と問題の画面の要点の進み具合 (frontend の throughOf) が, 同じ入力で同じ節を返すことを確かめる固定のテストデータ",
+  "cases": [
+    {
+      "name": "何も答えていない",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        },
+        {
+          "id": "b",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        },
+        {
+          "id": "c",
+          "section": 2,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 0,
+          "required": 2
+        },
+        {
+          "number": 2,
+          "answered": 0,
+          "required": 1
+        },
+        {
+          "number": 3,
+          "answered": 0,
+          "required": 0
+        }
+      ],
+      "declined": [],
+      "through": 0,
+      "left": 2
+    },
+    {
+      "name": "2 の節に 1 問だけ残る",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "b",
+          "section": 2,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "c",
+          "section": 2,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        },
+        {
+          "id": "d",
+          "section": 3,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 2,
+          "answered": 1,
+          "required": 2
+        },
+        {
+          "number": 3,
+          "answered": 0,
+          "required": 1
+        }
+      ],
+      "declined": [],
+      "through": 1,
+      "left": 1
+    },
+    {
+      "name": "必須の問いに全て答えたが, 任意の問い (答えると後の結果が変わる問い) が残る",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "b",
+          "section": 2,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "e",
+          "section": 2,
+          "required": false,
+          "applies": true,
+          "answered": false,
+          "ask": true
+        },
+        {
+          "id": "d",
+          "section": 3,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 2,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 3,
+          "answered": 1,
+          "required": 1
+        }
+      ],
+      "declined": [],
+      "through": 1,
+      "left": 1
+    },
+    {
+      "name": "任意の問いを「答えない」にすると全ての節を終える",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "b",
+          "section": 2,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "e",
+          "section": 2,
+          "required": false,
+          "applies": true,
+          "answered": false,
+          "ask": true
+        },
+        {
+          "id": "d",
+          "section": 3,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 2,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 3,
+          "answered": 1,
+          "required": 1
+        }
+      ],
+      "declined": ["e"],
+      "through": 3,
+      "left": 0
+    },
+    {
+      "name": "問いの無い節は終えたとみなす",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "d",
+          "section": 3,
+          "required": true,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 2,
+          "answered": 0,
+          "required": 0
+        },
+        {
+          "number": 3,
+          "answered": 0,
+          "required": 1
+        }
+      ],
+      "declined": [],
+      "through": 2,
+      "left": 1
+    },
+    {
+      "name": "今は問わない問いと, 答えても後の結果が変わらない任意の問いは数えない",
+      "questions": [
+        {
+          "id": "a",
+          "section": 1,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        },
+        {
+          "id": "x",
+          "section": 1,
+          "required": true,
+          "applies": false,
+          "answered": false,
+          "ask": false
+        },
+        {
+          "id": "y",
+          "section": 2,
+          "required": false,
+          "applies": true,
+          "answered": false,
+          "ask": false
+        },
+        {
+          "id": "d",
+          "section": 3,
+          "required": true,
+          "applies": true,
+          "answered": true,
+          "ask": false
+        }
+      ],
+      "sections": [
+        {
+          "number": 1,
+          "answered": 1,
+          "required": 1
+        },
+        {
+          "number": 2,
+          "answered": 0,
+          "required": 0
+        },
+        {
+          "number": 3,
+          "answered": 1,
+          "required": 1
+        }
+      ],
+      "declined": [],
+      "through": 3,
+      "left": 0
+    }
+  ]
+}

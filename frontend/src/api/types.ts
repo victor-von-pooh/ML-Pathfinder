@@ -581,6 +581,8 @@ export interface ProblemItem {
   parts?: (string | null)[]
   /** 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0. 問題の画面の要点と同じ数え方) */
   through: number
+  /** through の次の節に残る問いの数 (全ての節を終えていれば 0. 節の一覧の「残り」と同じ数え方) */
+  left: number
 }
 
 /** 節, 問題の設定の形のバージョン, 受け渡しの分割など */

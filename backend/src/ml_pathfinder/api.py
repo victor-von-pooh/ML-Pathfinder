@@ -1118,15 +1118,16 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
 def answered_through(
     questions: list[dict[str, Any]], sections: list[dict[str, Any]],
     declined: Collection[str] = ()
-) -> int:
+) -> tuple[int, int]:
     """
-    1 の節から順に答え終えた最後の節を返す関数
+    1 の節から順に答え終えた最後の節と, 次の節に残る問いの数を返す関数
 
-    問題の画面の要点の進み具合 (ProblemPage.tsx の answeredThrough) と同じ
-    数え方にする. 要る問いに答えた数が足りない節か, まだ答えていない問い
-    (答えていない必須の問いと, 答えておらず「答えない」も選んでいない流れで
-    問う問い) が残る節で止める. 問いの無い節は終えたとみなす. 一覧と問題の
-    画面で, 同じ問題の進み具合が食い違わないようにするため
+    止める節は 2 つ. 必須の問いに答えた数が足りない節と, まだ答えていない問い
+    が残る節. まだ答えていない問いは, 答えていない必須の問いと, 答えておらず
+    「答えない」も選んでいない任意の問い (答えると後の結果が変わる問い) の
+    こと. 問いの無い節は終えたとみなす. 数え方は問題の画面の要点の進み具合
+    (lib/findings.ts の throughOf) と同じにする. 一覧と要点の進み具合が
+    食い違わないようにするため
 
     Parameters
     ----------
@@ -1141,22 +1142,27 @@ def answered_through(
     ----------
     through: int
         答え終えた最後の節 (まだ 1 の節も終えていなければ 0)
+    left: int
+        through の次の節に残る問いの数 (全ての節を終えていれば 0). 節の一覧
+        の「残り」と同じく, 必須の問いの足りない数と, まだ答えていない問いの
+        数のうち大きい方
     """
-    # まだ答えていない問いが残る節
-    waiting = {
-        item["section"] for item in questions
+    # 節ごとの, まだ答えていない問いの数
+    waiting: dict[int, int] = {}
+    for item in questions:
         if item["applies"] and not item["answered"] and (
-            item["required"]
-            or (item.get("ask") and item["id"] not in declined))
-    }
+                item["required"]
+                or (item.get("ask") and item["id"] not in declined)):
+            waiting[item["section"]] = waiting.get(item["section"], 0) + 1
     through = 0
     for section in sections:
-        if (section["answered"] < section["required"]
-                or section["number"] in waiting):
-            break
+        missing = section["required"] - section["answered"]
+        rest = waiting.get(section["number"], 0)
+        if missing > 0 or rest > 0:
+            return through, max(missing, rest)
         through = section["number"]
 
-    return through
+    return through, 0
 
 
 def list_item(
@@ -1173,7 +1179,7 @@ def list_item(
     problem: dict[str, Any]
         問題の設定
     declined: Collection[str] = ()
-        「答えない」を選んだ問いの識別子 (進み具合の節に使う)
+        「答えない」を選んだ問いの識別子 (進み具合を節で数えるときに使う)
 
     Returns
     ----------
@@ -1194,7 +1200,7 @@ def list_item(
     item["broken"] = None
     item["parts"] = [part["name"] for part in view["parts"]]
     # 答えで問いが増えても下がらない, 節の単位の進み具合
-    item["through"] = answered_through(
+    item["through"], item["left"] = answered_through(
         view["questions"], view["progress"]["sections"], declined)
 
     return item
@@ -1223,6 +1229,7 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         "progress": {"answered": 0, "required": 0, "sections": []},
         "ready": False, "finished": False, "errors": 0,
         "broken": user_error(error).detail, "parts": [], "through": 0,
+        "left": 0,
     }
 
     return item

@@ -93,3 +93,29 @@ export function pendingSummary(
   const next = first && (nextIn(first.section) ?? first)
   return { count: left.length, next }
 }
+
+/**
+ * 1 の節から順に答え終えた最後の節 (through) と, 次の節に残る問いの数 (left) を求める. 止める節は 2 つ.
+ * 必須の問いに答えた数が足りない節と, 次に答える問いの候補 (pending) が今の答えで残る節. 問いの無い節は
+ * 終えたとみなす. 一覧の進み具合 (backend の answered_through) と同じ数え方で, 同じ固定のテストデータ
+ * (test/throughCases.json) で確かめる. 残る問いの数は, 節の一覧の「残り」と同じく, 必須の問いの足りない
+ * 数と候補の数のうち大きい方. 全ての節を終えていれば 0
+ */
+export function throughOf(
+  sections: { number: number; answered: number; required: number }[],
+  questions: Pick<Question, 'id' | 'section' | 'applies'>[],
+  pending: Set<string>,
+): { through: number; left: number } {
+  const waiting: Record<number, number> = {}
+  for (const q of questions) {
+    if (q.applies && pending.has(q.id)) waiting[q.section] = (waiting[q.section] ?? 0) + 1
+  }
+  let through = 0
+  for (const section of sections) {
+    const missing = section.required - section.answered
+    const rest = waiting[section.number] ?? 0
+    if (missing > 0 || rest > 0) return { through, left: Math.max(missing, rest) }
+    through = section.number
+  }
+  return { through, left: 0 }
+}

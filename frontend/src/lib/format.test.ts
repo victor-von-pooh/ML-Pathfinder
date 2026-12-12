@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortPath, throughText } from './format'
+import { nextSectionText, shortPath, throughText } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -30,7 +30,7 @@ describe('shortPath', () => {
 })
 
 describe('throughText', () => {
-  it('答え終えた節を節の単位で書く', () => {
+  it('進み具合を節の単位で書く', () => {
     expect(throughText(0, 10)).toBe('これから答える')
     expect(throughText(4, 10)).toBe('4 の節まで答えた')
     expect(throughText(10, 10)).toBe('全ての節に答えた')
@@ -38,5 +38,18 @@ describe('throughText', () => {
 
   it('節の数が分からない (読めない問題) ときは, 全ての節に答えたとしない', () => {
     expect(throughText(0, 0)).toBe('これから答える')
+  })
+})
+
+describe('nextSectionText', () => {
+  it('止まった節と, その節に残る問いの数を書く', () => {
+    expect(nextSectionText(0, 3, 10, false)).toBe('これから答える')
+    expect(nextSectionText(0, 2, 10, true)).toBe('次は 1 の節 (残り 2 問)')
+    expect(nextSectionText(1, 1, 10, true)).toBe('次は 2 の節 (残り 1 問)')
+    expect(nextSectionText(10, 0, 10, true)).toBe('全ての節に答えた')
+  })
+
+  it('読めない問題 (節の数が 0) は, これから答えるとする', () => {
+    expect(nextSectionText(0, 0, 0, false)).toBe('これから答える')
   })
 })

@@ -39,12 +39,27 @@ export function withPeriod(text: string): string {
 }
 
 /**
- * 進み具合を節の単位で書いた文 (答え終えた最後の節 through と, 節の数 count から). 問題の画面の要点と
- * 問題の一覧で同じ言い方にする. 答えで後の節の問いが増えても下がって見えないように, 問いの数でなく
- * 節で出す
+ * 問題の画面の要点の進み具合の文. 答えで問いが増えても下がって見えないように, 問いの数でなく節で書く.
+ * through は答え終えた最後の節, count は節の数
  */
 export function throughText(through: number, count: number): string {
   if (count > 0 && through >= count) return '全ての節に答えた'
   if (through <= 0) return 'これから答える'
   return `${through} の節まで答えた`
+}
+
+/**
+ * 問題の一覧の行の進み具合の文. 止まった節と, その節に残る問いの数を書く (ほぼ終わった問題が,
+ * 始めたばかりに見えないように). through は答え終えた最後の節, left は次の節に残る問いの数, count は
+ * 節の数, started は 1 問でも答えたか
+ */
+export function nextSectionText(
+  through: number,
+  left: number,
+  count: number,
+  started: boolean,
+): string {
+  if (count > 0 && through >= count) return '全ての節に答えた'
+  if (!started) return 'これから答える'
+  return `次は ${through + 1} の節 (残り ${left} 問)`
 }
