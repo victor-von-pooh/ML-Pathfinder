@@ -27,6 +27,7 @@ import {
   decisionFields,
   decisionText,
   listText,
+  oneLine,
   sameDecision,
   splitLines,
   toLevers,
@@ -192,12 +193,13 @@ function useConfirm(
     setSent(true)
     send(draft)
   }
-  /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する) */
+  /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する. 戻したかを返す) */
   const cancel = () => {
-    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return
+    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return false
     setDraft(saved)
     setEditing(saved.trim() === '')
     setChanged(false)
+    return true
   }
   return { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel }
 }
@@ -289,14 +291,20 @@ function TextInput({
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
-  // 選んだ打ち手の文か「自分で書く」(OWN). 3 の節の打ち手が後で変わっても選んだものがずれないように,
-  // 番号でなく文で持つ. 初めは, 確定した答えと同じ文の打ち手を選んだ形にし, 無ければどれも選ばない
-  const [picked, setPicked] = useState<string | null>(() =>
-    levers.includes(saved.trim()) ? saved.trim() : null,
-  )
+  // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
+  // 書き換えられた) 外れる. 確定とやめるでも外す
+  const [ownAt, setOwnAt] = useState<string | null>(null)
+  // 選んだ形にする打ち手は, 欄の文から決める (欄の文が打ち手と同じ文なら, その打ち手を選んだ形).
+  // 確定した後, やめた後, 書きかけを戻したときも, 欄の文と選んだ形が合うようにするため
+  const typed = oneLine(draft)
+  const picked =
+    editing && ownAt !== null && ownAt === saved
+      ? OWN
+      : (levers.find((lever) => lever === typed) ?? null)
   const empty = draft.trim() === '' && saved.trim() === ''
   const commit = () => {
     if (saving || empty) return
+    setOwnAt(null)
     confirm((value) =>
       onAnswer(value.trim() === '' ? null : numbers ? listText(value.trim()) : value),
     )
@@ -320,15 +328,18 @@ function TextInput({
           picked={picked}
           saving={saving}
           onPick={(lever) => {
-            setPicked(lever)
+            // 自分で書いた文 (打ち手のどれとも違う書きかけ) は, 確認してから替える
+            const writing = editing && dirty && typed !== '' && !levers.includes(typed)
+            if (writing && !window.confirm('書いた文を捨てて、打ち手の文に替えますか。')) return
+            setOwnAt(null)
             // 選んだ打ち手の文を書きかけとして欄に入れる (保存は「確定」で)
             setDraft(lever)
             setEditing(true)
           }}
           onOwn={() => {
-            setPicked(OWN)
+            setOwnAt(saved)
             // 打ち手の文が入っていたら空にする. 自分で書いた文は残す
-            if (levers.includes(draft.trim())) setDraft('')
+            if (levers.includes(typed)) setDraft('')
             setEditing(true)
             field.current?.focus()
           }}
@@ -367,7 +378,9 @@ function TextInput({
           setEditing(true)
           field.current?.focus()
         }}
-        onCancel={cancel}
+        onCancel={() => {
+          if (cancel()) setOwnAt(null)
+        }}
       />
     </div>
   )

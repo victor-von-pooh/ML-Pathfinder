@@ -272,11 +272,22 @@ describe('QuestionField', () => {
       '前の日の天気予報を見る習慣を付ける',
     ]
     const props = { columns: [], findings: [], saving: false, error: null }
+    const box = () => screen.getByRole('textbox', { name: what.title })
+    const checked = () =>
+      screen
+        .getAllByRole('radio')
+        .filter((r) => (r as HTMLInputElement).checked)
+        .map((r) => r.parentElement?.textContent)
+
+    afterEach(() => {
+      localStorage.clear()
+      vi.unstubAllGlobals()
+    })
 
     it('打ち手が無ければ, 文の欄だけを出す', () => {
       render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={[]} />)
       expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: what.title })).toHaveValue('')
+      expect(box()).toHaveValue('')
     })
 
     it('打ち手と「自分で書く」を並べ, 選ぶと書きかけとして欄に入れ, 「確定」で保存する', () => {
@@ -284,35 +295,74 @@ describe('QuestionField', () => {
       render(<QuestionField question={what} {...props} onAnswer={onAnswer} levers={LEVERS} />)
       const radios = screen.getAllByRole('radio')
       expect(radios.map((r) => r.parentElement?.textContent)).toEqual([...LEVERS, '自分で書く'])
-      expect(radios.some((r) => (r as HTMLInputElement).checked)).toBe(false)
-      const box = screen.getByRole('textbox', { name: what.title })
+      expect(checked()).toEqual([])
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
       // 選んだだけでは保存しない
-      expect(box).toHaveValue(LEVERS[0])
-      expect(box).not.toHaveAttribute('readonly')
+      expect(box()).toHaveValue(LEVERS[0])
+      expect(box()).not.toHaveAttribute('readonly')
       expect(screen.getByText('未保存')).toBeInTheDocument()
       expect(onAnswer).not.toHaveBeenCalled()
-      // 入った文を短く直して確定する
-      fireEvent.change(box, { target: { value: '3 日後に折り畳み傘を持っていくか' } })
-      expect(screen.getByRole('radio', { name: LEVERS[0] })).toBeChecked()
+      expect(checked()).toEqual([LEVERS[0]])
+      // 入った文を短く直すと, どれも選ばない形になる
+      fireEvent.change(box(), { target: { value: '3 日後に折り畳み傘を持っていくか' } })
+      expect(checked()).toEqual([])
       fireEvent.click(screen.getByRole('button', { name: '確定' }))
       expect(onAnswer).toHaveBeenCalledTimes(1)
       expect(onAnswer).toHaveBeenLastCalledWith('3 日後に折り畳み傘を持っていくか')
+      expect(checked()).toEqual([])
     })
 
-    it('「自分で書く」は, 打ち手の文を空にし, 自分で書いた文は残して欄に focus を移す', () => {
-      render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
-      const box = screen.getByRole('textbox', { name: what.title })
+    it('打ち手の文のまま確定すると, 確定した後も, その打ち手を選んだ形にする', () => {
+      const onAnswer = vi.fn()
+      const { rerender } = render(
+        <QuestionField question={what} {...props} onAnswer={onAnswer} levers={LEVERS} />,
+      )
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
-      expect(box).toHaveValue(LEVERS[1])
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(onAnswer).toHaveBeenLastCalledWith(LEVERS[1])
+      rerender(
+        <QuestionField
+          question={{ ...what, value: LEVERS[1], answered: true }}
+          {...props}
+          onAnswer={onAnswer}
+          levers={LEVERS}
+        />,
+      )
+      expect(box()).toHaveAttribute('readonly')
+      expect(checked()).toEqual([LEVERS[1]])
+    })
+
+    it('「自分で書く」は, 打ち手の文を空にし, 自分で書いた文は残して欄にフォーカスを移す', () => {
+      render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
+      fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
+      expect(box()).toHaveValue(LEVERS[1])
       fireEvent.click(screen.getByRole('radio', { name: '自分で書く' }))
-      expect(box).toHaveValue('')
-      expect(box).toHaveFocus()
-      fireEvent.change(box, { target: { value: '傘を持っていくか' } })
+      expect(box()).toHaveValue('')
+      expect(box()).toHaveFocus()
+      expect(checked()).toEqual(['自分で書く'])
+      fireEvent.change(box(), { target: { value: '自分の文' } })
+      expect(checked()).toEqual(['自分で書く'])
+      fireEvent.click(screen.getByRole('radio', { name: '自分で書く' }))
+      expect(box()).toHaveValue('自分の文')
+    })
+
+    it('自分で書いた文があるときに打ち手を選ぶと, 確認してから替える', () => {
+      const ask = vi.fn(() => false)
+      vi.stubGlobal('confirm', ask)
+      render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
+      fireEvent.change(box(), { target: { value: '自分の文' } })
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
-      fireEvent.change(box, { target: { value: '自分の文' } })
-      fireEvent.click(screen.getByRole('radio', { name: '自分で書く' }))
-      expect(box).toHaveValue('自分の文')
+      expect(ask).toHaveBeenCalledWith('書いた文を捨てて、打ち手の文に替えますか。')
+      expect(box()).toHaveValue('自分の文')
+      expect(checked()).toEqual([])
+      ask.mockReturnValue(true)
+      fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
+      expect(box()).toHaveValue(LEVERS[0])
+      // 打ち手の文から別の打ち手へ替えるときは確認しない
+      ask.mockClear()
+      fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
+      expect(ask).not.toHaveBeenCalled()
+      expect(box()).toHaveValue(LEVERS[1])
     })
 
     it('答えがあれば今の答えを出し, 打ち手と同じ文のときだけ, その打ち手を選んだ形にする', () => {
@@ -324,8 +374,19 @@ describe('QuestionField', () => {
           levers={LEVERS}
         />,
       )
-      expect(screen.getByRole('textbox', { name: what.title })).toHaveValue('傘を持っていくか')
-      expect(screen.getAllByRole('radio').some((r) => (r as HTMLInputElement).checked)).toBe(false)
+      expect(box()).toHaveValue('傘を持っていくか')
+      expect(checked()).toEqual([])
+      cleanup()
+      // 改行の入った打ち手の答えも, 1 行の欄では空白にそろえて同じ文と見る
+      render(
+        <QuestionField
+          question={{ ...what, value: '前の日の天気予報を\n見る習慣を付ける', answered: true }}
+          {...props}
+          onAnswer={vi.fn()}
+          levers={['前の日の天気予報を 見る習慣を付ける']}
+        />,
+      )
+      expect(checked()).toEqual(['前の日の天気予報を 見る習慣を付ける'])
       cleanup()
       render(
         <QuestionField
@@ -335,11 +396,66 @@ describe('QuestionField', () => {
           levers={LEVERS}
         />,
       )
-      expect(screen.getByRole('radio', { name: LEVERS[1] })).toBeChecked()
-      // 確定した答えから別の打ち手を選ぶと, 書ける形に戻して欄に入れる (保存は「確定」で)
+      expect(checked()).toEqual([LEVERS[1]])
+      // 確定した答えから別の打ち手を選ぶと, 書きかけとして欄に入れる (保存は「確定」で)
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
-      expect(screen.getByRole('textbox', { name: what.title })).toHaveValue(LEVERS[0])
+      expect(box()).toHaveValue(LEVERS[0])
+      expect(checked()).toEqual([LEVERS[0]])
       expect(screen.getByRole('button', { name: '確定' })).toBeEnabled()
+      // 「やめる」で確定した答えに戻すと, 選んだ形も戻る
+      vi.stubGlobal(
+        'confirm',
+        vi.fn(() => true),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+      expect(box()).toHaveValue(LEVERS[1])
+      expect(checked()).toEqual([LEVERS[1]])
+    })
+
+    it('「自分で書く」は, やめたときと, 外で答えが変わったときに外れる', () => {
+      vi.stubGlobal(
+        'confirm',
+        vi.fn(() => true),
+      )
+      const answered = { ...what, value: '傘を持っていくか', answered: true }
+      const { rerender } = render(
+        <QuestionField question={answered} {...props} onAnswer={vi.fn()} levers={LEVERS} />,
+      )
+      fireEvent.click(screen.getByRole('radio', { name: '自分で書く' }))
+      expect(checked()).toEqual(['自分で書く'])
+      fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+      expect(checked()).toEqual([])
+      fireEvent.click(screen.getByRole('radio', { name: '自分で書く' }))
+      expect(checked()).toEqual(['自分で書く'])
+      rerender(
+        <QuestionField
+          question={{ ...answered, value: LEVERS[0] }}
+          {...props}
+          onAnswer={vi.fn()}
+          levers={LEVERS}
+        />,
+      )
+      expect(box()).toHaveValue(LEVERS[0])
+      expect(checked()).toEqual([LEVERS[0]])
+    })
+
+    it('残した書きかけが打ち手の文なら, 開き直したときに, その打ち手を選んだ形にする', () => {
+      localStorage.setItem(
+        'pathfinder-draft:aaaaaaaaaaaa:action.what',
+        JSON.stringify({ text: LEVERS[0], base: '' }),
+      )
+      render(
+        <QuestionField
+          question={what}
+          {...props}
+          problemId="aaaaaaaaaaaa"
+          onAnswer={vi.fn()}
+          levers={LEVERS}
+        />,
+      )
+      expect(box()).toHaveValue(LEVERS[0])
+      expect(screen.getByText('未保存')).toBeInTheDocument()
+      expect(checked()).toEqual([LEVERS[0]])
     })
   })
 

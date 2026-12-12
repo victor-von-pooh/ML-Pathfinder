@@ -107,7 +107,7 @@ describe('toLevers', () => {
 })
 
 describe('leverChoices', () => {
-  it('機械学習で手伝う打ち手を先に並べ, 空と同じ文を除く', () => {
+  it('機械学習で手伝う打ち手を先に並べ, 空の打ち手は出さず, 同じ文の打ち手は 1 つにする', () => {
     expect(
       leverChoices([
         { cause: '前の日に見ない', lever: '前の日の天気予報を見る習慣を付ける', ml: false },
@@ -116,6 +116,10 @@ describe('leverChoices', () => {
         { cause: '同じ', lever: '前の日の天気予報を見る習慣を付ける', ml: false },
       ]),
     ).toEqual(['3 日後の天気を予測して傘が要るかを決める', '前の日の天気予報を見る習慣を付ける'])
+    // 改行は空白にそろえる (1 行の欄が前の答えの改行を空白にして出すのと同じ)
+    expect(leverChoices([{ cause: '', lever: '天気を\n 予測する', ml: true }])).toEqual([
+      '天気を 予測する',
+    ])
     expect(leverChoices(null)).toEqual([])
   })
 })
