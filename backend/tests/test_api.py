@@ -1524,8 +1524,8 @@ def test_project_with_open_errors(
     mixed = [{"id": "issue.owner", "level": "error", "message": "a"},
              {"id": "data", "level": "error", "message": "b"}]
     assert api.open_errors_message(problem, mixed) == (
-        "直すところが 1 件、まだ答えていない問いが 1 問あります。直してから"
-        "書き出すか、残ったまま書き出すかを確認してください。"
+        "直すところが 1 件、まだ答えていない問いが 1 問あります。直すか答えて"
+        "から書き出すか、残ったまま書き出すかを選んでください。"
     )
     assert api.open_errors_message(problem, mixed[1:]).startswith(
         "直すところが 1 件残っています。"

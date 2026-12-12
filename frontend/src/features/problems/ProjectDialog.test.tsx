@@ -271,7 +271,7 @@ describe('ProjectDialog', () => {
     })
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
     expect(
-      screen.getByRole('button', { name: '答えていない問いを残したまま書き出す' }),
+      screen.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }),
     ).toBeEnabled()
     unmount()
 

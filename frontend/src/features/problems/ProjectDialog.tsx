@@ -759,7 +759,7 @@ export function ProjectDialog({
                 : accepted
                   ? rest.length > 0
                     ? '直すところが残ったまま書き出す'
-                    : '答えていない問いを残したまま書き出す'
+                    : '答えていない問いが残ったまま書き出す'
                   : '書き出す'}
           </Button>
         </div>

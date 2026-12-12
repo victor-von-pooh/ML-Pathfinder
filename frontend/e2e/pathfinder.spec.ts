@@ -174,7 +174,7 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   await expect(dialog.getByRole('button', { name: '書き出す', exact: true })).toBeDisabled()
   await dialog.getByRole('checkbox', { name: /それでも書き出す/ }).focus()
   await page.keyboard.press('Space')
-  await dialog.getByRole('button', { name: '答えていない問いを残したまま書き出す' }).click()
+  await dialog.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   const readme = readFileSync(`${target}/README.md`, 'utf-8')
   expect(readme).toContain('書き出した時点で残っていた直すところ')

@@ -3249,8 +3249,8 @@ def open_errors_message(
         message = (f"直すところが {len(rest)} 件"
                    + (f"、まだ答えていない問いが {len(unanswered)} 問あり"
                       "ます。" if unanswered else "残っています。")
-                   + "直してから書き出すか、残ったまま書き出すかを確認"
-                   "してください。")
+                   + ("直すか答えてから" if unanswered else "直してから")
+                   + "書き出すか、残ったまま書き出すかを選んでください。")
 
     return message
 
