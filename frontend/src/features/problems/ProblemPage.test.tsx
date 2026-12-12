@@ -1163,7 +1163,21 @@ describe('まだ答えていない問いと直すところ', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+    return values
   }
+
+  it('畳んだ問いの答えが消えて答え直したときは, 答えた直後なので開いたままにする', async () => {
+    const values = renderSteps('あ')
+    expect(await screen.findByRole('button', { name: /^問い A、答え: あ/ })).toBeInTheDocument()
+    // 別の所の変更で問い A の答えが消えたことを, 次の保存の返事で知る
+    values.a = null
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    confirmText(await screen.findByRole('textbox', { name: '問い A' }), 'あ')
+    expect(await screen.findByText(/「問い A」を保存しました/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^問い A、答え/ })).toBeNull()
+  })
 
   it('答えると前に答えた問いが畳まれ, 答えた直後の問いは開いたままになる', async () => {
     renderSteps(null)
