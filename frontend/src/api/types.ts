@@ -511,7 +511,8 @@ export interface Problem {
    */
   add_part_error?: string | null
   /**
-   * 段ごとの型 (段の順. 段が 1 つの問題と役割にまだ答えていない問題も 1 つ). 古いバックエンドでは無い
+   * 段ごとの型 (段の順に並ぶ. 段が 1 つの問題と, 役割にまだ答えていない問題では, 要素は 1 つ).
+   * 古いバックエンドでは無い
    */
   part_types?: PartTypePair[]
 }
@@ -531,7 +532,7 @@ export interface PartType {
 export interface PartTypeState {
   /** 選んでいる型の値 (まだ選んでいないか 1 つずつ答える形なら null) */
   value: string | null
-  /** 段に型を書いてあるか (偽なら, 答えが全て同じ型から求めた) */
+  /** 型を選んだ記録が段にあるか (偽なら記録は無く, 答えが全て型と同じなので, その型を選んだ形で出す) */
   chosen: boolean
   /** 1 つずつ答える形か */
   manual: boolean

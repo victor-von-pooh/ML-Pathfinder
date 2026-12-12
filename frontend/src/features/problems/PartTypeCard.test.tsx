@@ -37,7 +37,7 @@ function problemOf(): Problem {
     questions: [
       {
         id: 'ml.parts.0.method',
-        title: 'どう作りますか',
+        title: 'どう作りますか (作り方)',
         value: 'pretrained',
         choices: [{ value: 'pretrained', label: '既製のモデルをそのまま (学習しない)' }],
       },
@@ -113,7 +113,18 @@ describe('PartTypeCard', () => {
     fireEvent.click(screen.getByRole('button', { name: '答えを直す' }))
     expect(onOpen).toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '型を変える' }))
-    expect(screen.getByRole('button', { name: /クラス分類/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /クラス分類/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    // 並べ直したときは, 今の型に印を付ける
+    expect(screen.getByRole('button', { name: /時系列予測/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByText('今の型')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+    expect(screen.queryByRole('button', { name: /クラス分類/ })).toBeNull()
   })
 
   it('開いた後は「答えを直す」を出さない', () => {
@@ -130,7 +141,7 @@ describe('PartTypeCard', () => {
       changed: ['ml.parts.0.method'],
     })
     expect(screen.getByText('答えを直した')).toBeInTheDocument()
-    expect(screen.getByText('どう作りますか: 既製のモデルをそのまま')).toBeInTheDocument()
+    expect(screen.getByText('作り方: 既製のモデルをそのまま (学習しない)')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '型を変える' }))
     // 確認で取り消すと送らない
     const confirm = vi.fn(() => false)
@@ -155,7 +166,7 @@ describe('PartTypeCard', () => {
   it('後ろに段がある段は、選べる型が少ない理由を出す', () => {
     renderCard(NONE, { former: true })
     expect(
-      screen.getByText('後ろに段があるので、表の列を予測する型だけを選べます。'),
+      screen.getByText('この段の結果を後ろの段が受け取るので、表の列を予測する型だけを選べます。'),
     ).toBeInTheDocument()
   })
 

@@ -1116,7 +1116,7 @@ export function ProblemPage() {
     // 節を出し直した後に (引数の移動は描き直しが後になるので, 描いた後の effect で), その問いを
     // 見える所に出して入力へ
     jumping.current = { id: questionId, section: target.section }
-    // 型が閉じた問いへ移るときは, その段の問いを開く
+    // 型が答えを入れて閉じてある問いへ移るときは, その段の問いを開く
     if (typeClosed.has(questionId))
       setTypeOpened((now) => ({ ...now, [`${id}:${localOf(questionId).part ?? 0}`]: true }))
     // 畳んだ問いへ移るときは, その節の問いを全て出す (出した後の effect で入力へ移る)

@@ -2991,7 +2991,7 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
   ).toBeVisible()
   await expect(area.getByText('答えを直した')).toBeVisible()
   await expect(area.getByRole('list', { name: '型と違う答え' })).toContainText(
-    questionTitle('ml.parts.0.method'),
+    choiceLabel('ml.parts.0.method', 'pretrained'),
   )
 
   // 別の型を押すと, 直した答えが戻ることを確認してから入れる
@@ -2999,7 +2999,7 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
   const asked = page.waitForEvent('dialog')
   const click = area.getByRole('button', { name: /クラス分類/ }).click()
   const dialog = await asked
-  expect(dialog.message()).toBe('直した答えは、型の答えに戻ります。')
+  expect(dialog.message()).toBe('直した答えを、型の答えに戻します。よろしいですか。')
   await dialog.accept()
   await click
   await expect(area.getByRole('list', { name: '型の答え' })).toContainText('問題の種類: クラス分類')

@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
@@ -7,13 +8,14 @@ import { Badge, Button, ErrorBox } from '../../components/common'
 import { isTodo } from '../../lib/findings'
 
 /** 答えを直した段で型を入れ直す前の確認の文 */
-export const RESET_CONFIRM = '直した答えは、型の答えに戻ります。'
+export const RESET_CONFIRM = '直した答えを、型の答えに戻します。よろしいですか。'
 
 /** 後ろに段がある段で, 選べる型が少ない理由 */
-const FORMER_NOTE = '後ろに段があるので、表の列を予測する型だけを選べます。'
+const FORMER_NOTE = 'この段の結果を後ろの段が受け取るので、表の列を予測する型だけを選べます。'
 
 /**
- * 問いの答えを, 選択肢の言葉 (括弧の前まで) で短く書く
+ * 問いの答えを, 型の答えの一覧と同じ「<短い名前>: <答え>」の形で書く. 短い名前は問いの題の
+ * 括弧の中 (無ければ題), 答えは選択肢の文そのまま
  *
  * @param problem - 問題
  * @param id - 問いの識別子
@@ -22,12 +24,13 @@ function answerText(problem: Problem, id: string): string {
   const question = problem.questions.find((q) => q.id === id)
   if (!question) return id
   const value = question.value
+  const name = /\(([^()]+)\)$/.exec(question.title)?.[1] ?? question.title
   const label =
     value === null || value === undefined
       ? '（答えていません）'
-      : (question.choices.find((c) => c.value === value)?.label.split(' (')[0] ??
+      : (question.choices.find((c) => c.value === value)?.label ??
         (typeof value === 'boolean' ? (value ? 'はい' : 'いいえ') : String(value)))
-  return `${question.title}: ${label}`
+  return `${name}: ${label}`
 }
 
 /**
@@ -55,16 +58,16 @@ export function PartTypeCard({
   opened: boolean
   /** 「答えを直す」で, 型が答えを入れた問いを開く */
   onOpen: () => void
-  /** 型を入れた後の問題 (新しく出たエラーの確認を添える) */
+  /** 型を入れた後の問題 (新しく出たエラーがあれば「直すところ」に並べる) */
   onSaved: (view: Problem) => void
-  /** 確認の問いへ移る (確認の識別子を渡す) */
+  /** 指摘された問いへ移る (指摘の識別子を渡す) */
   onJump: (findingId: string) => void
 }) {
   const api = useApi()
   const { state, types } = pair
   // カードを並べ直しているか (「型を変える」と「型から選ぶ」)
   const [picking, setPicking] = useState(false)
-  // 型を入れた後に, 前には無かった確認のエラー
+  // 型を入れた後に新しく出たエラー
   const [raised, setRaised] = useState<Finding[]>([])
   const choose = useMutation({
     mutationFn: (type: string | null) => api.choosePartType(problem.id, index, type),
@@ -101,7 +104,7 @@ export function PartTypeCard({
       {showCards ? (
         <>
           <p className="text-xs text-ink-2">
-            近い型を選ぶと、役割から問題の種類までの答えがまとめて入ります。
+            近い型を選ぶと、この段の問いの答えがまとめて入ります。
           </p>
           {former && <p className="mt-1 text-xs text-ink-2">{FORMER_NOTE}</p>}
           <ul aria-label="型の並び" className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -110,10 +113,20 @@ export function PartTypeCard({
                 <button
                   type="button"
                   disabled={choose.isPending}
+                  // 「型を変える」で並べ直したときは, 今の型に印を付ける
+                  aria-pressed={chosen ? type.value === chosen.value : undefined}
                   onClick={() => pick(type.value)}
-                  className="h-full w-full rounded-lg border border-line bg-surface px-3 py-2 text-left hover:border-accent disabled:opacity-60"
+                  className={clsx(
+                    'h-full w-full rounded-lg border bg-surface px-3 py-2 text-left hover:border-accent disabled:opacity-60',
+                    type.value === chosen?.value ? 'border-2 border-accent' : 'border-line',
+                  )}
                 >
-                  <span className="block font-medium">{type.label}</span>
+                  <span className="block font-medium">
+                    {type.label}
+                    {type.value === chosen?.value && (
+                      <span className="ml-2 text-xs font-normal text-accent-text">今の型</span>
+                    )}
+                  </span>
                   <span className="block text-xs text-ink-2">{type.description}</span>
                 </button>
               </li>
@@ -131,7 +144,7 @@ export function PartTypeCard({
           </ul>
           {picking && (
             <Button variant="ghost" className="mt-2" onClick={() => setPicking(false)}>
-              型を変えない
+              やめる
             </Button>
           )}
         </>
@@ -169,7 +182,7 @@ export function PartTypeCard({
       )}
       {raised.length > 0 && (
         <div className="mt-2 text-xs">
-          <p className="text-ink-2">型を入れたので、次の問いを直してください。</p>
+          <p className="text-ink-2">型を選んだので、次の点を直してください。</p>
           <ul aria-label="型を入れて出た直すところ" className="mt-1 flex flex-col gap-1">
             {raised.map((f) => (
               <li key={`${f.id}:${f.message}`} className="flex flex-wrap items-center gap-2">
