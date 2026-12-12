@@ -97,7 +97,7 @@ function TextInput({
       inputMode={question.kind === 'number' ? 'decimal' : undefined}
       // 数の並びの欄の, カンマで区切る書き方の案内 (決めごとの欄と同じ)
       placeholder={numbers ? '数をカンマで区切って並べる' : undefined}
-      // 日本語の変換を確定する Enter では保存しない (keyCode 229 は変換中の Safari の Enter)
+      // 日本語の変換を確定する Enter では保存しない (Safari で変換中の Enter は keyCode 229)
       onKeyDown={(event) => {
         if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
         commit()
