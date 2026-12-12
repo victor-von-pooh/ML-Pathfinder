@@ -67,3 +67,15 @@ export function toLevers(value: unknown): Lever[] {
       ml: row.ml === true,
     }))
 }
+
+/**
+ * 4 の節の「何を決めますか」で選べる, 3 の節の打ち手の文. 機械学習で手伝う行を先に並べ,
+ * 空の打ち手と同じ文は除く (DESIGN の「決めることを打ち手から選ぶ」)
+ */
+export function leverChoices(value: unknown): string[] {
+  const rows = toLevers(value)
+  const texts = [...rows.filter((r) => r.ml), ...rows.filter((r) => !r.ml)].map((r) =>
+    r.lever.trim(),
+  )
+  return [...new Set(texts.filter(Boolean))]
+}

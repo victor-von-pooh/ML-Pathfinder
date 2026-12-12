@@ -72,6 +72,9 @@ function savedText(value: unknown, numbers = false): string {
   return Array.isArray(value) ? value.join(numbers ? ', ' : '\n') : String(value)
 }
 
+/** 打ち手の選択肢で「自分で書く」を選んだ印 (打ち手の文と重ならない値) */
+const OWN = '\u0000own'
+
 /** 確定した答えを読むだけの形にしたときの見た目 */
 const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
 
@@ -266,7 +269,13 @@ function TextInput({
   storeKey,
   own,
   result,
-}: InputState & TextState & { multiline: boolean }) {
+  levers = [],
+}: InputState &
+  TextState & {
+    multiline: boolean
+    /** 欄の上に出して選べる文 (4 の節の「何を決めますか」で, 3 の節の打ち手) */
+    levers?: string[]
+  }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
   // 直さなければ保存しない (同じ値とみなす)
   const numbers = question.kind === 'numbers'
@@ -280,6 +289,11 @@ function TextInput({
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  // 選んだ打ち手の文か「自分で書く」(OWN). 3 の節の打ち手が後で変わっても選んだものがずれないように,
+  // 番号でなく文で持つ. 初めは, 確定した答えと同じ文の打ち手を選んだ形にし, 無ければどれも選ばない
+  const [picked, setPicked] = useState<string | null>(() =>
+    levers.includes(saved.trim()) ? saved.trim() : null,
+  )
   const empty = draft.trim() === '' && saved.trim() === ''
   const commit = () => {
     if (saving || empty) return
@@ -299,6 +313,27 @@ function TextInput({
   }
   return (
     <div>
+      {levers.length > 0 && (
+        <LeverChoices
+          question={question}
+          levers={levers}
+          picked={picked}
+          saving={saving}
+          onPick={(lever) => {
+            setPicked(lever)
+            // 選んだ打ち手の文を書きかけとして欄に入れる (保存は「確定」で)
+            setDraft(lever)
+            setEditing(true)
+          }}
+          onOwn={() => {
+            setPicked(OWN)
+            // 打ち手の文が入っていたら空にする. 自分で書いた文は残す
+            if (levers.includes(draft.trim())) setDraft('')
+            setEditing(true)
+            field.current?.focus()
+          }}
+        />
+      )}
       {multiline ? (
         <textarea
           {...props}
@@ -334,6 +369,65 @@ function TextInput({
         }}
         onCancel={cancel}
       />
+    </div>
+  )
+}
+
+/**
+ * 文の欄の上に出す, 3 の節の打ち手の選択肢と「自分で書く」(DESIGN の「決めることを打ち手から選ぶ」).
+ * 選んでも保存せず, 打ち手の文を下の欄に書きかけとして入れる
+ */
+function LeverChoices({
+  question,
+  levers,
+  picked,
+  saving,
+  onPick,
+  onOwn,
+}: {
+  question: Question
+  levers: string[]
+  picked: string | null
+  saving: boolean
+  onPick: (lever: string) => void
+  onOwn: () => void
+}) {
+  const hintId = `levers-${question.id}`
+  return (
+    <div className="mb-2">
+      <p id={hintId} className="mb-1 text-xs text-ink-2">
+        3 の節の打ち手から選ぶと、下の欄に入ります。決めることの形に短く直してから確定します。
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby={`t-${question.id}`}
+        aria-describedby={hintId}
+        className="flex flex-col gap-1"
+      >
+        {levers.map((lever) => (
+          <label key={lever} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              className="mt-1"
+              name={`levers-${question.id}`}
+              checked={picked === lever}
+              disabled={saving}
+              onChange={() => onPick(lever)}
+            />
+            {lever}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name={`levers-${question.id}`}
+            checked={picked === OWN}
+            disabled={saving}
+            onChange={onOwn}
+          />
+          自分で書く
+        </label>
+      </div>
     </div>
   )
 }
@@ -1291,6 +1385,7 @@ export function QuestionField({
   nextId,
   problemId,
   result,
+  levers,
 }: {
   question: Question
   columns: string[]
@@ -1314,6 +1409,8 @@ export function QuestionField({
   problemId?: string
   /** この問いの最後の保存の結果 (文の欄が, 自分の問いの保存の成功と失敗を知るため) */
   result?: SaveResult
+  /** 文の欄の上に出して選べる, 3 の節の打ち手の文 (4 の節の「何を決めますか」だけ) */
+  levers?: string[]
 }) {
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
   // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
@@ -1352,7 +1449,15 @@ export function QuestionField({
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')
     // 欄の形 (1 行か複数行か) は ML-Quest の問いが持つ
-    input = <TextInput key={textKey} {...state} {...text} multiline={question.multiline} />
+    input = (
+      <TextInput
+        key={textKey}
+        {...state}
+        {...text}
+        multiline={question.multiline}
+        levers={question.kind === 'text' ? levers : undefined}
+      />
+    )
   // 数の並び (学ぶ分位点の水準) は 1 行の欄にカンマで区切って書く
   else if (question.kind === 'numbers')
     input = <TextInput key={textKey} {...state} {...text} multiline={false} />
