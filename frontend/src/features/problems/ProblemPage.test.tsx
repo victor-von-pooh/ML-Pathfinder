@@ -374,6 +374,26 @@ describe('ProblemPage のパス', () => {
     expect(screen.getByRole('region', { name: '確認' })).toHaveTextContent('指標が食い違います。')
   })
 
+  it('要点は 3 つの数字の枠で, 直すところと見直すところが両方あれば見直すところを枠の下に添える', async () => {
+    const kpi = { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true }
+    renderProblem(
+      {
+        ...PROBLEM,
+        questions: [PROBLEM.questions[0]!, kpi],
+        findings: [
+          { level: 'error', id: 'issue.kpi.name', message: '指標の形が違います。' },
+          { level: 'warning', id: 'issue.kpi.name', message: '指標が食い違います。' },
+        ],
+      },
+      '/problems/aaaaaaaaaaaa?section=2',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('進み具合')).toBeInTheDocument()
+    expect(within(summary).getByText('学習のプロジェクト')).toBeInTheDocument()
+    expect(within(summary).getByText('直す 1 件')).toBeInTheDocument()
+    expect(within(summary).getByText('見直す 1 件')).toBeInTheDocument()
+  })
+
   it('全ての節を答え終えたら, まだ答えていない任意の問いの「見直す」も出す', async () => {
     const optional = { ...questionOf('issue.kpi.unit', 2, '単位は何ですか'), required: false }
     renderProblem(
@@ -1654,11 +1674,11 @@ describe('まだ答えていない問いと直すところ', () => {
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
-    // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止め, 「そろった」を出さない
+    // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止める
     expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent(
       /次は 1 の節\s*\(残り 1 問\)/,
     )
-    expect(screen.queryByText('そろった')).toBeNull()
+    expect(screen.queryByText('全ての節に答えた')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
     // 「答えない」を選ぶと節は回答済みになり, 選んだことをバックエンドに送る. 要点は記録の応答の進み具合で,
     // 全ての節に答えたと出る
@@ -1666,7 +1686,6 @@ describe('まだ答えていない問いと直すところ', () => {
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
     expect(await screen.findByText('全ての節に答えた')).toBeInTheDocument()
-    expect(screen.getByText('そろった')).toBeInTheDocument()
     const fetchMock = vi.mocked(fetch)
     await waitFor(() =>
       expect(
@@ -1681,7 +1700,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('「答えない」の記録の POST が失敗したら, 要点は進まず, 「そろった」も出さず, 問いを元に戻してエラーを出す', async () => {
+  it('「答えない」の記録の POST が失敗したら, 要点は進まず, 問いを元に戻してエラーを出す', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
@@ -1727,19 +1746,19 @@ describe('まだ答えていない問いと直すところ', () => {
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     const summary = screen.getByRole('region', { name: '要点' })
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
-    // 記録の応答を待つ間, 節の一覧は先に進むが, 要点の進み具合はまだ進まず, 「そろった」も出さない
+    // 記録の応答を待つ間, 節の一覧は先に進むが, 要点の進み具合はまだ進まない
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
     expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
-    expect(screen.queryByText('そろった')).toBeNull()
+    expect(screen.queryByText('全ての節に答えた')).toBeNull()
     // 記録に失敗すると, 問いを元に戻し, 問いの下にエラーを出す (もう一度押せる)
     fail(Response.json({ detail: '記録できません。' }, { status: 500 }))
     expect(await screen.findByText(/記録できません/)).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
     expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
     expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
-    expect(screen.queryByText('そろった')).toBeNull()
+    expect(screen.queryByText('全ての節に答えた')).toBeNull()
     expect(screen.queryByText(/は答えないことにしました/)).toBeNull()
     expect(screen.getByRole('button', { name: '答えない' })).toBeEnabled()
     expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull()
@@ -1876,7 +1895,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   /** 緑のボタン (主なボタン) の数 */
   const greenButtons = () => document.querySelectorAll('button.bg-primary-bg').length
 
-  it('要点に状態のラベルと緑のボタン 1 つを出す', async () => {
+  it('要点に学習のプロジェクトの状態と緑のボタン 1 つを出す', async () => {
     stubExport('none', {
       errors: [{ level: 'error', id: 'issue.pain', message: '書いてください' }],
     })

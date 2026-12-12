@@ -20,6 +20,7 @@ import {
   ErrorBox,
   PageHeader,
   Spinner,
+  StatTile,
   type BadgeTone,
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
@@ -711,9 +712,6 @@ export function ProblemPage() {
   // 記録する前の画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子
   // (段を変える前など) は localStorage から外す
   const recorded = query.data?.declined ?? []
-  // 記録の応答を待っている「答えない」があるか (要点の進み具合は応答の値で, まだ進んでいないため,
-  // 「そろった」のバッジを出さない)
-  const waitingDecline = [...localDeclined].some((q) => askedIds.has(q) && !recorded.includes(q))
   const pendingKey = [...localDeclined].join('\n')
   const askedKey = [...askedIds].join('\n')
   const recordedKey = recorded.join('\n')
@@ -1284,7 +1282,7 @@ export function ProblemPage() {
   const optionalLeft = !chained && leftCount > neededCount
   const neededNote =
     optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
-  const { answered, required } = problem.progress
+  const { answered } = problem.progress
   const { through, left: leftInNext } = answeredThrough(problem, choosingId)
   // 要点の進み具合の文 (問題の一覧の行と同じ). 大きい字は括弧の前まで
   const progressText = nextSectionText(
@@ -1315,19 +1313,19 @@ export function ProblemPage() {
         : go.label
     : '学習のプロジェクトを書き出す'
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
-  const projectBadge: [BadgeTone, string] = withoutMl
-    ? ['todo', '機械学習を使わない']
+  const projectState = withoutMl
+    ? '機械学習を使わない'
     : chained
-      ? ['todo', '段ごとに書き出す']
+      ? '段ごとに書き出す'
       : go
         ? go.writes
-          ? ['todo', 'まだ書き出していない']
+          ? 'まだ書き出していない'
           : go.choose
-            ? ['done', '書き出し済み']
-            : ['warn', '書き出し直す']
+            ? '書き出し済み'
+            : '書き出し直す'
         : problem.exportable
-          ? ['done', '書き出せる']
-          : ['todo', 'まだ書き出せない']
+          ? '書き出せる'
+          : 'まだ書き出せない'
   return (
     <>
       <PageHeader
@@ -1338,48 +1336,36 @@ export function ProblemPage() {
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           <Card title="要点">
-            <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-3">
-              <div>
-                <dt className="text-[13px] text-ink-2">進み具合</dt>
-                {/* 答えで問いが増えても下がらない節の単位で, 問題の一覧の行と同じ言い方で出す */}
-                {/* 狭い欄で「問)」だけが次の行に落ちないよう, 括弧の前で分けて, 括弧の中は小さく添える */}
-                <dd className="flex flex-wrap items-baseline gap-x-2 pt-1">
-                  <span className="text-xl font-semibold">{progressHead}</span>
-                  {progressRest && (
-                    <span className="text-[15px] whitespace-nowrap text-ink-2">{progressRest}</span>
-                  )}
-                  {required > 0 &&
-                    answered === required &&
-                    todo.length === 0 &&
-                    todoIds.size === 0 &&
-                    !waitingDecline && <Badge tone="done">そろった</Badge>}
-                </dd>
-                <dd className="pt-1 text-[13px] text-ink-2">
-                  <span role="status" aria-live="polite">
-                    {requiredNote}
-                  </span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-2">確認</dt>
-                <dd className="flex flex-wrap gap-1.5 pt-1">
-                  {errorCount > 0 && <Badge tone="fail">直す {errorCount} 件</Badge>}
-                  {warningCount > 0 && <Badge tone="warn">見直す {warningCount} 件</Badge>}
-                  {/* 答えていない問いが残るうちは, 済んだと読める済みの印でなく未着手の印で出す */}
-                  {errorCount === 0 && warningCount === 0 && (
-                    <Badge tone={todo.length > 0 ? 'todo' : 'done'}>
-                      {todo.length > 0 ? '食い違いなし' : '直すところなし'}
-                    </Badge>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[13px] text-ink-2">学習のプロジェクト</dt>
-                <dd className="pt-1">
-                  <Badge tone={projectBadge[0]}>{projectBadge[1]}</Badge>
-                </dd>
-              </div>
-            </dl>
+            {/* 進み具合, 確認, 学習のプロジェクトを同じ形の数字の枠で並べる (3 つを一目で読み比べられるように) */}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
+              {/* 答えで問いが増えても下がらない節の単位で, 問題の一覧の行と同じ言い方で出す.
+                  狭い枠で折り返さないよう, 大きい字は括弧の前までにし, 括弧の中は枠の下に小さく添える */}
+              <StatTile label="進み具合" value={progressHead} hint={progressRest || undefined} />
+              <StatTile
+                label="確認"
+                value={
+                  errorCount > 0 ? (
+                    <span className="text-label-fail-text">直す {errorCount} 件</span>
+                  ) : warningCount > 0 ? (
+                    <span className="text-label-warn-text">見直す {warningCount} 件</span>
+                  ) : // 答えていない問いが残るうちは, 済んだと読める「直すところなし」にしない
+                  todo.length > 0 ? (
+                    '食い違いなし'
+                  ) : (
+                    '直すところなし'
+                  )
+                }
+                hint={errorCount > 0 && warningCount > 0 ? `見直す ${warningCount} 件` : undefined}
+              />
+              <StatTile label="学習のプロジェクト" value={projectState} />
+            </div>
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-2 text-[13px] text-ink-2 empty:hidden"
+            >
+              {requiredNote}
+            </p>
             {!chained && !withoutMl && (
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 {go ? (
