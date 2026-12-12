@@ -27,7 +27,7 @@ import { forgetDrafts } from '../../lib/textDraft'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
-import { formatTime, throughText, withPeriod } from '../../lib/format'
+import { formatTime, nextSectionText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -224,15 +224,20 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 }
 
 /**
- * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
- * 要点の進み具合に使う. 後の節の答えで後の節の問いが増えても下がらない (前の節の問いが増えたときは
- * 下がり, 増えた節を要点の一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
+ * 1 の節から順に答え終えた最後の節 (through. まだ 1 の節も終えていなければ 0) と, 次の節に残る問いの数
+ * (left) を返す. 問いの無い節は終えたとみなす. 要点の進み具合に使い, 一覧の行と同じ言い方で出す.
+ * ある節に答えて, それより後の節の問いが増えても下がらない (前の節の問いが増えたときは下がり, 増えた節を要点の
+ * 一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
  * 止める. 候補には, まだ答えていない流れで問う問い (答えておらず「答えない」も選んでいない問い) を含む.
  * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
  */
-function answeredThrough(problem: Problem, todo: Finding[], pending: Set<string>): number {
+function answeredThrough(
+  problem: Problem,
+  todo: Finding[],
+  pending: Set<string>,
+): { through: number; left: number } {
   const ids = new Set([...todo.map((f) => f.id), ...pending])
-  return throughOf(problem.progress.sections, problem.questions, ids).through
+  return throughOf(problem.progress.sections, problem.questions, ids)
 }
 
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
@@ -1185,7 +1190,16 @@ export function ProblemPage() {
   const neededNote =
     optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
   const { answered, required } = problem.progress
-  const through = answeredThrough(problem, todo, todoIds)
+  const { through, left: leftInNext } = answeredThrough(problem, todo, todoIds)
+  // 要点の進み具合の文 (問題の一覧の行と同じ). 大きい字は括弧の前まで
+  const progressText = nextSectionText(
+    through,
+    leftInNext,
+    problem.progress.sections.length,
+    answered > 0,
+  )
+  const [progressHead = '', progressParen] = progressText.split(' (')
+  const progressRest = progressParen === undefined ? '' : `(${progressParen}`
   // たどり着いた節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節で, まだ答えて
   // いない問いに付いた「見直す」の確認は, 要点にも確認の欄にも出さない (まだ答えていない先の問いに
   // 気を取られないため). 答えた問いの「見直す」(答えどうしの食い違いなど) は先の節でも出す
@@ -1232,18 +1246,17 @@ export function ProblemPage() {
             <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-3">
               <div>
                 <dt className="text-[13px] text-ink-2">進み具合</dt>
-                {/* 答えで問いが増えても下がらない節の単位で出し, 問いの数は小さく添える */}
-                <dd className="flex items-center gap-2 pt-1">
-                  <span className="text-xl font-semibold">
-                    {throughText(through, SECTION_COUNT)}
-                  </span>
+                {/* 答えで問いが増えても下がらない節の単位で, 問題の一覧の行と同じ言い方で出す */}
+                {/* 狭い欄で「問)」だけが次の行に落ちないよう, 括弧の前で分けて, 括弧の中は小さく添える */}
+                <dd className="flex flex-wrap items-baseline gap-x-2 pt-1">
+                  <span className="text-xl font-semibold">{progressHead}</span>
+                  {progressRest && (
+                    <span className="text-[15px] whitespace-nowrap text-ink-2">{progressRest}</span>
+                  )}
                   {required > 0 &&
                     answered === required &&
                     todo.length === 0 &&
                     todoIds.size === 0 && <Badge tone="done">そろった</Badge>}
-                </dd>
-                <dd className="pt-1 text-[13px] text-ink-2 tabular-nums">
-                  答えた問い {answered} / {required}
                 </dd>
                 <dd className="pt-1 text-[13px] text-ink-2">
                   <span role="status" aria-live="polite">
