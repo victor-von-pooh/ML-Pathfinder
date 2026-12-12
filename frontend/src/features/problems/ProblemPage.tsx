@@ -24,7 +24,7 @@ import {
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { forgetDrafts } from '../../lib/textDraft'
-import { toLevers } from '../../lib/draft'
+import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime, withPeriod } from '../../lib/format'
@@ -1567,6 +1567,14 @@ export function ProblemPage() {
                             : null
                         }
                         result={results[`${id}:${question.id}`]}
+                        // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
+                        levers={
+                          question.id === 'action.what'
+                            ? leverChoices(
+                                problem.questions.find((q) => q.id === 'decomposition')?.value,
+                              )
+                            : undefined
+                        }
                         onAnswer={(value) => {
                           // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
                           // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る

@@ -67,3 +67,20 @@ export function toLevers(value: unknown): Lever[] {
       ml: row.ml === true,
     }))
 }
+
+/** 文の前後の空白を消し, 改行を空白 1 つにそろえる (1 行の欄が前の答えの改行を空白にして出すのと同じ) */
+export function oneLine(text: string): string {
+  return text.trim().replace(/[^\S\r\n]*\r?\n\s*/g, ' ')
+}
+
+/**
+ * 4 の節の「何を決めますか」で選べる, 3 の節の打ち手の文. 機械学習で手伝う行を先に並べ, 改行は
+ * 空白にそろえる. 空の打ち手は出さず, 同じ文の打ち手は 1 つにする (DESIGN の「決めることを打ち手から選ぶ」)
+ */
+export function leverChoices(value: unknown): string[] {
+  const rows = toLevers(value)
+  const texts = [...rows.filter((r) => r.ml), ...rows.filter((r) => !r.ml)].map((r) =>
+    oneLine(r.lever),
+  )
+  return [...new Set(texts.filter(Boolean))]
+}

@@ -27,6 +27,7 @@ import {
   decisionFields,
   decisionText,
   listText,
+  oneLine,
   sameDecision,
   splitLines,
   toLevers,
@@ -71,6 +72,9 @@ function savedText(value: unknown, numbers = false): string {
   if (value === null || value === undefined) return ''
   return Array.isArray(value) ? value.join(numbers ? ', ' : '\n') : String(value)
 }
+
+/** 打ち手の選択肢で「自分で書く」を選んだ印 (打ち手の文と重ならない値) */
+const OWN = '\u0000own'
 
 /** 確定した答えを読むだけの形にしたときの見た目 */
 const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
@@ -189,12 +193,13 @@ function useConfirm(
     setSent(true)
     send(draft)
   }
-  /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する) */
+  /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する. 戻したかを返す) */
   const cancel = () => {
-    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return
+    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return false
     setDraft(saved)
     setEditing(saved.trim() === '')
     setChanged(false)
+    return true
   }
   return { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel }
 }
@@ -266,7 +271,13 @@ function TextInput({
   storeKey,
   own,
   result,
-}: InputState & TextState & { multiline: boolean }) {
+  levers = [],
+}: InputState &
+  TextState & {
+    multiline: boolean
+    /** 欄の上に出して選べる文 (4 の節の「何を決めますか」で, 3 の節の打ち手) */
+    levers?: string[]
+  }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
   // 直さなければ保存しない (同じ値とみなす)
   const numbers = question.kind === 'numbers'
@@ -280,9 +291,20 @@ function TextInput({
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
+  // 書き換えられた) 外れる. 確定とやめるでも外す
+  const [ownAt, setOwnAt] = useState<string | null>(null)
+  // 選んだ形にする打ち手は, 欄の文から決める (欄の文が打ち手と同じ文なら, その打ち手を選んだ形).
+  // 確定した後, やめた後, 書きかけを戻したときも, 欄の文と選んだ形が合うようにするため
+  const typed = oneLine(draft)
+  const picked =
+    editing && ownAt !== null && ownAt === saved
+      ? OWN
+      : (levers.find((lever) => lever === typed) ?? null)
   const empty = draft.trim() === '' && saved.trim() === ''
   const commit = () => {
     if (saving || empty) return
+    setOwnAt(null)
     confirm((value) =>
       onAnswer(value.trim() === '' ? null : numbers ? listText(value.trim()) : value),
     )
@@ -299,6 +321,30 @@ function TextInput({
   }
   return (
     <div>
+      {levers.length > 0 && (
+        <LeverChoices
+          question={question}
+          levers={levers}
+          picked={picked}
+          saving={saving}
+          onPick={(lever) => {
+            // 自分で書いた文 (打ち手のどれとも違う書きかけ) は, 確認してから替える
+            const writing = editing && dirty && typed !== '' && !levers.includes(typed)
+            if (writing && !window.confirm('書いた文を捨てて、打ち手の文に替えますか。')) return
+            setOwnAt(null)
+            // 選んだ打ち手の文を書きかけとして欄に入れる (保存は「確定」で)
+            setDraft(lever)
+            setEditing(true)
+          }}
+          onOwn={() => {
+            setOwnAt(saved)
+            // 打ち手の文が入っていたら空にする. 自分で書いた文は残す
+            if (levers.includes(typed)) setDraft('')
+            setEditing(true)
+            field.current?.focus()
+          }}
+        />
+      )}
       {multiline ? (
         <textarea
           {...props}
@@ -332,8 +378,69 @@ function TextInput({
           setEditing(true)
           field.current?.focus()
         }}
-        onCancel={cancel}
+        onCancel={() => {
+          if (cancel()) setOwnAt(null)
+        }}
       />
+    </div>
+  )
+}
+
+/**
+ * 文の欄の上に出す, 3 の節の打ち手の選択肢と「自分で書く」(DESIGN の「決めることを打ち手から選ぶ」).
+ * 選んでも保存せず, 打ち手の文を下の欄に書きかけとして入れる
+ */
+function LeverChoices({
+  question,
+  levers,
+  picked,
+  saving,
+  onPick,
+  onOwn,
+}: {
+  question: Question
+  levers: string[]
+  picked: string | null
+  saving: boolean
+  onPick: (lever: string) => void
+  onOwn: () => void
+}) {
+  const hintId = `levers-${question.id}`
+  return (
+    <div className="mb-2">
+      <p id={hintId} className="mb-1 text-xs text-ink-2">
+        3 の節の打ち手から選ぶと、下の欄に入ります。決めることの形に短く直してから確定します。
+      </p>
+      <div
+        role="radiogroup"
+        aria-labelledby={`t-${question.id}`}
+        aria-describedby={hintId}
+        className="flex flex-col gap-1"
+      >
+        {levers.map((lever) => (
+          <label key={lever} className="flex items-start gap-2 text-sm">
+            <input
+              type="radio"
+              className="mt-1"
+              name={`levers-${question.id}`}
+              checked={picked === lever}
+              disabled={saving}
+              onChange={() => onPick(lever)}
+            />
+            {lever}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="radio"
+            name={`levers-${question.id}`}
+            checked={picked === OWN}
+            disabled={saving}
+            onChange={onOwn}
+          />
+          自分で書く
+        </label>
+      </div>
     </div>
   )
 }
@@ -1291,6 +1398,7 @@ export function QuestionField({
   nextId,
   problemId,
   result,
+  levers,
 }: {
   question: Question
   columns: string[]
@@ -1314,6 +1422,8 @@ export function QuestionField({
   problemId?: string
   /** この問いの最後の保存の結果 (文の欄が, 自分の問いの保存の成功と失敗を知るため) */
   result?: SaveResult
+  /** 文の欄の上に出して選べる, 3 の節の打ち手の文 (4 の節の「何を決めますか」だけ) */
+  levers?: string[]
 }) {
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
   // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
@@ -1352,7 +1462,15 @@ export function QuestionField({
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')
     // 欄の形 (1 行か複数行か) は ML-Quest の問いが持つ
-    input = <TextInput key={textKey} {...state} {...text} multiline={question.multiline} />
+    input = (
+      <TextInput
+        key={textKey}
+        {...state}
+        {...text}
+        multiline={question.multiline}
+        levers={question.kind === 'text' ? levers : undefined}
+      />
+    )
   // 数の並び (学ぶ分位点の水準) は 1 行の欄にカンマで区切って書く
   else if (question.kind === 'numbers')
     input = <TextInput key={textKey} {...state} {...text} multiline={false} />

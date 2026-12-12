@@ -2888,6 +2888,11 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
   await forward(page)
+  // 4 の節の「何を決めますか」は, 3 の節の打ち手を選ぶと欄に入り, 直してから確定する
+  await page.getByRole('radio', { name: '種類ごとの担当の表を作る' }).check()
+  await expect(
+    page.getByRole('textbox', { name: questionTitle('action.what'), exact: true }),
+  ).toHaveValue('種類ごとの担当の表を作る')
   await write(page, questionTitle('action.what'), '問い合わせを送る部署')
   await write(page, questionTitle('action.who'), '窓口の担当者')
   await write(page, questionTitle('action.when'), '問い合わせが届いたとき')
