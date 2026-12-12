@@ -822,6 +822,8 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
     '後段が求める形と精度',
   )
   await confirmText(downstream, '発注の仕組み. 品ごとの個数')
+  // 筋道は頭の 4 つの文だけを出すので, 全てを開いてから見る
+  await page.getByRole('button', { name: /^全てを見る/ }).click()
   await expect(page.getByText(/予測の使い道: 後段の仕組みに渡す/)).toBeVisible()
 })
 
