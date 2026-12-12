@@ -250,6 +250,49 @@ describe('ProjectDialog', () => {
     )
   })
 
+  it('まだ答えていない問いは直すところと呼ばず, 問いの題だけを別の一覧に出す', () => {
+    // 答えの無い必須の問いに付いた催促は, まだ答えていない問い
+    const empty: Question = { ...OWNER, value: null, answered: false }
+    const problem = {
+      ...problemWith([{ level: 'error', id: 'issue.owner', message: '答えてください' }]),
+      questions: [KIND, empty],
+    }
+    const { unmount } = renderDialog(problem)
+    expect(
+      screen.getByRole('heading', { name: 'まだ答えていない問いが 1 問あります' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'まだ答えていない問い' })).toHaveTextContent(
+      '1. 誰の課題ですか',
+    )
+    expect(screen.queryByRole('list', { name: '残っている直すところ' })).toBeNull()
+    expect(screen.queryByText(/直すところ/)).toBeNull()
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
+    expect(
+      screen.getByRole('button', { name: '答えていない問いを残したまま書き出す' }),
+    ).toBeEnabled()
+    unmount()
+
+    // 食い違いの確認が一緒に残れば, 両方の数を見出しに出す
+    renderDialog({
+      ...problem,
+      open_errors: [
+        ...problem.open_errors,
+        { level: 'error', id: 'data', message: '項目の形が合いません。' },
+      ],
+    })
+    expect(
+      screen.getByRole('heading', {
+        name: '直すところが 1 件、まだ答えていない問いが 1 問あります',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '残っている直すところ' })).toHaveTextContent(
+      'data: 項目の形が合いません。',
+    )
+  })
+
   it('ファイルの組では損得と制約の注意を出さない', () => {
     renderDialog(
       problemWith([{ level: 'error', id: 'action.decision.value', message: '数を答えてください' }]),

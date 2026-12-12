@@ -143,7 +143,9 @@ test('答えの埋まった問題を開いて答えを変え, 学習のプロジ
   ).toBeVisible()
 })
 
-test('直すところが残ると, 一覧を確かめてから書き出し, README に一覧が残る', async ({ page }) => {
+test('答えていない問いが残ると, 一覧を確かめてから書き出し, README に一覧が残る', async ({
+  page,
+}) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
@@ -159,15 +161,20 @@ test('直すところが残ると, 一覧を確かめてから書き出し, READ
 
   // 一覧を出し, 「それでも書き出す」を確かめるまで書き出せない (キーボードで確かめる)
   const dialog = page.getByRole('dialog')
-  await expect(dialog.getByRole('list', { name: '残っている直すところ' })).toContainText(
+  // 答えていないだけの問いは, 「直すところ」と呼ばずに別の一覧に出す
+  await expect(
+    dialog.getByRole('heading', { name: 'まだ答えていない問いが 1 問あります' }),
+  ).toBeVisible()
+  await expect(dialog.getByRole('list', { name: 'まだ答えていない問い' })).toContainText(
     questionTitle('issue.owner'),
   )
+  await expect(dialog.getByRole('list', { name: '残っている直すところ' })).toHaveCount(0)
   const target = `${process.cwd()}/e2e/.work/open-errors-project`
   await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(target)
   await expect(dialog.getByRole('button', { name: '書き出す', exact: true })).toBeDisabled()
   await dialog.getByRole('checkbox', { name: /それでも書き出す/ }).focus()
   await page.keyboard.press('Space')
-  await dialog.getByRole('button', { name: '直すところが残ったまま書き出す' }).click()
+  await dialog.getByRole('button', { name: '答えていない問いを残したまま書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   const readme = readFileSync(`${target}/README.md`, 'utf-8')
   expect(readme).toContain('書き出した時点で残っていた直すところ')
