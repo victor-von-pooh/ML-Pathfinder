@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -464,6 +465,79 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     )
     # 渡した問題の設定は変えない
     assert problem["name"] == FORECAST_SAMPLE
+
+
+def test_list_through(client: TestClient) -> None:
+    """
+    一覧の進み具合 (through と left) が, 答え終えた最後の節と, 次の節に残る
+    問いの数を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    """
+    # 見本は必須の問いに全て答えているが, 5 の節に任意の問い (答えると後の
+    # 結果が変わる問い) が 3 問残る
+    view = client.post("/api/problems",
+                       json={"example": "総菜を作る量"}).json()
+    url = f"/api/problems/{view['id']}"
+
+    def through() -> tuple[int, int]:
+        item = client.get("/api/problems").json()[0]
+        return item["through"], item["left"]
+
+    assert through() == (4, 3)
+    # 任意の問いを「答えない」にすると, 全ての節を終える
+    assert decline_asked(client, url)
+    assert through() == (10, 0)
+    # 2 の節の答えを 1 つ消すと, 1 の節まで答えて 2 の節に 1 問残る
+    assert client.put(f"{url}/answers", json={
+        "id": "issue.kpi.name", "value": None}).is_success
+    assert through() == (1, 1)
+
+
+def test_list_through_chained(client: TestClient) -> None:
+    """
+    段に分けた問題の一覧の進み具合が, 足した段のまだ答えていない問いで
+    止まることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    """
+    # 答えの埋まった見本に段を足すと, 足した段の問いが残る
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    chained = client.post(f"{url}/parts", json={"name": "判定"}).json()
+    item = client.get("/api/problems").json()[0]
+    # 止まる節は, まだ答えていない必須の問いの最初の節
+    first = min(q["section"] for q in chained["questions"]
+                if q["applies"] and q["required"] and not q["answered"])
+    assert item["through"] == first - 1
+    assert item["left"] >= 1
+
+
+@pytest.mark.parametrize("case", json.loads(
+    (Path(__file__).parents[2] / "frontend" / "src" / "test"
+     / "throughCases.json").read_text(encoding="utf-8"))["cases"],
+    ids=lambda case: case["name"])
+def test_answered_through_cases(case: dict[str, Any]) -> None:
+    """
+    一覧の進み具合が, 問題の画面の要点 (frontend の throughOf) と同じ固定の
+    テストデータで同じ節を返すことを確かめる関数
+
+    Parameters
+    ----------
+    case: dict[str, Any]
+        問い, 節ごとの進み具合, 「答えない」を選んだ問いと, 期待する値
+    """
+    # frontend の lib/findings.test.ts も同じファイルを読む
+    assert api.answered_through(
+        case["questions"], case["sections"], case["declined"]
+    ) == (case["through"], case["left"])
 
 
 def test_declined_file(tmp_path: Path) -> None:

@@ -15,7 +15,7 @@ import {
   PageHeader,
   Spinner,
 } from '../../components/common'
-import { formatTime } from '../../lib/format'
+import { formatTime, nextSectionText } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 
 /** ML-Studio のチュートリアル (初めて触る人が問題を作って 5 つの段階を通す手順) */
@@ -27,7 +27,13 @@ function Status({ item }: { item: ProblemItem }) {
   if (item.finished) return <Badge tone="todo">機械学習を使わないで終えた</Badge>
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-ink-3">
-      答えた問い {item.progress.answered} / {item.progress.required}
+      {/* 答えで問いが増えても下がらないように, 止まる節とその節に残る問いの数で出す */}
+      {nextSectionText(
+        item.through,
+        item.left,
+        item.progress.sections.length,
+        item.progress.answered > 0,
+      )}
       {item.errors > 0 && <Badge tone="fail">直すところ {item.errors}</Badge>}
     </span>
   )

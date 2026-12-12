@@ -25,9 +25,9 @@ import {
 import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { forgetDrafts } from '../../lib/textDraft'
 import { leverChoices, toLevers } from '../../lib/draft'
-import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
+import { nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
-import { formatTime, withPeriod } from '../../lib/format'
+import { formatTime, throughText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -231,21 +231,8 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
  * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
  */
 function answeredThrough(problem: Problem, todo: Finding[], pending: Set<string>): number {
-  const left = countBySection(problem, todo)
-  const open = new Set(
-    problem.questions.filter((q) => q.applies && pending.has(q.id)).map((q) => q.section),
-  )
-  let through = 0
-  for (const section of problem.progress.sections) {
-    if (
-      section.answered < section.required ||
-      (left[section.number] ?? 0) > 0 ||
-      open.has(section.number)
-    )
-      break
-    through = section.number
-  }
-  return through
+  const ids = new Set([...todo.map((f) => f.id), ...pending])
+  return throughOf(problem.progress.sections, problem.questions, ids).through
 }
 
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
@@ -1248,11 +1235,7 @@ export function ProblemPage() {
                 {/* 答えで問いが増えても下がらない節の単位で出し, 問いの数は小さく添える */}
                 <dd className="flex items-center gap-2 pt-1">
                   <span className="text-xl font-semibold">
-                    {through >= SECTION_COUNT
-                      ? '全ての節に答えた'
-                      : through === 0
-                        ? 'これから答える'
-                        : `${through} の節まで答えた`}
+                    {throughText(through, SECTION_COUNT)}
                   </span>
                   {required > 0 &&
                     answered === required &&
