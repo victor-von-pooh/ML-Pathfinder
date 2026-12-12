@@ -56,8 +56,7 @@ function askedSection(text: string | null): number | null {
  * 1 つの問題に書ける機械学習の役割は 1 つなので, 残りの行は別の問題で書くよう案内する
  */
 function ExtraMlRows({ problem }: { problem: Problem }) {
-  const decomposition = problem.questions.find((q) => q.id === 'decomposition')
-  const rows = toLevers(decomposition?.value).filter((row) => row.ml)
+  const rows = extraMlRows(problem)
   if (rows.length < 2) return null
   return (
     <div
@@ -78,7 +77,80 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
         <li>前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。</li>
         <li>つながらない行は、新しい問題を作って書く。</li>
       </ul>
+      <GoPartsButton />
     </div>
+  )
+}
+
+/** 課題の分解 (3 の節) で「機械学習で手伝う」に印を付けた行 */
+function extraMlRows(problem: Problem) {
+  const decomposition = problem.questions.find((q) => q.id === 'decomposition')
+  return toLevers(decomposition?.value).filter((row) => row.ml)
+}
+
+/**
+ * 5 の節の頭の「段」の欄へ移るボタン. 足す段の名前の欄があれば, そこへ focus を移す
+ * (役割に答えていても足せないときは, 欄の代わりに足せない理由の文があるので, 欄の場所を見せるだけ)
+ */
+function GoPartsButton() {
+  return (
+    <Button
+      variant="ghost"
+      className="mt-1 h-7 px-2 text-xs"
+      onClick={() => {
+        const input = document.getElementById('part-name')
+        const panel = document.getElementById('parts-title')
+        ;(input ?? panel)?.scrollIntoView({ block: 'center' })
+        input?.focus({ preventScroll: true })
+      }}
+    >
+      段を足す欄へ
+    </Button>
+  )
+}
+
+/**
+ * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は 5 の節の頭にあり, 下の問いに答えている間は
+ * 見えないため. 課題の分解の案内 (ExtraMlRows) が出るときは, そちらにボタンを置くので出さない
+ */
+function RoleParts({ extraShown }: { extraShown: boolean }) {
+  if (extraShown) return null
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+      <p>役割が 2 つ以上あるなら、段を足して分けます。</p>
+      <GoPartsButton />
+    </div>
+  )
+}
+
+/**
+ * 目的変数の問いの下の, 他の列もまとめて予測する問いの案内. 目的変数の問いは列を 1 つだけ選ぶので,
+ * 他の列を足せる問い (target.extra) がこの後にあると分かるようにする. その問いは回帰と時系列の予測で
+ * だけ出るので, 出ないときは文だけにする
+ */
+function TargetExtra({
+  extra,
+  onJump,
+}: {
+  extra: Question | undefined
+  onJump: (questionId: string) => void
+}) {
+  if (extra?.applies)
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+        <p className="flex-1">
+          {`目的変数は 1 つ選びます。他の列もまとめて予測するときは、この後の「${extra.title}」で足せます。`}
+        </p>
+        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => onJump(extra.id)}>
+          その問いへ
+        </Button>
+      </div>
+    )
+  return (
+    <p className="mt-2 text-xs text-ink-2">
+      目的変数は 1
+      つ選びます。他の列もまとめて予測できるのは、問題の種類が回帰か時系列の予測のときです。
+    </p>
   )
 }
 
@@ -1584,6 +1656,23 @@ export function ProblemPage() {
                       )}
                       {question.id === 'ml.parts.0.role' && !chained && (
                         <ExtraMlRows problem={problem} />
+                      )}
+                      {/^ml\.parts\.\d+\.role$/.test(question.id) && question.answered && (
+                        <RoleParts
+                          extraShown={
+                            question.id === 'ml.parts.0.role' &&
+                            !chained &&
+                            extraMlRows(problem).length >= 2
+                          }
+                        />
+                      )}
+                      {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
+                        <TargetExtra
+                          extra={problem.questions.find(
+                            (q) => q.id === question.id.replace(/\.column$/, '.extra'),
+                          )}
+                          onJump={jump}
+                        />
                       )}
                       {question.id === 'action.decision' && (
                         <SensitivityPanel

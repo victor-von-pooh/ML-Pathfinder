@@ -1688,6 +1688,85 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   })
 })
 
+describe('段を足す入口と目的変数の他の列', () => {
+  const role: Question = {
+    ...questionOf('ml.parts.0.role', 5, '機械学習はどの役割を担いますか'),
+    kind: 'choice',
+    value: 'predict',
+    answered: true,
+  }
+  const target: Question = {
+    ...questionOf('ml.parts.0.target.column', 5, '目的変数はどれですか'),
+    kind: 'column',
+  }
+  const extra: Question = {
+    ...questionOf('ml.parts.0.target.extra', 5, '目的変数の他にも、まとめて予測する列はありますか'),
+    kind: 'columns',
+    required: false,
+  }
+  /** 5 の節を開く (extraApplies はまとめて予測する列の問いが出るか) */
+  function renderRole(extraApplies: boolean) {
+    Element.prototype.scrollIntoView = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/insight'))
+          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        const problem = problemOf('aaaaaaaaaaaa', '/data/sales.csv')
+        return Promise.resolve(
+          Response.json({
+            ...problem,
+            uses_ml: true,
+            questions: [...problem.questions, role, target, { ...extra, applies: extraApplies }],
+          }),
+        )
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('役割の問いの下に段を足す入口を出し, 押すと足す段の名前の欄へ移る', async () => {
+    renderRole(true)
+    expect(
+      await screen.findByText('役割が 2 つ以上あるなら、段を足して分けます。'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '段を足す欄へ' }))
+    expect(screen.getByLabelText('足す段の名前')).toHaveFocus()
+  })
+
+  it('目的変数の問いの下に, 他の列もまとめて予測する問いへ移るボタンを出す', async () => {
+    renderRole(true)
+    expect(
+      await screen.findByText(
+        '目的変数は 1 つ選びます。他の列もまとめて予測するときは、この後の「目的変数の他にも、まとめて予測する列はありますか」で足せます。',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'その問いへ' }))
+    await waitFor(() => expect(document.getElementById('q-ml.parts.0.target.extra')).toHaveFocus())
+  })
+
+  it('まとめて予測する列の問いが出ない種類では, 足せる種類を文で出す', async () => {
+    renderRole(false)
+    expect(
+      await screen.findByText(
+        '目的変数は 1 つ選びます。他の列もまとめて予測できるのは、問題の種類が回帰か時系列の予測のときです。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'その問いへ' })).toBeNull()
+  })
+})
+
 describe('段に分けた問題', () => {
   /** 2 つの段を持つ問題 (2 段目は 1 段目の降水量を入力につなぐ) */
   const partView = (index: number, name: string) => ({
