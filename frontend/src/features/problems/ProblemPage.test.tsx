@@ -832,12 +832,13 @@ describe('まだ答えていない問いと直すところ', () => {
       findings: [],
     }
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, grown)
-    expect(await screen.findByText('これから答える')).toBeInTheDocument()
-    expect(screen.getByText('答えた問い 1 / 2')).toBeInTheDocument()
+    // 要点の進み具合は問題の一覧の行と同じ言い方で, 問いの数は出さない
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(screen.queryByText(/答えた問い/)).toBeNull()
     const box = screen.getByRole('textbox', { name: '何に困っていますか' })
     confirmText(box, '廃棄が多い')
-    expect(await screen.findByText('1 の節まで答えた')).toBeInTheDocument()
-    expect(screen.getByText('答えた問い 2 / 4')).toBeInTheDocument()
+    await waitFor(() => expect(summary).toHaveTextContent(/次は 2 の節\s*\(残り 2 問\)/))
     expect(
       screen.getByText(
         '「何に困っていますか」に答えたので、答える問いが 2 問増えました。増えたのは 2 の節です。',
@@ -967,7 +968,7 @@ describe('まだ答えていない問いと直すところ', () => {
       ),
     ).toBeInTheDocument()
     // 問いの無い節は終えたとみなし, 全ての節を数える
-    expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
+    expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
   })
 
   it('次に答える問いより後のまだ答えていない問いは畳み, 押すと全て出す', async () => {
@@ -1401,14 +1402,16 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
     // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止め, 「そろった」を出さない
-    expect(screen.getByText('これから答える')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent(
+      /次は 1 の節\s*\(残り 1 問\)/,
+    )
     expect(screen.queryByText('そろった')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
     // 「答えない」を選ぶと節は回答済みになり, 要点も全ての節に答えたと出て, 選んだことをバックエンドに送る
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
-    expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
+    expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
     expect(screen.getByText('そろった')).toBeInTheDocument()
     const fetchMock = vi.mocked(fetch)
     await waitFor(() =>
@@ -1565,7 +1568,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(screen.getByRole('button', { name: '保存' }).className).not.toContain('bg-primary-bg')
     const summary = screen.getByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('まだ書き出していない')
-    expect(summary).toHaveTextContent('0 / 2')
+    expect(summary).toHaveTextContent('これから答える')
     expect(greenButtons()).toBe(1)
   })
 
