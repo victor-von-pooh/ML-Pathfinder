@@ -1704,8 +1704,14 @@ describe('段を足す入口と目的変数の他の列', () => {
     kind: 'columns',
     required: false,
   }
-  /** 5 の節を開く (extraApplies はまとめて予測する列の問いが出るか) */
-  function renderRole(extraApplies: boolean) {
+  const levers = (ml: boolean[]): Question => ({
+    ...questionOf('decomposition', 3, '課題を生んでいる要因と、打ち手は何ですか'),
+    kind: 'levers',
+    value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
+    answered: true,
+  })
+  /** 5 の節を開く (view で問題の設定を上書きする) */
+  function renderRole(view: (problem: Problem) => Partial<Problem> = () => ({})) {
     Element.prototype.scrollIntoView = () => undefined
     vi.stubGlobal(
       'fetch',
@@ -1715,14 +1721,12 @@ describe('段を足す入口と目的変数の他の列', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        const problem = problemOf('aaaaaaaaaaaa', '/data/sales.csv')
-        return Promise.resolve(
-          Response.json({
-            ...problem,
-            uses_ml: true,
-            questions: [...problem.questions, role, target, { ...extra, applies: extraApplies }],
-          }),
-        )
+        const problem: Problem = {
+          ...problemOf('aaaaaaaaaaaa', '/data/sales.csv'),
+          uses_ml: true,
+        }
+        problem.questions = [...problem.questions, role, target, extra]
+        return Promise.resolve(Response.json({ ...problem, ...view(problem) }))
       }),
     )
     render(
@@ -1735,18 +1739,65 @@ describe('段を足す入口と目的変数の他の列', () => {
       </QueryClientProvider>,
     )
   }
+  const ROLE_NOTE = '役割が 2 つ以上あるなら、段を足して分けます。'
 
-  it('役割の問いの下に段を足す入口を出し, 押すと足す段の名前の欄へ移る', async () => {
-    renderRole(true)
-    expect(
-      await screen.findByText('役割が 2 つ以上あるなら、段を足して分けます。'),
-    ).toBeInTheDocument()
+  it('役割の問いの下に段を足す入口を出し, 押すと足す段の名前の欄へ移ってフォーカスする', async () => {
+    renderRole()
+    expect(await screen.findByText(ROLE_NOTE)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '段を足す欄へ' }))
     expect(screen.getByLabelText('足す段の名前')).toHaveFocus()
   })
 
+  it('段を足せないときは, 入口の文とボタンを出さず, 役割の問いの下に足せない理由を出す', async () => {
+    const reason = '役割が「クラスタリング」なので、後ろに段を足せません。'
+    renderRole(() => ({ add_part_error: reason }))
+    const notes = await screen.findAllByText(reason)
+    // 5 の節の頭の段の欄と, 役割の問いの下の 2 か所
+    expect(notes).toHaveLength(2)
+    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
+    expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
+  })
+
+  it('課題の分解の案内が出るときは, 入口の文を出さず, ボタンは案内の中の 1 つだけ', async () => {
+    renderRole((problem) => ({
+      questions: [...problem.questions, levers([true, true])],
+    }))
+    const note = await screen.findByRole('note')
+    expect(within(note).getByRole('button', { name: '段を足す欄へ' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toHaveLength(1)
+    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
+  })
+
+  it('段が複数ある問題では, どの段の役割の問いの下にも入口を出す', async () => {
+    const part = (index: number, name: string) => ({
+      index,
+      name,
+      final: index === 1,
+      handoff: null,
+      handoff_error: null,
+      exportable: false,
+      export_error: null,
+      skeleton_type: null,
+      data_table: false,
+      open_errors: [],
+      project: null,
+      requires: [],
+    })
+    renderRole((problem) => ({
+      parts: [part(0, '天気'), part(1, '傘')],
+      questions: [
+        ...problem.questions.filter((q) => !q.id.startsWith('ml.')),
+        { ...role, part: 0 },
+        { ...role, id: 'ml.parts.1.role', part: 1 },
+      ],
+    }))
+    await screen.findByRole('heading', { name: '「傘」の段' })
+    expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toHaveLength(2)
+    expect(screen.getAllByText(ROLE_NOTE)).toHaveLength(2)
+  })
+
   it('目的変数の問いの下に, 他の列もまとめて予測する問いへ移るボタンを出す', async () => {
-    renderRole(true)
+    renderRole()
     expect(
       await screen.findByText(
         '目的変数は 1 つ選びます。他の列もまとめて予測するときは、この後の「目的変数の他にも、まとめて予測する列はありますか」で足せます。',
@@ -1756,8 +1807,10 @@ describe('段を足す入口と目的変数の他の列', () => {
     await waitFor(() => expect(document.getElementById('q-ml.parts.0.target.extra')).toHaveFocus())
   })
 
-  it('まとめて予測する列の問いが出ない種類では, 足せる種類を文で出す', async () => {
-    renderRole(false)
+  it('まとめて予測する列の問いが出ない種類では, ボタンを出さず文だけを出す', async () => {
+    renderRole((problem) => ({
+      questions: problem.questions.map((q) => (q.id === extra.id ? { ...q, applies: false } : q)),
+    }))
     expect(
       await screen.findByText(
         '目的変数は 1 つ選びます。他の列もまとめて予測できるのは、問題の種類が回帰か時系列の予測のときです。',

@@ -77,7 +77,7 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
         <li>前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。</li>
         <li>つながらない行は、新しい問題を作って書く。</li>
       </ul>
-      <GoPartsButton />
+      {!problem.add_part_error && <GoPartsButton />}
     </div>
   )
 }
@@ -89,13 +89,12 @@ function extraMlRows(problem: Problem) {
 }
 
 /**
- * 5 の節の頭の「段」の欄へ移るボタン. 足す段の名前の欄があれば, そこへ focus を移す
- * (役割に答えていても足せないときは, 欄の代わりに足せない理由の文があるので, 欄の場所を見せるだけ)
+ * 5 の節の頭の「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す
+ * (段を足せないときは出さない)
  */
 function GoPartsButton() {
   return (
     <Button
-      variant="ghost"
       className="mt-1 h-7 px-2 text-xs"
       onClick={() => {
         const input = document.getElementById('part-name')
@@ -113,7 +112,9 @@ function GoPartsButton() {
  * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は 5 の節の頭にあり, 下の問いに答えている間は
  * 見えないため. 課題の分解の案内 (ExtraMlRows) が出るときは, そちらにボタンを置くので出さない
  */
-function RoleParts({ extraShown }: { extraShown: boolean }) {
+function RoleParts({ extraShown, error }: { extraShown: boolean; error: string | null }) {
+  // 段を足せないとき (役割がクラスタリングなど) は, 足せない理由と直し方を出す
+  if (error) return <p className="mt-2 text-xs text-ink-2">{error}</p>
   if (extraShown) return null
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
@@ -141,7 +142,7 @@ function TargetExtra({
         <p className="flex-1">
           {`目的変数は 1 つ選びます。他の列もまとめて予測するときは、この後の「${extra.title}」で足せます。`}
         </p>
-        <Button variant="ghost" className="h-7 px-2 text-xs" onClick={() => onJump(extra.id)}>
+        <Button className="h-7 px-2 text-xs" onClick={() => onJump(extra.id)}>
           その問いへ
         </Button>
       </div>
@@ -1659,6 +1660,7 @@ export function ProblemPage() {
                       )}
                       {/^ml\.parts\.\d+\.role$/.test(question.id) && question.answered && (
                         <RoleParts
+                          error={problem.add_part_error ?? null}
                           extraShown={
                             question.id === 'ml.parts.0.role' &&
                             !chained &&
