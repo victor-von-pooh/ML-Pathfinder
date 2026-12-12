@@ -120,6 +120,9 @@ export function createApi(base: string) {
       request<Problem>(`${base}/problems/${id}/parts`, json('POST', { name })),
     removePart: (id: string, index: number) =>
       request<Problem>(`${base}/problems/${id}/parts/${index}`, { method: 'DELETE' }),
+    /** 段の型を選ぶ (null は型を外して 1 つずつ答える形) */
+    choosePartType: (id: string, index: number, type: string | null) =>
+      request<Problem>(`${base}/problems/${id}/parts/${index}/type`, json('PUT', { type })),
     sensitivity: (id: string, ranges: Record<string, [number, number]>, points: number) =>
       request<Sensitivity>(`${base}/problems/${id}/sensitivity`, json('POST', { ranges, points })),
     writeProject: (

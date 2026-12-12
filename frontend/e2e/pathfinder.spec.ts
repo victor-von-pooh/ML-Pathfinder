@@ -34,6 +34,9 @@ async function confirmText(box: Locator, text: string) {
 async function unfold(page: Page) {
   const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
   if (await more.isVisible()) await more.click()
+  // 型を選んだ段 (答えが型と全て同じ段も) は, 型が入れた問いを閉じるので「答えを直す」で開く
+  for (const open of await page.getByRole('button', { name: '答えを直す', exact: true }).all())
+    if (await open.isVisible()) await open.click()
 }
 
 /** 選択肢の問いの 1 つを選び, 保存を待つ (問いの題で探す) */
@@ -120,6 +123,7 @@ test('答えの埋まった問題を開いて答えを変え, 学習のプロジ
 
   // タスクを分類に変えると, 量を決める行動と食い違う
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  await unfold(page)
   await page.getByRole('radio', { name: /分類/ }).check()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '「量を決める」判断には',
@@ -2937,4 +2941,68 @@ test('最後の節まで答えた問題は, 節の下の書き出すボタンで
   )
   await note.getByRole('button', { name: '書き出す', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeVisible()
+})
+
+test('型のカードを押すと段の答えがまとめて入り, 答えを直してから型を変えると確認が出る', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('来店数の予測')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '来店数の予測' })).toBeVisible()
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  // 機械学習を使うと答えて 5 の節を開く (1 から 4 の節は他のテストで通す)
+  for (const [question, value] of [
+    ['ml.use', true],
+    ['ml.reason', '曜日と天気で来店数が大きく変わり、今の勘では外れる'],
+  ] as const) {
+    const saved = await page.request.put(`/api/problems/${id}/answers`, {
+      data: { id: question, value },
+    })
+    expect(saved.ok()).toBeTruthy()
+  }
+  await page.goto(`/problems/${id}?section=5`)
+  const area = page.getByRole('region', { name: '型' })
+  const role = page.getByRole('radiogroup', { name: questionTitle('ml.parts.0.role'), exact: true })
+  const method = page.getByRole('radiogroup', {
+    name: questionTitle('ml.parts.0.method'),
+    exact: true,
+  })
+  // まだ選んでいない段は, カードを並べて問いを全て出す
+  await expect(area.getByRole('button', { name: /クラス分類/ })).toBeVisible()
+  await expect(role).toBeVisible()
+
+  // カードを押すと, 答えがまとめて入り, 型が入れた問いは閉じる
+  await area.getByRole('button', { name: /時系列予測/ }).click()
+  await expect(area.getByRole('list', { name: '型の答え' })).toContainText('問題の種類: 時系列予測')
+  await expect(role).toBeHidden()
+  await expect(method).toBeHidden()
+  await expect(area.getByRole('button', { name: /クラス分類/ })).toBeHidden()
+  const filled = await (await page.request.get(`/api/problems/${id}`)).json()
+  const task = filled.questions.find((q: { id: string }) => q.id === 'ml.parts.0.task')
+  expect(task.value).toBe('forecasting')
+
+  // 「答えを直す」で開き, 型と違う答えにすると, カードに直したことと外れた問いが出る
+  await area.getByRole('button', { name: '答えを直す', exact: true }).click()
+  await expect(role).toBeVisible()
+  await method.locator('input[value="pretrained"]').check()
+  await expect(
+    page.getByText(`「${questionTitle('ml.parts.0.method')}」を保存しました`),
+  ).toBeVisible()
+  await expect(area.getByText('答えを直した')).toBeVisible()
+  await expect(area.getByRole('list', { name: '型と違う答え' })).toContainText(
+    choiceLabel('ml.parts.0.method', 'pretrained'),
+  )
+
+  // 別の型を押すと, 直した答えが戻ることを確認してから入れる
+  await area.getByRole('button', { name: '型を変える', exact: true }).click()
+  const asked = page.waitForEvent('dialog')
+  const click = area.getByRole('button', { name: /クラス分類/ }).click()
+  const dialog = await asked
+  expect(dialog.message()).toBe('直した答えを、型の答えに戻します。よろしいですか。')
+  await dialog.accept()
+  await click
+  await expect(area.getByRole('list', { name: '型の答え' })).toContainText('問題の種類: クラス分類')
+  await expect(area.getByText('答えを直した')).toBeHidden()
+  await expect(role).toBeHidden()
 })

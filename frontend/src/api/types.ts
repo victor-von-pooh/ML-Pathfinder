@@ -510,6 +510,42 @@ export interface Problem {
    * 足すボタンの代わりに出す
    */
   add_part_error?: string | null
+  /**
+   * 段ごとの型 (段の順に並ぶ. 段が 1 つの問題と, 役割にまだ答えていない問題では, 要素は 1 つ).
+   * 古いバックエンドでは無い
+   */
+  part_types?: PartTypePair[]
+}
+
+/** 段の型の 1 つ (ML-Quest の PART_TYPES の項目) */
+export interface PartType {
+  value: string
+  /** 型の名前 */
+  label: string
+  /** 説明の 1 行 */
+  description: string
+  /** カードに出す, 型が入れる答えの一覧 (「役割: 予測する」の形) */
+  shown: string[]
+}
+
+/** 段で選んでいる型 (ML-Quest の part_type) */
+export interface PartTypeState {
+  /** 選んでいる型の値 (まだ選んでいないか 1 つずつ答える形なら null) */
+  value: string | null
+  /** 型を選んだ記録が段にあるか (偽なら記録は無く, 答えが全て型と同じなので, その型を選んだ形で出す) */
+  chosen: boolean
+  /** 1 つずつ答える形か */
+  manual: boolean
+  /** 型が答えを入れる問いの識別子 */
+  keys: string[]
+  /** keys のうち, 型から外れた答えの問い */
+  changed: string[]
+}
+
+/** 段で選べる型と, 選んでいる型の組 */
+export interface PartTypePair {
+  types: PartType[]
+  state: PartTypeState
 }
 
 /** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
