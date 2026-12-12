@@ -693,6 +693,8 @@ describe('QuestionField', () => {
       expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
       expect(screen.queryByText(/確定した答えが変わりました/)).not.toBeInTheDocument()
       expect(localStorage.length).toBe(0)
+      // 選んだ候補には, 節の一覧の印の読み上げとそろえて「(回答済み)」を付ける
+      expect(screen.getByRole('button', { name: 'yes (回答済み)' })).toBeInTheDocument()
     })
   })
 

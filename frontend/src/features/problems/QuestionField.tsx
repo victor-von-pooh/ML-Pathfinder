@@ -1346,7 +1346,7 @@ function Suggestions({
               )}
             >
               {labelOf(value)}
-              {chosen ? ' (答えた)' : ''}
+              {chosen ? ' (回答済み)' : ''}
             </button>
           )
         })}
