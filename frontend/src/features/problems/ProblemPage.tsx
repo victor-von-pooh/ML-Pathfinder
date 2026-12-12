@@ -352,7 +352,7 @@ function SectionList({
                     // まだ答えていない問いは, エラーの色でなく落ち着いた文字で数だけ出す
                     <span className="tabular-nums text-xs text-ink-3">残り {remaining}</span>
                   ) : done ? (
-                    <DoneMark />
+                    <DoneMark label="回答済み" />
                   ) : (
                     // 必須の問いが無く任意の問いだけの節 (印が無いと問いの無い節に見えるため)
                     <span className="text-xs text-ink-3">任意</span>
@@ -1365,7 +1365,7 @@ export function ProblemPage() {
                 <dd className="flex flex-wrap gap-1.5 pt-1">
                   {errorCount > 0 && <Badge tone="fail">直す {errorCount} 件</Badge>}
                   {warningCount > 0 && <Badge tone="warn">見直す {warningCount} 件</Badge>}
-                  {/* 答えていない問いが残るうちは, 済んだと読める緑でなく落ち着いた色で出す */}
+                  {/* 答えていない問いが残るうちは, 済んだと読める済みの印でなく未着手の印で出す */}
                   {errorCount === 0 && warningCount === 0 && (
                     <Badge tone={todo.length > 0 ? 'todo' : 'done'}>
                       {todo.length > 0 ? '食い違いなし' : '直すところなし'}

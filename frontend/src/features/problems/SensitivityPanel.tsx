@@ -64,7 +64,11 @@ function FieldTable({
     <div role="group" aria-label={`${field.label}の幅`} className="flex flex-col gap-1">
       <h4 className="flex flex-wrap items-baseline gap-2 text-sm font-medium">
         {field.label}
-        {lead && <Badge tone="running">決め手</Badge>}
+        {lead && (
+          <Badge tone="running" mark={false}>
+            決め手
+          </Badge>
+        )}
         <span className="text-xs font-normal text-ink-3">
           振れ幅: {result.rule} {ruleText(field.swing.rule)}
           {field.swing.loss !== null && `、今のやり方の損 ${lossText(field.swing.loss)}`}
