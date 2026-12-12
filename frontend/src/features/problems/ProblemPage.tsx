@@ -23,6 +23,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
+import { forgetDrafts } from '../../lib/textDraft'
 import { toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
@@ -757,8 +758,9 @@ export function ProblemPage() {
   const remove = useMutation({
     mutationFn: () => api.remove(id),
     onSuccess: () => {
-      // 「答えない」を選んだ問いの記録も消す
+      // 「答えない」を選んだ問いの記録と, 文の欄の書きかけも消す
       forgetDeclined(id)
+      forgetDrafts(id)
       client.invalidateQueries({ queryKey: ['problems'] })
       onProjectsChange()
       onProgressChange()
@@ -1423,6 +1425,7 @@ export function ProblemPage() {
                       )}
                       <QuestionField
                         question={question}
+                        problemId={id}
                         nextId={isNext ? `n-${question.id}` : undefined}
                         columns={columnNamesOf(part)}
                         findings={shownFindings.filter(

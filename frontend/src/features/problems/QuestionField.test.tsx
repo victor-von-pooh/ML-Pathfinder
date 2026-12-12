@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../api/types'
@@ -235,10 +235,112 @@ describe('QuestionField', () => {
     expect(box).not.toHaveAttribute('readonly')
     expect(box).toHaveFocus()
     fireEvent.change(box, { target: { value: '書きかけ' } })
+    // 書きかけが確定した答えと違うときは確認し, 断れば書きかけを残す
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+    expect(ask).toHaveBeenCalledWith('書いた文を捨てて、確定した答えに戻しますか。')
+    expect(box).toHaveValue('書きかけ')
+    ask.mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
     expect(box).toHaveValue('雨の日に\n傘を忘れる')
     expect(box).toHaveAttribute('readonly')
+    // 書きかけが無ければ確認しない
+    ask.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
+    fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+    expect(ask).not.toHaveBeenCalled()
+    expect(box).toHaveAttribute('readonly')
     expect(onAnswer).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  describe('書きかけ', () => {
+    const pain: Question = {
+      ...OUTPUT,
+      id: 'issue.pain',
+      kind: 'text',
+      title: '何に困っていますか',
+      choices: [],
+      value: '傘を忘れる',
+      answered: true,
+      multiline: true,
+    }
+    const props = {
+      columns: [],
+      findings: [],
+      saving: false,
+      error: null,
+      onAnswer: vi.fn(),
+      problemId: 'aaaaaaaaaaaa',
+    }
+    afterEach(() => localStorage.clear())
+
+    it('書きかけは開き直すと戻り, 「未保存」を出す. 確定すると消える', () => {
+      const first = render(<QuestionField question={pain} {...props} />)
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '傘を忘れて濡れる' } })
+      first.unmount()
+      const again = render(<QuestionField question={pain} {...props} />)
+      const box = screen.getByRole('textbox')
+      expect(box).toHaveValue('傘を忘れて濡れる')
+      expect(box).not.toHaveAttribute('readonly')
+      expect(screen.getByText('未保存')).toBeInTheDocument()
+      expect(screen.queryByText(/保存した答えが変わりました/)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(props.onAnswer).toHaveBeenLastCalledWith('傘を忘れて濡れる')
+      again.unmount()
+      render(<QuestionField question={pain} {...props} />)
+      expect(screen.getByRole('textbox')).toHaveValue('傘を忘れる')
+      expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+    })
+
+    it('他の問いの保存で描き直しても書きかけは残り, 外で答えが変わったら書きかけを残して知らせる', () => {
+      const { rerender } = render(<QuestionField question={pain} {...props} />)
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      const box = screen.getByRole('textbox')
+      fireEvent.change(box, { target: { value: '書きかけ' } })
+      // 他の問いを確定した (この問いの答えは同じ)
+      rerender(<QuestionField question={{ ...pain }} {...props} saving={false} />)
+      expect(box).toHaveValue('書きかけ')
+      // 別のタブなどで答えが変わった
+      rerender(<QuestionField question={{ ...pain, value: '他で書いた答え' }} {...props} />)
+      expect(box).toHaveValue('書きかけ')
+      expect(screen.getByText(/書いている間に、保存した答えが変わりました/)).toBeInTheDocument()
+      // 開き直しても, 変わったことを出す
+      cleanup()
+      render(<QuestionField question={{ ...pain, value: '他で書いた答え' }} {...props} />)
+      expect(screen.getByRole('textbox')).toHaveValue('書きかけ')
+      expect(screen.getByText(/保存した答えが変わりました/)).toBeInTheDocument()
+      // 「やめる」で変わった答えを出す
+      vi.stubGlobal('confirm', () => true)
+      fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+      expect(screen.getByRole('textbox')).toHaveValue('他で書いた答え')
+      expect(screen.queryByText(/保存した答えが変わりました/)).not.toBeInTheDocument()
+      vi.unstubAllGlobals()
+    })
+
+    it('データからの候補を選んで答えが変わったときは, 書きかけを上書きする', () => {
+      const positive: Question = { ...pain, id: 'ml.parts.0.positive', multiline: false }
+      const suggestion = { id: positive.id, values: ['yes'], reason: '列の値' }
+      const { rerender } = render(
+        <QuestionField question={positive} {...props} suggestion={suggestion} />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '書きかけ' } })
+      fireEvent.click(screen.getByRole('button', { name: 'yes' }))
+      expect(props.onAnswer).toHaveBeenLastCalledWith('yes')
+      rerender(
+        <QuestionField
+          question={{ ...positive, value: 'yes' }}
+          {...props}
+          suggestion={suggestion}
+        />,
+      )
+      expect(screen.getByRole('textbox')).toHaveValue('yes')
+      expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+      expect(localStorage.length).toBe(0)
+    })
   })
 
   it('日本語の変換を確定する Enter では保存せず, 変換の後の Enter で保存する', () => {

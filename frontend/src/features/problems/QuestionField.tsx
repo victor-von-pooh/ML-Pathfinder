@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Check, Database, FileSpreadsheet, Pencil, Plus, Save, Trash2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useApi } from '../../api/client'
 import type {
@@ -32,6 +32,7 @@ import {
   toLevers,
 } from '../../lib/draft'
 import { checkDuration, pickedCheck } from '../../lib/dataCheck'
+import { draftKey, dropDraft, loadDraft, saveDraft } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 
 /** 入力の共通の見た目 */
@@ -64,32 +65,102 @@ function savedText(value: unknown, numbers = false): string {
 /** 確定した答えを読むだけの形にしたときの見た目 */
 const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
 
+/** 文の欄に共通の値 (InputState に足す) */
+interface TextState {
+  /** 書きかけを localStorage に残すキー (lib/textDraft の draftKey. 無ければ残さない) */
+  storeKey?: string
+  /**
+   * ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
+   * 増えた後に保存した答えが変わったら, 書きかけを残さずに上書きする
+   */
+  own: number
+}
+
 /**
  * 文の欄の確定と修正 (DESIGN の「文の欄の確定と修正」). 答えの無い欄と「修正」で開いた欄は書ける形で,
- * 「確定」で保存して読むだけの形にする. 保存した答えが変わったら書きかけを作り直し, 保存のエラーが
- * 出たら書ける形に戻す (書いた文は残す). same は保存した答えと同じ文かを見る関数
+ * 「確定」で保存して読むだけの形にする. 書きかけは localStorage にも残し, 開き直したときに戻す.
+ * 保存した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
+ * 書きかけを作り直す. それ以外 (別のタブや他の段階での書き換え) は書きかけを残し, 変わったことを出す.
+ * 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は保存した答えと同じ文かを見る関数
  */
 function useConfirm(
   saved: string,
-  errorId: string | undefined,
+  { errorId, storeKey, own }: { errorId?: string; storeKey?: string; own: number },
   same: (a: string, b: string) => boolean,
 ) {
-  const [draft, setDraft] = useState(saved)
-  const [editing, setEditing] = useState(saved.trim() === '')
-  // 前の描画の保存した答えとエラー (変わったときだけ状態を直す)
+  // 残した書きかけがあり, 保存した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
+  const [initial] = useState(() => {
+    const kept = storeKey ? loadDraft(storeKey) : null
+    if (kept && !same(kept.text, saved)) return { draft: kept.text, changed: kept.base !== saved }
+    if (kept && storeKey) dropDraft(storeKey)
+    return null
+  })
+  const [draft, setText] = useState(initial?.draft ?? saved)
+  const [editing, setEditing] = useState(initial !== null || saved.trim() === '')
+  // 書いている間に, 保存した答えが他で変わったか
+  const [changed, setChanged] = useState(initial?.changed ?? false)
+  // 前の描画の保存した答え, エラー, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
   const [base, setBase] = useState(saved)
   const [failed, setFailed] = useState(errorId)
+  const [ownBase, setOwnBase] = useState(own)
+  // 「確定」で送り, まだ保存した答えが返っていないか
+  const [sent, setSent] = useState(false)
+  const dirty = !same(draft, saved)
   if (base !== saved) {
     setBase(saved)
-    setDraft(saved)
-    setEditing(saved.trim() === '')
+    setOwnBase(own)
+    // 書きかけ (書ける形で, 前の保存した答えと違う文) は, 他で変わったときだけ残す
+    const writing = editing && !same(draft, base)
+    if (sent || !writing || own !== ownBase) {
+      setText(saved)
+      setEditing(saved.trim() === '')
+      setChanged(false)
+      if (storeKey) dropDraft(storeKey)
+    } else {
+      setChanged(true)
+    }
+    setSent(false)
   }
   if (failed !== errorId) {
     setFailed(errorId)
-    if (errorId) setEditing(true)
+    if (errorId) {
+      // 送った文を書きかけとして残し直す (保存できなかったため)
+      setEditing(true)
+      setSent(false)
+      if (storeKey && dirty) saveDraft(storeKey, { text: draft, base: saved })
+    }
   }
-  const dirty = !same(draft, saved)
-  return { draft, setDraft, editing, setEditing, dirty }
+  // 書きかけがある間は, 画面を離れる前にブラウザの確認を出す (書きかけは localStorage にも残る)
+  const unsaved = editing && dirty
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+  const setDraft = (text: string) => {
+    setText(text)
+    if (!storeKey) return
+    if (same(text, saved)) dropDraft(storeKey)
+    else saveDraft(storeKey, { text, base: saved })
+  }
+  /** 確定する (send は書きかけを保存する関数. 保存した答えと同じなら送らない) */
+  const confirm = (send: (text: string) => void) => {
+    setEditing(false)
+    setChanged(false)
+    if (storeKey) dropDraft(storeKey)
+    if (!dirty) return
+    setSent(true)
+    send(draft)
+  }
+  /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する) */
+  const cancel = () => {
+    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return
+    setDraft(saved)
+    setEditing(saved.trim() === '')
+    setChanged(false)
+  }
+  return { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel }
 }
 
 /** 文の欄の下のボタン: 書ける間は「確定」(と「やめる」, 「未保存」), 確定した後は「修正」 */
@@ -98,6 +169,7 @@ function ConfirmBar({
   saving,
   editing,
   dirty,
+  changed,
   empty,
   onConfirm,
   onEdit,
@@ -107,6 +179,8 @@ function ConfirmBar({
   saving: boolean
   editing: boolean
   dirty: boolean
+  /** 書いている間に, 保存した答えが他で変わったか */
+  changed: boolean
   /** 保存した答えも書きかけも空か (確定するものが無い) */
   empty: boolean
   onConfirm: () => void
@@ -124,12 +198,19 @@ function ConfirmBar({
       >
         {editing ? '確定' : '修正'}
       </Button>
-      {editing && question.answered && (
+      {editing && (question.answered || changed) && (
         <Button variant="ghost" disabled={saving} onClick={onCancel}>
           やめる
         </Button>
       )}
-      <span role="status">{editing && dirty && <Badge tone="warn">未保存</Badge>}</span>
+      <span role="status" className="flex flex-wrap items-center gap-2">
+        {editing && dirty && <Badge tone="warn">未保存</Badge>}
+        {editing && changed && (
+          <span className="text-xs text-warning-text">
+            書いている間に、保存した答えが変わりました。「やめる」を押すと、変わった答えを出します。
+          </span>
+        )}
+      </span>
     </div>
   )
 }
@@ -146,7 +227,9 @@ function TextInput({
   errorId,
   nextId,
   multiline,
-}: InputState & { multiline: boolean }) {
+  storeKey,
+  own,
+}: InputState & TextState & { multiline: boolean }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
   // 直さなければ保存しない (同じ値とみなす)
   const numbers = question.kind === 'numbers'
@@ -154,17 +237,18 @@ function TextInput({
   const saved = multiline ? text : text.replace(/[^\S\r\n]*\r?\n\s*/g, ' ')
   // 数の並びは空白の違いだけなら同じ値と見る
   const shape = (value: string) => (numbers ? listText(value.trim()) : value.trim())
-  const { draft, setDraft, editing, setEditing, dirty } = useConfirm(
+  const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    errorId,
+    { errorId, storeKey, own },
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
-  const confirm = () => {
-    if (saving) return
-    setEditing(false)
-    if (!dirty) return
-    onAnswer(draft.trim() === '' ? null : numbers ? listText(draft.trim()) : draft)
+  const empty = draft.trim() === '' && saved.trim() === ''
+  const commit = () => {
+    if (saving || empty) return
+    confirm((value) =>
+      onAnswer(value.trim() === '' ? null : numbers ? listText(value.trim()) : value),
+    )
   }
   const props = {
     ref: field,
@@ -188,13 +272,13 @@ function TextInput({
         <input
           {...props}
           inputMode={question.kind === 'number' ? 'decimal' : undefined}
-          // 数の並びの欄の, カンマで区切る書き方の案内 (決めごとの欄と同じ)
+          // 数の並びの欄の, カンマで区切る書き方の案内 (意思決定の欄と同じ)
           placeholder={numbers ? '数をカンマで区切って並べる' : undefined}
           // 日本語の変換を確定する Enter では保存しない (Safari で変換中の Enter は keyCode 229)
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229)
               return
-            if (editing && !(draft.trim() === '' && saved.trim() === '')) confirm()
+            if (editing) commit()
           }}
           className={clsx(INPUT, READ_ONLY, 'h-8', question.kind === 'number' && 'max-w-48')}
         />
@@ -204,16 +288,14 @@ function TextInput({
         saving={saving}
         editing={editing}
         dirty={dirty}
-        empty={draft.trim() === '' && saved.trim() === ''}
-        onConfirm={confirm}
+        changed={changed}
+        empty={empty}
+        onConfirm={commit}
         onEdit={() => {
           setEditing(true)
           field.current?.focus()
         }}
-        onCancel={() => {
-          setDraft(saved)
-          setEditing(false)
-        }}
+        onCancel={cancel}
       />
     </div>
   )
@@ -360,21 +442,24 @@ function ListInput({
   nextId,
   onReadColumns,
   dataAttached,
-}: InputState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
+  storeKey,
+  own,
+}: InputState & TextState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
   const saved = savedText(question.value)
-  const { draft, setDraft, editing, setEditing, dirty } = useConfirm(
+  const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    errorId,
+    { errorId, storeKey, own },
     (a, b) => a.trim() === b.trim(),
   )
   const field = useRef<HTMLTextAreaElement>(null)
   const [picking, setPicking] = useState(false)
-  const confirm = () => {
-    if (saving) return
-    setEditing(false)
-    if (!dirty) return
-    const names = splitLines(draft)
-    onAnswer(names.length ? names : null)
+  const empty = draft.trim() === '' && saved.trim() === ''
+  const commit = () => {
+    if (saving || empty) return
+    confirm((value) => {
+      const names = splitLines(value)
+      onAnswer(names.length ? names : null)
+    })
   }
   return (
     <div className="flex flex-col gap-2">
@@ -397,16 +482,14 @@ function ListInput({
           saving={saving}
           editing={editing}
           dirty={dirty}
-          empty={draft.trim() === '' && saved.trim() === ''}
-          onConfirm={confirm}
+          changed={changed}
+          empty={empty}
+          onConfirm={commit}
           onEdit={() => {
             setEditing(true)
             field.current?.focus()
           }}
-          onCancel={() => {
-            setDraft(saved)
-            setEditing(false)
-          }}
+          onCancel={cancel}
         />
       </div>
       {onReadColumns && (
@@ -1168,6 +1251,7 @@ export function QuestionField({
   onReshape,
   candidates,
   nextId,
+  problemId,
 }: {
   question: Question
   columns: string[]
@@ -1187,7 +1271,22 @@ export function QuestionField({
   candidates?: string[]
   /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
   nextId?: string
+  /** 問題の識別子 (文の欄の書きかけを問題ごとに残す. 無ければ残さない) */
+  problemId?: string
 }) {
+  // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
+  // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
+  const [own, setOwn] = useState(0)
+  const pickAnswer: Answer = (value) => {
+    setOwn((n) => n + 1)
+    onAnswer(value)
+  }
+  const readColumns = onReadColumns
+    ? (...path: [string?]) => {
+        setOwn((n) => n + 1)
+        onReadColumns(...path)
+      }
+    : undefined
   // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは, 使える列が
   // 変わったときも作り直す
   const usesColumns = question.kind === 'column' || question.kind === 'columns'
@@ -1204,13 +1303,17 @@ export function QuestionField({
   const textKey = JSON.stringify([question.id, usesColumns ? choices : null])
   const errorId = error ? `e-${question.id}` : undefined
   const state: InputState = { question, onAnswer, saving, errorId, nextId }
+  const text: TextState = {
+    storeKey: problemId ? draftKey(problemId, question.id) : undefined,
+    own,
+  }
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')
     // 欄の形 (1 行か複数行か) は ML-Quest の問いが持つ
-    input = <TextInput key={textKey} {...state} multiline={question.multiline} />
+    input = <TextInput key={textKey} {...state} {...text} multiline={question.multiline} />
   // 数の並び (学ぶ分位点の水準) は 1 行の欄にカンマで区切って書く
   else if (question.kind === 'numbers')
-    input = <TextInput key={textKey} {...state} multiline={false} />
+    input = <TextInput key={textKey} {...state} {...text} multiline={false} />
   else if (question.kind === 'choice' || question.kind === 'boolean')
     input = <ChoiceInput {...state} />
   else if (usesColumns && choices.length)
@@ -1218,13 +1321,14 @@ export function QuestionField({
   else if (usesColumns && candidates !== undefined && columns.length)
     input = <p className="text-xs text-ink-3">入れたデータには、この問いで選べる列がありません。</p>
   else if (question.kind === 'column')
-    input = <TextInput key={textKey} {...state} multiline={false} />
+    input = <TextInput key={textKey} {...state} {...text} multiline={false} />
   else if (question.kind === 'columns' || question.kind === 'list')
     input = (
       <ListInput
         key={textKey}
         {...state}
-        onReadColumns={onReadColumns}
+        {...text}
+        onReadColumns={readColumns}
         dataAttached={dataAttached}
       />
     )
@@ -1266,7 +1370,7 @@ export function QuestionField({
         <Suggestions
           question={question}
           suggestion={suggestion}
-          onAnswer={onAnswer}
+          onAnswer={pickAnswer}
           saving={saving}
         />
       )}

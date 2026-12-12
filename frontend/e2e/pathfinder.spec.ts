@@ -273,6 +273,12 @@ test('長い文の欄は「確定」で保存して次の問いへ進み, 確定
   await expect(pain).toBeEditable()
   await expect(pain).toBeFocused()
   await pain.fill('雨の日に傘を忘れて濡れる')
+  // 書きかけのまま再読み込みしても (離れる前の確認は受ける), 欄に戻って「未保存」が出る
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.reload()
+  await expect(pain).toHaveValue('雨の日に傘を忘れて濡れる')
+  await expect(pain).toBeEditable()
+  await expect(field.getByText('未保存')).toBeVisible()
   await field.getByRole('button', { name: '確定', exact: true }).click()
   await expect(pain).not.toBeEditable()
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
