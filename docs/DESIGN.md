@@ -291,7 +291,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | GET | `/problems` | 一覧 |
 | POST | `/problems` | 名前から作る. 画面は名前だけを送る. テストは `example` (ML-Quest の `EXAMPLES` の鍵) を送ると, 答えの埋まった問題を作れる (名前の付き方は下) |
 | POST | `/problems/import` | 手元の `problem.yaml` をコピーして取り込む. コピーの元の場所 (`origin`) は外す (取り込んだものが元になるため) |
-| GET | `/problems/{id}` | 問題と, 問い, 進み具合, 確認, 要約, 受け渡し, 必要な機能と入れ方 (`requires`. 受け渡せる前から), 書き出せるか (`exportable` と組めない理由の `export_error`), 書き出す雛形の型 (`skeleton_type`. 下), 一から学習する列の予測の入力の種類ごとの雛形 (`column_examples`. `table`, `image`, `text`, `pointcloud` から同梱の例の名前. 当たらなければ空), 書き出すときに残っている直すところ (`open_errors`. 下), 書き出したプロジェクトの記録 (`project`. 無ければ null), 段ごとの型 (`part_types`. 段の順の並びで, 1 つは選べる型の並び `types` と選んでいる型 `state` の組. `types` は ML-Quest の `part_types`, `state` は `part_type` の値. 段の中身が正しくない段は, `types` を空にし, 選んでいない形にする. 段が 1 つの問題と, 役割にまだ答えていない問題も 1 つの組を返す), ファイルの中身のハッシュ値 (`version`) とファイルに書いてあるバージョン (`file_version`). 保存して返す全ての応答も同じ |
+| GET | `/problems/{id}` | 問題と, 問い, 進み具合, 確認, 要約, 受け渡し, 必要な機能と入れ方 (`requires`. 受け渡せる前から), 書き出せるか (`exportable` と組めない理由の `export_error`), 書き出す雛形の型 (`skeleton_type`. 下), 一から学習する列の予測の入力の種類ごとの雛形 (`column_examples`. `table`, `image`, `text`, `pointcloud` から同梱の例の名前. 当たらなければ空), 書き出すときに残っている直すところ (`open_errors`. 下), 書き出したプロジェクトの記録 (`project`. 無ければ null), 段ごとの型 (`part_types`. 段の順に並べた一覧で, 要素は 1 段ごとに, 選べる型 `types` (ML-Quest の `part_types`) と選んでいる型 `state` (ML-Quest の `part_type`) をまとめたもの. 段が 1 つの問題と, 役割にまだ答えていない問題でも, 要素を 1 つ返す. ML-Quest が型を求められない段 (段の中身が正しくないなど) は, `types` を空にし, `state` は何も選んでいない値 (`value` が null, `chosen` が false) にする), ファイルの中身のハッシュ値 (`version`) とファイルに書いてあるバージョン (`file_version`). 保存して返す全ての応答も同じ |
 | GET | `/progress?problem=<識別子>` | ML-Studio の段階の並びに出す進捗 (`state`, `summary`, `back`) と次にすること (`next`). 決め方は下 |
 | GET | `/problems/{id}/version` | ファイルの中身のハッシュ値だけ (他での書き換えに気付くため. 軽い) |
 | PUT | `/problems/{id}/answers` | 問いに答える (`null` で消す). 形のエラーは 400 |
@@ -304,7 +304,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | DELETE | `/problems/{id}/data` | 入れたデータを外す (場所と読み方と保存場所のコピーを消す. 元のデータと必要なのに無いデータは残す) |
 | POST | `/problems/{id}/parts` | 最後に段を足す (`name`. ML-Quest の `add_part`. 名前が空か重なる場合と, 役割がまだ無い場合は 400) |
 | DELETE | `/problems/{id}/parts/{番号}` | 段を消す (ML-Quest の `remove_part`. 段が 1 つしか無ければ 400. 消した段の写したデータも消す) |
-| PUT | `/problems/{id}/parts/{番号}/type` | 段の型を選ぶ (`{"type": <型の値>}`. ML-Quest の `apply_type`). `null` は型を外して 1 つずつ答える形にする. 知らない型, その段で選べない型, 範囲の外の段の番号は 400. 応答と, 他での書き換えとぶつかったときの扱いは, 答えの PUT と同じ |
+| PUT | `/problems/{id}/parts/{番号}/type` | 段の型を選ぶ (`{"type": <型の値>}`. ML-Quest の `apply_type`). `null` は型を外して 1 つずつ答える形にする. `type` は必須で, 欠けたら 422 (欠けた本文で型を外さないため). 知らない型, その段で選べない型, 範囲の外の段の番号を送ると 400 を返す. 応答と, 他での書き換えとぶつかったときの扱いは, 答えの PUT と同じ |
 | GET | `/problems/{id}/insight` | 入れたデータからの概要, 答えの候補, 確認 (分析は重いので, 問題ごとに, ML-Quest の分析の結果のキー (`inspect_key`. 答えとデータの場所, 大きさ, 更新の時刻. ディレクトリは中のファイルまで. プロジェクトの記録と元の場所は除く) が同じ間は覚えておく) |
 | POST | `/problems/{id}/sensitivity` | 損得と制約の項目ごとの幅 (`ranges`. `{"under_cost": [100, 300]}` のように下と上) と点の数 (`points`. 既定は 5. 2 から 21) から, 値を 1 つずつ変えたときの結論を返す (ML-Quest の `decision_sensitivity` の結果をそのまま. 形の確認も ML-Quest に任せ, エラーは 400 で ML-Quest の文. データを読むので重く, 覚えない) |
 | POST | `/problems/{id}/project` | 雛形を書き出し, 場所を問題に記録して保存する (`path`, `files`, `project` を返す. 雛形を組めない問題と, 上書きしない既にあるファイルは 400. 直すところが残っていて「それでも書き出す」(`accept_errors: true`) の指定が無ければ 409 で一覧を返す. 下) |

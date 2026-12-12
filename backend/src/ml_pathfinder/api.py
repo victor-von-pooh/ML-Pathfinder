@@ -122,7 +122,8 @@ class PartRequest(BaseModel):
 class TypeRequest(BaseModel):
     # 段の型の値 (ML-Quest の PART_TYPES の value). null は型を外して 1 つずつ
     # 答える形にする
-    type: Optional[str] = Field(default=None, max_length=100)
+    # 欠けた本文や綴りの違うキーで型を外さないよう, 必須 (欠ければ 422)
+    type: Optional[str] = Field(...)
 
 
 class SensitivityRequest(BaseModel):
@@ -726,9 +727,12 @@ def part_types_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     pairs: list[dict[str, Any]]
-        段の順の並び. 1 つは types (ML-Quest の part_types) と state
-        (ML-Quest の part_type) の組. 段の中身が正しくない段は, 選べる型を
-        空にし, 選んでいない形にする
+        段の順に並べた一覧で, 要素は 1 段ごとに, 選べる型 types (ML-Quest の
+        part_types) と選んでいる型 state (ML-Quest の part_type) をまとめた
+        もの. 段が 1 つの問題と, 役割にまだ答えていない問題でも, 要素を 1 つ
+        返す. ML-Quest が型を求められない段 (段の中身が正しくないなど) は,
+        types を空にし, state は何も選んでいない値 (value が None, chosen が
+        False) にする
     """
     # 段が 1 つの問題と段が無い問題は 1 段目 (番号 0) だけ
     count = (len(problem["ml"]["parts"]) if ml_quest.is_chained(problem)

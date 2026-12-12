@@ -4898,3 +4898,69 @@ def test_part_type_former(client: TestClient) -> None:
                       json={"type": "classification"})
     assert last.status_code == 200, last.text
     assert last.json()["part_types"][1]["state"]["value"] == "classification"
+
+
+def test_part_type_needs_type(client: TestClient) -> None:
+    """
+    本文に type が無いと 422 で断り, 型を外さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        TestClient (API を呼ぶクライアント)
+
+    Returns
+    ----------
+    None
+    """
+    # 欠けた本文と綴りの違うキーは, 保存せずに 422
+    view = client.post("/api/problems", json={"name": "型の本文"}).json()
+    url = f"/api/problems/{view['id']}"
+    client.put(f"{url}/parts/0/type", json={"type": "classification"})
+    for body in ({}, {"tpye": None}):
+        refused = client.put(f"{url}/parts/0/type", json=body)
+        assert refused.status_code == 422
+    state = client.get(url).json()["part_types"][0]["state"]
+    assert state["value"] == "classification" and not state["manual"]
+
+
+def test_part_types_of_broken_part(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    ML-Quest が型を求められない段は, 選べる型を空にし, 何も選んでいない
+    値を返すことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest の part_type を差し替える道具
+
+    Returns
+    ----------
+    None
+    """
+    # 段の中身が辞書でない段は, ML-Quest が選んでいない値を返す
+    problem = ml_quest.apply_type(ml_quest.new_problem("壊れた段"), 0,
+                                  "forecasting")
+    problem = ml_quest.add_part(problem, "判定")
+    problem["ml"]["parts"][1] = "壊れた段"
+    pairs = api.part_types_of(problem)
+    assert pairs[0]["state"]["value"] == "forecasting"
+    assert pairs[1]["state"]["value"] is None
+    assert not pairs[1]["state"]["chosen"]
+
+    # ML-Quest が ValueError を出す段は, 選べる型を空にして続ける
+    original = ml_quest.part_type
+
+    def refuse(target: dict[str, Any], part: int) -> dict[str, Any]:
+        if part == 1:
+            raise ValueError("段の中身が正しくありません。")
+        return original(target, part)
+
+    monkeypatch.setattr(ml_quest, "part_type", refuse)
+    pairs = api.part_types_of(problem)
+    assert pairs[0]["state"]["value"] == "forecasting"
+    assert pairs[1] == {
+        "types": [],
+        "state": {"value": None, "chosen": False, "manual": False,
+                  "keys": [], "changed": []},
+    }
