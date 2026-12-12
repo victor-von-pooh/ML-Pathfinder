@@ -624,6 +624,83 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.queryByRole('group', { name: '答え終えたときの案内' })).toBeNull()
   })
 
+  /** 答えなくても先へ進める任意の問い (2 の節) */
+  const ASKED: Question = {
+    ...questionOf('issue.guard.name', 2, '守る指標の名前は何ですか'),
+    required: false,
+    ask: true,
+  }
+
+  it('要点のまだ答えていない問いの数は, 確認の欄と同じく答えなくても先へ進める任意の問いも数える', async () => {
+    // ML-Quest の書き出す前の一覧 (open_errors) に必須の 1 問しか無くても, 要点と確認の欄は 2 問と出す
+    renderMixed({
+      ...MIXED,
+      uses_ml: true,
+      exportable: true,
+      questions: [MIXED.questions[0]!, MIXED.questions[1]!, ASKED],
+      findings: [MIXED.findings[0]!],
+      open_errors: [MIXED.findings[0]!],
+    })
+    expect(
+      await screen.findByText(
+        /まだ答えていない問いが 2 問あります。書き出しに必要なのは、このうち 1 問です。書き出すときに/,
+      ),
+    ).toBeInTheDocument()
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent('まだ答えていない問いが 2 問あります。')
+    // ダイアログの一覧は書き出しに要る 1 問だけで, 任意の問いを出していないと添える
+    fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' }))
+    const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    expect(
+      within(dialog).getByRole('heading', { name: 'まだ答えていない問いが 1 問あります' }),
+    ).toBeInTheDocument()
+    expect(dialog).toHaveTextContent(
+      '答えなくても書き出せる任意の問いは、この一覧に出していません。',
+    )
+  })
+
+  it('任意の問いを「答えない」にすると, 要点とダイアログは必須の問いの数だけを出す', async () => {
+    renderMixed({
+      ...MIXED,
+      uses_ml: true,
+      exportable: true,
+      questions: [MIXED.questions[0]!, MIXED.questions[1]!, ASKED],
+      findings: [MIXED.findings[0]!],
+      open_errors: [MIXED.findings[0]!],
+      declined: ['issue.guard.name'],
+    })
+    const note = await screen.findByText(/まだ答えていない問いが 1 問あります。書き出すときに/)
+    expect(note).not.toHaveTextContent('書き出しに必要なのは')
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent('まだ答えていない問いが 1 問あります。')
+    fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' }))
+    const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    expect(dialog).not.toHaveTextContent('答えなくても書き出せる任意の問いは')
+  })
+
+  it('必須の問いに全て答え, 直すところと任意の問いが残るときは, 要点とダイアログを同じ文にする', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({
+      ...MIXED,
+      uses_ml: true,
+      exportable: true,
+      questions: [pain, MIXED.questions[1]!, ASKED],
+      findings: [MIXED.findings[1]!],
+      open_errors: [MIXED.findings[1]!],
+    })
+    expect(
+      await screen.findByText(/直すところが 1 件残っています。書き出すときに/),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' }))
+    const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    expect(
+      within(dialog).getByRole('heading', { name: '直すところが 1 件残っています' }),
+    ).toBeInTheDocument()
+    expect(dialog).toHaveTextContent(
+      '答えなくても書き出せる任意の問いは、この一覧に出していません。',
+    )
+  })
+
   it('答えていない問いは赤い「直す」にせず, 残りの数と次の問いを出す', async () => {
     renderMixed(MIXED)
     const nav = await screen.findByRole('navigation', { name: '問いの節' })

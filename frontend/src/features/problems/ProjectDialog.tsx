@@ -55,6 +55,7 @@ export function ProjectDialog({
   part,
   onClose,
   onWritten,
+  optionalLeft = false,
 }: {
   problem: Problem
   /** 段に分けた問題で書き出す段の番号 (problem はその段だけを見る形. 段が 1 つなら省く) */
@@ -62,6 +63,11 @@ export function ProjectDialog({
   onClose: () => void
   /** 書き出せたときに呼ぶ (問題の画面の通知を片付けるため) */
   onWritten?: () => void
+  /**
+   * 答えなくても書き出せる任意の問いが残っているか (一覧に出さないことを書き添える. 要点の
+   * 「まだ答えていない問い」の数より一覧が少ない理由が分かるように)
+   */
+  optionalLeft?: boolean
 }) {
   const api = useApi()
   // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注, 方策の, 列の予測と違う既定の名前と次にすること
@@ -270,6 +276,11 @@ export function ProjectDialog({
               )}
               {heading}
             </h3>
+            {optionalLeft && (
+              <p className="mb-1 text-xs text-ink-2">
+                答えなくても書き出せる任意の問いは、この一覧に出していません。
+              </p>
+            )}
             <p id="open-errors-note" className="mb-2 text-xs text-ink-2">
               {rest.length > 0
                 ? '直してから書き出すことを勧めます。残ったまま書き出すと、README.md の最後に一覧を残します。'
