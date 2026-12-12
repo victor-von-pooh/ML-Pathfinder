@@ -20,6 +20,7 @@ import { choiceLabel, contains, questionTitle, startsWith } from './quest.js'
  * (ボタンは問いの枠の中から探す)
  */
 async function confirmText(box: Locator, text: string) {
+  await unfold(box.page())
   const field = box.locator('xpath=ancestor::div[starts-with(@id, "field-")][1]')
   if (!(await box.isEditable()))
     await field.getByRole('button', { name: '修正', exact: true }).click()
@@ -29,7 +30,8 @@ async function confirmText(box: Locator, text: string) {
 
 /**
  * 今の節で畳んだ問いを全て出す (畳んでいなければ何もしない). 画面は次に答える問いより後のまだ答えて
- * いない問いを畳むので, 問いの並びと違う順で答えるテストは先に出す
+ * いない問いと, 答えた問いを畳むので, 問いの並びと違う順で答えるテストや, 答えた問いを直すテストは
+ * 先に出す
  */
 async function unfold(page: Page) {
   const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
@@ -37,6 +39,17 @@ async function unfold(page: Page) {
   // 型を選んだ段 (答えが型と全て同じ段も) は, 型が入れた問いを閉じるので「答えを直す」で開く
   for (const open of await page.getByRole('button', { name: '答えを直す', exact: true }).all())
     if (await open.isVisible()) await open.click()
+  // 答えた問いのうち, 要約 1 行に畳んだものも開く (開いた問いは, 画面を開いている間は開いたまま)
+  const rows = page
+    .locator('button[aria-expanded="false"][aria-controls^="answer-"]')
+    .filter({ visible: true })
+  // 上の欄 (次にすることのバーなど) に重なっても押せるように, クリックを直接送る. 数えた後に行が
+  // 消えることがあるので, 毎回あるかを確かめてから押す
+  for (let i = 0; i < 100; i++) {
+    const row = rows.first()
+    if ((await row.count()) === 0) break
+    await row.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => undefined)
+  }
 }
 
 /** 選択肢の問いの 1 つを選び, 保存を待つ (問いの題で探す) */
@@ -428,6 +441,11 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
       .getByRole('navigation', { name: '問いの節' })
       .getByRole('button', { name: new RegExp(`^${question.section}\\b`) })
       .click()
+    // 節の見出しが替わってから, 畳んだ問いを開く (描く前に探すと開き損ねるため)
+    await expect(
+      page.getByRole('heading', { level: 2, name: new RegExp(`^${question.section}\\. `) }),
+    ).toBeVisible()
+    await unfold(page)
     const box = page.locator(`[id="q-${question.id}"]`)
     await expect(box).toBeVisible()
     expect(await box.evaluate((node) => node.tagName), question.id).toBe(
@@ -451,6 +469,8 @@ test('1 行の欄は, 手で書いた答えの改行を空白にして出し, �
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   writeFileSync(file, 'format_version: 2\nname: 改行\nissue:\n  owner: "店長\\n副店長"\n')
   await page.reload()
+  await expect(page.getByRole('heading', { name: '改行' })).toBeVisible()
+  await unfold(page)
   const box = page.getByRole('textbox', { name: questionTitle('issue.owner'), exact: true })
   await expect(box).toHaveValue('店長 副店長')
   await confirmText(box, `${await box.inputValue()} と本部`)
@@ -791,6 +811,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  await unfold(page)
   const downstream = page.getByRole('textbox', { name: questionTitle('ml.parts.0.downstream') })
   await expect(downstream).toHaveCount(0)
   await page
@@ -1036,6 +1057,7 @@ test('バージョン 1 のファイルを開くと今のバージョンに移�
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
     .click()
+  await unfold(page)
   await expect(
     page
       .getByRole('radiogroup', { name: questionTitle('ml.parts.0.task') })
@@ -1064,6 +1086,8 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
     .click()
+  // 型の欄が描かれてから, 型が閉じた問いを開く (描く前に探すと開き損ねるため)
+  await expect(page.getByRole('button', { name: '答えを直す', exact: true })).toBeVisible()
   await choose(
     page,
     questionTitle('ml.parts.0.role'),

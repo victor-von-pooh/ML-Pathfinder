@@ -20,6 +20,19 @@ function confirmText(box: HTMLElement, value: string) {
   fireEvent.click(field.getByRole('button', { name: '確定' }))
 }
 
+/** 答えて畳んだ問いを, 要約の行を押して開く (畳んでいなければ何もしない) */
+async function openAnswered(title: string) {
+  const name = new RegExp(`^${title}`)
+  // 描かれるまで待つ (畳んだ要約の行か, 開いた欄のどちらか)
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name }) ?? screen.queryByRole('textbox', { name: title }),
+    ).not.toBeNull(),
+  )
+  const row = screen.queryByRole('button', { name })
+  if (row?.getAttribute('aria-expanded') === 'false') fireEvent.click(row)
+}
+
 /** 節の問い (文で答える, 要る問い) */
 function questionOf(id: string, section: number, title: string): Question {
   return {
@@ -1001,6 +1014,8 @@ describe('まだ答えていない問いと直すところ', () => {
       ],
     }
     renderMixed(before, after)
+    await openAnswered('誰の課題ですか')
+    await openAnswered('何に困っていますか')
     const pain = await screen.findByRole('textbox', { name: '何に困っていますか' })
     confirmText(screen.getByRole('textbox', { name: '誰の課題ですか' }), '')
     fireEvent.focus(pain)
@@ -1087,10 +1102,119 @@ describe('まだ答えていない問いと直すところ', () => {
     // 手元のデータの欄は, 後ろに必須の問いが残る間は先に答える問いにする
     expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '必須の問い' })).toBeVisible()
+    // 答えた問いは答えの要約 1 行に畳み, 押すと開く
+    expect(screen.queryByRole('textbox', { name: '答えた問い' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^答えた問い/ }))
     expect(screen.getByRole('textbox', { name: '答えた問い' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: '確認の付いた問い' })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: '空の任意の問い' })).toBeNull()
     expect(screen.getByText(/ほかに 1 問あります/)).toBeInTheDocument()
+  })
+
+  /** 1 の節に 3 つの必須の文の問いを持ち, 答えを保存するたびに答えを反映して返す問題を描く */
+  function renderSteps(first: string | null) {
+    Element.prototype.scrollIntoView = () => undefined
+    const titles: [string, string][] = [
+      ['a', '問い A'],
+      ['b', '問い B'],
+      ['c', '問い C'],
+    ]
+    const values: Record<string, string | null> = { a: first, b: null, c: null }
+    const view = (): Problem => ({
+      ...MIXED,
+      questions: [
+        ...titles.map(([key, title]) => ({
+          ...questionOf(key, 1, title),
+          value: values[key] ?? null,
+          answered: values[key] != null,
+        })),
+        MIXED.questions[1]!,
+      ],
+      findings: titles
+        .filter(([key]) => values[key] == null)
+        .map(([key, title]) => ({
+          level: 'error' as const,
+          id: key,
+          message: `「${title}」に答えてください。`,
+        })),
+    })
+    vi.stubGlobal(
+      'fetch',
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers')) {
+          const sent = JSON.parse(String(init?.body ?? '{}')) as {
+            id: string
+            value: string | null
+          }
+          values[sent.id] = sent.value || null
+        }
+        return Promise.resolve(Response.json(view()))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    return values
+  }
+
+  it('畳んだ問いの答えが消えて答え直したときは, 答えた直後なので開いたままにする', async () => {
+    const values = renderSteps('あ')
+    expect(await screen.findByRole('button', { name: /^問い A、答え: あ/ })).toBeInTheDocument()
+    // 別の所の変更で問い A の答えが消えたことを, 次の保存の返事で知る
+    values.a = null
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    confirmText(await screen.findByRole('textbox', { name: '問い A' }), 'あ')
+    expect(await screen.findByText(/「問い A」を保存しました/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^問い A、答え/ })).toBeNull()
+  })
+
+  it('答えると前に答えた問いが畳まれ, 答えた直後の問いは開いたままになる', async () => {
+    renderSteps(null)
+    confirmText(await screen.findByRole('textbox', { name: '問い A' }), 'あ')
+    expect(await screen.findByText(/「問い A」を保存しました/)).toBeInTheDocument()
+    // 答えた直後の問いは開いたまま
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    // その次の問いに答えると, 前の問いは要約 1 行に畳まれる
+    const row = await screen.findByRole('button', { name: '問い A、答え: あ、開いて直す' })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('textbox', { name: '問い A' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: '問い B' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: '問い C' })).toBeVisible()
+  })
+
+  it('押して開いた問いは, 次の問いに答えても畳まない', async () => {
+    renderSteps('あ')
+    // 開いたときに次に答える問いがある節なので, 答えた問いは畳む
+    const row = await screen.findByRole('button', { name: /^問い A、答え: あ/ })
+    fireEvent.click(row)
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    confirmText(await screen.findByRole('textbox', { name: '問い C' }), 'う')
+    expect(await screen.findByText(/「問い C」を保存しました/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    // 開いていない問い B は畳む
+    expect(await screen.findByRole('button', { name: /^問い B、答え: い/ })).toBeInTheDocument()
+  })
+
+  it('答えの埋まった節を開いたときは, 答えた問いを畳まない', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
+    expect(await screen.findByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^何に困っていますか/ })).toBeNull()
   })
 
   it('節の必須の問いに全て答えると, 次の節へ進むボタンを出す', async () => {
@@ -1305,6 +1429,7 @@ describe('まだ答えていない問いと直すところ', () => {
     }
     const after = { ...before, questions: [pain, asked, owner, MIXED.questions[1]!] }
     renderMixed(before, after)
+    await openAnswered('まとめて予測する列はありますか')
     const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
     confirmText(box, '')
     expect(
@@ -1383,7 +1508,10 @@ describe('まだ答えていない問いと直すところ', () => {
       </QueryClientProvider>,
     )
     // 保存した値ごとに欄を作り直すので, 毎回探し直す
-    const field = () => screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    const field = async () => {
+      await openAnswered('まとめて予測する列はありますか')
+      return screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    }
     const save = async (value: string) => {
       const box = await field()
       confirmText(box, value)
@@ -2025,9 +2153,9 @@ describe('段を足す入口と目的変数の他の列', () => {
     // 5 の節の頭の段の欄と, 2 段目の役割の問いの下の 2 か所だけ
     const notes = screen.getAllByText(reason)
     expect(notes).toHaveLength(2)
-    const second = document.getElementById('field-ml.parts.1.role')!.parentElement!
+    const second = document.getElementById('answer-ml.parts.1.role')!.parentElement!
     expect(within(second).getByText(reason)).toBeInTheDocument()
-    const first = document.getElementById('field-ml.parts.0.role')!.parentElement!
+    const first = document.getElementById('answer-ml.parts.0.role')!.parentElement!
     expect(within(first).queryByText(reason)).toBeNull()
     expect(screen.queryByText(ROLE_NOTE)).toBeNull()
     expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
