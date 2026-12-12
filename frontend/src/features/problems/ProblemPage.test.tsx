@@ -466,6 +466,31 @@ describe('ProblemPage のパス', () => {
     expect(within(summary).getByRole('button', { name: '答えていない問いへ' })).toBeInTheDocument()
   })
 
+  it('右の欄の筋道は頭の 4 つの文だけを出し, 「全てを見る」で開いて「閉じる」で戻す', async () => {
+    const summary = ['課題の文', '指標の文', '分解の文', '決めることの文', '役割の文', '使い道の文']
+    renderProblem({ ...PROBLEM, summary }, '/problems/aaaaaaaaaaaa?section=1')
+    const list = await screen.findByRole('list', { name: '筋道' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+    expect(list).not.toHaveTextContent('役割の文')
+    const more = screen.getByRole('button', { name: '全てを見る (6 件)' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    expect(within(list).getAllByRole('listitem')).toHaveLength(6)
+    expect(list).toHaveTextContent('使い道の文')
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('筋道が 4 つの文までなら, 「全てを見る」を出さない', async () => {
+    renderProblem(
+      { ...PROBLEM, summary: ['課題の文', '指標の文'] },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const list = await screen.findByRole('list', { name: '筋道' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /全てを見る/ })).toBeNull()
+  })
+
   it('section が無いか範囲の外なら 1 の節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=11')
     expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()

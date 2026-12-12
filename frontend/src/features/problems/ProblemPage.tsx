@@ -49,6 +49,9 @@ import { ShapeDialog } from './ShapeDialog'
 /** 節の数 (ML-Quest の SECTIONS) */
 const SECTION_COUNT = 10
 
+/** 右の欄の筋道で, 開く前に出す頭の文の数 (筋道は左の列の答えと同じ内容なので, 長く出さない) */
+const PATH_HEAD = 4
+
 /** 検索の引数 section の節 (無いか範囲の外なら null) */
 function askedSection(text: string | null): number | null {
   const number = Number(text)
@@ -530,6 +533,9 @@ export function ProblemPage() {
   // 主なボタンで書き出せたら, export の段が無かった通知を片付ける
   if (goWrite.isSuccess && exportMissed !== null) setExportMissed(null)
   const [renaming, setRenaming] = useState<string | null>(null)
+  // 筋道を全て開いた問題 (別の問題を開くと, 頭の文だけに戻す)
+  const [pathOpenFor, setPathOpenFor] = useState<string | null>(null)
+  const pathOpen = pathOpenFor === id
   // 保存の文 (title は保存した問い, next はそのときの次に答える問い. 描くたびに変わらないよう, 保存の
   // 結果から求めて持つ)
   const [saved, setSaved] = useState<{ title: string; next?: string } | null>(null)
@@ -2022,13 +2028,32 @@ export function ProblemPage() {
             {problem.summary.length === 0 ? (
               <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
             ) : (
-              <ul aria-label="筋道" className="flex list-disc flex-col gap-1 pl-5 text-sm">
-                {problem.summary.map((sentence) => (
-                  <li key={sentence} className="whitespace-pre-line">
-                    {sentence}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul
+                  id="summary-list"
+                  aria-label="筋道"
+                  className="flex list-disc flex-col gap-1 pl-5 text-sm"
+                >
+                  {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
+                    (sentence) => (
+                      <li key={sentence} className="whitespace-pre-line">
+                        {sentence}
+                      </li>
+                    ),
+                  )}
+                </ul>
+                {problem.summary.length > PATH_HEAD && (
+                  <Button
+                    variant="ghost"
+                    className="mt-2"
+                    aria-expanded={pathOpen}
+                    aria-controls="summary-list"
+                    onClick={() => setPathOpenFor(pathOpen ? null : id)}
+                  >
+                    {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
+                  </Button>
+                )}
+              </>
             )}
           </Card>
           <FindingsCard
