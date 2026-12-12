@@ -1,5 +1,5 @@
 {
-  "_説明": "一覧の進み具合 (backend の answered_through) と問題の画面の要点の進み具合 (frontend の throughOf) が, 同じ入力で同じ節を返すことを確かめる固定のテストデータ",
+  "_説明": "一覧の進み具合 (backend の answered_through) と要点の進み具合 (frontend の throughOf) が, 同じ入力で同じ節を返すことを確かめる固定のテストデータ",
   "cases": [
     {
       "name": "何も答えていない",

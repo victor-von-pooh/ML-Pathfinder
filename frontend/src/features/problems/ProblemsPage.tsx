@@ -27,7 +27,7 @@ function Status({ item }: { item: ProblemItem }) {
   if (item.finished) return <Badge tone="todo">機械学習を使わないで終えた</Badge>
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-ink-3">
-      {/* 答えで問いが増えても下がらないように, 止まった節とその節に残る問いの数で出す */}
+      {/* 答えで問いが増えても下がらないように, 止まる節とその節に残る問いの数で出す */}
       {nextSectionText(
         item.through,
         item.left,

@@ -65,31 +65,36 @@ describe('ProblemsPage の空の一覧', () => {
 })
 
 describe('ProblemsPage の一覧の行', () => {
-  it('進み具合を問いの数でなく, 止まった節とその節に残る問いの数で出す', async () => {
-    const sections = Array.from({ length: 10 }, (_, i) => ({
-      number: i + 1,
-      title: `節 ${i + 1}`,
-      answered: 0,
-      required: 0,
-    }))
+  const sections = Array.from({ length: 10 }, (_, i) => ({
+    number: i + 1,
+    title: `節 ${i + 1}`,
+    answered: 0,
+    required: 0,
+  }))
+  /** 一覧の 1 行 (id は 12 文字. answered は答えた必須の問いの数) */
+  const itemOf = (id: string, name: string, through: number, left: number, answered: number) => ({
+    id: id.repeat(12),
+    name,
+    updated_at: null,
+    uses_ml: true,
+    progress: { answered, required: 33, sections },
+    ready: false,
+    finished: false,
+    errors: 0,
+    parts: [],
+    through,
+    left,
+  })
+
+  it('進み具合を問いの数でなく, 止まる節とその節に残る問いの数で出す', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
         Promise.resolve(
           Response.json([
-            {
-              id: 'aaaaaaaaaaaa',
-              name: '総菜を作る量',
-              updated_at: null,
-              uses_ml: true,
-              progress: { answered: 20, required: 33, sections },
-              ready: false,
-              finished: false,
-              errors: 0,
-              parts: [],
-              through: 4,
-              left: 3,
-            },
+            itemOf('a', '総菜を作る量', 4, 3, 20),
+            itemOf('b', '傘を持っていくか', 0, 3, 0),
+            itemOf('c', '解約の引き止め', 10, 0, 33),
           ]),
         ),
       ),
@@ -102,6 +107,9 @@ describe('ProblemsPage の一覧の行', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByText('次は 5 の節 (残り 3 問)')).toBeInTheDocument()
+    // 1 問も答えていない問題と, 全ての節を終えた問題
+    expect(screen.getByText('これから答える')).toBeInTheDocument()
+    expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
     expect(screen.queryByText(/答えた問い/)).toBeNull()
   })
 })
