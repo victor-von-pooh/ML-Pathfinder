@@ -150,13 +150,23 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 /**
  * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
  * 要点の進み具合に使う. 後の節の答えで後の節の問いが増えても下がらない (前の節の問いが増えたときは
- * 下がり, 増えた節を要点の一言で出す)
+ * 下がり, 増えた節を要点の一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending. 流れで問う
+ * 任意の問いのうち答えておらず「答えない」も選んでいない問いを含む) が残る節でも止める (節の一覧と
+ * 「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないように)
  */
-function answeredThrough(problem: Problem, todo: Finding[]): number {
+function answeredThrough(problem: Problem, todo: Finding[], pending: Set<string>): number {
   const left = countBySection(problem, todo)
+  const open = new Set(
+    problem.questions.filter((q) => q.applies && pending.has(q.id)).map((q) => q.section),
+  )
   let through = 0
   for (const section of problem.progress.sections) {
-    if (section.answered < section.required || (left[section.number] ?? 0) > 0) break
+    if (
+      section.answered < section.required ||
+      (left[section.number] ?? 0) > 0 ||
+      open.has(section.number)
+    )
+      break
     through = section.number
   }
   return through
@@ -1023,7 +1033,7 @@ export function ProblemPage() {
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
-  const through = answeredThrough(problem, todo)
+  const through = answeredThrough(problem, todo, todoIds)
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
   // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
@@ -1070,9 +1080,10 @@ export function ProblemPage() {
                         ? 'これから答える'
                         : `${through} の節まで答えた`}
                   </span>
-                  {required > 0 && answered === required && todo.length === 0 && (
-                    <Badge tone="done">そろった</Badge>
-                  )}
+                  {required > 0 &&
+                    answered === required &&
+                    todo.length === 0 &&
+                    todoIds.size === 0 && <Badge tone="done">そろった</Badge>}
                 </dd>
                 <dd className="pt-1 text-[13px] text-ink-2 tabular-nums">
                   答えた問い {answered} / {required}
