@@ -150,9 +150,9 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 /**
  * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
  * 要点の進み具合に使う. 後の節の答えで後の節の問いが増えても下がらない (前の節の問いが増えたときは
- * 下がり, 増えた節を要点の一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending. 流れで問う
- * 任意の問いのうち答えておらず「答えない」も選んでいない問いを含む) が残る節でも止める (節の一覧と
- * 「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないように)
+ * 下がり, 増えた節を要点の一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
+ * 止める. 候補には, まだ答えていない流れで問う問い (答えておらず「答えない」も選んでいない問い) を含む.
+ * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
  */
 function answeredThrough(problem: Problem, todo: Finding[], pending: Set<string>): number {
   const left = countBySection(problem, todo)
@@ -482,8 +482,9 @@ export function ProblemPage() {
   // 問いは, 押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
-  // 記録. まだ記録できていない控え (応答を待たずに次の問いへ進むため) は, 今流れで問う問いだけを足す
-  // (段を変える前の古い識別子を, 別の問いに当てないため)
+  // 記録. localStorage の問い (応答を待たずに次の問いへ進むために保持する, まだ送っていない記録) のうち,
+  // 今流れで問う問いだけをバックエンドの記録に足して使う. 段を変える前の古い識別子を, 別の問いに当てない
+  // ためだ
   const [localDeclined, declineHere, dropHere] = useDeclined(id)
   const askedIds = new Set((query.data?.questions ?? []).filter((q) => q.ask).map((q) => q.id))
   const declined = new Set([
@@ -571,7 +572,7 @@ export function ProblemPage() {
     queues.current[problem] = run
     run
       .then((view) => {
-        // 記録できたら控えから外す
+        // 記録できたら localStorage から外す
         dropHere([question])
         store(view)
       })
@@ -582,8 +583,9 @@ export function ProblemPage() {
     declineHere(question)
     sendDecline(question)
   }
-  // 問題を開いたときに, 控えに残る問い (送るのに失敗した問いと, バックエンドに記録する前の画面で選んだ
-  // 問い) を送り直す. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など) は控えから外す
+  // 問題を開いたときに, まだ送っていない記録を送り直す. 送るのに失敗した問いと, バックエンドに記録する前の
+  // 画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など)
+  // は localStorage から外す
   const recorded = query.data?.declined ?? []
   const pendingKey = [...localDeclined].join('\n')
   const askedKey = [...askedIds].join('\n')
@@ -596,7 +598,7 @@ export function ProblemPage() {
     const stale = ids.filter((q) => done.has(q) || !asked.has(q))
     if (stale.length > 0) dropHere(stale)
     for (const q of ids) if (!done.has(q) && asked.has(q)) sendDecline(q)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 控えと記録が変わったときだけ送り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- まだ送っていない記録とバックエンドの記録が変わったときだけ送り直す
   }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
   const answer = useMutation({
     mutationKey: editing,
@@ -1359,8 +1361,8 @@ export function ProblemPage() {
                   selected={shownPart?.index ?? 0}
                   onSelect={selectPart}
                   onSaved={(view) => {
-                    // 段の増減で問いの識別子が替わるので, 送る前の控えは捨てる (付け替えはバックエンドが
-                    // 記録に行う)
+                    // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
+                    // バックエンドが記録に対して行う)
                     dropHere(null)
                     // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
                     // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)

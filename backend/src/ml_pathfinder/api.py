@@ -2006,8 +2006,9 @@ def part_step(
     if part is not None and state == "done":
         return None
     # 要る問いの最初の答えていない問いと, 今要るのに入っていない手元のデータ
-    # 答え残しは, 答えていない必須の問いと, 答えておらず「答えない」も選んで
-    # いない流れで問う問い (問題の画面の節の一覧と同じ数え方)
+    # まだ答えていない問いは, 答えていない必須の問いと, 答えておらず
+    # 「答えない」も選んでいない流れで問う問い. 問題の画面の節の一覧と同じ
+    # 数え方にする
     def waiting(item: dict[str, Any]) -> bool:
         return bool(item["applies"] and not item["answered"] and (
             item["required"]
@@ -2053,7 +2054,8 @@ def part_step(
         return None
 
     # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
-    # 問いのどちらかより前の節に残る, 他の段の答え残し (流れで問う問いも)
+    # 問いのどちらかより前の節に残る, 他の段のまだ答えていない問い (流れで
+    # 問う問いも含む)
     if part is not None and (left is not None or data is not None):
         bound = min(item["section"] for item in (left, data)
                     if item is not None)
@@ -2301,7 +2303,7 @@ def decline_question(
     Returns
     ----------
     view: dict[str, Any]
-        記録した後の全て
+        記録した後の問題の画面の値 (GET /problems/{id} と同じ形)
 
     Raises
     ----------

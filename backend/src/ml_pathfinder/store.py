@@ -351,7 +351,7 @@ class Store:
     def write_declined(self, problem_id: str, ids: list[str]) -> None:
         """
         「答えない」の記録を一時ファイルに書いてから置き換える関数
-        (鍵は呼び出し側が持つ)
+        (ロックは呼び出し側が取る)
 
         Parameters
         ----------

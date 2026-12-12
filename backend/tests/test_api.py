@@ -469,7 +469,7 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
 def test_declined_file(tmp_path: Path) -> None:
     """
     「答えない」を選んだ問いの記録が問題ごとに残り, 読めないファイルは
-    選んでいないものとすることを確かめる関数
+    選んでいないものとすることを確認する関数
 
     Parameters
     ----------
@@ -504,7 +504,7 @@ def test_declined_moves_with_parts(
 ) -> None:
     """
     段を足すか消すと, 「答えない」の記録が同じ問いを指すように付け替わり,
-    消した段の分は捨てることを確かめる関数
+    消した段の分は捨てることを確認する関数
 
     Parameters
     ----------
@@ -4055,7 +4055,7 @@ def test_progress_next_asked_question(
 ) -> None:
     """
     流れで問う任意の問いが残る間は, 次にすることがその問いの節を指し,
-    「答えない」を選ぶと次へ進むことを確かめる関数
+    「答えない」を選ぶと次へ進むことを確認する関数
 
     Parameters
     ----------
@@ -4427,7 +4427,7 @@ def test_progress_next_other_part_first(
     }
 
     # 1 段目の 6 の節に流れで問う問いが残れば, 傘の段の次にすることもその
-    # 問いを指す (節の一覧と同じく, 必須でなくても答え残しに数える).
+    # 問いを指す. 節の一覧と同じく, 必須でなくてもまだ答えていない問いに数える.
     # 「答えない」を選ぶと, 傘の段の 7 の節へ戻る
     client.put(f"{url}/answers", json={
         "id": "ml.parts.0.information.unknown", "value": None

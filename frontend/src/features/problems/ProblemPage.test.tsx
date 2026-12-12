@@ -121,7 +121,7 @@ function stubApi(source: { value: string | null } = { value: null }) {
 }
 
 /**
- * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように覚え, 問題を
+ * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように保持し, 問題を
  * 返す応答の declined に足す
  */
 function trackDeclined(impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
@@ -794,7 +794,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     expect(screen.getByRole('textbox', { name: 'まとめて予測する列はありますか' })).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
     await waitFor(() =>
       expect(
         vi
@@ -970,7 +970,7 @@ describe('まだ答えていない問いと直すところ', () => {
       within(marker.parentElement!).getByRole('textbox', { name: '誰の課題ですか' }),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
     await waitFor(() =>
       expect(
         vi
@@ -1059,7 +1059,7 @@ describe('まだ答えていない問いと直すところ', () => {
       expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
     }
     expect(sentValues).toEqual([null, '湿度', null])
-    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
     await waitFor(() =>
       expect(
         vi
@@ -1074,9 +1074,9 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない. 控えだけにある問いは送り直し, 古い識別子は送らない', async () => {
+  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない. まだ送っていない記録は送り直し, 古い識別子は送らない', async () => {
     localStorage.clear()
-    // positive はバックエンドに届いていない控え. information.unknown は段を変える前の古い識別子
+    // positive はまだ送っていない記録. information.unknown は段を変える前の古い識別子
     localStorage.setItem(
       'pathfinder-declined:aaaaaaaaaaaa',
       JSON.stringify(['positive', 'information.unknown']),
