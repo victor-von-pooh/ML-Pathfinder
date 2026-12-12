@@ -33,7 +33,6 @@ function HandoffShell({ children }: { children: ReactNode }) {
 /** 役割の問いの識別子の頭 (ML-Quest のバージョン 2. 役割は今は 1 つ) */
 const PART = 'ml.parts.0'
 
-/** 問いの選択肢 (ML-Quest が返すもの) */
 /** 意思決定しない予測で, 予測の使い道ごとに何が起きるか (ML-Quest の筋道の文と同じ言い方) */
 const NONE_REASONS: Record<string, string> = {
   human: '人が予測を見て決める',
@@ -44,11 +43,13 @@ const NONE_REASONS: Record<string, string> = {
 }
 
 /**
- * 意思決定しない予測の意思決定の文. 「しない」を繰り返さず「なし」とし, 括弧に何が起きるかを書く.
- * 最後でない段は次の段に渡し, 使い道を答えていなければ括弧を付けない
+ * 意思決定しない予測の文. 「しない」を繰り返さず「なし」とし, 括弧に予測の使い道を書く.
+ * 最後でない段は次の段に渡す. 使い道を答えていないか, 今は要らない答え (applies が偽) なら括弧を付けない
  */
 function noneText(problem: Problem, handoff: Handoff): string {
-  const consumer = problem.questions.find((q) => q.id === `${PART}.consumer`)?.value
+  // ML-Quest と同じく, 今は要らない問いの古い答えは使わない
+  const question = problem.questions.find((q) => q.id === `${PART}.consumer`)
+  const consumer = question?.applies ? question.value : null
   const reason =
     handoff.chain?.final === false
       ? '予測を次の段に渡す'
@@ -58,6 +59,7 @@ function noneText(problem: Problem, handoff: Handoff): string {
   return reason ? `なし (${reason})` : 'なし'
 }
 
+/** 問いの選択肢 (ML-Quest が返すもの) */
 function choicesOf(problem: Problem, id: string): Choice[] {
   return problem.questions.find((question) => question.id === id)?.choices ?? []
 }
