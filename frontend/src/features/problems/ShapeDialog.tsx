@@ -184,9 +184,13 @@ export function ShapeDialog({
                       </th>
                       <td className="px-2 py-1 whitespace-nowrap">
                         {role === 'header' ? (
-                          <Badge tone="done">列の名前</Badge>
+                          <Badge tone="done" mark={false}>
+                            列の名前
+                          </Badge>
                         ) : role === 'data' ? (
-                          <Badge tone="todo">データ</Badge>
+                          <Badge tone="todo" mark={false}>
+                            データ
+                          </Badge>
                         ) : (
                           <span>読まない</span>
                         )}
