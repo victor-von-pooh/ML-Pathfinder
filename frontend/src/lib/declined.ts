@@ -16,14 +16,17 @@ function load(problemId: string): string[] {
 }
 
 /**
- * 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問いを問題ごとに保存する.
- * 答えではないので問題のファイルには書かず, この画面だけが使う (再読み込みしても, 同じ問いを
- * 「次に答える問い」に戻さないように localStorage に置く)
+ * 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだがまだバックエンドに記録できて
+ * いない問いを問題ごとに保存する (送る前の控え). 正はバックエンドの記録 (`declined`) で, 記録できた
+ * 問いは控えから外す. 送るのに失敗した問いと, バックエンドに記録する前の画面で選んだ問いは, 問題を
+ * 開いたときに送り直す (再読み込みしても, 同じ問いを「次に答える問い」に戻さないように localStorage に置く)
  *
  * @param problemId - 問題の識別子
- * @returns 選んだ問いの識別子の組と, 問いを足す関数
+ * @returns 控えの問いの識別子の組, 問いを足す関数, 問いを外す関数 (null で全て)
  */
-export function useDeclined(problemId: string): [Set<string>, (questionId: string) => void] {
+export function useDeclined(
+  problemId: string,
+): [Set<string>, (questionId: string) => void, (questionIds: string[] | null) => void] {
   const [state, setState] = useState(() => ({ id: problemId, ids: load(problemId) }))
   // 問題が替わったら読み直す (描く途中で替えるので, 前の問題の組を一度も使わない)
   let current = state
@@ -46,7 +49,24 @@ export function useDeclined(problemId: string): [Set<string>, (questionId: strin
     },
     [problemId],
   )
-  return [new Set(current.ids), decline]
+  const drop = useCallback(
+    (questionIds: string[] | null) => {
+      setState((now) => {
+        if (now.id !== problemId) return now
+        const ids = questionIds === null ? [] : now.ids.filter((v) => !questionIds.includes(v))
+        if (ids.length === now.ids.length) return now
+        try {
+          if (ids.length === 0) localStorage.removeItem(keyOf(problemId))
+          else localStorage.setItem(keyOf(problemId), JSON.stringify(ids))
+        } catch {
+          // 保存できない環境でも, 開いている間はメモリから外す
+        }
+        return { id: problemId, ids }
+      })
+    },
+    [problemId],
+  )
+  return [new Set(current.ids), decline, drop]
 }
 
 /**

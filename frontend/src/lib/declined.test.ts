@@ -37,6 +37,22 @@ describe('useDeclined', () => {
   })
 })
 
+describe('useDeclined の外す関数', () => {
+  it('記録できた問いだけを外し, null で全て外して localStorage からも消す', () => {
+    localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['a', 'b', 'c']))
+    const { result } = renderHook(() => useDeclined('aaaaaaaaaaaa'))
+    act(() => result.current[2](['b']))
+    expect([...result.current[0]]).toEqual(['a', 'c'])
+    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')!)).toEqual([
+      'a',
+      'c',
+    ])
+    act(() => result.current[2](null))
+    expect(result.current[0].size).toBe(0)
+    expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull()
+  })
+})
+
 describe('forgetDeclined', () => {
   it('消した問題の記録だけを消す', () => {
     localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['positive']))

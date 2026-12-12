@@ -499,6 +499,63 @@ def test_declined_file(tmp_path: Path) -> None:
     assert store.declined(problem_id) == ["a"]
 
 
+def test_declined_moves_with_parts(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段を足すか消すと, 「答えない」の記録が同じ問いを指すように付け替わり,
+    消した段の分は捨てることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本で, 流れで問う問いを全て「答えない」にする
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.put(f"{url}/answers",
+               json={"id": "information.unknown", "value": None})
+    single = decline_asked(client, url)
+    assert "information.unknown" in single
+
+    # 段を足すと, 段の問いは 1 段目の場所へ移り, 同じ問いをまた問わない
+    assert client.post(f"{url}/parts",
+                       json={"name": "傘"}).status_code == 200
+    moved = client.get(url).json()["declined"]
+    assert "ml.parts.0.information.unknown" in moved
+    assert "information.unknown" not in moved
+    assert not any(item.startswith("ml.parts.1.") for item in moved)
+    asked = [item["id"] for item in client.get(url).json()["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]
+             and item.get("part") == 0]
+    assert not set(asked) - set(moved)
+
+    # 2 段目の問いを「答えない」にしてから 1 段目を消すと, 2 段目の分だけが
+    # 段が 1 つの場所で残る (1 段目の分を残った段に当てない)
+    second = "ml.parts.1.information.unknown"
+    assert client.post(f"{url}/declined",
+                       json={"id": second}).status_code == 200
+    assert client.delete(f"{url}/parts/0").status_code == 200
+    assert client.get(url).json()["declined"] == ["information.unknown"]
+
+
 def test_version(client: TestClient, tmp_path: Path) -> None:
     """
     他のアプリが問題のファイルを書き換えると, 中身のハッシュ値が変わる
@@ -4368,6 +4425,24 @@ def test_progress_next_other_part_first(
         "path": f"{base}?section=7&handoff=1",
         "part": "傘",
     }
+
+    # 1 段目の 6 の節に流れで問う問いが残れば, 傘の段の次にすることもその
+    # 問いを指す (節の一覧と同じく, 必須でなくても答え残しに数える).
+    # 「答えない」を選ぶと, 傘の段の 7 の節へ戻る
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.information.unknown", "value": None
+    })
+    assert next_of("傘") == {
+        "label": "問いに答える",
+        "detail": ("「1 段目」の段の「6. 予測の時点で使える情報」に、答えて"
+                   "いない問いがあります。先にこの問いに答えてください。"),
+        "path": f"{base}?section=6&handoff=0",
+        "part": "1 段目",
+    }
+    assert client.post(f"{url}/declined", json={
+        "id": "ml.parts.0.information.unknown"
+    }).status_code == 200
+    assert next_of("傘")["path"] == f"{base}?section=7&handoff=1"
 
 
 def test_import_broken_problem_closes_once(

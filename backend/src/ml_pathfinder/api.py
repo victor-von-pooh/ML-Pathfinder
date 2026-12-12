@@ -327,6 +327,64 @@ def moved_ids(
     return moved
 
 
+def moved_declined(
+    before: dict[str, Any], after: dict[str, Any], ids: list[str],
+    removed: Optional[int] = None
+) -> list[str]:
+    """
+    段を足すか消した後の, 「答えない」を選んだ問いの識別子を返す関数
+
+    段が 1 つから 2 つになると段の問いは ml.parts.0 の下へ移り, 段を消すと
+    後ろの段の番号が詰まる. 同じ問いを指すように付け替え, 消した段の問いは
+    捨てる (残った段の同じ番号の問いを飛ばさないため). どの段にも関係する
+    問いはそのまま
+
+    Parameters
+    ----------
+    before: dict[str, Any]
+        変える前の問題の設定
+    after: dict[str, Any]
+        変えた後の問題の設定
+    ids: list[str]
+        変える前の「答えない」を選んだ問いの識別子
+    removed: Optional[int] = None
+        消した段の番号 (段を足したときは None)
+
+    Returns
+    ----------
+    moved: list[str]
+        付け替えた識別子 (選んだ順)
+    """
+    # 前の識別子から後の識別子への対応 (段ごとに, 取り出した段の問いで結ぶ)
+    def key(problem: dict[str, Any], index: int, question: str) -> str:
+        return (chained_key(problem, index, question)
+                if ml_quest.is_chained(problem) else question)
+
+    def count(problem: dict[str, Any]) -> int:
+        return (len(problem["ml"]["parts"]) if ml_quest.is_chained(problem)
+                else 1)
+
+    mapping: dict[str, str] = {}
+    for index in range(count(after)):
+        old = (index if removed is None or index < removed
+               else index + 1)
+        # 足した段には前の問いが無い
+        if old >= count(before):
+            continue
+        for item in ml_quest.questions(scoped(after, index)):
+            mapping[key(before, old, item["id"])] = key(
+                after, index, item["id"])
+    moved = []
+    for question_id in ids:
+        target = mapping.get(question_id)
+        if target is None and not question_id.startswith("ml.parts."):
+            target = question_id
+        if target is not None and target not in moved:
+            moved.append(target)
+
+    return moved
+
+
 def read_failure(
     store: Store, problem_id: str, error: Exception
 ) -> HTTPException:
@@ -934,6 +992,31 @@ def project_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     return project
 
 
+def declined_of(store: Store, problem_id: str) -> list[str]:
+    """
+    「答えない」を選んだ問いを返す関数 (読む間に問題が消えれば空)
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+
+    Returns
+    ----------
+    ids: list[str]
+        問いの識別子
+    """
+    # 消えた問題は記録も無い
+    try:
+        ids = store.declined(problem_id)
+    except KeyError:
+        ids = []
+
+    return ids
+
+
 def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     """
     今のファイルを読み, 画面に出す全てと中身のハッシュ値を返す関数
@@ -979,10 +1062,7 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
     # 「答えない」を選んだ問い (読む間に消えた問題は空)
-    try:
-        declined = store.declined(problem_id)
-    except KeyError:
-        declined = []
+    declined = declined_of(store, problem_id)
     view = {**problem_view(problem_id, problem), "version": version,
             "file_version": written, "declined": declined}
 
@@ -1476,7 +1556,7 @@ def get_progress(
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
-    declined = store.declined(problem)
+    declined = declined_of(store, problem)
     if ml_quest.get_value(current, "ml.use") is False:
         progress = declined_progress(problem, current, declined)
         return progress
@@ -1621,7 +1701,7 @@ def chained_progress(
     record = project_of(single)
     recorded = record["path"] if record is not None else None
     step = next_step(problem_id, current, state, recorded, part=index,
-                     declined=store.declined(problem_id))
+                     declined=declined_of(store, problem_id))
     progress = {"state": state, "summary": summary, "back": None,
                 "next": step if step is None or step["path"] != base
                 else {**step, "path": f"{base}?handoff={index}"}}
@@ -1715,7 +1795,8 @@ def part_error_section(
 
 
 def part_items(
-    current: dict[str, Any], items: list[dict[str, Any]], part: int
+    current: dict[str, Any], items: list[dict[str, Any]], part: int,
+    declined: Collection[str] = ()
 ) -> list[dict[str, Any]]:
     """
     段に分けた問題の問いから, 1 つの段で次にすることを決める問いを選ぶ関数
@@ -1733,6 +1814,9 @@ def part_items(
         段に分けた問題の問いの並び
     part: int
         段の番号
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子 (流れで問う任意の問いのうち,
+        これに無いものも要る問いとして残す)
 
     Returns
     ----------
@@ -1743,7 +1827,8 @@ def part_items(
     own = ml_quest.questions(scoped(current, part))
     known = {item["id"] for item in own}
     needed = {item["id"] for item in own
-              if item["applies"] and item["required"]}
+              if item["applies"] and (item["required"] or (
+                  item.get("ask") and item["id"] not in declined))}
     final = part == len(current["ml"]["parts"]) - 1
     chosen = [item for item in items
               if item.get("part") == part
@@ -1921,13 +2006,17 @@ def part_step(
     if part is not None and state == "done":
         return None
     # 要る問いの最初の答えていない問いと, 今要るのに入っていない手元のデータ
+    # 答え残しは, 答えていない必須の問いと, 答えておらず「答えない」も選んで
+    # いない流れで問う問い (問題の画面の節の一覧と同じ数え方)
+    def waiting(item: dict[str, Any]) -> bool:
+        return bool(item["applies"] and not item["answered"] and (
+            item["required"]
+            or (item.get("ask") and item["id"] not in declined)))
+
     every = ml_quest.questions(current)
-    items = every if part is None else part_items(current, every, part)
-    left = next((item for item in items if item["applies"]
-                 and not item["answered"]
-                 and (item["required"] or (item.get("ask")
-                                           and item["id"] not in declined))),
-                None)
+    items = (every if part is None
+             else part_items(current, every, part, declined))
+    left = next((item for item in items if waiting(item)), None)
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
@@ -1959,19 +2048,18 @@ def part_step(
             return owner
         for index in range(len(current["ml"]["parts"])):
             if any(entry["id"] == item["id"]
-                   for entry in part_items(current, every, index)):
+                   for entry in part_items(current, every, index, declined)):
                 return index
         return None
 
     # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
-    # 問いのどちらかより前の節に残る, 他の段の必須の問い
+    # 問いのどちらかより前の節に残る, 他の段の答え残し (流れで問う問いも)
     if part is not None and (left is not None or data is not None):
         bound = min(item["section"] for item in (left, data)
                     if item is not None)
         own = {item["id"] for item in items}
         for item in every:
-            if (item["id"] in own or not item["applies"]
-                    or not item["required"] or item["answered"]
+            if (item["id"] in own or not waiting(item)
                     or item["section"] >= bound):
                 continue
             owner = owner_of(item)
@@ -2279,7 +2367,10 @@ def add_part(
             updated = ml_quest.add_part(problem, body.name)
         except ValueError as error:
             raise user_error(error) from error
-        store.save(problem_id, updated)
+        saved = store.save(problem_id, updated)
+        # 「答えない」の記録を段の問いの場所へ付け替える
+        store.set_declined(problem_id, moved_declined(
+            problem, saved, store.declined(problem_id)))
     view = view_of(store, problem_id)
 
     return view
@@ -2320,7 +2411,10 @@ def remove_part(
             updated = ml_quest.remove_part(problem, index)
         except ValueError as error:
             raise user_error(error) from error
-        store.save(problem_id, updated)
+        saved = store.save(problem_id, updated)
+        # 「答えない」の記録を詰めた段の番号へ付け替え, 消した段の分は捨てる
+        store.set_declined(problem_id, moved_declined(
+            problem, saved, store.declined(problem_id), index))
         removing = ([] if ATTACHING[problem_id] > 0
                     else stale_paths(store, problem_id))
     for stale in removing:

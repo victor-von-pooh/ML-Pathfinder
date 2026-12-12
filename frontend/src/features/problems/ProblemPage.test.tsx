@@ -120,6 +120,32 @@ function stubApi(source: { value: string | null } = { value: null }) {
   )
 }
 
+/**
+ * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように覚え, 問題を
+ * 返す応答の declined に足す
+ */
+function trackDeclined(impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  const ids: string[] = []
+  const withIds = async (response: Response) => {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null)
+    if (!response.ok || !body || typeof body !== 'object' || !('questions' in body)) return response
+    const own = (body as { declined?: string[] }).declined ?? []
+    return Response.json({ ...body, declined: [...own, ...ids.filter((q) => !own.includes(q))] })
+  }
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (url.endsWith('/declined')) {
+      const { id } = JSON.parse(String(init?.body ?? '{}')) as { id: string }
+      if (!ids.includes(id)) ids.push(id)
+      return withIds(await impl(url.replace(/\/declined$/, '')))
+    }
+    return withIds(await impl(input, init))
+  })
+}
+
 /** 画面の外からパスを替えるボタン (ML-Studio の「次にすること」の代わり) と, 今の移動の state */
 function Outside() {
   const navigate = useNavigate()
@@ -350,7 +376,7 @@ describe('まだ答えていない問いと直すところ', () => {
   function renderMixed(problem: Problem, answered?: Problem, path = '/problems/aaaaaaaaaaaa') {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => {
+      trackDeclined((input: RequestInfo | URL) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
@@ -768,9 +794,18 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     expect(screen.getByRole('textbox', { name: 'まとめて予測する列はありますか' })).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
   })
 
   /** 使えるデータの列 (names) と, 流れで問う列の問いを持つ問題を開く. 答えは送った値を返す */
@@ -811,7 +846,7 @@ describe('まだ答えていない問いと直すところ', () => {
     })
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
@@ -935,9 +970,18 @@ describe('まだ答えていない問いと直すところ', () => {
       within(marker.parentElement!).getByRole('textbox', { name: '誰の課題ですか' }),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     localStorage.clear()
   })
 
@@ -969,7 +1013,7 @@ describe('まだ答えていない問いと直すところ', () => {
     let last: string | null = '気温'
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
@@ -1015,15 +1059,28 @@ describe('まだ答えていない問いと直すところ', () => {
       expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
     }
     expect(sentValues).toEqual([null, '湿度', null])
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら送る前の控えから外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     localStorage.clear()
   })
 
-  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない', async () => {
+  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない. 控えだけにある問いは送り直し, 古い識別子は送らない', async () => {
     localStorage.clear()
-    localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['positive']))
+    // positive はバックエンドに届いていない控え. information.unknown は段を変える前の古い識別子
+    localStorage.setItem(
+      'pathfinder-declined:aaaaaaaaaaaa',
+      JSON.stringify(['positive', 'information.unknown']),
+    )
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const asked: Question = {
       ...questionOf('positive', 1, '当たりのクラスはどれですか'),
@@ -1032,6 +1089,14 @@ describe('まだ答えていない問いと直すところ', () => {
     }
     renderMixed({ ...MIXED, questions: [pain, asked, MIXED.questions[1]!], findings: [] })
     expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
+    expect(screen.queryByText('次に答える問い')).toBeNull()
+    const sent = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => String(input).endsWith('/declined'))
+        .map(([, init]) => init?.body)
+    await waitFor(() => expect(sent()).toEqual([JSON.stringify({ id: 'positive' })]))
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     expect(screen.queryByText('次に答える問い')).toBeNull()
     localStorage.clear()
   })

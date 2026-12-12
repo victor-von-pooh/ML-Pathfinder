@@ -481,10 +481,15 @@ export function ProblemPage() {
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
   // 問いは, 押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
-  // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). バックエンドに
-  // 記録した問いと, この画面で選んだ問い (記録の応答を待たずに次の問いへ進むため) を合わせる
-  const [localDeclined, declineHere] = useDeclined(id)
-  const declined = new Set([...localDeclined, ...(query.data?.declined ?? [])])
+  // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
+  // 記録. まだ記録できていない控え (応答を待たずに次の問いへ進むため) は, 今流れで問う問いだけを足す
+  // (段を変える前の古い識別子を, 別の問いに当てないため)
+  const [localDeclined, declineHere, dropHere] = useDeclined(id)
+  const askedIds = new Set((query.data?.questions ?? []).filter((q) => q.ask).map((q) => q.id))
+  const declined = new Set([
+    ...(query.data?.declined ?? []),
+    ...[...localDeclined].filter((q) => askedIds.has(q)),
+  ])
   // 「答えない」を選んだときの文 (保存の文と同じ場所に出す)
   const [skipNote, setSkipNote] = useState('')
   // 列を 2 つ以上選べる問い (kind が columns) のうち, 次に答える問いとして印を付け始めた問い
@@ -553,15 +558,46 @@ export function ProblemPage() {
   const queues = useRef<Record<string, Promise<unknown>>>({})
   // 「答えない」を選んだ問いをバックエンドにも記録する (ML-Studio の「次にすること」がこの問いを指さない
   // ように). 答えの保存と同じ並びで送り, 記録できなくても画面ではこの問いを飛ばす
-  const decline = (question: string) => {
-    declineHere(question)
+  // 送っている途中の問い (同じ問いを何度も送らないため)
+  const sendingDecline = useRef(new Set<string>())
+  const sendDecline = (question: string) => {
     const problem = id
+    const key = `${problem}:${question}`
+    if (sendingDecline.current.has(key)) return
+    sendingDecline.current.add(key)
     const run = (queues.current[problem] ?? Promise.resolve())
       .catch(() => undefined)
       .then(() => api.decline(problem, question))
     queues.current[problem] = run
-    run.then((view) => store(view)).catch(() => undefined)
+    run
+      .then((view) => {
+        // 記録できたら控えから外す
+        dropHere([question])
+        store(view)
+      })
+      .catch(() => undefined)
+      .finally(() => sendingDecline.current.delete(key))
   }
+  const decline = (question: string) => {
+    declineHere(question)
+    sendDecline(question)
+  }
+  // 問題を開いたときに, 控えに残る問い (送るのに失敗した問いと, バックエンドに記録する前の画面で選んだ
+  // 問い) を送り直す. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など) は控えから外す
+  const recorded = query.data?.declined ?? []
+  const pendingKey = [...localDeclined].join('\n')
+  const askedKey = [...askedIds].join('\n')
+  const recordedKey = recorded.join('\n')
+  useEffect(() => {
+    if (!query.data || pendingKey === '') return
+    const asked = new Set(askedKey.split('\n'))
+    const done = new Set(recordedKey.split('\n'))
+    const ids = pendingKey.split('\n')
+    const stale = ids.filter((q) => done.has(q) || !asked.has(q))
+    if (stale.length > 0) dropHere(stale)
+    for (const q of ids) if (!done.has(q) && asked.has(q)) sendDecline(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 控えと記録が変わったときだけ送り直す
+  }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
   const answer = useMutation({
     mutationKey: editing,
     // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
@@ -1323,6 +1359,9 @@ export function ProblemPage() {
                   selected={shownPart?.index ?? 0}
                   onSelect={selectPart}
                   onSaved={(view) => {
+                    // 段の増減で問いの識別子が替わるので, 送る前の控えは捨てる (付け替えはバックエンドが
+                    // 記録に行う)
+                    dropHere(null)
                     // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
                     // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
                     onProjectsChange()

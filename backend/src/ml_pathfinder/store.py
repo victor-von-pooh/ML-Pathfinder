@@ -322,13 +322,57 @@ class Store:
             ids = self.declined(problem_id)
             if question_id not in ids:
                 ids.append(question_id)
-                path = self.place(problem_id) / DECLINED_FILE
-                temporary = path.with_suffix(".tmp")
-                temporary.write_text(json.dumps(ids, ensure_ascii=False),
-                                     encoding="utf-8")
-                temporary.replace(path)
+                self.write_declined(problem_id, ids)
 
         return ids
+
+    def set_declined(self, problem_id: str, ids: list[str]) -> None:
+        """
+        「答えない」を選んだ問いの記録を書き直す関数
+
+        段を足すか消して問いの識別子が替わったときに, 付け替えた並びを
+        書く. 空なら記録を消す
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+        ids: list[str]
+            問いの識別子
+
+        Returns
+        ----------
+        None
+        """
+        # 書き換えは 1 つずつ
+        with self.lock:
+            self.write_declined(problem_id, ids)
+
+    def write_declined(self, problem_id: str, ids: list[str]) -> None:
+        """
+        「答えない」の記録を一時ファイルに書いてから置き換える関数
+        (鍵は呼び出し側が持つ)
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+        ids: list[str]
+            問いの識別子
+
+        Returns
+        ----------
+        None
+        """
+        # 空ならファイルごと消す
+        path = self.place(problem_id) / DECLINED_FILE
+        if not ids:
+            path.unlink(missing_ok=True)
+            return
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(ids, ensure_ascii=False),
+                             encoding="utf-8")
+        temporary.replace(path)
 
     def delete(self, problem_id: str) -> Path:
         """
