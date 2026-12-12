@@ -13,7 +13,14 @@ import type {
   Suggestion,
 } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
-import { Badge, Button, ErrorBox, FieldError, type BadgeTone } from '../../components/common'
+import {
+  Badge,
+  Button,
+  DoneMark,
+  ErrorBox,
+  FieldError,
+  type BadgeTone,
+} from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import {
   decisionDraft,
@@ -1101,7 +1108,7 @@ export function QuestionField({
           {question.title}
         </label>
         <span className="text-xs text-ink-3">{question.required ? '必須' : '任意'}</span>
-        {question.answered && <Badge tone="done">答えた</Badge>}
+        {question.answered && <DoneMark />}
         {saving && <Badge tone="running">保存しています…</Badge>}
       </div>
       <p className="mb-2 text-xs text-ink-2">{question.help}</p>

@@ -260,6 +260,15 @@ describe('QuestionField', () => {
     expect(screen.getByRole('textbox')).toHaveValue('店長\n副店長')
   })
 
+  it('答えた問いには回答済みの印 (読み上げは「回答済み」) を出し, 答えていない問いには出さない', () => {
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    const { rerender } = render(<QuestionField question={OUTPUT} {...props} />)
+    expect(screen.getByText('回答済み')).toHaveClass('sr-only')
+    expect(screen.queryByText('答えた')).not.toBeInTheDocument()
+    rerender(<QuestionField question={{ ...OUTPUT, value: null, answered: false }} {...props} />)
+    expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
+  })
+
   it('任意のはいかいいえの問いは, 答えた後に外せる (答えていなければ出さない)', () => {
     const onAnswer = vi.fn()
     const gpu: Question = {
