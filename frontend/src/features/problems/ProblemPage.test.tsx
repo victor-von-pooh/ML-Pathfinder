@@ -120,6 +120,32 @@ function stubApi(source: { value: string | null } = { value: null }) {
   )
 }
 
+/**
+ * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように保持し, 問題を
+ * 返す応答の declined に足す
+ */
+function trackDeclined(impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  const ids: string[] = []
+  const withIds = async (response: Response) => {
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null)
+    if (!response.ok || !body || typeof body !== 'object' || !('questions' in body)) return response
+    const own = (body as { declined?: string[] }).declined ?? []
+    return Response.json({ ...body, declined: [...own, ...ids.filter((q) => !own.includes(q))] })
+  }
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input)
+    if (url.endsWith('/declined')) {
+      const { id } = JSON.parse(String(init?.body ?? '{}')) as { id: string }
+      if (!ids.includes(id)) ids.push(id)
+      return withIds(await impl(url.replace(/\/declined$/, '')))
+    }
+    return withIds(await impl(input, init))
+  })
+}
+
 /** 画面の外からパスを替えるボタン (ML-Studio の「次にすること」の代わり) と, 今の移動の state */
 function Outside() {
   const navigate = useNavigate()
@@ -350,7 +376,7 @@ describe('まだ答えていない問いと直すところ', () => {
   function renderMixed(problem: Problem, answered?: Problem, path = '/problems/aaaaaaaaaaaa') {
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL) => {
+      trackDeclined((input: RequestInfo | URL) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
@@ -768,9 +794,18 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     expect(screen.getByRole('textbox', { name: 'まとめて予測する列はありますか' })).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
   })
 
   /** 使えるデータの列 (names) と, 流れで問う列の問いを持つ問題を開く. 答えは送った値を返す */
@@ -811,7 +846,7 @@ describe('まだ答えていない問いと直すところ', () => {
     })
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
@@ -935,9 +970,18 @@ describe('まだ答えていない問いと直すところ', () => {
       within(marker.parentElement!).getByRole('textbox', { name: '誰の課題ですか' }),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     localStorage.clear()
   })
 
@@ -963,20 +1007,23 @@ describe('まだ答えていない問いと直すところ', () => {
       questions: [pain, { ...asked, value, answered: value !== null }, owner, MIXED.questions[1]!],
       findings,
     })
-    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に記録する)
+    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に記録する. 「答えない」の記録は
+    // 最後に保存した答えのまま返す)
     const sentValues: (string | null)[] = []
+    let last: string | null = '気温'
     vi.stubGlobal(
       'fetch',
-      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/answers')) {
           const sent = JSON.parse(String(init?.body ?? '{}')) as { value?: string | null }
-          sentValues.push(sent.value ? sent.value : null)
-          return Promise.resolve(Response.json(withValue(sent.value ? sent.value : null)))
+          last = sent.value ? sent.value : null
+          sentValues.push(last)
+          return Promise.resolve(Response.json(withValue(last)))
         }
-        return Promise.resolve(Response.json(withValue('気温')))
+        return Promise.resolve(Response.json(withValue(last)))
       }),
     )
     render(
@@ -1012,15 +1059,28 @@ describe('まだ答えていない問いと直すところ', () => {
       expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
     }
     expect(sentValues).toEqual([null, '湿度', null])
-    expect(JSON.parse(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa') ?? '[]')).toEqual([
-      'extra',
-    ])
+    // 選んだ問いはバックエンドに記録し, 記録できたら localStorage から外す
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([input, init]) =>
+              String(input).endsWith('/declined') && init?.body === JSON.stringify({ id: 'extra' }),
+          ),
+      ).toBe(true),
+    )
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     localStorage.clear()
   })
 
-  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない', async () => {
+  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない. まだ送っていない記録は送り直し, 古い識別子は送らない', async () => {
     localStorage.clear()
-    localStorage.setItem('pathfinder-declined:aaaaaaaaaaaa', JSON.stringify(['positive']))
+    // positive はまだ送っていない記録. information.unknown は段を変える前の古い識別子
+    localStorage.setItem(
+      'pathfinder-declined:aaaaaaaaaaaa',
+      JSON.stringify(['positive', 'information.unknown']),
+    )
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const asked: Question = {
       ...questionOf('positive', 1, '当たりのクラスはどれですか'),
@@ -1030,7 +1090,81 @@ describe('まだ答えていない問いと直すところ', () => {
     renderMixed({ ...MIXED, questions: [pain, asked, MIXED.questions[1]!], findings: [] })
     expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
     expect(screen.queryByText('次に答える問い')).toBeNull()
+    const sent = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => String(input).endsWith('/declined'))
+        .map(([, init]) => init?.body)
+    await waitFor(() => expect(sent()).toEqual([JSON.stringify({ id: 'positive' })]))
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
+    expect(screen.queryByText('次に答える問い')).toBeNull()
     localStorage.clear()
+  })
+
+  it('流れで問う任意の問いが残る節は「答えた」にせず, 要点も全て済みと出さず, 「答えない」を押すとバックエンドにも記録する', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('information.unknown', 1, '予測の時点では分からない列はどれですか'),
+      required: false,
+      ask: true,
+    }
+    const problem: Problem = {
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      progress: {
+        ...MIXED.progress,
+        answered: 2,
+        sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
+      },
+      findings: [],
+    }
+    renderMixed(problem)
+    // 必須の問いに全て答えても, 流れで問う問いが残る間は「残り 1」のまま
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('答えた')
+    // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止め, 「そろった」を出さない
+    expect(screen.getByText('これから答える')).toBeInTheDocument()
+    expect(screen.queryByText('そろった')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '答えない' }))
+    // 「答えない」を選ぶと節は「答えた」になり, 要点も全ての節に答えたと出て, 選んだことをバックエンドに送る
+    await waitFor(() =>
+      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('答えた'),
+    )
+    expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
+    expect(screen.getByText('そろった')).toBeInTheDocument()
+    const fetchMock = vi.mocked(fetch)
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            String(input).endsWith('/problems/aaaaaaaaaaaa/declined') &&
+            init?.method === 'POST' &&
+            init.body === JSON.stringify({ id: 'information.unknown' }),
+        ),
+      ).toBe(true),
+    )
+    localStorage.clear()
+  })
+
+  it('バックエンドに記録した「答えない」の問いも, 次に答える問いにしない', async () => {
+    localStorage.clear()
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      findings: [],
+      declined: ['positive'],
+    })
+    expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
+    expect(screen.queryByText('次に答える問い')).toBeNull()
   })
 
   it('手元のデータを入れなくても, 必須の問いに全て答えれば次の節へ進める', async () => {

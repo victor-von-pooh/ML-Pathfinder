@@ -35,6 +35,34 @@ from ml_pathfinder.store import Store
 TOKEN = "test-token"
 
 
+def decline_asked(client: TestClient, url: str) -> list[str]:
+    """
+    流れで問う任意の問いのうち, 今答えていない問いを全て「答えない」にする関数
+
+    必須の問いと書き出しの順を見るテストで, 流れで問う問いを飛ばすため
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+
+    Returns
+    ----------
+    ids: list[str]
+        「答えない」にした問いの識別子
+    """
+    # 答えていない流れで問う問いを 1 つずつ
+    ids = [item["id"] for item in client.get(url).json()["questions"]
+           if item["applies"] and item["ask"] and not item["answered"]]
+    for question_id in ids:
+        assert client.post(f"{url}/declined",
+                           json={"id": question_id}).status_code == 200
+
+    return ids
+
+
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
@@ -438,6 +466,96 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     assert problem["name"] == FORECAST_SAMPLE
 
 
+def test_declined_file(tmp_path: Path) -> None:
+    """
+    「答えない」を選んだ問いの記録が問題ごとに残り, 読めないファイルは
+    選んでいないものとすることを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 記録は選んだ順に 1 回ずつ. 問題の設定のファイルは変えない
+    store = Store(tmp_path / "problems")
+    problem_id = store.create(ml_quest.example_problem(FORECAST_SAMPLE))
+    version = store.version(problem_id)
+    assert store.declined(problem_id) == []
+    assert store.decline(problem_id, "a") == ["a"]
+    assert store.decline(problem_id, "b") == ["a", "b"]
+    assert store.decline(problem_id, "a") == ["a", "b"]
+    assert store.version(problem_id) == version
+    # 壊れたファイルと形の違うファイルは空
+    path = store.place(problem_id) / "declined.json"
+    path.write_text("{", encoding="utf-8")
+    assert store.declined(problem_id) == []
+    path.write_text('{"a": 1}', encoding="utf-8")
+    assert store.declined(problem_id) == []
+    path.write_text('["a", 1]', encoding="utf-8")
+    assert store.declined(problem_id) == ["a"]
+
+
+def test_declined_moves_with_parts(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段を足すか消すと, 「答えない」の記録が同じ問いを指すように付け替わり,
+    消した段の分は捨てることを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本で, 流れで問う問いを全て「答えない」にする
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.put(f"{url}/answers",
+               json={"id": "information.unknown", "value": None})
+    single = decline_asked(client, url)
+    assert "information.unknown" in single
+
+    # 段を足すと, 段の問いは 1 段目の場所へ移り, 同じ問いをまた問わない
+    assert client.post(f"{url}/parts",
+                       json={"name": "傘"}).status_code == 200
+    moved = client.get(url).json()["declined"]
+    assert "ml.parts.0.information.unknown" in moved
+    assert "information.unknown" not in moved
+    assert not any(item.startswith("ml.parts.1.") for item in moved)
+    asked = [item["id"] for item in client.get(url).json()["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]
+             and item.get("part") == 0]
+    assert not set(asked) - set(moved)
+
+    # 2 段目の問いを「答えない」にしてから 1 段目を消すと, 2 段目の分だけが
+    # 段が 1 つの場所で残る (1 段目の分を残った段に当てない)
+    second = "ml.parts.1.information.unknown"
+    assert client.post(f"{url}/declined",
+                       json={"id": second}).status_code == 200
+    assert client.delete(f"{url}/parts/0").status_code == 200
+    assert client.get(url).json()["declined"] == ["information.unknown"]
+
+
 def test_version(client: TestClient, tmp_path: Path) -> None:
     """
     他のアプリが問題のファイルを書き換えると, 中身のハッシュ値が変わる
@@ -600,6 +718,8 @@ def test_progress_next(
     problem_id = view["id"]
     url = f"/api/problems/{problem_id}"
     assert view["progress"]["answered"] == view["progress"]["required"]
+    # 流れで問う任意の問いは飛ばす (残ると, その問いを指すため)
+    decline_asked(client, url)
     first = progress(problem_id)
     assert first["state"] == "none"
     assert first["next"] == {
@@ -3930,6 +4050,88 @@ def test_parts(client: TestClient, tmp_path: Path,
     assert client.delete(f"{url}/parts/0").status_code == 400
 
 
+def test_progress_next_asked_question(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    流れで問う任意の問いが残る間は, 次にすることがその問いの節を指し,
+    「答えない」を選ぶと次へ進むことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本を開き, データを入れる (必須の問いは全て答え済み)
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    problem_id = view["id"]
+    url = f"/api/problems/{problem_id}"
+    rows = 120
+    pd.DataFrame({
+        "member_id": range(rows), "plan": ["a", "b"] * (rows // 2),
+        "months": [i % 30 for i in range(rows)],
+        "inquiries": [i % 5 for i in range(rows)],
+        "monthly_fee": [2000] * rows,
+        "churned": ["yes", "no"] * (rows // 2),
+    }).to_csv(tmp_path / "churn.csv", index=False)
+    assert client.post(f"{url}/data", json={
+        "path": str(tmp_path / "churn.csv")
+    }).status_code == 200
+
+    def next_of() -> dict[str, Any]:
+        step: dict[str, Any] = client.get(
+            "/api/progress", params={"problem": problem_id}
+        ).json()["next"]
+        return step
+
+    # 予測の時点では分からない列の問いが残る間は, 6 の節を指す
+    asked = [item for item in client.get(url).json()["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]]
+    unknown = next(item for item in asked
+                   if item["id"] == "information.unknown")
+    first = min(asked, key=lambda item: (item["section"],
+                                         asked.index(item)))
+    assert next_of() == {
+        "label": "問いに答える",
+        "detail": (f"「{first['section']}. "
+                   f"{ml_quest.SECTIONS[first['section']]}」に答えていない"
+                   "問いがあります。"),
+        "path": f"/problems/{problem_id}?section={first['section']}",
+    }
+
+    # 流れで問う問いでない問いは「答えない」にできず, 無い問題は 404
+    assert client.post(f"{url}/declined",
+                       json={"id": "issue.pain"}).status_code == 400
+    assert client.post("/api/problems/000000000000/declined",
+                       json={"id": unknown["id"]}).status_code == 404
+
+    # 他の問いを全て「答えない」にすると, 分からない列の 6 の節を指す
+    for item in asked:
+        if item["id"] != unknown["id"]:
+            assert client.post(f"{url}/declined",
+                               json={"id": item["id"]}).status_code == 200
+    assert next_of()["path"] == f"/problems/{problem_id}?section=6"
+
+    # 「答えない」を選ぶと, 画面にも記録が返り, 次にすることは書き出しへ進む.
+    # 同じ問いを 2 回選んでも 1 つだけ
+    for _ in range(2):
+        response = client.post(f"{url}/declined",
+                               json={"id": unknown["id"]})
+        assert response.status_code == 200
+    declined = response.json()["declined"]
+    assert declined == [item["id"] for item in asked
+                        if item["id"] != unknown["id"]] + [unknown["id"]]
+    assert client.get(url).json()["declined"] == declined
+    assert next_of()["label"] == "書き出す"
+
+
 def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     """
     段に分けた問題の次にすること (next) が, 選んだ段の問い, データ,
@@ -3975,7 +4177,8 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         return step
 
     # 最後でない段は, 最終の答えの問い (7 の節の最終の答えを決める段) が
-    # 残っていても, 書き出せれば書き出す
+    # 残っていても, 書き出せれば書き出す (流れで問う任意の問いは飛ばす)
+    decline_asked(client, url)
     left = [item["id"] for item in client.get(url).json()["questions"]
             if item["applies"] and item["required"] and not item["answered"]]
     assert "action.part" in left
@@ -4051,6 +4254,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
             "id": key, "value": value
         }).status_code == 200
     assert client.get(url).json()["parts"][1]["exportable"] is True
+    decline_asked(client, url)
     assert next_of("傘") == {
         "label": "確認で出た所を直す",
         "detail": "書き出す前に、確認で「直す」と出た所を直します。",
@@ -4062,6 +4266,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     client.put(f"{url}/answers", json={"id": "action.decision", "value": {
         "type": "triage", "miss_cost": 5, "false_alarm_cost": 1
     }})
+    decline_asked(client, url)
     blocked = next_of("傘")
     assert blocked is not None and blocked["label"] == "確認で出た所を直す"
     assert blocked["detail"] == "確認で「直す」と出た所を直すと、書き出せます。"
@@ -4159,9 +4364,10 @@ def test_progress_next_other_part_first(
         assert client.put(f"{url}/answers", json={
             "id": key, "value": value
         }).status_code == 200
-    # 1 段目は 9 の節の問いを 1 つ残す
+    # 1 段目は 9 の節の問いを 1 つ残す (流れで問う任意の問いは飛ばす)
     client.put(f"{url}/answers",
                json={"id": "verification.method", "value": None})
+    decline_asked(client, url)
     left = {item["id"]: item["section"]
             for item in client.get(url).json()["questions"]
             if item["applies"] and item["required"] and not item["answered"]}
@@ -4219,6 +4425,24 @@ def test_progress_next_other_part_first(
         "path": f"{base}?section=7&handoff=1",
         "part": "傘",
     }
+
+    # 1 段目の 6 の節に流れで問う問いが残れば, 傘の段の次にすることもその
+    # 問いを指す. 節の一覧と同じく, 必須でなくてもまだ答えていない問いに数える.
+    # 「答えない」を選ぶと, 傘の段の 7 の節へ戻る
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.information.unknown", "value": None
+    })
+    assert next_of("傘") == {
+        "label": "問いに答える",
+        "detail": ("「1 段目」の段の「6. 予測の時点で使える情報」に、答えて"
+                   "いない問いがあります。先にこの問いに答えてください。"),
+        "path": f"{base}?section=6&handoff=0",
+        "part": "1 段目",
+    }
+    assert client.post(f"{url}/declined", json={
+        "id": "ml.parts.0.information.unknown"
+    }).status_code == 200
+    assert next_of("傘")["path"] == f"{base}?section=7&handoff=1"
 
 
 def test_import_broken_problem_closes_once(

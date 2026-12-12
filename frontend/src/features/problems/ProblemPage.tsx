@@ -150,13 +150,23 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 /**
  * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 問いの無い節は終えたとみなす.
  * 要点の進み具合に使う. 後の節の答えで後の節の問いが増えても下がらない (前の節の問いが増えたときは
- * 下がり, 増えた節を要点の一言で出す)
+ * 下がり, 増えた節を要点の一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
+ * 止める. 候補には, まだ答えていない流れで問う問い (答えておらず「答えない」も選んでいない問い) を含む.
+ * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
  */
-function answeredThrough(problem: Problem, todo: Finding[]): number {
+function answeredThrough(problem: Problem, todo: Finding[], pending: Set<string>): number {
   const left = countBySection(problem, todo)
+  const open = new Set(
+    problem.questions.filter((q) => q.applies && pending.has(q.id)).map((q) => q.section),
+  )
   let through = 0
   for (const section of problem.progress.sections) {
-    if (section.answered < section.required || (left[section.number] ?? 0) > 0) break
+    if (
+      section.answered < section.required ||
+      (left[section.number] ?? 0) > 0 ||
+      open.has(section.number)
+    )
+      break
     through = section.number
   }
   return through
@@ -166,12 +176,18 @@ function answeredThrough(problem: Problem, todo: Finding[]): number {
 function SectionList({
   problem,
   findings,
+  pending,
   current,
   onSelect,
 }: {
   problem: Problem
   /** データからの確認も含めた確認 */
   findings: Finding[]
+  /**
+   * 次に答える問いの候補 (まだ答えていない必須の問いと, 流れで問う任意の問いのうち答えていない問い
+   * など. 画面の pendingOf). 残っている間は節を「答えた」にしない
+   */
+  pending: Set<string>
   current: number
   onSelect: (section: number) => void
 }) {
@@ -182,10 +198,15 @@ function SectionList({
     rest.filter((f) => f.level === 'error'),
   )
   const left = countBySection(problem, todo)
+  // 流れで問う任意の問いも含めた, 節ごとの次に答える問いの候補の数
+  const asked: Record<number, number> = {}
+  for (const q of problem.questions) {
+    if (q.applies && pending.has(q.id)) asked[q.section] = (asked[q.section] ?? 0) + 1
+  }
   // 残りの問いの数 (ML-Quest の確認が形のエラーで早く止まり, 催促が出ないときも数えるよう,
-  // 進み具合の数とも比べる)
+  // 進み具合の数とも比べる. 流れで問う任意の問いが残る節も, 済んだと思って先へ進まないよう数える)
   const remainingOf = (s: { number: number; answered: number; required: number }) =>
-    Math.max(s.required - s.answered, left[s.number] ?? 0)
+    Math.max(s.required - s.answered, left[s.number] ?? 0, asked[s.number] ?? 0)
   const isEmpty = (number: number) =>
     !problem.questions.some((q) => q.section === number && q.applies)
   return (
@@ -460,8 +481,16 @@ export function ProblemPage() {
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
   // 問いは, 押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
-  // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと)
-  const [declined, decline] = useDeclined(id)
+  // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
+  // 記録. localStorage の問い (応答を待たずに次の問いへ進むために保持する, まだ送っていない記録) のうち,
+  // 今流れで問う問いだけをバックエンドの記録に足して使う. 段を変える前の古い識別子を, 別の問いに当てない
+  // ためだ
+  const [localDeclined, declineHere, dropHere] = useDeclined(id)
+  const askedIds = new Set((query.data?.questions ?? []).filter((q) => q.ask).map((q) => q.id))
+  const declined = new Set([
+    ...(query.data?.declined ?? []),
+    ...[...localDeclined].filter((q) => askedIds.has(q)),
+  ])
   // 「答えない」を選んだときの文 (保存の文と同じ場所に出す)
   const [skipNote, setSkipNote] = useState('')
   // 列を 2 つ以上選べる問い (kind が columns) のうち, 次に答える問いとして印を付け始めた問い
@@ -528,6 +557,49 @@ export function ProblemPage() {
   // 画面の答えが古くても先の印を消さないための値. 保存は問題ごとに, 送った順で 1 つずつ
   const [sending, setSending] = useState<Record<string, { value: unknown; count: number }>>({})
   const queues = useRef<Record<string, Promise<unknown>>>({})
+  // 「答えない」を選んだ問いをバックエンドにも記録する (ML-Studio の「次にすること」がこの問いを指さない
+  // ように). 答えの保存と同じ並びで送り, 記録できなくても画面ではこの問いを飛ばす
+  // 送っている途中の問い (同じ問いを何度も送らないため)
+  const sendingDecline = useRef(new Set<string>())
+  const sendDecline = (question: string) => {
+    const problem = id
+    const key = `${problem}:${question}`
+    if (sendingDecline.current.has(key)) return
+    sendingDecline.current.add(key)
+    const run = (queues.current[problem] ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => api.decline(problem, question))
+    queues.current[problem] = run
+    run
+      .then((view) => {
+        // 記録できたら localStorage から外す
+        dropHere([question])
+        store(view)
+      })
+      .catch(() => undefined)
+      .finally(() => sendingDecline.current.delete(key))
+  }
+  const decline = (question: string) => {
+    declineHere(question)
+    sendDecline(question)
+  }
+  // 問題を開いたときに, まだ送っていない記録を送り直す. 送るのに失敗した問いと, バックエンドに記録する前の
+  // 画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など)
+  // は localStorage から外す
+  const recorded = query.data?.declined ?? []
+  const pendingKey = [...localDeclined].join('\n')
+  const askedKey = [...askedIds].join('\n')
+  const recordedKey = recorded.join('\n')
+  useEffect(() => {
+    if (!query.data || pendingKey === '') return
+    const asked = new Set(askedKey.split('\n'))
+    const done = new Set(recordedKey.split('\n'))
+    const ids = pendingKey.split('\n')
+    const stale = ids.filter((q) => done.has(q) || !asked.has(q))
+    if (stale.length > 0) dropHere(stale)
+    for (const q of ids) if (!done.has(q) && asked.has(q)) sendDecline(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- まだ送っていない記録とバックエンドの記録が変わったときだけ送り直す
+  }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
   const answer = useMutation({
     mutationKey: editing,
     // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
@@ -999,7 +1071,7 @@ export function ProblemPage() {
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
-  const through = answeredThrough(problem, todo)
+  const through = answeredThrough(problem, todo, todoIds)
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
   // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
@@ -1046,9 +1118,10 @@ export function ProblemPage() {
                         ? 'これから答える'
                         : `${through} の節まで答えた`}
                   </span>
-                  {required > 0 && answered === required && todo.length === 0 && (
-                    <Badge tone="done">そろった</Badge>
-                  )}
+                  {required > 0 &&
+                    answered === required &&
+                    todo.length === 0 &&
+                    todoIds.size === 0 && <Badge tone="done">そろった</Badge>}
                 </dd>
                 <dd className="pt-1 text-[13px] text-ink-2 tabular-nums">
                   答えた問い {answered} / {required}
@@ -1245,6 +1318,7 @@ export function ProblemPage() {
             <SectionList
               problem={problem}
               findings={allFindings}
+              pending={todoIds}
               current={section}
               onSelect={select}
             />
@@ -1287,6 +1361,9 @@ export function ProblemPage() {
                   selected={shownPart?.index ?? 0}
                   onSelect={selectPart}
                   onSaved={(view) => {
+                    // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
+                    // バックエンドが記録に対して行う)
+                    dropHere(null)
                     // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
                     // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
                     onProjectsChange()

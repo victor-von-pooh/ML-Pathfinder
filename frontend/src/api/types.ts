@@ -496,6 +496,11 @@ export interface Problem {
   file_version: number | null
   /** 問題のファイルの中身のハッシュ値 (他のアプリが書き換えたことに気付くため) */
   version: string
+  /**
+   * 流れで問う任意の問いのうち「答えない」を選んだ問い (ML-Studio の「次にすること」も, この問いを
+   * 飛ばす). 古いバックエンドでは無い
+   */
+  declined?: string[]
   /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
   parts: ProblemPart[]
   /**

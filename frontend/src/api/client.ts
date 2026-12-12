@@ -83,6 +83,9 @@ export function createApi(base: string) {
       request<Problem>(`${base}/problems/import`, json('POST', { path })),
     answer: (id: string, question: string, value: unknown) =>
       request<Problem>(`${base}/problems/${id}/answers`, json('PUT', { id: question, value })),
+    // 流れで問う任意の問いに「答えない」を選んだことを記録する (答えは変えない)
+    decline: (id: string, question: string) =>
+      request<Problem>(`${base}/problems/${id}/declined`, json('POST', { id: question })),
     rename: (id: string, name: string) =>
       request<Problem>(`${base}/problems/${id}/name`, json('PUT', { name })),
     // 段に分けた問題では段の番号 (part) を付ける

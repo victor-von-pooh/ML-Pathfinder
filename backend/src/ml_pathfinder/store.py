@@ -1,4 +1,5 @@
 import hashlib
+import json
 import re
 import threading
 import uuid
@@ -14,6 +15,9 @@ ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # 読めない問題の設定のファイルのエラー
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
+
+# 「答えない」を選んだ問いを置くファイル (問題の設定のディレクトリの中)
+DECLINED_FILE = "declined.json"
 
 
 class Store:
@@ -267,6 +271,108 @@ class Store:
             )
 
         return saved
+
+    def declined(self, problem_id: str) -> list[str]:
+        """
+        流れで問う任意の問いのうち, 「答えない」を選んだ問いを返す関数
+
+        答えではないので問題の設定のファイルには書かず, 同じディレクトリの
+        declined.json に置く (問題の画面と「次にすること」が同じ問いを
+        飛ばすため). 読めないファイルは選んでいないものとする
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+
+        Returns
+        ----------
+        ids: list[str]
+            問いの識別子 (選んだ順)
+        """
+        # 読めなければ空
+        path = self.place(problem_id) / DECLINED_FILE
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        ids = ([item for item in value if isinstance(item, str)]
+               if isinstance(value, list) else [])
+
+        return ids
+
+    def decline(self, problem_id: str, question_id: str) -> list[str]:
+        """
+        流れで問う任意の問いに「答えない」を選んだことを記録する関数
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+        question_id: str
+            問いの識別子
+
+        Returns
+        ----------
+        ids: list[str]
+            記録した後の問いの識別子
+        """
+        # 書き換えは 1 つずつ. 同じ問いは 1 回だけ
+        with self.lock:
+            ids = self.declined(problem_id)
+            if question_id not in ids:
+                ids.append(question_id)
+                self.write_declined(problem_id, ids)
+
+        return ids
+
+    def set_declined(self, problem_id: str, ids: list[str]) -> None:
+        """
+        「答えない」を選んだ問いの記録を書き直す関数
+
+        段を足すか消して問いの識別子が替わったときに, 付け替えた並びを
+        書く. 空なら記録を消す
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+        ids: list[str]
+            問いの識別子
+
+        Returns
+        ----------
+        None
+        """
+        # 書き換えは 1 つずつ
+        with self.lock:
+            self.write_declined(problem_id, ids)
+
+    def write_declined(self, problem_id: str, ids: list[str]) -> None:
+        """
+        「答えない」の記録を一時ファイルに書いてから置き換える関数
+        (ロックは呼び出し側が取る)
+
+        Parameters
+        ----------
+        problem_id: str
+            識別子
+        ids: list[str]
+            問いの識別子
+
+        Returns
+        ----------
+        None
+        """
+        # 空ならファイルごと消す
+        path = self.place(problem_id) / DECLINED_FILE
+        if not ids:
+            path.unlink(missing_ok=True)
+            return
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(ids, ensure_ascii=False),
+                             encoding="utf-8")
+        temporary.replace(path)
 
     def delete(self, problem_id: str) -> Path:
         """
