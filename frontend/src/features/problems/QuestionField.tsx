@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Database, FileSpreadsheet, Plus, Save, Trash2 } from 'lucide-react'
+import { Check, Database, FileSpreadsheet, Pencil, Plus, Save, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { useApi } from '../../api/client'
@@ -61,9 +61,83 @@ function savedText(value: unknown, numbers = false): string {
   return Array.isArray(value) ? value.join(numbers ? ', ' : '\n') : String(value)
 }
 
+/** 確定した答えを読むだけの形にしたときの見た目 */
+const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
+
 /**
- * 文, 数と数の並び: 欄を離れたか Enter (変換の確定は除く) で, 変わっていれば保存 (同じ値は 2 回送らない). 数の並びは
- * カンマの前後の空白をそろえた文で送り, 数の並びにするのは ML-Quest (空の要素も消さずに送る)
+ * 文の欄の確定と修正 (DESIGN の「文の欄の確定と修正」). 答えの無い欄と「修正」で開いた欄は書ける形で,
+ * 「確定」で保存して読むだけの形にする. 保存した答えが変わったら書きかけを作り直し, 保存のエラーが
+ * 出たら書ける形に戻す (書いた文は残す). same は保存した答えと同じ文かを見る関数
+ */
+function useConfirm(
+  saved: string,
+  errorId: string | undefined,
+  same: (a: string, b: string) => boolean,
+) {
+  const [draft, setDraft] = useState(saved)
+  const [editing, setEditing] = useState(saved.trim() === '')
+  // 前の描画の保存した答えとエラー (変わったときだけ状態を直す)
+  const [base, setBase] = useState(saved)
+  const [failed, setFailed] = useState(errorId)
+  if (base !== saved) {
+    setBase(saved)
+    setDraft(saved)
+    setEditing(saved.trim() === '')
+  }
+  if (failed !== errorId) {
+    setFailed(errorId)
+    if (errorId) setEditing(true)
+  }
+  const dirty = !same(draft, saved)
+  return { draft, setDraft, editing, setEditing, dirty }
+}
+
+/** 文の欄の下のボタン: 書ける間は「確定」(と「やめる」, 「未保存」), 確定した後は「修正」 */
+function ConfirmBar({
+  question,
+  saving,
+  editing,
+  dirty,
+  empty,
+  onConfirm,
+  onEdit,
+  onCancel,
+}: {
+  question: Question
+  saving: boolean
+  editing: boolean
+  dirty: boolean
+  /** 保存した答えも書きかけも空か (確定するものが無い) */
+  empty: boolean
+  onConfirm: () => void
+  onEdit: () => void
+  onCancel: () => void
+}) {
+  // 「確定」と「修正」は同じボタンで出し分ける (押した後も focus をボタンに残すため)
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+      <Button
+        icon={editing ? Check : Pencil}
+        disabled={saving || (editing && empty)}
+        aria-describedby={`t-${question.id}`}
+        onClick={editing ? onConfirm : onEdit}
+      >
+        {editing ? '確定' : '修正'}
+      </Button>
+      {editing && question.answered && (
+        <Button variant="ghost" disabled={saving} onClick={onCancel}>
+          やめる
+        </Button>
+      )}
+      <span role="status">{editing && dirty && <Badge tone="warn">未保存</Badge>}</span>
+    </div>
+  )
+}
+
+/**
+ * 文, 数と数の並び: 「確定」か, 1 行の欄では Enter (変換の確定は除く) で保存する (同じ値は送らない).
+ * 欄の外へ出ただけでは保存しない. 数の並びはカンマの前後の空白をそろえた文で送り, 数の並びにするのは
+ * ML-Quest (空の要素も消さずに送る)
  */
 function TextInput({
   question,
@@ -78,39 +152,70 @@ function TextInput({
   const numbers = question.kind === 'numbers'
   const text = savedText(question.value, numbers)
   const saved = multiline ? text : text.replace(/[^\S\r\n]*\r?\n\s*/g, ' ')
-  const [draft, setDraft] = useState(saved)
-  const sent = useRef(saved)
   // 数の並びは空白の違いだけなら同じ値と見る
   const shape = (value: string) => (numbers ? listText(value.trim()) : value.trim())
-  const commit = () => {
-    if (shape(draft) === shape(sent.current)) return
-    sent.current = draft
+  const { draft, setDraft, editing, setEditing, dirty } = useConfirm(
+    saved,
+    errorId,
+    (a, b) => shape(a) === shape(b),
+  )
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  const confirm = () => {
+    if (saving) return
+    setEditing(false)
+    if (!dirty) return
     onAnswer(draft.trim() === '' ? null : numbers ? listText(draft.trim()) : draft)
   }
   const props = {
+    ref: field,
     id: `q-${question.id}`,
     value: draft,
+    readOnly: !editing,
     'aria-busy': saving,
     'aria-invalid': !!errorId,
     'aria-describedby': describedBy(errorId, nextId),
     onChange: (event: { target: { value: string } }) => setDraft(event.target.value),
-    onBlur: commit,
   }
-  return multiline ? (
-    <textarea {...props} rows={2} className={clsx(INPUT, 'py-1.5')} />
-  ) : (
-    <input
-      {...props}
-      inputMode={question.kind === 'number' ? 'decimal' : undefined}
-      // 数の並びの欄の, カンマで区切る書き方の案内 (決めごとの欄と同じ)
-      placeholder={numbers ? '数をカンマで区切って並べる' : undefined}
-      // 日本語の変換を確定する Enter では保存しない (Safari で変換中の Enter は keyCode 229)
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
-        commit()
-      }}
-      className={clsx(INPUT, 'h-8', question.kind === 'number' && 'max-w-48')}
-    />
+  return (
+    <div>
+      {multiline ? (
+        <textarea
+          {...props}
+          rows={2}
+          className={clsx(INPUT, READ_ONLY, 'min-h-14 resize-y py-1.5 [field-sizing:content]')}
+        />
+      ) : (
+        <input
+          {...props}
+          inputMode={question.kind === 'number' ? 'decimal' : undefined}
+          // 数の並びの欄の, カンマで区切る書き方の案内 (決めごとの欄と同じ)
+          placeholder={numbers ? '数をカンマで区切って並べる' : undefined}
+          // 日本語の変換を確定する Enter では保存しない (Safari で変換中の Enter は keyCode 229)
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229)
+              return
+            if (editing && !(draft.trim() === '' && saved.trim() === '')) confirm()
+          }}
+          className={clsx(INPUT, READ_ONLY, 'h-8', question.kind === 'number' && 'max-w-48')}
+        />
+      )}
+      <ConfirmBar
+        question={question}
+        saving={saving}
+        editing={editing}
+        dirty={dirty}
+        empty={draft.trim() === '' && saved.trim() === ''}
+        onConfirm={confirm}
+        onEdit={() => {
+          setEditing(true)
+          field.current?.focus()
+        }}
+        onCancel={() => {
+          setDraft(saved)
+          setEditing(false)
+        }}
+      />
+    </div>
   )
 }
 
@@ -257,29 +362,53 @@ function ListInput({
   dataAttached,
 }: InputState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
   const saved = savedText(question.value)
-  const [draft, setDraft] = useState(saved)
-  const sent = useRef(saved)
+  const { draft, setDraft, editing, setEditing, dirty } = useConfirm(
+    saved,
+    errorId,
+    (a, b) => a.trim() === b.trim(),
+  )
+  const field = useRef<HTMLTextAreaElement>(null)
   const [picking, setPicking] = useState(false)
-  const commit = () => {
-    if (draft.trim() === sent.current.trim()) return
-    sent.current = draft
+  const confirm = () => {
+    if (saving) return
+    setEditing(false)
+    if (!dirty) return
     const names = splitLines(draft)
     onAnswer(names.length ? names : null)
   }
   return (
     <div className="flex flex-col gap-2">
-      <textarea
-        id={`q-${question.id}`}
-        value={draft}
-        rows={Math.min(8, Math.max(3, draft.split('\n').length))}
-        aria-busy={saving}
-        aria-invalid={!!errorId}
-        aria-describedby={describedBy(errorId, nextId)}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        placeholder="1 行に 1 つ"
-        className={clsx(INPUT, 'py-1.5 font-mono')}
-      />
+      <div>
+        <textarea
+          ref={field}
+          id={`q-${question.id}`}
+          value={draft}
+          readOnly={!editing}
+          rows={Math.min(8, Math.max(3, draft.split('\n').length))}
+          aria-busy={saving}
+          aria-invalid={!!errorId}
+          aria-describedby={describedBy(errorId, nextId)}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="1 行に 1 つ"
+          className={clsx(INPUT, READ_ONLY, 'py-1.5 font-mono')}
+        />
+        <ConfirmBar
+          question={question}
+          saving={saving}
+          editing={editing}
+          dirty={dirty}
+          empty={draft.trim() === '' && saved.trim() === ''}
+          onConfirm={confirm}
+          onEdit={() => {
+            setEditing(true)
+            field.current?.focus()
+          }}
+          onCancel={() => {
+            setDraft(saved)
+            setEditing(false)
+          }}
+        />
+      </div>
       {onReadColumns && (
         <div>
           {/* 手元のデータが入っていれば, 入れたデータから直に読む. 別のファイルも選べる */}
@@ -1070,24 +1199,34 @@ export function QuestionField({
     question.value,
     usesColumns ? choices : question.kind === 'links' ? columns : null,
   ])
+  // 文の欄は, 保存した答えが変わっても作り直さない (確定した後も focus を欄かボタンに残すため.
+  // 書きかけは欄の中で作り直す)
+  const textKey = JSON.stringify([question.id, usesColumns ? choices : null])
   const errorId = error ? `e-${question.id}` : undefined
   const state: InputState = { question, onAnswer, saving, errorId, nextId }
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')
     // 欄の形 (1 行か複数行か) は ML-Quest の問いが持つ
-    input = <TextInput key={key} {...state} multiline={question.multiline} />
+    input = <TextInput key={textKey} {...state} multiline={question.multiline} />
   // 数の並び (学ぶ分位点の水準) は 1 行の欄にカンマで区切って書く
-  else if (question.kind === 'numbers') input = <TextInput key={key} {...state} multiline={false} />
+  else if (question.kind === 'numbers')
+    input = <TextInput key={textKey} {...state} multiline={false} />
   else if (question.kind === 'choice' || question.kind === 'boolean')
     input = <ChoiceInput {...state} />
   else if (usesColumns && choices.length)
     input = <ColumnInput key={key} {...state} columns={choices} known={columns} />
   else if (usesColumns && candidates !== undefined && columns.length)
     input = <p className="text-xs text-ink-3">入れたデータには、この問いで選べる列がありません。</p>
-  else if (question.kind === 'column') input = <TextInput key={key} {...state} multiline={false} />
+  else if (question.kind === 'column')
+    input = <TextInput key={textKey} {...state} multiline={false} />
   else if (question.kind === 'columns' || question.kind === 'list')
     input = (
-      <ListInput key={key} {...state} onReadColumns={onReadColumns} dataAttached={dataAttached} />
+      <ListInput
+        key={textKey}
+        {...state}
+        onReadColumns={onReadColumns}
+        dataAttached={dataAttached}
+      />
     )
   else if (question.kind === 'source')
     input = (

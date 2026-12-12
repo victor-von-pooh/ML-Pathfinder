@@ -12,6 +12,14 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** 文の欄に書いて「確定」を押す (確定した答えの欄は, 先に「修正」で開く) */
+function confirmText(box: HTMLElement, value: string) {
+  const field = within(box.closest<HTMLElement>('[id^="field-"]')!)
+  if (box.hasAttribute('readonly')) fireEvent.click(field.getByRole('button', { name: '修正' }))
+  fireEvent.change(box, { target: { value } })
+  fireEvent.click(field.getByRole('button', { name: '確定' }))
+}
+
 /** 節の問い (文で答える, 要る問い) */
 function questionOf(id: string, section: number, title: string): Question {
   return {
@@ -618,8 +626,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(await screen.findByText('これから答える')).toBeInTheDocument()
     expect(screen.getByText('答えた問い 1 / 2')).toBeInTheDocument()
     const box = screen.getByRole('textbox', { name: '何に困っていますか' })
-    fireEvent.change(box, { target: { value: '廃棄が多い' } })
-    fireEvent.blur(box)
+    confirmText(box, '廃棄が多い')
     expect(await screen.findByText('1 の節まで答えた')).toBeInTheDocument()
     expect(screen.getByText('答えた問い 2 / 4')).toBeInTheDocument()
     expect(
@@ -646,8 +653,7 @@ describe('まだ答えていない問いと直すところ', () => {
       { ...MIXED, questions: [pain, owner, MIXED.questions[1]!], findings: [todoOwner] },
     )
     const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
-    fireEvent.change(box, { target: { value: '廃棄が多い' } })
-    fireEvent.blur(box)
+    confirmText(box, '廃棄が多い')
     expect(
       await screen.findByText(
         '「何に困っていますか」を保存しました。次は「誰が困っていますか」です。',
@@ -659,8 +665,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     renderMixed(MIXED, { ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
     const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
-    fireEvent.change(box, { target: { value: '廃棄が多い' } })
-    fireEvent.blur(box)
+    confirmText(box, '廃棄が多い')
     expect(await screen.findByText('「何に困っていますか」を保存しました。')).toBeInTheDocument()
   })
 
@@ -681,8 +686,7 @@ describe('まだ答えていない問いと直すところ', () => {
     }
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, fewer)
     const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
-    fireEvent.change(box, { target: { value: '廃棄が多い' } })
-    fireEvent.blur(box)
+    confirmText(box, '廃棄が多い')
     expect(
       await screen.findByText(
         '「何に困っていますか」に答えたので、答える問いが 1 問減りました。減ったのは 2 の節です。',
@@ -904,8 +908,7 @@ describe('まだ答えていない問いと直すところ', () => {
     renderColumnsAsk(null)
     const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
     expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
-    fireEvent.change(box, { target: { value: 'humidity\npressure' } })
-    fireEvent.blur(box)
+    confirmText(box, 'humidity\npressure')
     expect(await screen.findByRole('textbox', { name: '誰の課題ですか' })).toBeVisible()
     expect(
       screen.getByText(
@@ -958,8 +961,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const after = { ...before, questions: [pain, asked, owner, MIXED.questions[1]!] }
     renderMixed(before, after)
     const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
-    fireEvent.change(box, { target: { value: '' } })
-    fireEvent.blur(box)
+    confirmText(box, '')
     expect(
       await screen.findByText(
         '「まとめて予測する列はありますか」を保存しました。次は「誰の課題ですか」です。',
@@ -1039,8 +1041,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const field = () => screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
     const save = async (value: string) => {
       const box = await field()
-      fireEvent.change(box, { target: { value } })
-      fireEvent.blur(box)
+      confirmText(box, value)
       expect(
         await screen.findByText(
           '「まとめて予測する列はありますか」を保存しました。次は「誰の課題ですか」です。',

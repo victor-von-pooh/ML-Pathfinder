@@ -1,10 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Info, Problem, ProblemItem, Question } from './api/types'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
+
+/** 文の欄に書いて「確定」を押す (確定した答えの欄は, 先に「修正」で開く) */
+function confirmText(box: HTMLElement, value: string) {
+  const field = within(box.closest<HTMLElement>('[id^="field-"]')!)
+  if (box.hasAttribute('readonly')) fireEvent.click(field.getByRole('button', { name: '修正' }))
+  fireEvent.change(box, { target: { value } })
+  fireEvent.click(field.getByRole('button', { name: '確定' }))
+}
 
 /** 1 つの問題の設定 (問いの無い, 作ったばかりの形) */
 function problemOf(id: string, name: string): Problem {
@@ -208,11 +216,10 @@ describe('StageApp', () => {
   })
 
   describe('onProgressChange', () => {
-    /** 開いた問題の設定の答えを書き換えて欄を離れる */
+    /** 開いた問題の設定の答えを書き換えて確定する */
     async function answer() {
       const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
-      fireEvent.change(box, { target: { value: '作りすぎ' } })
-      fireEvent.blur(box)
+      confirmText(box, '作りすぎ')
     }
 
     it('答えの保存で呼び, 保存に失敗すれば呼ばない', async () => {

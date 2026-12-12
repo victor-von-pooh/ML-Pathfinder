@@ -5,7 +5,7 @@
 // frontend で node e2e/screens.ts を実行する
 import { resolve } from 'node:path'
 
-import { chromium, expect, type Page } from '@playwright/test'
+import { chromium, expect, type Locator, type Page } from '@playwright/test'
 
 const port = Number(process.env.SCREENS_PORT ?? 8796)
 const base = `http://127.0.0.1:${port}`
@@ -32,6 +32,18 @@ function hideHome(prefix: string) {
   })
 }
 
+/**
+ * 文の欄に書いて「確定」を押す. 確定した答えの欄 (読むだけの形) は, 先に「修正」で開く
+ * (ボタンは問いの枠の中から探す)
+ */
+async function confirmText(box: Locator, text: string) {
+  const field = box.locator('xpath=ancestor::div[starts-with(@id, "field-")][1]')
+  if (!(await box.isEditable()))
+    await field.getByRole('button', { name: '修正', exact: true }).click()
+  await box.fill(text)
+  await field.getByRole('button', { name: '確定', exact: true }).click()
+}
+
 async function choose(page: Page, title: string, label: string | RegExp) {
   await page.getByRole('radiogroup', { name: title, exact: true }).getByLabel(label).check()
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
@@ -39,8 +51,7 @@ async function choose(page: Page, title: string, label: string | RegExp) {
 
 async function write(page: Page, title: string, text: string) {
   const box = page.getByRole('textbox', { name: title, exact: true })
-  await box.fill(text)
-  await box.blur()
+  await confirmText(box, text)
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 

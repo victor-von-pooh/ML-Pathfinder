@@ -158,16 +158,23 @@ describe('QuestionField', () => {
     expect(input.tagName).toBe('INPUT')
     expect(input).toHaveValue('0.1, 0.9')
     expect(input).toHaveAttribute('placeholder', '数をカンマで区切って並べる')
-    // 空白だけの違いは送らない
+    // 答えた問いは読むだけの形で出し, 「修正」で書ける形に戻す
+    expect(input).toHaveAttribute('readonly')
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
+    expect(input).not.toHaveAttribute('readonly')
+    // 空白だけの違いは送らない (確定すると読むだけの形に戻る)
     fireEvent.change(input, { target: { value: '0.1,0.9' } })
-    fireEvent.blur(input)
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
     expect(onAnswer).not.toHaveBeenCalled()
+    expect(input).toHaveAttribute('readonly')
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
     fireEvent.change(input, { target: { value: ' 0.1,0.5 ,0.9 ' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAnswer).toHaveBeenLastCalledWith('0.1, 0.5, 0.9')
-    // 末尾のカンマは消さずに送り, ML-Quest のエラーを欄の下に出す (書いた文は残す)
+    // 末尾のカンマは消さずに送り, ML-Quest のエラーを欄の下に出す (書いた文を残し, 書ける形に戻す)
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
     fireEvent.change(input, { target: { value: '0.1, 0.9,' } })
-    fireEvent.blur(input)
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
     expect(onAnswer).toHaveBeenLastCalledWith('0.1, 0.9, ')
     rerender(
       <QuestionField
@@ -178,10 +185,60 @@ describe('QuestionField', () => {
     )
     expect(screen.getByText(/空の要素があります/)).toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveValue('0.1, 0.9,')
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly')
     // 空にすると答えを消す
     fireEvent.change(screen.getByRole('textbox'), { target: { value: ' ' } })
-    fireEvent.blur(screen.getByRole('textbox'))
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
     expect(onAnswer).toHaveBeenLastCalledWith(null)
+  })
+
+  it('文の欄は「確定」で保存し, 欄の外へ出ただけでは保存しない. 確定した答えは「修正」で直す', () => {
+    const pain: Question = {
+      ...OUTPUT,
+      id: 'issue.pain',
+      kind: 'text',
+      title: '何に困っていますか',
+      choices: [],
+      value: null,
+      answered: false,
+      multiline: true,
+    }
+    const onAnswer = vi.fn()
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer }
+    const { rerender } = render(<QuestionField question={pain} {...props} />)
+    const box = screen.getByRole('textbox')
+    expect(box.tagName).toBe('TEXTAREA')
+    // 何も書いていない間は確定できない. 「やめる」は確定した答えがあるときだけ
+    expect(screen.getByRole('button', { name: '確定' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'やめる' })).not.toBeInTheDocument()
+    fireEvent.change(box, { target: { value: '雨の日に\n傘を忘れる' } })
+    expect(screen.getByText('未保存')).toBeInTheDocument()
+    fireEvent.blur(box)
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
+    expect(onAnswer).toHaveBeenLastCalledWith('雨の日に\n傘を忘れる')
+    expect(box).toHaveAttribute('readonly')
+    expect(screen.queryByText('未保存')).not.toBeInTheDocument()
+
+    // 保存した後も同じ欄のまま (focus を残すため作り直さない)
+    rerender(
+      <QuestionField
+        question={{ ...pain, value: '雨の日に\n傘を忘れる', answered: true }}
+        {...props}
+      />,
+    )
+    expect(screen.getByRole('textbox')).toBe(box)
+    expect(box).toHaveAttribute('readonly')
+    // 「修正」で開き, 「やめる」で確定した答えに戻す
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
+    expect(box).not.toHaveAttribute('readonly')
+    expect(box).toHaveFocus()
+    fireEvent.change(box, { target: { value: '書きかけ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+    expect(box).toHaveValue('雨の日に\n傘を忘れる')
+    expect(box).toHaveAttribute('readonly')
+    expect(onAnswer).toHaveBeenCalledTimes(1)
   })
 
   it('日本語の変換を確定する Enter では保存せず, 変換の後の Enter で保存する', () => {
@@ -278,11 +335,13 @@ describe('QuestionField', () => {
     const { rerender } = render(<QuestionField question={owner} {...props} />)
     const box = screen.getByRole('textbox')
     expect(box).toHaveValue('店長 副店長')
-    // 直さずに離れると保存しない
-    fireEvent.blur(box)
+    // 直さずに確定すると保存しない
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
     expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '修正' }))
     fireEvent.change(box, { target: { value: '店長 副店長 と本部' } })
-    fireEvent.blur(box)
+    fireEvent.click(screen.getByRole('button', { name: '確定' }))
     expect(onAnswer).toHaveBeenCalledWith('店長 副店長 と本部')
 
     // 複数行の欄は改行のまま出す

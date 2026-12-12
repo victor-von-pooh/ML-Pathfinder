@@ -1386,7 +1386,7 @@ export function ProblemPage() {
                     : undefined
                 const isNext = question.id === nextHere?.id
                 // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
-                // 名前を書く欄のときは, 欄を離れたときに全ての名前をまとめて保存するので, 文の問いと
+                // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
                 // 同じく保存したら次へ移す
                 const cands = candidatesOf(question.id)
                 const pickable = columnNamesOf(part).filter(
