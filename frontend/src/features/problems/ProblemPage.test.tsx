@@ -1681,6 +1681,70 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
+  it('「答えない」の記録の POST が失敗したら, 要点は進まず, 「そろった」も出さず, 問いを元に戻してエラーを出す', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('information.unknown', 1, '予測の時点では分からない列はどれですか'),
+      required: false,
+      ask: true,
+    }
+    const problem: Problem = {
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      progress: {
+        ...MIXED.progress,
+        answered: 2,
+        sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
+      },
+      findings: [],
+    }
+    // 記録の応答を返さずに止めておき, 後で失敗させる
+    let fail: (response: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/declined'))
+          return new Promise<Response>((resolve) => {
+            fail = resolve
+          })
+        return Promise.resolve(Response.json(problem))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    const summary = screen.getByRole('region', { name: '要点' })
+    fireEvent.click(screen.getByRole('button', { name: '答えない' }))
+    // 記録の応答を待つ間, 節の一覧は先に進むが, 要点の進み具合はまだ進まず, 「そろった」も出さない
+    await waitFor(() =>
+      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
+    )
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(screen.queryByText('そろった')).toBeNull()
+    // 記録に失敗すると, 問いを元に戻し, 問いの下にエラーを出す (もう一度押せる)
+    fail(Response.json({ detail: '記録できません。' }, { status: 500 }))
+    expect(await screen.findByText(/記録できません/)).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(screen.queryByText('そろった')).toBeNull()
+    expect(screen.queryByText(/は答えないことにしました/)).toBeNull()
+    expect(screen.getByRole('button', { name: '答えない' })).toBeEnabled()
+    expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull()
+  })
+
   it('バックエンドに記録した「答えない」の問いも, 次に答える問いにしない', async () => {
     localStorage.clear()
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }

@@ -670,7 +670,9 @@ export function ProblemPage() {
   }
   const queues = useRef<Record<string, Promise<unknown>>>({})
   // 「答えない」を選んだ問いをバックエンドにも記録する (ML-Studio の「次にすること」がこの問いを指さない
-  // ように). 答えの保存と同じ並びで送り, 記録できなくても画面ではこの問いを飛ばす
+  // ように). 答えの保存と同じ並びで送る. 記録できなければ, 画面でも「答えない」を取り消して問いを元に
+  // 戻し, 答えの保存の失敗と同じく問いの下にエラーを出す (もう一度押せるように. 画面だけ先へ進んだまま
+  // にすると, 要点の進み具合 (応答の値) と節の一覧が食い違ったままになるため)
   // 送っている途中の問い (同じ問いを何度も送らないため)
   const sendingDecline = useRef(new Set<string>())
   const sendDecline = (question: string) => {
@@ -686,19 +688,32 @@ export function ProblemPage() {
       .then((view) => {
         // 記録できたら localStorage から外す
         dropHere([question])
+        record(problem, question, false)
         store(view)
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        dropHere([question])
+        setSkipNote('')
+        record(
+          problem,
+          question,
+          true,
+          error instanceof Error ? error.message : '「答えない」を記録できませんでした。',
+        )
+      })
       .finally(() => sendingDecline.current.delete(key))
   }
   const decline = (question: string) => {
     declineHere(question)
     sendDecline(question)
   }
-  // 問題を開いたときに, まだ送っていない記録を送り直す. 送るのに失敗した問いと, バックエンドに記録する前の
-  // 画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など)
-  // は localStorage から外す
+  // 問題を開いたときに, まだ送っていない記録を送り直す. 応答が来る前に画面を閉じた問いと, バックエンドに
+  // 記録する前の画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子
+  // (段を変える前など) は localStorage から外す
   const recorded = query.data?.declined ?? []
+  // 記録の応答を待っている「答えない」があるか (要点の進み具合は応答の値で, まだ進んでいないため,
+  // 「そろった」のバッジを出さない)
+  const waitingDecline = [...localDeclined].some((q) => askedIds.has(q) && !recorded.includes(q))
   const pendingKey = [...localDeclined].join('\n')
   const askedKey = [...askedIds].join('\n')
   const recordedKey = recorded.join('\n')
@@ -1336,7 +1351,8 @@ export function ProblemPage() {
                   {required > 0 &&
                     answered === required &&
                     todo.length === 0 &&
-                    todoIds.size === 0 && <Badge tone="done">そろった</Badge>}
+                    todoIds.size === 0 &&
+                    !waitingDecline && <Badge tone="done">そろった</Badge>}
                 </dd>
                 <dd className="pt-1 text-[13px] text-ink-2">
                   <span role="status" aria-live="polite">

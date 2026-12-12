@@ -504,6 +504,35 @@ def test_list_through(client: TestClient) -> None:
         1, 1)
 
 
+def test_decline_through(client: TestClient) -> None:
+    """
+    「答えない」を記録した応答に, 記録の後の進み具合 (through と left) が入り,
+    一覧の行と同じことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    """
+    # 見本の 5 の節に残る任意の問い 3 問を, 1 問ずつ「答えない」にする
+    view = client.post("/api/problems",
+                       json={"example": "総菜を作る量"}).json()
+    url = f"/api/problems/{view['id']}"
+    ids = [item["id"] for item in view["questions"]
+           if item["applies"] and item["ask"] and not item["answered"]]
+    assert len(ids) == 3
+    for count, question_id in enumerate(ids, start=1):
+        declined = client.post(f"{url}/declined", json={"id": question_id})
+        assert declined.status_code == 200
+        body = declined.json()
+        item = client.get("/api/problems").json()[0]
+        assert (body["through"], body["left"]) == (
+            item["through"], item["left"])
+        # 残りが減り, 最後の 1 問で全ての節を終える
+        expected = (10, 0) if count == len(ids) else (4, len(ids) - count)
+        assert (body["through"], body["left"]) == expected
+
+
 def test_list_through_chained(client: TestClient) -> None:
     """
     段に分けた問題の一覧の進み具合が, 足した段のまだ答えていない問いで
