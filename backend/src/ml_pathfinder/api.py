@@ -5,7 +5,7 @@ import shutil
 import threading
 import uuid
 from collections import Counter, OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -85,6 +85,10 @@ class NameRequest(BaseModel):
 class AnswerRequest(BaseModel):
     id: str
     value: Any = None
+
+
+class DeclineRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
 
 
 class PathRequest(BaseModel):
@@ -974,8 +978,13 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
         ) from error
     except READ_ERRORS as error:
         raise read_failure(store, problem_id, error) from error
+    # 「答えない」を選んだ問い (読む間に消えた問題は空)
+    try:
+        declined = store.declined(problem_id)
+    except KeyError:
+        declined = []
     view = {**problem_view(problem_id, problem), "version": version,
-            "file_version": written}
+            "file_version": written, "declined": declined}
 
     return view
 
@@ -1467,8 +1476,9 @@ def get_progress(
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    declined = store.declined(problem)
     if ml_quest.get_value(current, "ml.use") is False:
-        progress = declined_progress(problem, current)
+        progress = declined_progress(problem, current, declined)
         return progress
     if ml_quest.is_chained(current):
         progress = chained_progress(store, problem, current, part)
@@ -1477,7 +1487,8 @@ def get_progress(
     record = project_of(current)
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
-                "next": next_step(problem, current, state, recorded)}
+                "next": next_step(problem, current, state, recorded,
+                                  declined=declined)}
 
     return progress
 
@@ -1515,7 +1526,8 @@ def finished_without_ml(
 
 
 def declined_progress(
-    problem_id: str, current: dict[str, Any]
+    problem_id: str, current: dict[str, Any],
+    declined: Collection[str] = ()
 ) -> dict[str, Any]:
     """
     機械学習を使わないと決めた問題で, 問題の設定の段階がどこまで進んだかを
@@ -1532,6 +1544,8 @@ def declined_progress(
         識別子
     current: dict[str, Any]
         今の問題の設定 (機械学習を使わない)
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子
 
     Returns
     ----------
@@ -1549,7 +1563,8 @@ def declined_progress(
                 "summary": ("機械学習を使わないと決めました。残りの問いに答え、"
                             "直すところを直すと、問題の設定を終えられます。"),
                 "back": None,
-                "next": next_step(problem_id, current, "none", None)}
+                "next": next_step(problem_id, current, "none", None,
+                                  declined=declined)}
 
     return progress
 
@@ -1605,7 +1620,8 @@ def chained_progress(
     single = scoped(current, index)
     record = project_of(single)
     recorded = record["path"] if record is not None else None
-    step = next_step(problem_id, current, state, recorded, part=index)
+    step = next_step(problem_id, current, state, recorded, part=index,
+                     declined=store.declined(problem_id))
     progress = {"state": state, "summary": summary, "back": None,
                 "next": step if step is None or step["path"] != base
                 else {**step, "path": f"{base}?handoff={index}"}}
@@ -1818,7 +1834,8 @@ def progress_state(
 
 def next_step(
     problem_id: str, current: dict[str, Any], state: str,
-    recorded: Optional[str], part: Optional[int] = None
+    recorded: Optional[str], part: Optional[int] = None,
+    declined: Collection[str] = ()
 ) -> Optional[dict[str, Any]]:
     """
     ML-Studio の「次にすること」(label, detail, path) を決める関数
@@ -1838,6 +1855,8 @@ def next_step(
         書き出しの記録の場所 (記録が無いか場所が文字でなければ None)
     part: Optional[int] = None
         段に分けた問題で見る段の番号 (段が 1 つの問題は None)
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子
 
     Returns
     ----------
@@ -1846,7 +1865,7 @@ def next_step(
         することが無ければ None
     """
     # 他の段の問いを指すときは, part_step がその段の番号を添える
-    step = part_step(problem_id, current, state, recorded, part)
+    step = part_step(problem_id, current, state, recorded, part, declined)
     if step is None or part is None:
         return step
     target = step.pop("target", part)
@@ -1857,7 +1876,8 @@ def next_step(
 
 def part_step(
     problem_id: str, current: dict[str, Any], state: str,
-    recorded: Optional[str], part: Optional[int] = None
+    recorded: Optional[str], part: Optional[int] = None,
+    declined: Collection[str] = ()
 ) -> Optional[dict[str, Any]]:
     """
     「次にすること」(label, detail, path) を決める関数. next_step から呼ばれる
@@ -1869,7 +1889,9 @@ def part_step(
     いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
     問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
     節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
-    できるので, 他の段の問いを待たない
+    できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) も, 答えて
+    おらず「答えない」も選んでいなければ, 答えていない問いとして指す (問題の
+    画面の「次に答える問い」と同じ問いを指し, 節を済んだと思わせないため)
 
     Parameters
     ----------
@@ -1884,6 +1906,8 @@ def part_step(
         progress_state の文と合わせるため)
     part: Optional[int] = None
         段に分けた問題で見る段の番号 (段が 1 つの問題は None)
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子
 
     Returns
     ----------
@@ -1900,7 +1924,10 @@ def part_step(
     every = ml_quest.questions(current)
     items = every if part is None else part_items(current, every, part)
     left = next((item for item in items if item["applies"]
-                 and item["required"] and not item["answered"]), None)
+                 and not item["answered"]
+                 and (item["required"] or (item.get("ask")
+                                           and item["id"] not in declined))),
+                None)
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
@@ -2159,6 +2186,56 @@ def put_answer(
         except ValueError as error:
             raise user_error(error) from error
         store.save(problem_id, updated)
+    view = view_of(store, problem_id)
+
+    return view
+
+
+@router.post("/problems/{problem_id}/declined")
+def decline_question(
+    request: Request, problem_id: str, body: DeclineRequest
+) -> dict[str, Any]:
+    """
+    流れで問う任意の問いに「答えない」を選んだことを記録する関数
+
+    答えは変えない. 問題の画面は次に答える問いから外し, ML-Studio の
+    「次にすること」もこの問いを指さなくなる
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: DeclineRequest
+        問いの識別子
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        記録した後の全て
+
+    Raises
+    ----------
+    HTTPException
+        問題が無ければ 404, 流れで問う任意の問いでなければ 400
+    """
+    # 今の問いの並びにある, 流れで問う問いだけ記録する
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        asked = {item["id"] for item in ml_quest.questions(problem)
+                 if item.get("ask")}
+        if body.id not in asked:
+            raise HTTPException(400, "この問いは「答えない」を選べません。")
+        try:
+            store.decline(problem_id, body.id)
+        except KeyError as error:
+            raise HTTPException(
+                404,
+                f"問題 {problem_id} が見つかりません。"
+                "問題の一覧から開き直してください。",
+            ) from error
     view = view_of(store, problem_id)
 
     return view

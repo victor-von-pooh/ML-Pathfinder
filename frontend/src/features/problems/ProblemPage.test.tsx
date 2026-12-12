@@ -963,8 +963,10 @@ describe('まだ答えていない問いと直すところ', () => {
       questions: [pain, { ...asked, value, answered: value !== null }, owner, MIXED.questions[1]!],
       findings,
     })
-    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に記録する)
+    // 保存のたびに, 送った答えをそのまま返す (送った答えは順に記録する. 「答えない」の記録は
+    // 最後に保存した答えのまま返す)
     const sentValues: (string | null)[] = []
+    let last: string | null = '気温'
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -973,10 +975,11 @@ describe('まだ答えていない問いと直すところ', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/answers')) {
           const sent = JSON.parse(String(init?.body ?? '{}')) as { value?: string | null }
-          sentValues.push(sent.value ? sent.value : null)
-          return Promise.resolve(Response.json(withValue(sent.value ? sent.value : null)))
+          last = sent.value ? sent.value : null
+          sentValues.push(last)
+          return Promise.resolve(Response.json(withValue(last)))
         }
-        return Promise.resolve(Response.json(withValue('気温')))
+        return Promise.resolve(Response.json(withValue(last)))
       }),
     )
     render(
@@ -1031,6 +1034,66 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
     expect(screen.queryByText('次に答える問い')).toBeNull()
     localStorage.clear()
+  })
+
+  it('流れで問う任意の問いが残る節は「答えた」にせず, 「答えない」を押すとバックエンドにも記録する', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('information.unknown', 1, '予測の時点では分からない列はどれですか'),
+      required: false,
+      ask: true,
+    }
+    const problem: Problem = {
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      progress: {
+        ...MIXED.progress,
+        sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
+      },
+      findings: [],
+    }
+    renderMixed(problem)
+    // 必須の問いに全て答えても, 流れで問う問いが残る間は「残り 1」のまま
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('答えた')
+    fireEvent.click(screen.getByRole('button', { name: '答えない' }))
+    // 「答えない」を選ぶと節は「答えた」になり, 選んだことをバックエンドに送る
+    await waitFor(() =>
+      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('答えた'),
+    )
+    const fetchMock = vi.mocked(fetch)
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            String(input).endsWith('/problems/aaaaaaaaaaaa/declined') &&
+            init?.method === 'POST' &&
+            init.body === JSON.stringify({ id: 'information.unknown' }),
+        ),
+      ).toBe(true),
+    )
+    localStorage.clear()
+  })
+
+  it('バックエンドに記録した「答えない」の問いも, 次に答える問いにしない', async () => {
+    localStorage.clear()
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      findings: [],
+      declined: ['positive'],
+    })
+    expect(await screen.findByRole('button', { name: '先へ進む' })).toBeInTheDocument()
+    expect(screen.queryByText('次に答える問い')).toBeNull()
   })
 
   it('手元のデータを入れなくても, 必須の問いに全て答えれば次の節へ進める', async () => {
