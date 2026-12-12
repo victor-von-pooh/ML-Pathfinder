@@ -307,7 +307,7 @@ describe('ProblemPage のパス', () => {
     },
   )
 
-  it('来た節より後の節の「見直す」の確認は, その節に来るまで要点にも確認の欄にも出さない', async () => {
+  it('たどり着いた節より後の節の, まだ答えていない問いの「見直す」は, その節を開くまで出さない', async () => {
     renderProblem(
       {
         ...PROBLEM,
@@ -328,6 +328,51 @@ describe('ProblemPage のパス', () => {
     fireEvent.click(screen.getByRole('button', { name: '次の節' }))
     expect(await within(summary).findByText('見直す 1 件')).toBeInTheDocument()
     expect(findings).toHaveTextContent('指標の名前が空です。')
+    // 1 の節に戻ると, また隠す
+    fireEvent.click(screen.getByRole('button', { name: '前の節' }))
+    expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
+    expect(summary).not.toHaveTextContent('見直す')
+    expect(findings).not.toHaveTextContent('指標の名前が空です。')
+  })
+
+  it('先の節でも, 答えた問いの「見直す」は出す', async () => {
+    // 1 の節は答えていないので答え終えた節は 0 だが, 2 の節の問いには答えてある
+    const kpi = { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true }
+    renderProblem(
+      {
+        ...PROBLEM,
+        questions: [PROBLEM.questions[0]!, kpi],
+        findings: [{ level: 'warning', id: 'issue.kpi.name', message: '指標が食い違います。' }],
+      },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('見直す 1 件')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '確認' })).toHaveTextContent('指標が食い違います。')
+  })
+
+  it('全ての節を答え終えたら, まだ答えていない任意の問いの「見直す」も出す', async () => {
+    const optional = { ...questionOf('issue.kpi.unit', 2, '単位は何ですか'), required: false }
+    renderProblem(
+      {
+        ...PROBLEM,
+        questions: [
+          { ...PROBLEM.questions[0]!, value: '廃棄が多い', answered: true },
+          { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true },
+          optional,
+        ],
+        progress: {
+          answered: 2,
+          required: 2,
+          sections: PROBLEM.progress.sections.map((s) => ({ ...s, answered: 1 })),
+        },
+        findings: [{ level: 'warning', id: 'issue.kpi.unit', message: '単位が空です。' }],
+      },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('見直す 1 件')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '確認' })).toHaveTextContent('単位が空です。')
   })
 
   it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {

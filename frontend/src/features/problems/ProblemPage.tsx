@@ -1172,11 +1172,14 @@ export function ProblemPage() {
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo, todoIds)
-  // 来た節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節の「見直す」の確認は,
-  // 要点にも確認の欄にも出さない (まだ答えていないだけの先の問いに, 今の問いより先に気を取られるため)
+  // たどり着いた節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節で, まだ答えて
+  // いない問いに付いた「見直す」の確認は, 要点にも確認の欄にも出さない (まだ答えていない先の問いに
+  // 気を取られないため). 答えた問いの「見直す」(答えどうしの食い違いなど) は先の節でも出す
   const reached = Math.max(through + 1, section)
-  const ahead = (f: Finding) =>
-    f.level === 'warning' && (findingQuestion(problem, f.id)?.section ?? 0) > reached
+  const ahead = (f: Finding) => {
+    const target = f.level === 'warning' ? findingQuestion(problem, f.id) : undefined
+    return target !== undefined && !target.answered && target.section > reached
+  }
   const warningCount = shownFindings.filter((f) => f.level === 'warning' && !ahead(f)).length
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
