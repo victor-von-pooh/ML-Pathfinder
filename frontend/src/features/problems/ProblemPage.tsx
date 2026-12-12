@@ -1658,16 +1658,22 @@ export function ProblemPage() {
                       {question.id === 'ml.parts.0.role' && !chained && (
                         <ExtraMlRows problem={problem} />
                       )}
-                      {/^ml\.parts\.\d+\.role$/.test(question.id) && question.answered && (
-                        <RoleParts
-                          error={problem.add_part_error ?? null}
-                          extraShown={
-                            question.id === 'ml.parts.0.role' &&
-                            !chained &&
-                            extraMlRows(problem).length >= 2
-                          }
-                        />
-                      )}
+                      {/^ml\.parts\.\d+\.role$/.test(question.id) &&
+                        question.answered &&
+                        // 足せない理由は最後の段について決まるので, 段に分けた問題では最後の段の
+                        // 役割の問いの下だけに出し, 他の段の下には何も出さない
+                        (!problem.add_part_error ||
+                          !chained ||
+                          part === problem.parts.length - 1) && (
+                          <RoleParts
+                            error={problem.add_part_error ?? null}
+                            extraShown={
+                              question.id === 'ml.parts.0.role' &&
+                              !chained &&
+                              extraMlRows(problem).length >= 2
+                            }
+                          />
+                        )}
                       {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
                         <TargetExtra
                           extra={problem.questions.find(

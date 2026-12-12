@@ -1768,32 +1768,51 @@ describe('段を足す入口と目的変数の他の列', () => {
     expect(screen.queryByText(ROLE_NOTE)).toBeNull()
   })
 
+  /** 段の一覧の 1 つ */
+  const part = (index: number, name: string) => ({
+    index,
+    name,
+    final: index === 1,
+    handoff: null,
+    handoff_error: null,
+    exportable: false,
+    export_error: null,
+    skeleton_type: null,
+    data_table: false,
+    open_errors: [],
+    project: null,
+    requires: [],
+  })
+  /** 段が 2 つの問題 (どちらも役割に答えた) */
+  const chained = (problem: Problem): Partial<Problem> => ({
+    parts: [part(0, '天気'), part(1, '傘')],
+    questions: [
+      ...problem.questions.filter((q) => !q.id.startsWith('ml.')),
+      { ...role, part: 0 },
+      { ...role, id: 'ml.parts.1.role', part: 1 },
+    ],
+  })
+
   it('段が複数ある問題では, どの段の役割の問いの下にも入口を出す', async () => {
-    const part = (index: number, name: string) => ({
-      index,
-      name,
-      final: index === 1,
-      handoff: null,
-      handoff_error: null,
-      exportable: false,
-      export_error: null,
-      skeleton_type: null,
-      data_table: false,
-      open_errors: [],
-      project: null,
-      requires: [],
-    })
-    renderRole((problem) => ({
-      parts: [part(0, '天気'), part(1, '傘')],
-      questions: [
-        ...problem.questions.filter((q) => !q.id.startsWith('ml.')),
-        { ...role, part: 0 },
-        { ...role, id: 'ml.parts.1.role', part: 1 },
-      ],
-    }))
+    renderRole(chained)
     await screen.findByRole('heading', { name: '「傘」の段' })
     expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toHaveLength(2)
     expect(screen.getAllByText(ROLE_NOTE)).toHaveLength(2)
+  })
+
+  it('段が複数で段を足せないときは, 理由を最後の段の役割の問いの下だけに出す', async () => {
+    const reason = '役割が「クラスタリング」なので、後ろに段を足せません。'
+    renderRole((problem) => ({ ...chained(problem), add_part_error: reason }))
+    await screen.findByRole('heading', { name: '「傘」の段' })
+    // 5 の節の頭の段の欄と, 2 段目の役割の問いの下の 2 か所だけ
+    const notes = screen.getAllByText(reason)
+    expect(notes).toHaveLength(2)
+    const second = document.getElementById('field-ml.parts.1.role')!.parentElement!
+    expect(within(second).getByText(reason)).toBeInTheDocument()
+    const first = document.getElementById('field-ml.parts.0.role')!.parentElement!
+    expect(within(first).queryByText(reason)).toBeNull()
+    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
+    expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
   })
 
   it('目的変数の問いの下に, 他の列もまとめて予測する問いへ移るボタンを出す', async () => {
