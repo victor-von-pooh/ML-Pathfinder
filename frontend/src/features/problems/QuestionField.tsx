@@ -41,6 +41,16 @@ const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
 /** 「読み方を決める」で読み方を変えられるファイル (ML-EDA の csv の読み込みの拡張子) */
 const CSV_PATTERN = /\.(csv|tsv|txt|dat|data)$/i
 
+/**
+ * 問いの最後の保存の結果. n は結果ごとに増える通し番号. failed は失敗したか. message は問いの下に
+ * 出すエラーメッセージ (列を読むときのエラーは節の上に出すので持たない)
+ */
+export interface SaveResult {
+  n: number
+  failed: boolean
+  message: string | null
+}
+
 /** 答えを保存する関数 */
 type Answer = (value: unknown) => void
 
@@ -74,6 +84,8 @@ interface TextState {
    * 増えた後に保存した答えが変わったら, 書きかけを残さずに上書きする
    */
   own: number
+  /** この問いの最後の保存の結果 (ProblemPage の SaveResult. 結果が来るたびに n が変わる) */
+  result?: SaveResult
 }
 
 /**
@@ -91,8 +103,8 @@ function useConfirm(
     errorId,
     storeKey,
     own,
-    saving,
-  }: { errorId?: string; storeKey?: string; own: number; saving: boolean },
+    result,
+  }: { errorId?: string; storeKey?: string; own: number; result?: SaveResult },
   same: (a: string, b: string) => boolean,
 ) {
   // 残した書きかけがあり, 確定した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
@@ -109,7 +121,7 @@ function useConfirm(
   // 前の描画の確定した答え, エラー, 保存中か, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
   const [base, setBase] = useState(saved)
   const [failed, setFailed] = useState(errorId)
-  const [wasSaving, setWasSaving] = useState(saving)
+  const [seen, setSeen] = useState(result?.n)
   const [ownBase, setOwnBase] = useState(own)
   // 「確定」で送り, まだ保存できたと分かっていないか
   const [sent, setSent] = useState(false)
@@ -137,16 +149,19 @@ function useConfirm(
       setSent(false)
     }
   }
-  if (wasSaving !== saving) {
-    setWasSaving(saving)
-    if (!saving) {
-      // 保存を終えた. 失敗したユーザー自身の操作は数えない (後の書き換えで書きかけを上書きしないため)
+  if (result && result.n !== seen) {
+    setSeen(result.n)
+    if (result.failed) {
+      // 失敗したユーザー自身の操作は数えない (後の書き換えで書きかけを上書きしないため). 確定した文は
+      // 書ける形に戻す (localStorage の書きかけは, 保存できるまで残している)
       setOwnBase(own)
-      // 確定した文の保存を終え, エラーが無ければ書きかけを消す (答えが同じ値に直されて変わらないときも)
-      if (sent && !errorId) {
-        setSent(false)
-        if (storeKey) dropDraft(storeKey)
-      }
+      if (sent) setEditing(true)
+      setSent(false)
+    } else if (sent) {
+      // 確定した文を保存できた. 答えが同じ値に直されて変わらないときも, 書きかけを消す. 成功した
+      // ユーザー自身の操作は, 確定した答えが変わったときの分岐で上書きする
+      setSent(false)
+      if (storeKey) dropDraft(storeKey)
     }
   }
   // 書きかけがある間と, 確定した文を送っている間は, 画面を離れる前にブラウザの確認を出す
@@ -250,6 +265,7 @@ function TextInput({
   multiline,
   storeKey,
   own,
+  result,
 }: InputState & TextState & { multiline: boolean }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
   // 直さなければ保存しない (同じ値とみなす)
@@ -260,7 +276,7 @@ function TextInput({
   const shape = (value: string) => (numbers ? listText(value.trim()) : value.trim())
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    { errorId, storeKey, own, saving },
+    { errorId, storeKey, own, result },
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
@@ -465,11 +481,12 @@ function ListInput({
   dataAttached,
   storeKey,
   own,
+  result,
 }: InputState & TextState & { onReadColumns?: (path?: string) => void; dataAttached?: boolean }) {
   const saved = savedText(question.value)
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    { errorId, storeKey, own, saving },
+    { errorId, storeKey, own, result },
     (a, b) => a.trim() === b.trim(),
   )
   const field = useRef<HTMLTextAreaElement>(null)
@@ -1273,6 +1290,7 @@ export function QuestionField({
   candidates,
   nextId,
   problemId,
+  result,
 }: {
   question: Question
   columns: string[]
@@ -1294,6 +1312,8 @@ export function QuestionField({
   nextId?: string
   /** 問題の識別子 (文の欄の書きかけを問題ごとに残す. 無ければ残さない) */
   problemId?: string
+  /** この問いの最後の保存の結果 (文の欄が, 自分の問いの保存の成功と失敗を知るため) */
+  result?: SaveResult
 }) {
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
   // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
@@ -1327,6 +1347,7 @@ export function QuestionField({
   const text: TextState = {
     storeKey: problemId ? draftKey(problemId, question.id) : undefined,
     own,
+    result,
   }
   let input: ReactNode
   if (question.kind === 'text' || question.kind === 'number')

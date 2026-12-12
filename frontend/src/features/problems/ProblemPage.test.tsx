@@ -661,6 +661,71 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
+  describe('別の問いを続けて確定したとき, 先に確定した問いの結果をその問いに出す', () => {
+    const pain = questionOf('issue.pain', 1, '何に困っていますか')
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const BOTH: Problem = { ...MIXED, questions: [pain, owner, MIXED.questions[1]!], findings: [] }
+    /** 何に困っていますかの保存を止めておき, 後から成功か失敗で返す */
+    function renderHeld() {
+      let release: (response: Response) => void = () => undefined
+      const held = new Promise<Response>((resolve) => (release = resolve))
+      vi.stubGlobal(
+        'fetch',
+        trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input)
+          if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+          if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+          if (url.endsWith('/answers')) {
+            const body = String(init?.body ?? '')
+            if (body.includes('issue.pain')) return held
+            const answered = { ...owner, value: '店長', answered: true }
+            return Promise.resolve(Response.json({ ...BOTH, questions: [pain, answered] }))
+          }
+          return Promise.resolve(Response.json(BOTH))
+        }),
+      )
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      return (response: Response) => release(response)
+    }
+    afterEach(() => localStorage.clear())
+
+    it('後から失敗したら, 先の問いを書ける形に戻してエラーを出す', async () => {
+      const release = renderHeld()
+      const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
+      confirmText(box, '廃棄が多い')
+      const other = screen.getByRole('textbox', { name: '誰の課題ですか' })
+      confirmText(other, '店長')
+      release(Response.json({ detail: '書けません' }, { status: 400 }))
+      expect(await screen.findByText(/保存できませんでした。.*書けません/)).toBeInTheDocument()
+      expect(box).toHaveValue('廃棄が多い')
+      expect(box).not.toHaveAttribute('readonly')
+      expect(localStorage.getItem('pathfinder-draft:aaaaaaaaaaaa:issue.pain')).not.toBeNull()
+    })
+
+    it('後から成功したら, 先の問いの書きかけを消す', async () => {
+      const release = renderHeld()
+      const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
+      confirmText(box, '廃棄が多い')
+      confirmText(screen.getByRole('textbox', { name: '誰の課題ですか' }), '店長')
+      expect(localStorage.getItem('pathfinder-draft:aaaaaaaaaaaa:issue.pain')).not.toBeNull()
+      const saved = { ...pain, value: '廃棄が多い', answered: true }
+      release(Response.json({ ...BOTH, questions: [saved, owner, MIXED.questions[1]!] }))
+      await waitFor(() =>
+        expect(localStorage.getItem('pathfinder-draft:aaaaaaaaaaaa:issue.pain')).toBeNull(),
+      )
+      expect(box).toHaveAttribute('readonly')
+      expect(screen.queryByText(/保存できませんでした/)).not.toBeInTheDocument()
+    })
+  })
+
   it('節に答える問いが残っていなければ, 保存の文に次を添えない', async () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     renderMixed(MIXED, { ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })

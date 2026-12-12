@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../api/types'
-import { QuestionField } from './QuestionField'
+import { QuestionField, type SaveResult } from './QuestionField'
 
 /** 役割で絞られた出力の形の問い (保存した答えは今の選択肢に無い) */
 const OUTPUT: Question = {
@@ -408,16 +408,63 @@ describe('QuestionField', () => {
       expect(screen.queryByText(/確定した答えが変わりました/)).not.toBeInTheDocument()
     })
 
+    it('確定した文は, この問いの保存の結果が来るまで書きかけを残し, 結果が成功か失敗かで扱いを分ける', () => {
+      const ok = (n: number) => ({ n, failed: false, message: null })
+      const { rerender } = render(<QuestionField question={pain} {...props} />)
+      write('A の書きかけ')
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      rerender(<QuestionField question={pain} {...props} saving />)
+      // 別の問いの保存が始まって saving が外れても, 結果が来るまでは書きかけを残す
+      rerender(<QuestionField question={pain} {...props} />)
+      expect(localStorage.getItem(KEY)).not.toBeNull()
+      expect(warns()).toBe(true)
+      // 結果 (成功) が先に来て, 答えは後の描画で変わる
+      rerender(<QuestionField question={pain} {...props} result={ok(1)} />)
+      expect(localStorage.getItem(KEY)).toBeNull()
+      expect(warns()).toBe(false)
+      rerender(
+        <QuestionField question={{ ...pain, value: 'A の書きかけ' }} {...props} result={ok(1)} />,
+      )
+      expect(screen.getByRole('textbox')).toHaveValue('A の書きかけ')
+      expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+      expect(screen.queryByText(/確定した答えが変わりました/)).not.toBeInTheDocument()
+    })
+
+    it('別の問いの保存の後に, この問いの保存の失敗が来たら書ける形に戻してエラーを出す', () => {
+      const { rerender } = render(<QuestionField question={pain} {...props} />)
+      write('A の書きかけ')
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      rerender(<QuestionField question={pain} {...props} saving />)
+      rerender(<QuestionField question={pain} {...props} />)
+      rerender(
+        <QuestionField
+          question={pain}
+          {...props}
+          error="書けません"
+          result={{ n: 3, failed: true, message: '書けません' }}
+        />,
+      )
+      expect(screen.getByText(/保存できませんでした。書けません/)).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toHaveValue('A の書きかけ')
+      expect(screen.getByRole('textbox')).not.toHaveAttribute('readonly')
+      expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')?.text).toBe('A の書きかけ')
+      expect(warns()).toBe(true)
+    })
+
     it('データからの候補を選んで答えが変わったときは書きかけを上書きし, 保存に失敗したら上書きしない', () => {
       const positive: Question = { ...pain, id: 'ml.parts.0.positive', multiline: false }
       const suggestion = { id: positive.id, values: ['yes'], reason: '列の値' }
-      const field = (question: Question, extra: { saving?: boolean; error?: string } = {}) => (
+      const field = (
+        question: Question,
+        extra: { saving?: boolean; error?: string; result?: SaveResult } = {},
+      ) => (
         <QuestionField
           question={question}
           {...props}
           suggestion={suggestion}
           saving={extra.saving ?? false}
           error={extra.error ?? null}
+          result={extra.result}
         />
       )
       const { rerender } = render(field(positive))
@@ -425,17 +472,22 @@ describe('QuestionField', () => {
       // 候補を選んだが保存に失敗した. その後に外で答えが変わっても, 書きかけは残す
       fireEvent.click(screen.getByRole('button', { name: 'yes' }))
       rerender(field(positive, { saving: true }))
-      rerender(field(positive, { error: '書けません' }))
-      rerender(field({ ...positive, value: '他で書いた答え' }))
+      const failed = { n: 1, failed: true, message: '書けません' }
+      rerender(field(positive, { error: '書けません', result: failed }))
+      rerender(field({ ...positive, value: '他で書いた答え' }, { result: failed }))
       expect(screen.getByRole('textbox')).toHaveValue('書きかけ')
       expect(screen.getByText(/確定した答えが変わりました/)).toBeInTheDocument()
-      // 候補を選んで保存できたら, その答えで上書きする
+      // 候補を選んで保存できたら, その答えで上書きする (保存を終えた描画が, 答えが変わる描画より先に来ても)
       fireEvent.click(screen.getByRole('button', { name: 'yes' }))
       expect(onAnswer).toHaveBeenLastCalledWith('yes')
-      rerender(field({ ...positive, value: '他で書いた答え' }, { saving: true }))
-      rerender(field({ ...positive, value: 'yes' }))
+      const other = { ...positive, value: '他で書いた答え' }
+      rerender(field(other, { saving: true, result: failed }))
+      const ok = { n: 2, failed: false, message: null }
+      rerender(field(other, { result: ok }))
+      rerender(field({ ...positive, value: 'yes' }, { result: ok }))
       expect(screen.getByRole('textbox')).toHaveValue('yes')
       expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+      expect(screen.queryByText(/確定した答えが変わりました/)).not.toBeInTheDocument()
       expect(localStorage.length).toBe(0)
     })
   })

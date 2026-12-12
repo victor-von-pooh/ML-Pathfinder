@@ -37,7 +37,7 @@ import { FinishNote } from './FinishNote'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
 import { ProjectDialog } from './ProjectDialog'
-import { QuestionField } from './QuestionField'
+import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
 import { ShapeDialog } from './ShapeDialog'
@@ -556,6 +556,19 @@ export function ProblemPage() {
   // 応答待ちの答え (キーは問題と問いの識別子). 列の印のように今の答えから次の答えを作る問いで,
   // 画面の答えが古くても先の印を消さないための値. 保存は問題ごとに, 送った順で 1 つずつ
   const [sending, setSending] = useState<Record<string, { value: unknown; count: number }>>({})
+  // 問いごとの最後の保存の結果 (キーは問題と問いの識別子). 答えの保存は 1 つの useMutation なので, 別の問いを続けて送ると
+  // isPending と variables は最後の問いのものになる. 文の欄は自分の問いの結果だけを見て, 書きかけを
+  // 消すかと, 書ける形に戻すかを決める
+  const resultCount = useRef(0)
+  const [results, setResults] = useState<Record<string, SaveResult>>({})
+  const record = (problem: string, question: string, failed: boolean, message?: string) => {
+    resultCount.current += 1
+    const n = resultCount.current
+    setResults((now) => ({
+      ...now,
+      [`${problem}:${question}`]: { n, failed, message: message ?? null },
+    }))
+  }
   const queues = useRef<Record<string, Promise<unknown>>>({})
   // 「答えない」を選んだ問いをバックエンドにも記録する (ML-Studio の「次にすること」がこの問いを指さない
   // ように). 答えの保存と同じ並びで送り, 記録できなくても画面ではこの問いを飛ばす
@@ -624,7 +637,9 @@ export function ProblemPage() {
           ? { ...rest, [key]: { ...entry, count: entry.count - 1 } }
           : rest
       }),
+    onError: (error, { problem, question }) => record(problem, question, true, error.message),
     onSuccess: (view, { problem, question }) => {
+      record(problem, question, false)
       const saved = view.questions.find((q) => q.id === question)
       const title = saved?.title ?? ''
       // 流れで問う任意の問いの答えを消したら, 「答えない」を選んだことにする (次に答える問いに
@@ -983,7 +998,6 @@ export function ProblemPage() {
   const here = visible.filter((q) => q.section === section)
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
-  const failedId = answer.isError ? answer.variables?.question : undefined
   // 節は引数を置き換えて移す (履歴は増やさない. ML-Studio の検索の引数は残す). 片付けは下の effect
   const select = (number: number) => {
     // この画面で節を選んだときは, 次に答える問いへスクロールしない (節の頭から読めるように)
@@ -1435,6 +1449,7 @@ export function ProblemPage() {
                         )}
                         saving={
                           savingId === question.id ||
+                          sending[`${id}:${question.id}`] !== undefined ||
                           (isColumns(question.id) && columns.isPending) ||
                           (isSource(question.id) &&
                             (pick.isPending ||
@@ -1458,7 +1473,13 @@ export function ProblemPage() {
                             : undefined
                         }
                         onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
-                        error={failedId === question.id ? (answer.error?.message ?? null) : null}
+                        // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
+                        error={
+                          sending[`${id}:${question.id}`] === undefined
+                            ? (results[`${id}:${question.id}`]?.message ?? null)
+                            : null
+                        }
+                        result={results[`${id}:${question.id}`]}
                         onAnswer={(value) => {
                           // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
                           // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
@@ -1468,7 +1489,14 @@ export function ProblemPage() {
                         }}
                         onReadColumns={
                           isColumns(question.id)
-                            ? (path) => columns.mutate({ path, part })
+                            ? (path) =>
+                                columns.mutate(
+                                  { path, part },
+                                  {
+                                    onSuccess: () => record(id, question.id, false),
+                                    onError: () => record(id, question.id, true),
+                                  },
+                                )
                             : undefined
                         }
                         dataAttached={
