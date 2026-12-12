@@ -164,13 +164,16 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる. 答えを消しただけなので,
   // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
-  // 要点の数は, 確認の欄と同じ次に答える問いの候補から数える (流れで問う任意の問いも含むので,
-  // 書き出す前の一覧の必須の 1 問より多い)
+  // 要点の数は, 確認の欄と同じ次に答える問いの候補から数える (答えなくても先へ進める任意の問いも
+  // 含むので, 書き出しに要る必須の 1 問より多い). 書き出しに要る数も添える
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks).toContainText('まだ答えていない問いが')
   const left = (await checks.innerText()).match(/まだ答えていない問いが (\d+) 問/)?.[1]
   await expect(
-    page.getByText(`まだ答えていない問いが ${left} 問あります。書き出すときに`, { exact: false }),
+    page.getByText(
+      `まだ答えていない問いが ${left} 問あります。書き出しに必要なのは、このうち 1 問です。`,
+      { exact: false },
+    ),
   ).toBeVisible()
   await expect(page.getByRole('region', { name: '要点' }).getByText('食い違いなし')).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
@@ -186,6 +189,9 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   await expect(dialog.getByRole('list', { name: 'まだ答えていない問い' })).toContainText(
     questionTitle('issue.owner'),
   )
+  await expect(
+    dialog.getByText('答えなくても書き出せる任意の問いは、この一覧に出していません。'),
+  ).toBeVisible()
   await expect(dialog.getByRole('list', { name: '残っている直すところ' })).toHaveCount(0)
   const target = `${process.cwd()}/e2e/.work/open-errors-project`
   await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(target)

@@ -1170,11 +1170,17 @@ export function ProblemPage() {
     errorCount === 0 && todo.some((f) => text.includes(f.message.replace(/。$/, '')))
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
-  // 要点の「まだ答えていない問い」の数. 確認の欄と節の一覧と同じ候補から数える (同じ画面に違う数を
-  // 出さないため). 候補が無いのに書き出す前の一覧に残るときだけ, その数を使う
-  const leftCount =
-    pendingSummary(problem.questions, todoIds, () => undefined).count ||
-    problem.open_errors.length - openErrors.length
+  // 要点の「まだ答えていない問い」の数. 書き出しに要る必須の問いの数 (書き出す前の一覧と同じ) と,
+  // 確認の欄と節の一覧と同じ候補の数を分けて持つ (同じ画面に違う数を出さないため). 候補の数が
+  // 必須の数より多いのは, 答えなくても先へ進める任意の問いが残るとき
+  const neededCount = problem.open_errors.length - openErrors.length
+  const leftCount = Math.max(
+    pendingSummary(problem.questions, todoIds, () => undefined).count,
+    neededCount,
+  )
+  const optionalLeft = !chained && leftCount > neededCount
+  const neededNote =
+    optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo, todoIds)
   // たどり着いた節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節で, まだ答えて
@@ -1344,10 +1350,11 @@ export function ProblemPage() {
             )}
             {!chained && problem.exportable && problem.open_errors.length > 0 && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
+                {/* 必須の問いが残らなければ, 任意の問いが残っても書き出す前の一覧と同じ文にする */}
                 {openErrors.length === 0
-                  ? `まだ答えていない問いが ${leftCount} 問あります。`
-                  : leftCount > 0
-                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${leftCount} 問あります。`
+                  ? `まだ答えていない問いが ${leftCount} 問あります。${neededNote}`
+                  : neededCount > 0
+                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${leftCount} 問あります。${neededNote}`
                     : `直すところが ${openErrors.length} 件残っています。`}
                 書き出すときに一覧を見て、続けるかを選べます。
               </p>
@@ -1924,6 +1931,7 @@ export function ProblemPage() {
             problem={problem}
             onClose={() => setExporting(false)}
             onWritten={() => setExportMissed(null)}
+            optionalLeft={optionalLeft}
           />
         ))}
     </>
