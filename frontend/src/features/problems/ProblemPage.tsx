@@ -1207,13 +1207,13 @@ export function ProblemPage() {
         ...Object.fromEntries(adding.map((q) => [`${id}:${q.id}`, true])),
       }))
   }
-  // 畳んだ問いの答えが (前の問いの答えの変更などで) 消えたら, 畳む問いから外す. 外さないと, 次に答えた
-  // 直後に, 次に答える問いが替わる前でも畳まれてしまう
-  const unanswered = visible.filter((q) => !q.answered && collapsing[`${id}:${q.id}`])
-  if (unanswered.length > 0)
+  // 畳んだ問いの答えが (前の問いの答えの変更などで) 消えたら, 畳む問いから外す. 外さないと, ユーザーが
+  // 答え直した直後に, その問いが畳まれてしまう. 隠れている問いも外すので, 全ての問いを見る
+  const staleCollapsed = problem.questions.filter((q) => !q.answered && collapsing[`${id}:${q.id}`])
+  if (staleCollapsed.length > 0)
     setCollapsing((now) => {
       const next = { ...now }
-      for (const q of unanswered) delete next[`${id}:${q.id}`]
+      for (const q of staleCollapsed) delete next[`${id}:${q.id}`]
       return next
     })
   const collapsedOf = (question: Question): boolean => {
