@@ -307,6 +307,29 @@ describe('ProblemPage のパス', () => {
     },
   )
 
+  it('来た節より後の節の「見直す」の確認は, その節に来るまで要点にも確認の欄にも出さない', async () => {
+    renderProblem(
+      {
+        ...PROBLEM,
+        findings: [
+          { level: 'warning', id: 'issue.kpi.name', message: '指標の名前が空です。' },
+          { level: 'info', id: 'issue.kpi.name', message: '指標のお知らせです。' },
+        ],
+      },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    const findings = screen.getByRole('region', { name: '確認' })
+    // 1 の節に答えている間は, 2 の節の見直すところを数えない (お知らせは出す)
+    expect(summary).not.toHaveTextContent('見直す')
+    expect(findings).not.toHaveTextContent('指標の名前が空です。')
+    expect(findings).toHaveTextContent('指標のお知らせです。')
+    // 2 の節を開くと出す
+    fireEvent.click(screen.getByRole('button', { name: '次の節' }))
+    expect(await within(summary).findByText('見直す 1 件')).toBeInTheDocument()
+    expect(findings).toHaveTextContent('指標の名前が空です。')
+  })
+
   it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
