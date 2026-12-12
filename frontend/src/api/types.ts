@@ -503,6 +503,13 @@ export interface Problem {
    * 飛ばす). 古いバックエンドでは無い
    */
   declined?: string[]
+  /**
+   * 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0). 要点の進み具合に使う.
+   * 問題の一覧の through と同じく, バックエンドの answered_through が数える
+   */
+  through: number
+  /** through の次の節に残る問いの数 (全ての節を終えていれば 0. 節の一覧の「残り」と同じ数え方) */
+  left: number
   /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
   parts: ProblemPart[]
   /**
@@ -579,7 +586,7 @@ export interface ProblemItem {
   errors: number
   /** 段に分けた問題の段の名前 (段が 1 つの問題では空) */
   parts?: (string | null)[]
-  /** 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0. 問題の画面の要点と同じ数え方) */
+  /** 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0. 問題の応答の through と同じ値) */
   through: number
   /** through の次の節に残る問いの数 (全ての節を終えていれば 0. 節の一覧の「残り」と同じ数え方) */
   left: number

@@ -54,6 +54,8 @@ function problemWith(handoff: Handoff, questions: Question[]): Problem {
     finished: false,
     file_version: 2,
     version: 'x',
+    through: 0,
+    left: 0,
     parts: [],
   }
 }

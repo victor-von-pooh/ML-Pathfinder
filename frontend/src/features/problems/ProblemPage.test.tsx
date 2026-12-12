@@ -83,6 +83,8 @@ const PROBLEM: Problem = {
   finished: false,
   file_version: 2,
   version: 'v1',
+  through: 0,
+  left: 1,
   parts: [],
 }
 
@@ -143,9 +145,13 @@ function stubApi(source: { value: string | null } = { value: null }) {
 
 /**
  * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように保持し, 問題を
- * 返す応答の declined に足す
+ * 返す応答の declined に足す. afterDecline は, 1 つでも記録した後の応答に重ねる値 (進み具合など,
+ * バックエンドが記録から数え直す値)
  */
-function trackDeclined(impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+function trackDeclined(
+  impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+  afterDecline: Partial<Problem> = {},
+) {
   const ids: string[] = []
   const withIds = async (response: Response) => {
     const body: unknown = await response
@@ -154,7 +160,11 @@ function trackDeclined(impl: (input: RequestInfo | URL, init?: RequestInit) => P
       .catch(() => null)
     if (!response.ok || !body || typeof body !== 'object' || !('questions' in body)) return response
     const own = (body as { declined?: string[] }).declined ?? []
-    return Response.json({ ...body, declined: [...own, ...ids.filter((q) => !own.includes(q))] })
+    return Response.json({
+      ...body,
+      ...(ids.length > 0 ? afterDecline : {}),
+      declined: [...own, ...ids.filter((q) => !own.includes(q))],
+    })
   }
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -380,6 +390,8 @@ describe('ProblemPage のパス', () => {
           sections: PROBLEM.progress.sections.map((s) => ({ ...s, answered: 1 })),
         },
         findings: [{ level: 'warning', id: 'issue.kpi.unit', message: '単位が空です。' }],
+        through: 2,
+        left: 0,
       },
       '/problems/aaaaaaaaaaaa?section=1',
     )
@@ -462,7 +474,12 @@ describe('まだ答えていない問いと直すところ', () => {
     ],
   }
 
-  function renderMixed(problem: Problem, answered?: Problem, path = '/problems/aaaaaaaaaaaa') {
+  function renderMixed(
+    problem: Problem,
+    answered?: Problem,
+    path = '/problems/aaaaaaaaaaaa',
+    afterDecline: Partial<Problem> = {},
+  ) {
     vi.stubGlobal(
       'fetch',
       trackDeclined((input: RequestInfo | URL) => {
@@ -471,7 +488,7 @@ describe('まだ答えていない問いと直すところ', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/answers') && answered) return Promise.resolve(Response.json(answered))
         return Promise.resolve(Response.json(problem))
-      }),
+      }, afterDecline),
     )
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -843,6 +860,8 @@ describe('まだ答えていない問いと直すところ', () => {
         ],
       },
       findings: [],
+      through: 1,
+      left: 2,
     }
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, grown)
     // 要点の進み具合は問題の一覧の行と同じ言い方で, 問いの数は出さない
@@ -971,6 +990,8 @@ describe('まだ答えていない問いと直すところ', () => {
         ],
       },
       findings: [],
+      through: 2,
+      left: 0,
     }
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, fewer)
     const box = await screen.findByRole('textbox', { name: '何に困っていますか' })
@@ -1281,8 +1302,11 @@ describe('まだ答えていない問いと直すところ', () => {
     await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
   })
 
-  /** 使えるデータの列 (names) と, 流れで問う列の問いを持つ問題を開く. 答えは送った値を返す */
-  function renderColumnsAsk(names: string[] | null) {
+  /**
+   * 使えるデータの列 (names) と, 流れで問う列の問いを持つ問題を開く. 答えは送った値を返す. withOwner が
+   * false なら, 後ろの必須の問い「誰の課題ですか」を持たない (列の問いに答えると全ての節を終える)
+   */
+  function renderColumnsAsk(names: string[] | null, withOwner = true) {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
@@ -1298,25 +1322,40 @@ describe('まだ答えていない問いと直すところ', () => {
       id: 'issue.owner',
       message: '「誰の課題ですか」に答えてください。',
     }
-    // 保存した答えを返す問題 (印の数だけ答えが増える)
-    const view = (value: unknown): Problem => ({
-      ...MIXED,
-      questions: [
-        pain,
-        columns,
-        {
-          ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
-          kind: 'columns',
-          required: false,
-          ask: true,
-          value,
-          answered: Array.isArray(value) && value.length > 0,
+    // 保存した答えを返す問題 (印の数だけ答えが増える). 進み具合はバックエンドと同じく, 列の問いに
+    // 印が 1 つでもあれば答えたとして数える
+    const view = (value: unknown): Problem => {
+      const answered = Array.isArray(value) && value.length > 0
+      const extra: Question = {
+        ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+        kind: 'columns',
+        required: false,
+        ask: true,
+        value,
+        answered,
+      }
+      if (withOwner)
+        return {
+          ...MIXED,
+          questions: [pain, columns, extra, owner, MIXED.questions[1]!],
+          findings: [todoOwner],
+        }
+      return {
+        ...MIXED,
+        questions: [pain, columns, extra, MIXED.questions[1]!],
+        progress: {
+          answered: 3,
+          required: 3,
+          sections: [
+            { ...MIXED.progress.sections[0]!, answered: 2, required: 2 },
+            MIXED.progress.sections[1]!,
+          ],
         },
-        owner,
-        MIXED.questions[1]!,
-      ],
-      findings: [todoOwner],
-    })
+        findings: [],
+        through: answered ? 2 : 0,
+        left: answered ? 0 : 1,
+      }
+    }
     vi.stubGlobal(
       'fetch',
       trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
@@ -1371,6 +1410,21 @@ describe('まだ答えていない問いと直すところ', () => {
       expect(screen.getByRole('textbox', { name: '誰の課題ですか' })).toHaveFocus(),
     )
     expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
+  })
+
+  it('列を選ぶ問いに印を付けている途中は, 応答で全ての節を終えていても要点の進み具合をその節で止める', async () => {
+    renderColumnsAsk(['humidity', 'pressure'], false)
+    const summary = await screen.findByRole('region', { name: '要点' })
+    const box = () => screen.getByText('次に答える問い').parentElement!
+    await screen.findByText('次に答える問い')
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    // 1 つ目の印で答えたことになっても, 「選び終えた」を押すまでは 1 の節に残る
+    fireEvent.click(within(box()).getByRole('checkbox', { name: /humidity/ }))
+    expect(await within(box()).findByRole('button', { name: '選び終えた' })).toBeVisible()
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    // 「選び終えた」を押すと, 応答のとおり全ての節を終える
+    fireEvent.click(within(box()).getByRole('button', { name: '選び終えた' }))
+    await waitFor(() => expect(summary).toHaveTextContent('全ての節に答えた'))
   })
 
   it('列が分からず名前を書く欄では「選び終えた」を出さず, 保存したら次へ移る', async () => {
@@ -1594,7 +1648,8 @@ describe('まだ答えていない問いと直すところ', () => {
       },
       findings: [],
     }
-    renderMixed(problem)
+    // 記録した後は, バックエンドが全ての節を終えたと数え直す
+    renderMixed(problem, undefined, '/problems/aaaaaaaaaaaa', { through: 2, left: 0 })
     // 必須の問いに全て答えても, 流れで問う問いが残る間は「残り 1」のまま
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
@@ -1605,11 +1660,12 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     expect(screen.queryByText('そろった')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
-    // 「答えない」を選ぶと節は回答済みになり, 要点も全ての節に答えたと出て, 選んだことをバックエンドに送る
+    // 「答えない」を選ぶと節は回答済みになり, 選んだことをバックエンドに送る. 要点は記録の応答の進み具合で,
+    // 全ての節に答えたと出る
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
-    expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
+    expect(await screen.findByText('全ての節に答えた')).toBeInTheDocument()
     expect(screen.getByText('そろった')).toBeInTheDocument()
     const fetchMock = vi.mocked(fetch)
     await waitFor(() =>
@@ -1623,6 +1679,70 @@ describe('まだ答えていない問いと直すところ', () => {
       ).toBe(true),
     )
     localStorage.clear()
+  })
+
+  it('「答えない」の記録の POST が失敗したら, 要点は進まず, 「そろった」も出さず, 問いを元に戻してエラーを出す', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('information.unknown', 1, '予測の時点では分からない列はどれですか'),
+      required: false,
+      ask: true,
+    }
+    const problem: Problem = {
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      progress: {
+        ...MIXED.progress,
+        answered: 2,
+        sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
+      },
+      findings: [],
+    }
+    // 記録の応答を返さずに止めておき, 後で失敗させる
+    let fail: (response: Response) => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/declined'))
+          return new Promise<Response>((resolve) => {
+            fail = resolve
+          })
+        return Promise.resolve(Response.json(problem))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    const summary = screen.getByRole('region', { name: '要点' })
+    fireEvent.click(screen.getByRole('button', { name: '答えない' }))
+    // 記録の応答を待つ間, 節の一覧は先に進むが, 要点の進み具合はまだ進まず, 「そろった」も出さない
+    await waitFor(() =>
+      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
+    )
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(screen.queryByText('そろった')).toBeNull()
+    // 記録に失敗すると, 問いを元に戻し, 問いの下にエラーを出す (もう一度押せる)
+    fail(Response.json({ detail: '記録できません。' }, { status: 500 }))
+    expect(await screen.findByText(/記録できません/)).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(screen.queryByText('そろった')).toBeNull()
+    expect(screen.queryByText(/は答えないことにしました/)).toBeNull()
+    expect(screen.getByRole('button', { name: '答えない' })).toBeEnabled()
+    expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull()
   })
 
   it('バックエンドに記録した「答えない」の問いも, 次に答える問いにしない', async () => {

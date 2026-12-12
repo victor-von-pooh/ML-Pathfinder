@@ -1082,7 +1082,8 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         problem_view と version (他で書き換わったことに気付くため) と
         file_version (ファイルに書いてあるバージョン. バージョン 1 は次の保存で
-        バージョン 2 に)
+        バージョン 2 に), declined (「答えない」を選んだ問い), 進み具合の
+        through と left (answered_through の値)
 
     Raises
     ----------
@@ -1111,6 +1112,9 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     declined = declined_of(store, problem_id)
     view = {**problem_view(problem_id, problem), "version": version,
             "file_version": written, "declined": declined}
+    # 要点の進み具合 (一覧の行と同じ数え方)
+    view["through"], view["left"] = answered_through(
+        view["questions"], view["progress"]["sections"], declined)
 
     return view
 
@@ -1125,8 +1129,8 @@ def answered_through(
     止まる節は 2 つ. 必須の問いに答えた数が足りない節と, まだ答えていない問い
     が残る節. まだ答えていない問いは, 答えていない必須の問いと, 答えず, かつ
     「答えない」を選んでいない任意の問い (答えると後の結果が変わる問い) の
-    こと. 問いの無い節は終えたとみなす. 数え方は要点の進み具合
-    (lib/findings.ts の throughOf) と同じにする. 一覧と要点の進み具合が
+    こと. 問いの無い節は終えたとみなす. 一覧の行も問題の応答も, この関数で
+    数える (画面の要点は応答の値を使う). 一覧と要点の進み具合が
     食い違わないようにするため
 
     Parameters

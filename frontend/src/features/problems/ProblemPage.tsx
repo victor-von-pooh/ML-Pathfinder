@@ -26,7 +26,7 @@ import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { draftKey, forgetDrafts, loadDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
-import { nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from '../../lib/findings'
+import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime, nextSectionText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -226,19 +226,20 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 
 /**
  * 1 の節から順に答え終えた最後の節 (through. まだ 1 の節も終えていなければ 0) と, 次の節に残る問いの数
- * (left) を返す. 問いの無い節は終えたとみなす. 要点の進み具合に使い, 一覧の行と同じ言い方で出す.
- * ある節に答えて, それより後の節の問いが増えても下がらない (前の節の問いが増えたときは下がり, 増えた節を要点の
- * 一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
- * 止める. 候補には, まだ答えていない流れで問う問い (答えておらず「答えない」も選んでいない問い) を含む.
- * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
+ * (left) を返す. 要点の進み具合に使い, 一覧の行と同じ言い方で出す. 数え方はバックエンドの
+ * answered_through だけが持ち, 画面は問題の応答の値を使う (一覧と要点の進み具合が食い違わないように).
+ * ただし, 列を選ぶ問いに印を付けている途中 (choosingId) は, 1 つ目の印で答えたことになっていても, その
+ * 問いの節を終えたことにしない. 節の一覧と「次にすること」がその節を指すのに, 要点だけが先へ進んで
+ * 食い違うことが無いようにするため. その節より前の節は応答で終えているので, 残る問いはその 1 問だけ
  */
 function answeredThrough(
   problem: Problem,
-  todo: Finding[],
-  pending: Set<string>,
+  choosingId: string | null,
 ): { through: number; left: number } {
-  const ids = new Set([...todo.map((f) => f.id), ...pending])
-  return throughOf(problem.progress.sections, problem.questions, ids)
+  const choosing = problem.questions.find((q) => q.id === choosingId && q.applies)
+  if (choosing !== undefined && choosing.section <= problem.through)
+    return { through: choosing.section - 1, left: 1 }
+  return { through: problem.through, left: problem.left }
 }
 
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
@@ -669,7 +670,9 @@ export function ProblemPage() {
   }
   const queues = useRef<Record<string, Promise<unknown>>>({})
   // 「答えない」を選んだ問いをバックエンドにも記録する (ML-Studio の「次にすること」がこの問いを指さない
-  // ように). 答えの保存と同じ並びで送り, 記録できなくても画面ではこの問いを飛ばす
+  // ように). 答えの保存と同じ並びで送る. 記録できなければ, 画面でも「答えない」を取り消して問いを元に
+  // 戻し, 答えの保存の失敗と同じく問いの下にエラーを出す (もう一度押せるように. 画面だけ先へ進んだまま
+  // にすると, 要点の進み具合 (応答の値) と節の一覧が食い違ったままになるため)
   // 送っている途中の問い (同じ問いを何度も送らないため)
   const sendingDecline = useRef(new Set<string>())
   const sendDecline = (question: string) => {
@@ -685,19 +688,32 @@ export function ProblemPage() {
       .then((view) => {
         // 記録できたら localStorage から外す
         dropHere([question])
+        record(problem, question, false)
         store(view)
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        dropHere([question])
+        setSkipNote('')
+        record(
+          problem,
+          question,
+          true,
+          error instanceof Error ? error.message : '「答えない」を記録できませんでした。',
+        )
+      })
       .finally(() => sendingDecline.current.delete(key))
   }
   const decline = (question: string) => {
     declineHere(question)
     sendDecline(question)
   }
-  // 問題を開いたときに, まだ送っていない記録を送り直す. 送るのに失敗した問いと, バックエンドに記録する前の
-  // 画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子 (段を変える前など)
-  // は localStorage から外す
+  // 問題を開いたときに, まだ送っていない記録を送り直す. 応答が来る前に画面を閉じた問いと, バックエンドに
+  // 記録する前の画面で選んだ問いが, これに当たる. 記録済みの問いと, 今流れで問う問いでない古い識別子
+  // (段を変える前など) は localStorage から外す
   const recorded = query.data?.declined ?? []
+  // 記録の応答を待っている「答えない」があるか (要点の進み具合は応答の値で, まだ進んでいないため,
+  // 「そろった」のバッジを出さない)
+  const waitingDecline = [...localDeclined].some((q) => askedIds.has(q) && !recorded.includes(q))
   const pendingKey = [...localDeclined].join('\n')
   const askedKey = [...askedIds].join('\n')
   const recordedKey = recorded.join('\n')
@@ -1269,7 +1285,7 @@ export function ProblemPage() {
   const neededNote =
     optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
   const { answered, required } = problem.progress
-  const { through, left: leftInNext } = answeredThrough(problem, todo, todoIds)
+  const { through, left: leftInNext } = answeredThrough(problem, choosingId)
   // 要点の進み具合の文 (問題の一覧の行と同じ). 大きい字は括弧の前まで
   const progressText = nextSectionText(
     through,
@@ -1335,7 +1351,8 @@ export function ProblemPage() {
                   {required > 0 &&
                     answered === required &&
                     todo.length === 0 &&
-                    todoIds.size === 0 && <Badge tone="done">そろった</Badge>}
+                    todoIds.size === 0 &&
+                    !waitingDecline && <Badge tone="done">そろった</Badge>}
                 </dd>
                 <dd className="pt-1 text-[13px] text-ink-2">
                   <span role="status" aria-live="polite">

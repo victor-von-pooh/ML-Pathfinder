@@ -55,6 +55,8 @@ function problemOf(id: string, name: string): Problem {
     finished: false,
     file_version: 2,
     version: 'v1',
+    through: 0,
+    left: 1,
     parts: [],
   }
 }
