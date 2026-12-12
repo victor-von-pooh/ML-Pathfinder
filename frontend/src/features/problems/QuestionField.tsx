@@ -55,7 +55,7 @@ function savedText(value: unknown, numbers = false): string {
 }
 
 /**
- * 文, 数と数の並び: 欄を離れたか Enter で, 変わっていれば保存 (同じ値は 2 回送らない). 数の並びは
+ * 文, 数と数の並び: 欄を離れたか Enter (変換の確定は除く) で, 変わっていれば保存 (同じ値は 2 回送らない). 数の並びは
  * カンマの前後の空白をそろえた文で送り, 数の並びにするのは ML-Quest (空の要素も消さずに送る)
  */
 function TextInput({
@@ -97,7 +97,11 @@ function TextInput({
       inputMode={question.kind === 'number' ? 'decimal' : undefined}
       // 数の並びの欄の, カンマで区切る書き方の案内 (決めごとの欄と同じ)
       placeholder={numbers ? '数をカンマで区切って並べる' : undefined}
-      onKeyDown={(event) => event.key === 'Enter' && commit()}
+      // 日本語の変換を確定する Enter では保存しない (Safari で変換中の Enter は keyCode 229)
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
+        commit()
+      }}
       className={clsx(INPUT, 'h-8', question.kind === 'number' && 'max-w-48')}
     />
   )
