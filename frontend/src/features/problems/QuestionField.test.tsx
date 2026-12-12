@@ -180,7 +180,7 @@ describe('QuestionField', () => {
       <QuestionField
         question={levels}
         {...props}
-        error="ml.parts.0.demand.levels に空の要素があります"
+        error="「学ぶ分位点の水準は何ですか」に空の要素があります。"
       />,
     )
     expect(screen.getByText(/空の要素があります/)).toBeInTheDocument()

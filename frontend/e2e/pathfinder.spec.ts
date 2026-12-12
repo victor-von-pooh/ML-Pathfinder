@@ -188,7 +188,10 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   await dialog.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   const readme = readFileSync(`${target}/README.md`, 'utf-8')
-  expect(readme).toContain('書き出した時点で残っていた直すところ')
+  // 答えていないだけの問いは, README でも直すところと別の節に題で残る
+  expect(readme).toContain('## 書き出した時点でまだ答えていない問い')
+  expect(readme).toContain(`- 「${questionTitle('issue.owner')}」(\`issue.owner\`)`)
+  expect(readme).not.toContain('書き出した時点で残っていた直すところ')
 })
 
 // ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らないパス
