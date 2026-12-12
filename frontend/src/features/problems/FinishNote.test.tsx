@@ -69,6 +69,10 @@ describe('FinishNote', () => {
         '全ての問いに答えました。これで学習のプロジェクトを書き出せます。書き出した後はデータの分析の段階へ進めます。',
       ),
     ).toBeInTheDocument()
+    // 要点の欄のボタンと並ぶので, 緑 (主なボタン) にしない
+    expect(screen.getByRole('button', { name: '書き出す' }).className).not.toContain(
+      'bg-primary-bg',
+    )
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
     expect(onExport).toHaveBeenCalledWith(true)
   })

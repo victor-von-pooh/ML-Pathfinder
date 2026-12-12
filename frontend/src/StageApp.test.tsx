@@ -246,15 +246,20 @@ describe('StageApp', () => {
     it('消すと呼び, 消せなければ呼ばない', async () => {
       vi.stubGlobal('confirm', () => true)
       stubApi()
+      // 消すのは「…」のメニューの中
+      const remove = async () => {
+        fireEvent.click(await screen.findByRole('button', { name: 'その他の操作' }))
+        fireEvent.click(screen.getByRole('menuitem', { name: 'この問題を消す' }))
+      }
       const ok = renderStage({ project: 'aaaaaaaaaaaa' })
-      fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+      await remove()
       await waitFor(() => expect(ok.onProgressChange).toHaveBeenCalledTimes(1))
       cleanup()
 
       stubApi({ remove: 500 })
       const ng = renderStage({ project: 'aaaaaaaaaaaa' })
-      fireEvent.click(await screen.findByRole('button', { name: '消す' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: '消す' })).toBeEnabled())
+      await remove()
+      await screen.findByText(/500/)
       expect(ng.onProgressChange).not.toHaveBeenCalled()
     })
   })

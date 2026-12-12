@@ -1895,7 +1895,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   /** 緑のボタン (主なボタン) の数 */
   const greenButtons = () => document.querySelectorAll('button.bg-primary-bg').length
 
-  it('要点に学習のプロジェクトの状態と緑のボタン 1 つを出す', async () => {
+  it('ML-Studio の下では, 要点の欄のボタンも緑にしない (緑は次にすることの帯のボタンだけ)', async () => {
     stubExport('none', {
       errors: [{ level: 'error', id: 'issue.pain', message: '書いてください' }],
     })
@@ -1906,24 +1906,24 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     const summary = screen.getByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('まだ書き出していない')
     expect(summary).toHaveTextContent('これから答える')
-    expect(greenButtons()).toBe(1)
+    expect(greenButtons()).toBe(0)
   })
 
-  it('書き出し済みなら要点のラベルが「書き出し済み」になり, 緑は次の段階へのボタンだけ', async () => {
+  it('書き出し済みなら要点の枠が「書き出し済み」になり, 次の段階へのボタンは枠のボタンにする', async () => {
     stubExport('done')
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
-    expect((await enabled('データの分析の段階へ')).className).toContain('bg-primary-bg')
+    expect((await enabled('データの分析の段階へ')).className).not.toContain('bg-primary-bg')
     expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent('書き出し済み')
-    expect(greenButtons()).toBe(1)
+    expect(greenButtons()).toBe(0)
   })
 
-  it('名前を変える欄を開いても緑のボタンは 1 つ', async () => {
+  it('名前を変える欄を開いても緑のボタンは出さない', async () => {
     stubExport('none')
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
     await enabled('書き出して次の段階へ')
     fireEvent.click(screen.getByRole('button', { name: '名前を変える' }))
     expect(screen.getByRole('button', { name: '変える' })).toBeInTheDocument()
-    expect(greenButtons()).toBe(1)
+    expect(greenButtons()).toBe(0)
   })
 
   it('書き出していなければ, 1 回押すと既定の場所に書き出して次の段階へ移る', async () => {
