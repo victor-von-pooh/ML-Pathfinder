@@ -573,6 +573,9 @@ export function ProblemPage() {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   // 「答えを直す」で, 型が答えを入れた問いを開いた段 (キーは問題と段の番号)
   const [typeOpened, setTypeOpened] = useState<Record<string, boolean>>({})
+  // 入力の focus を持つ問い (キーは問題と問い). 答えを消して次に答える問いが前に戻っても, 入力中の
+  // 問いは畳まない (畳むと focus が外れ, 書いている途中の欄が消えるため)
+  const [typing, setTyping] = useState<string | null>(null)
   // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
   // 記録. localStorage の問い (応答を待たずに次の問いへ進むために保持する, まだ送っていない記録) のうち,
   // 今流れで問う問いだけをバックエンドの記録に足して使う. 段を変える前の古い識別子を, 別の問いに当てない
@@ -1140,7 +1143,7 @@ export function ProblemPage() {
       first && !revealed[`${id}:${number}`]
         ? questions
             .slice(questions.indexOf(first) + 1)
-            .filter((q) => !q.answered && !flagged.has(q.id))
+            .filter((q) => !q.answered && !flagged.has(q.id) && typing !== `${id}:${q.id}`)
             .map((q) => q.id)
         : [],
     )
@@ -1579,6 +1582,13 @@ export function ProblemPage() {
                         folded.has(question.id) ||
                         typeClosed.has(question.id)
                       }
+                      // 問いの中の入力に focus がある間は, その問いを畳まない
+                      onFocus={() => setTyping(`${id}:${question.id}`)}
+                      onBlur={(event) => {
+                        if (event.currentTarget.contains(event.relatedTarget)) return
+                        const key = `${id}:${question.id}`
+                        setTyping((now) => (now === key ? null : now))
+                      }}
                       data-next-question={isNext || undefined}
                       className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
                     >

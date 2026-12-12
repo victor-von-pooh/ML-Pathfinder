@@ -971,6 +971,76 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
   })
 
+  /**
+   * 答えた「誰の課題ですか」の答えを消して確定し, すぐ後ろの「何に困っていますか」の欄に移って書き始める.
+   * 応答が来て, 次に答える問いが「誰の課題ですか」に戻るまで待ち, 書いている欄を返す
+   */
+  async function clearOwnerAndType(): Promise<HTMLElement> {
+    Element.prototype.scrollIntoView = () => undefined
+    const owner = {
+      ...questionOf('issue.owner', 1, '誰の課題ですか'),
+      value: '店長',
+      answered: true,
+    }
+    const before = {
+      ...MIXED,
+      questions: [owner, ...MIXED.questions],
+      findings: [MIXED.findings[0]!],
+    }
+    // 誰の課題かの答えを消した後の応答 (次に答える問いが前の問いに戻る)
+    const after = {
+      ...before,
+      questions: [{ ...owner, value: null, answered: false }, ...MIXED.questions],
+      findings: [
+        {
+          level: 'error' as const,
+          id: 'issue.owner',
+          message: '「誰の課題ですか」に答えてください。',
+        },
+        MIXED.findings[0]!,
+      ],
+    }
+    renderMixed(before, after)
+    const pain = await screen.findByRole('textbox', { name: '何に困っていますか' })
+    confirmText(screen.getByRole('textbox', { name: '誰の課題ですか' }), '')
+    fireEvent.focus(pain)
+    fireEvent.change(pain, { target: { value: '廃棄が' } })
+    await waitFor(() =>
+      expect(
+        within(screen.getByText('次に答える問い').parentElement!).getByRole('textbox', {
+          name: '誰の課題ですか',
+        }),
+      ).toBeInTheDocument(),
+    )
+    return pain
+  }
+
+  it('答えを消して次に答える問いが前に戻っても, 入力中の問いは畳まない', async () => {
+    const pain = await clearOwnerAndType()
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    // focus が外れたら, 今までどおり畳む
+    fireEvent.blur(pain)
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull(),
+    )
+  })
+
+  it('入力中の問いの中で focus が移っても畳まない', async () => {
+    const pain = await clearOwnerAndType()
+    // 同じ問いの「確定」へ focus が移っても, 問いは開いたまま
+    const confirm = within(pain.closest<HTMLElement>('[id^="field-"]')!).getByRole('button', {
+      name: '確定',
+    })
+    fireEvent.blur(pain, { relatedTarget: confirm })
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    fireEvent.focus(confirm)
+    // 問いの外へ focus が移ると畳む
+    fireEvent.blur(confirm)
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull(),
+    )
+  })
+
   it('次に答える問いより後のまだ答えていない問いは畳み, 押すと全て出す', async () => {
     const owner = questionOf('issue.owner', 1, '誰の課題ですか')
     renderMixed({
