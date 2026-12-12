@@ -178,12 +178,15 @@ function SectionList({
   problem,
   findings,
   pending,
+  declined,
   current,
   onSelect,
 }: {
   problem: Problem
   /** データからの確認も含めた確認 */
   findings: Finding[]
+  /** 流れで問う任意の問いのうち, 「答えない」を選んだ問い */
+  declined: Set<string>
   /**
    * 次に答える問いの候補 (まだ答えていない必須の問いと, 流れで問う任意の問いのうち答えていない問い
    * など. 画面の pendingOf). 残っている間は節を「答えた」にしない
@@ -210,6 +213,12 @@ function SectionList({
     Math.max(s.required - s.answered, left[s.number] ?? 0, asked[s.number] ?? 0)
   const isEmpty = (number: number) =>
     !problem.questions.some((q) => q.section === number && q.applies)
+  // 今出る問いを全て答えたか「答えない」にした節 (必須の問いが無く任意の問いだけの節で, 回答済みの印を
+  // 出すため. 残っている間は「任意」にする)
+  const settled = (number: number) =>
+    problem.questions
+      .filter((q) => q.section === number && q.applies)
+      .every((q) => q.answered || declined.has(q.id))
   return (
     <>
       <div className="xl:hidden">
@@ -231,7 +240,7 @@ function SectionList({
                   ? `（直す ${errors[s.number]}）`
                   : remainingOf(s)
                     ? `（残り ${remainingOf(s)}）`
-                    : s.required > 0
+                    : s.required > 0 || settled(s.number)
                       ? '（回答済み）'
                       : '（任意）'}
             </option>
@@ -247,7 +256,8 @@ function SectionList({
             const empty = isEmpty(section.number)
             const count = errors[section.number] ?? 0
             const remaining = remainingOf(section)
-            const done = section.required > 0 && count === 0 && remaining === 0
+            const done =
+              (section.required > 0 || settled(section.number)) && count === 0 && remaining === 0
             return (
               <li key={section.number}>
                 <button
@@ -1321,6 +1331,7 @@ export function ProblemPage() {
               problem={problem}
               findings={allFindings}
               pending={todoIds}
+              declined={declined}
               current={section}
               onSelect={select}
             />

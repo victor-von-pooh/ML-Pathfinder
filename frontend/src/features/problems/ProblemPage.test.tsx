@@ -577,15 +577,11 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('回答済み')
   })
 
-  it('任意の問いだけの節は, 回答済みでも問いなしでもなく「任意」と出す', async () => {
-    // 画像の既製のモデルの 6 の節は, 任意の「必要なのに手元に無いデータ」だけが出る
-    const missing = {
-      ...questionOf('data.missing', 6, '必要なのに手元に無いデータは何ですか'),
-      required: false,
-    }
-    renderMixed({
+  /** 6 の節に任意の問いだけが出る問題 (8 の節は今は問いなし) */
+  function optionalOnly(questions: Question[]): Problem {
+    return {
       ...MIXED,
-      questions: [...MIXED.questions, missing],
+      questions: [...MIXED.questions, ...questions],
       progress: {
         ...MIXED.progress,
         sections: [
@@ -594,7 +590,16 @@ describe('まだ答えていない問いと直すところ', () => {
           { number: 8, title: '学習で見る指標', answered: 0, required: 0 },
         ],
       },
-    })
+    }
+  }
+  const MISSING = {
+    ...questionOf('data.missing', 6, '必要なのに手元に無いデータは何ですか'),
+    required: false,
+  }
+
+  it('任意の問いだけの節は, 答えていない間は回答済みでも問いなしでもなく「任意」と出す', async () => {
+    // 写真の仕分けの見本では, 6 の節に任意の「必要なのに手元に無いデータは何ですか」だけが出る
+    renderMixed(optionalOnly([MISSING]))
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     const optional = within(nav).getByRole('button', { name: /^6\b/ })
     expect(optional).toHaveTextContent('任意')
@@ -604,6 +609,36 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       screen.getByRole('option', { name: /^6\. 予測の時点で使える情報（任意）$/ }),
     ).toBeInTheDocument()
+  })
+
+  it('任意の問いだけの節は, 全て答えたか「答えない」にしたら回答済みの印を出す', async () => {
+    // 答えた後
+    renderMixed(optionalOnly([{ ...MISSING, value: '天気予報の記録', answered: true }]))
+    let nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^6\b/ })).toHaveTextContent('回答済み')
+    expect(
+      screen.getByRole('option', { name: /^6\. 予測の時点で使える情報（回答済み）$/ }),
+    ).toBeInTheDocument()
+    cleanup()
+
+    // 流れで問う任意の問いに「答えない」を選んだ後
+    const asked = {
+      ...questionOf('information.extra', 6, '他に使える情報はありますか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({
+      ...optionalOnly([{ ...MISSING, value: 'x', answered: true }, asked]),
+      declined: [asked.id],
+    })
+    nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^6\b/ })).toHaveTextContent('回答済み')
+    cleanup()
+
+    // 「答えない」も選んでいなければ, まだ「任意」
+    renderMixed(optionalOnly([{ ...MISSING, value: 'x', answered: true }, asked]))
+    nav = await screen.findByRole('navigation', { name: '問いの節' })
+    expect(within(nav).getByRole('button', { name: /^6\b/ })).not.toHaveTextContent('回答済み')
   })
 
   it('書き出せない理由は, 答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
