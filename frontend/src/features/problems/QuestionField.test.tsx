@@ -184,6 +184,38 @@ describe('QuestionField', () => {
     expect(onAnswer).toHaveBeenLastCalledWith(null)
   })
 
+  it('日本語の変換を確定する Enter では保存せず, 変換の後の Enter で保存する', () => {
+    const name: Question = {
+      ...OUTPUT,
+      id: 'problem.pain',
+      kind: 'text',
+      title: '何に困っていますか',
+      choices: [],
+      value: null,
+      answered: false,
+    }
+    const onAnswer = vi.fn()
+    render(
+      <QuestionField
+        question={name}
+        columns={[]}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={onAnswer}
+      />,
+    )
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: '傘を' } })
+    // 変換中の Enter (isComposing か, Safari の keyCode 229)
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
+    expect(onAnswer).not.toHaveBeenCalled()
+    fireEvent.change(input, { target: { value: '傘を持っていくか' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onAnswer).toHaveBeenLastCalledWith('傘を持っていくか')
+  })
+
   it('手元のデータの場所が誤っている間も, 欄にエラーを出して外せる', () => {
     const onDetach = vi.fn()
     vi.stubGlobal('confirm', () => true)
