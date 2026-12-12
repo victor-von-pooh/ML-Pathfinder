@@ -4,6 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
+import { splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { PathField } from '../../components/PathPicker'
@@ -91,6 +92,15 @@ export function ProjectDialog({
   const signature = errors.map((f) => `${f.id}\u0000${f.message}`).join('\u0001')
   const [confirmed, setConfirmed] = useState<string | null>(null)
   const accepted = errors.length > 0 && confirmed === signature
+  // まだ答えていない問い (todo) は, 直すところ (rest) と分けて出す (答えていないだけのユーザーに
+  // 「直すところ」と出すと, 間違えていないのに怒られているように読めるため)
+  const { todo, rest } = splitTodo(problem.questions, errors)
+  const heading =
+    rest.length === 0
+      ? `まだ答えていない問いが ${todo.length} 問あります`
+      : todo.length > 0
+        ? `直すところが ${rest.length} 件、まだ答えていない問いが ${todo.length} 問あります`
+        : `直すところが ${rest.length} 件残っています`
   // 問題の確認で出た直すところが残ると推論の段階に渡す値を作れない (入れたデータの確認
   // だけなら作れるが, 直すまでつながない). ML-Quest の README の書き分けと同じ
   const checked = problem.handoff === null
@@ -248,21 +258,30 @@ export function ProjectDialog({
         {errors.length > 0 && !write.data && (
           <section
             aria-labelledby="open-errors-title"
-            className="rounded-lg border border-critical/30 bg-critical/5 px-3 py-2 text-sm"
+            className={
+              rest.length > 0
+                ? 'rounded-lg border border-critical/30 bg-critical/5 px-3 py-2 text-sm'
+                : 'rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm'
+            }
           >
             <h3 id="open-errors-title" className="mb-1 flex items-center gap-1.5 font-medium">
-              <AlertTriangle className="size-4 shrink-0 text-critical-text" aria-hidden />
-              直すところが {errors.length} 件残っています
+              {rest.length > 0 && (
+                <AlertTriangle className="size-4 shrink-0 text-critical-text" aria-hidden />
+              )}
+              {heading}
             </h3>
             <p id="open-errors-note" className="mb-2 text-xs text-ink-2">
-              直してから書き出すことを勧めます。残ったまま書き出すと、README.md
-              の最後に一覧を残します。
+              {rest.length > 0
+                ? '直してから書き出すことを勧めます。残ったまま書き出すと、README.md の最後に一覧を残します。'
+                : '答えてから書き出すことを勧めます。答えないまま書き出すと、README.md の最後に一覧を残します。'}
             </p>
             <details className="mb-2 text-xs text-ink-2">
               <summary className="cursor-pointer">残したまま書き出すと</summary>
               <p className="mt-1">
                 {checked
-                  ? '問題の確認の直すところが残ります。推論の段階に渡す値を作れず、直すまで問題につなげません。'
+                  ? rest.length > 0
+                    ? '問題の確認の直すところが残ります。推論の段階に渡す値を作れず、直すまで問題につなげません。'
+                    : '推論の段階に渡す値を作れず、答えるまで問題につなげません。'
                   : '入れたデータの確認の直すところだけです。渡す値は作れますが、直すまで問題にはつながりません。'}
               </p>
               {dropped && (
@@ -279,17 +298,30 @@ export function ProjectDialog({
                 </ul>
               )}
             </details>
-            <ul aria-label="残っている直すところ" className="mb-2 list-disc pl-5 text-xs">
-              {errors.map((finding) => {
-                const title = questionTitle(problem, finding)
-                return (
-                  <li key={`${finding.id}:${finding.message}`} className="break-words">
-                    {title ?? <span className="font-mono">{finding.id}</span>}:{' '}
-                    <span className="whitespace-pre-line">{finding.message}</span>
+            {todo.length > 0 && (
+              <ul aria-label="まだ答えていない問い" className="mb-2 list-disc pl-5 text-xs">
+                {todo.map((finding) => (
+                  <li key={finding.id} className="break-words">
+                    {questionTitle(problem, finding) ?? (
+                      <span className="font-mono">{finding.id}</span>
+                    )}
                   </li>
-                )
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
+            {rest.length > 0 && (
+              <ul aria-label="残っている直すところ" className="mb-2 list-disc pl-5 text-xs">
+                {rest.map((finding) => {
+                  const title = questionTitle(problem, finding)
+                  return (
+                    <li key={`${finding.id}:${finding.message}`} className="break-words">
+                      {title ?? <span className="font-mono">{finding.id}</span>}:{' '}
+                      <span className="whitespace-pre-line">{finding.message}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -725,7 +757,9 @@ export function ProjectDialog({
               : write.isSuccess
                 ? '書き出し済み'
                 : accepted
-                  ? '直すところが残ったまま書き出す'
+                  ? rest.length > 0
+                    ? '直すところが残ったまま書き出す'
+                    : '答えていない問いが残ったまま書き出す'
                   : '書き出す'}
           </Button>
         </div>

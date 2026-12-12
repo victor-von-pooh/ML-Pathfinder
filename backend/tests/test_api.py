@@ -1515,8 +1515,21 @@ def test_project_with_open_errors(
     assert refused.status_code == 409
     detail = refused.json()["detail"]
     assert detail["open_errors"] == view["open_errors"]
-    assert "1 件" in detail["message"]
+    # 答えていないだけの問いは「直すところ」と呼ばない
+    assert detail["message"].startswith("まだ答えていない問いが 1 問")
+    assert "直すところ" not in detail["message"]
     assert "accept_errors" not in detail["message"]
+    problem = ml_quest.answer(ml_quest.example_problem(examples[0]),
+                              "issue.owner", None)
+    mixed = [{"id": "issue.owner", "level": "error", "message": "a"},
+             {"id": "data", "level": "error", "message": "b"}]
+    assert api.open_errors_message(problem, mixed) == (
+        "直すところが 1 件、まだ答えていない問いが 1 問あります。直すか答えて"
+        "から書き出すか、残ったまま書き出すかを選んでください。"
+    )
+    assert api.open_errors_message(problem, mixed[1:]).startswith(
+        "直すところが 1 件残っています。"
+    )
     assert not target.exists()
 
     # 確かめて指定すると書き出し, README に一覧が残る

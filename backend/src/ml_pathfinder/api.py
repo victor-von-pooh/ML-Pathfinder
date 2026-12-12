@@ -1093,8 +1093,7 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     )}
     # まだ答えていない必須の問いのエラーは, 直すところに数えない (画面の
     # lib/findings.ts の isTodo と同じ決まり)
-    todo = {q["id"] for q in view["questions"]
-            if q["required"] and q["applies"] and not q["answered"]}
+    todo = todo_ids(view["questions"])
     item["errors"] = sum(1 for f in view["findings"]
                          if f["level"] == "error" and f["id"] not in todo)
     item["broken"] = None
@@ -3213,11 +3212,70 @@ def refuse_open_errors(
     errors = open_errors_of(problem, inspected)
     if errors:
         raise HTTPException(409, {
-            "message": (f"直すところが {len(errors)} 件残っています。直して"
-                        "から書き出すか、残ったまま書き出すかを確認して"
-                        "ください。"),
+            "message": open_errors_message(problem, errors),
             "open_errors": errors,
         })
+
+
+def open_errors_message(
+    problem: dict[str, Any], errors: list[dict[str, Any]]
+) -> str:
+    """
+    残っている直すところの一覧を, まだ答えていない問いと直すところに
+    分けて, 書き出しを断る画面の文にする関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分けた問題は書き出す段だけを見る形)
+    errors: list[dict[str, Any]]
+        残っている直すところ (空でない)
+
+    Returns
+    ----------
+    message: str
+        画面の文 (まだ答えていない問いは問いの数で数える)
+    """
+    # 答えていないだけの問いを「直すところ」と呼ばない (画面の
+    # lib/findings.ts の isTodo と同じ決まり)
+    todo = todo_ids(ml_quest.questions(problem))
+    unanswered = {item["id"] for item in errors if item["id"] in todo}
+    rest = [item for item in errors if item["id"] not in todo]
+    if not rest:
+        message = (f"まだ答えていない問いが {len(unanswered)} 問あります。"
+                   "答えてから書き出すか、答えないまま書き出すかを選んで"
+                   "ください。")
+    else:
+        message = (f"直すところが {len(rest)} 件"
+                   + (f"、まだ答えていない問いが {len(unanswered)} 問あり"
+                      "ます。" if unanswered else "残っています。")
+                   + ("直すか答えてから" if unanswered else "直してから")
+                   + "書き出すか、残ったまま書き出すかを選んでください。")
+
+    return message
+
+
+def todo_ids(questions: list[dict[str, Any]]) -> set[str]:
+    """
+    今の答えで問う必須の問いのうち, まだ答えていない問いの識別子を返す
+    関数
+
+    Parameters
+    ----------
+    questions: list[dict[str, Any]]
+        問いの並び (ml_quest.questions の結果)
+
+    Returns
+    ----------
+    ids: set[str]
+        まだ答えていない問いの識別子 (これに付いた error は直すところに
+        数えない)
+    """
+    # 必須で, 今の答えで問い, 答えが空の問い
+    ids = {item["id"] for item in questions
+           if item["required"] and item["applies"] and not item["answered"]}
+
+    return ids
 
 
 @router.get("/problems/{problem_id}/download")
