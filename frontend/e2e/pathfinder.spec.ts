@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import {
   CLASSIFICATION_SAMPLE,
@@ -14,6 +14,18 @@ import {
   openSample,
 } from './samples.js'
 import { choiceLabel, contains, questionTitle, startsWith } from './quest.js'
+
+/**
+ * 文の欄に書いて「確定」を押す. 確定した答えの欄 (読むだけの形) は, 先に「修正」で開く
+ * (ボタンは問いの枠の中から探す)
+ */
+async function confirmText(box: Locator, text: string) {
+  const field = box.locator('xpath=ancestor::div[starts-with(@id, "field-")][1]')
+  if (!(await box.isEditable()))
+    await field.getByRole('button', { name: '修正', exact: true }).click()
+  await box.fill(text)
+  await field.getByRole('button', { name: '確定', exact: true }).click()
+}
 
 /**
  * 今の節で畳んだ問いを全て出す (畳んでいなければ何もしない). 画面は次に答える問いより後のまだ答えて
@@ -44,12 +56,11 @@ async function chooseValue(page: Page, title: string, value: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
-/** 文の問いに書き, 欄を離れて保存を待つ */
+/** 文の問いに書き, 確定して保存を待つ */
 async function write(page: Page, title: string, text: string) {
   await unfold(page)
   const box = page.getByRole('textbox', { name: title, exact: true })
-  await box.fill(text)
-  await box.blur()
+  await confirmText(box, text)
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
@@ -229,11 +240,67 @@ test('新しく作って課題に答え, 一覧に進み具合が出る', async 
   const pain = page.getByRole('textbox', { name: questionTitle('issue.pain') })
   // 1 の節の最初の問いより後の問いは畳まれているので, 先に出す
   await unfold(page)
-  await pain.fill('問い合わせが多い')
-  await pain.blur()
+  await confirmText(pain, '問い合わせが多い')
   await expect(page.getByText('保存しました')).toBeVisible()
   await page.getByRole('link', { name: '問題の設定' }).first().click()
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('試しの問題')
+})
+
+test('長い文の欄は「確定」で保存して次の問いへ進み, 確定した答えは「修正」で直す', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('確定と修正')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '確定と修正' })).toBeVisible()
+  // 1 行の欄は Enter で確定し, 次に答える問い (長い文の欄) へ進む
+  const owner = page.getByRole('textbox', { name: questionTitle('issue.owner'), exact: true })
+  await owner.fill('通勤する本人')
+  await owner.press('Enter')
+  await expect(owner).not.toBeEditable()
+  await expect(page.locator('[id="n-issue.pain"]')).toBeVisible()
+  const title = questionTitle('issue.pain')
+  const pain = page.getByRole('textbox', { name: title })
+  const field = page.locator('[id="field-issue.pain"]')
+  // 書いている間は「未保存」. 欄の外へ出ても保存せず, 次に答える問いも移らない
+  await pain.fill('雨の日に傘を忘れる\n朝は晴れていることが多い')
+  await expect(field.getByText('未保存')).toBeVisible()
+  await page.getByRole('heading', { name: '確定と修正' }).click()
+  await expect(field.getByText('未保存')).toBeVisible()
+  await expect(page.getByText(`「${title}」を保存しました`)).toHaveCount(0)
+  await expect(page.locator('[id="n-issue.pain"]')).toBeVisible()
+  // 「確定」で保存し, 欄は読むだけの形になって, 次の問いへ進む
+  await field.getByRole('button', { name: '確定', exact: true }).click()
+  await expect(page.getByText(`「${title}」を保存しました。次は`)).toBeVisible()
+  await expect(pain).not.toBeEditable()
+  await expect(page.locator('[id="n-issue.pain"]')).toHaveCount(0)
+  await expect(page.locator('[id="n-issue.current"]')).toBeVisible()
+  // 「修正」で開いて直し, もう一度「確定」で保存する
+  await field.getByRole('button', { name: '修正', exact: true }).click()
+  await expect(pain).toBeEditable()
+  await expect(pain).toBeFocused()
+  await pain.fill('雨の日に傘を忘れて濡れる')
+  // 書きかけのまま再読み込みしても (離れる前の確認は受ける), 欄に戻って「未保存」が出る
+  const asked: string[] = []
+  page.once('dialog', async (dialog) => {
+    asked.push(dialog.type())
+    await dialog.accept()
+  })
+  await page.reload()
+  expect(asked).toEqual(['beforeunload'])
+  await expect(pain).toHaveValue('雨の日に傘を忘れて濡れる')
+  await expect(pain).toBeEditable()
+  await expect(field.getByText('未保存')).toBeVisible()
+  await field.getByRole('button', { name: '確定', exact: true }).click()
+  await expect(pain).not.toBeEditable()
+  const id = new URL(page.url()).pathname.split('/').pop() ?? ''
+  await expect
+    .poll(async () => {
+      const view = await (await page.request.get(`/api/problems/${id}`)).json()
+      return (view.questions as { id: string; value: unknown }[]).find((q) => q.id === 'issue.pain')
+        ?.value
+    })
+    .toBe('雨の日に傘を忘れて濡れる')
 })
 
 test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで答えられる', async ({ page }) => {
@@ -265,8 +332,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
     .getByRole('button', { name: /^6\b/ })
     .click()
   const known = page.getByRole('textbox', { name: questionTitle('information.known') })
-  await known.fill('promo\nweather')
-  await known.blur()
+  await confirmText(known, 'promo\nweather')
   await expect(
     page.getByText(`「${questionTitle('information.known')}」を保存しました`),
   ).toBeVisible()
@@ -367,8 +433,7 @@ test('1 行の欄は, 手で書いた答えの改行を空白にして出し, �
   await page.reload()
   const box = page.getByRole('textbox', { name: questionTitle('issue.owner'), exact: true })
   await expect(box).toHaveValue('店長 副店長')
-  await box.fill(`${await box.inputValue()} と本部`)
-  await box.blur()
+  await confirmText(box, `${await box.inputValue()} と本部`)
   await expect(page.getByText(`「${questionTitle('issue.owner')}」を保存しました`)).toBeVisible()
   const view = await (await page.request.get(`/api/problems/${id}`)).json()
   const owner = (view.questions as { id: string; value: unknown }[]).find(
@@ -635,11 +700,10 @@ test('問題のファイルが他で変わると, 読み直して変わった問
   const pain = page.getByRole('textbox', { name: questionTitle('issue.pain') })
   // 1 の節の最初の問いより後の問いは畳まれているので, 先に出す
   await unfold(page)
-  await pain.fill('問い合わせが多い')
-  await pain.blur()
+  await confirmText(pain, '問い合わせが多い')
   await expect(page.getByText('保存しました')).toBeVisible()
 
-  // 別の問いは書きかけ (まだ欄を離れていない)
+  // 別の問いは書きかけ (まだ確定していない)
   const current = page.getByRole('textbox', { name: questionTitle('issue.current') })
   await current.fill('前の週と同じ数')
 
@@ -685,8 +749,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
     0,
   )
   const name = page.getByLabel(contains(questionTitle('issue.guard.name')))
-  await name.fill('品切れした品と日の割合')
-  await name.blur()
+  await confirmText(name, '品切れした品と日の割合')
   await expect(
     page.getByText(`「${questionTitle('issue.guard.name')}」を保存しました`),
   ).toBeVisible()
@@ -694,8 +757,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('守る線')
-  await page.getByRole('textbox', { name: questionTitle('issue.guard.line') }).fill('5')
-  await page.getByRole('textbox', { name: questionTitle('issue.guard.line') }).blur()
+  await confirmText(page.getByRole('textbox', { name: questionTitle('issue.guard.line') }), '5')
   await page
     .getByRole('radiogroup', { name: contains(questionTitle('issue.guard.better')) })
     .getByLabel(choiceLabel('issue.kpi.better', 'lower'))
@@ -718,8 +780,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '後段が求める形と精度',
   )
-  await downstream.fill('発注の仕組み. 品ごとの個数')
-  await downstream.blur()
+  await confirmText(downstream, '発注の仕組み. 品ごとの個数')
   await expect(page.getByText(/予測の使い道: 後段の仕組みに渡す/)).toBeVisible()
 })
 
@@ -2383,8 +2444,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   const title = questionTitle('ml.parts.0.demand.levels')
   const levels = page.getByRole('textbox', { name: title, exact: true })
   await expect(levels).toHaveAttribute('placeholder', '数をカンマで区切って並べる')
-  await levels.fill('0.1,0.9,')
-  await levels.blur()
+  await confirmText(levels, '0.1,0.9,')
   await expect(page.getByText(/空の要素があります/)).toBeVisible()
   await expect(levels).toHaveValue('0.1,0.9,')
   await write(page, title, '0.1,0.9')
@@ -2497,18 +2557,15 @@ test('意思決定のある問題は 7 の節で行動の言い方, 数え方, �
   })
   // 見本には模範の答えが入っている. 見本と違う値に書き換える
   await expect(lossUnit).toHaveValue('円')
-  await action.fill('に連絡する')
-  await action.blur()
+  await confirmText(action, 'に連絡する')
   await expect(
     page.getByText(`「${questionTitle('action.terms.action')}」を保存しました`),
   ).toBeVisible()
-  await unit.fill('名')
-  await unit.blur()
+  await confirmText(unit, '名')
   await expect(
     page.getByText(`「${questionTitle('action.terms.unit')}」を保存しました`),
   ).toBeVisible()
-  await lossUnit.fill('分')
-  await lossUnit.blur()
+  await confirmText(lossUnit, '分')
   await expect(
     page.getByText(`「${questionTitle('action.terms.loss_unit')}」を保存しました`),
   ).toBeVisible()
