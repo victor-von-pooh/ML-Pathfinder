@@ -39,12 +39,17 @@ async function unfold(page: Page) {
   // 型を選んだ段 (答えが型と全て同じ段も) は, 型が入れた問いを閉じるので「答えを直す」で開く
   for (const open of await page.getByRole('button', { name: '答えを直す', exact: true }).all())
     if (await open.isVisible()) await open.click()
-  // 答えて要約 1 行に畳んだ問いも開く (開いた問いは, 画面を開いている間は開いたまま)
+  // 答えた問いのうち, 要約 1 行に畳んだものも開く (開いた問いは, 画面を開いている間は開いたまま)
   const rows = page
     .locator('button[aria-expanded="false"][aria-controls^="answer-"]')
     .filter({ visible: true })
-  // 上の欄 (次にすることのバーなど) に重なっても押せるように, 押した印を直接送る
-  while ((await rows.count()) > 0) await rows.first().dispatchEvent('click')
+  // 上の欄 (次にすることのバーなど) に重なっても押せるように, クリックを直接送る. 数えた後に行が
+  // 消えることがあるので, 毎回あるかを確かめてから押す
+  for (let i = 0; i < 100; i++) {
+    const row = rows.first()
+    if ((await row.count()) === 0) break
+    await row.dispatchEvent('click', undefined, { timeout: 2000 }).catch(() => undefined)
+  }
 }
 
 /** 選択肢の問いの 1 つを選び, 保存を待つ (問いの題で探す) */

@@ -1111,6 +1111,91 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.getByText(/ほかに 1 問あります/)).toBeInTheDocument()
   })
 
+  /** 1 の節に 3 つの必須の文の問いを持ち, 答えを保存するたびに答えを反映して返す問題を描く */
+  function renderSteps(first: string | null) {
+    Element.prototype.scrollIntoView = () => undefined
+    const titles: [string, string][] = [
+      ['a', '問い A'],
+      ['b', '問い B'],
+      ['c', '問い C'],
+    ]
+    const values: Record<string, string | null> = { a: first, b: null, c: null }
+    const view = (): Problem => ({
+      ...MIXED,
+      questions: [
+        ...titles.map(([key, title]) => ({
+          ...questionOf(key, 1, title),
+          value: values[key] ?? null,
+          answered: values[key] != null,
+        })),
+        MIXED.questions[1]!,
+      ],
+      findings: titles
+        .filter(([key]) => values[key] == null)
+        .map(([key, title]) => ({
+          level: 'error' as const,
+          id: key,
+          message: `「${title}」に答えてください。`,
+        })),
+    })
+    vi.stubGlobal(
+      'fetch',
+      trackDeclined((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers')) {
+          const sent = JSON.parse(String(init?.body ?? '{}')) as {
+            id: string
+            value: string | null
+          }
+          values[sent.id] = sent.value || null
+        }
+        return Promise.resolve(Response.json(view()))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('答えると前に答えた問いが畳まれ, 答えた直後の問いは開いたままになる', async () => {
+    renderSteps(null)
+    confirmText(await screen.findByRole('textbox', { name: '問い A' }), 'あ')
+    expect(await screen.findByText(/「問い A」を保存しました/)).toBeInTheDocument()
+    // 答えた直後の問いは開いたまま
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    // その次の問いに答えると, 前の問いは要約 1 行に畳まれる
+    const row = await screen.findByRole('button', { name: '問い A、答え: あ、開いて直す' })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('textbox', { name: '問い A' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: '問い B' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: '問い C' })).toBeVisible()
+  })
+
+  it('押して開いた問いは, 次の問いに答えても畳まない', async () => {
+    renderSteps('あ')
+    // 開いたときに次に答える問いがある節なので, 答えた問いは畳む
+    const row = await screen.findByRole('button', { name: /^問い A、答え: あ/ })
+    fireEvent.click(row)
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    confirmText(await screen.findByRole('textbox', { name: '問い B' }), 'い')
+    expect(await screen.findByText(/「問い B」を保存しました/)).toBeInTheDocument()
+    confirmText(await screen.findByRole('textbox', { name: '問い C' }), 'う')
+    expect(await screen.findByText(/「問い C」を保存しました/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: '問い A' })).toBeVisible()
+    // 開いていない問い B は畳む
+    expect(await screen.findByRole('button', { name: /^問い B、答え: い/ })).toBeInTheDocument()
+  })
+
   it('答えの埋まった節を開いたときは, 答えた問いを畳まない', async () => {
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })

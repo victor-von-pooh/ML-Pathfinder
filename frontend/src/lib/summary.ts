@@ -5,7 +5,7 @@ import { oneLine } from './draft'
 const BOOLEAN_TEXT = { true: 'はい', false: 'いいえ' } as const
 
 /**
- * 選択肢の値の名前 (選択肢の名前の頭の語. 見つからなければ値のまま)
+ * 選んだ値に当たる選択肢の名前 (見つからなければ値をそのまま返す)
  *
  * @param question - 問い
  * @param value - 選んだ値
@@ -30,16 +30,20 @@ export function answerSummary(question: Question): string {
   if (question.kind === 'decision' && value && typeof value === 'object' && 'type' in value)
     return choiceText(question, (value as { type: unknown }).type)
   if (question.kind === 'levers' && Array.isArray(value))
-    return value
-      .map((row: unknown) =>
-        row && typeof row === 'object' && 'lever' in row ? String(row.lever) : '',
-      )
-      .filter((text) => text !== '')
-      .map(oneLine)
-      .join('、')
-  if (Array.isArray(value) && value.every((item) => typeof item !== 'object'))
-    return value.map(String).join('、')
-  if (typeof value === 'string') return oneLine(value)
+    return (
+      value
+        .map((row: unknown) =>
+          row && typeof row === 'object' && 'lever' in row ? String(row.lever) : '',
+        )
+        .filter((text) => text !== '')
+        .map(oneLine)
+        .join('、') || '回答済み'
+    )
+  if (Array.isArray(value) && value.every((item) => typeof item !== 'object')) {
+    const text = value.map(String).join('、')
+    return text === '' ? '回答済み' : text
+  }
+  if (typeof value === 'string') return oneLine(value) || '回答済み'
   if (typeof value === 'number') return String(value)
   return '回答済み'
 }

@@ -1171,7 +1171,7 @@ export function ProblemPage() {
   // 節を初めて描いたときに, 次に答える問いがあれば, その節では答えた問いを畳む (描く間に覚える)
   if (!(`${id}:${section}` in stepping))
     setStepping((now) => ({ ...now, [`${id}:${section}`]: !!nextHere }))
-  // 答えの要約 1 行に畳む, 答えた問い. 次に答える問いのある節で, 次に答える問いが替わったときに, その
+  // 答えた問いは, 答えの要約 1 行に畳む. 次に答える問いのある節で, 次に答える問いが替わったときに, その
   // 節の答えた問いを畳む問いに足す. 次に答える問い, 確認の付いた問い, 入力中の問い (focus があるか書き
   // かけがある), 保存中か保存に失敗した問い, 列を選び終える前の問い, 手元のデータの問いは足さない. 押して
   // 開いた問いは畳まない (DESIGN の「答えた問いを畳む」)
@@ -1212,13 +1212,12 @@ export function ProblemPage() {
     return (
       !!collapsing[key] &&
       !typeKeys.has(question.id) &&
-      lastAnswered !== key &&
       !expanded[key] &&
       question.answered &&
-      question.id !== nextHere?.id &&
-      !flagged.has(question.id)
+      question.id !== nextHere?.id
     )
   }
+
   // 今の節の直すところの数 (節を終えたときの文に添える)
   const errorsHere = shownFindings.filter(
     (f) => f.level === 'error' && findingQuestion(problem, f.id)?.section === section,
@@ -1674,6 +1673,8 @@ export function ProblemPage() {
                           type="button"
                           aria-expanded={false}
                           aria-controls={`answer-${question.id}`}
+                          // 題と答えが続けて聞こえないように, 区切って読み上げる
+                          aria-label={`${question.title}、答え: ${answerSummary(question)}、開いて直す`}
                           onClick={() => {
                             // 開いた問いの入力へ移る (描いた後の effect で)
                             jumping.current = { id: question.id, section }
@@ -1681,7 +1682,9 @@ export function ProblemPage() {
                           }}
                           className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
                         >
-                          <span className="shrink-0 text-ink-2">{question.title}</span>
+                          <span className="max-w-[50%] shrink-0 truncate text-ink-2">
+                            {question.title}
+                          </span>
                           <span className="min-w-0 flex-1 truncate">{answerSummary(question)}</span>
                           <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
                         </button>

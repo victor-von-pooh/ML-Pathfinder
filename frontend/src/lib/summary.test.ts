@@ -48,4 +48,12 @@ describe('answerSummary', () => {
     expect(answerSummary({ ...BASE, kind: 'links', value: [{ part: 'a' }] })).toBe('回答済み')
     expect(answerSummary({ ...BASE, kind: 'number', value: 3 })).toBe('3')
   })
+
+  it('空の文と空の並びは「回答済み」にし, 長い選択肢の名前はそのまま返す (切り詰めは画面で行う)', () => {
+    expect(answerSummary({ ...BASE, value: '  ' })).toBe('回答済み')
+    expect(answerSummary({ ...BASE, kind: 'columns', value: [] })).toBe('回答済み')
+    const label = '予測する (正解が 1 つに決まるものを当てる。値、クラス、領域、3D の形、異常も)'
+    const choices = [{ value: 'predict', label }]
+    expect(answerSummary({ ...BASE, kind: 'choice', choices, value: 'predict' })).toBe(label)
+  })
 })
