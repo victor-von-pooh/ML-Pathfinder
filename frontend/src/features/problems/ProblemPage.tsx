@@ -23,7 +23,8 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { forgetDrafts } from '../../lib/textDraft'
+import { draftKey, forgetDrafts, loadDraft } from '../../lib/textDraft'
+import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
@@ -576,6 +577,19 @@ export function ProblemPage() {
   // 入力の focus を持つ問い (キーは問題と問い). 答えを消して次に答える問いが前に戻っても, 入力中の
   // 問いは畳まない (畳むと focus が外れ, 書いている途中の欄が消えるため)
   const [typing, setTyping] = useState<string | null>(null)
+  // 畳んだ答えた問いのうち, 押して開いた問い (キーは問題と問い. 画面を開いている間は開いたまま)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
+  // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
+  // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
+  const [stepping, setStepping] = useState<Record<string, boolean>>({})
+  // 畳むと決めた答えた問い (キーは問題と問い) と, 決めたときの節と次に答える問い. 決め直すのは次に
+  // 答える問いが替わったときだけ (focus が外れたときに畳むと, 押した瞬間に下の問いがずれて押し損ねるため)
+  const [collapsing, setCollapsing] = useState<Record<string, boolean>>({})
+  const [collapsedAt, setCollapsedAt] = useState('')
+  // 最後に答えた問い (キーは問題と問い). 答えた直後の問いは, 次の問いに答えるまで畳まない (保存の文と
+  // 一緒に答えを見られるように. 「確定」の後は focus が外れることがあるので, focus では決めない)
+  const [lastAnswered, setLastAnswered] = useState<string | null>(null)
   // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
   // 記録. localStorage の問い (応答を待たずに次の問いへ進むために保持する, まだ送っていない記録) のうち,
   // 今流れで問う問いだけをバックエンドの記録に足して使う. 段を変える前の古い識別子を, 別の問いに当てない
@@ -965,7 +979,7 @@ export function ProblemPage() {
   // 「答えない」と「選び終えた」で次に答える問いが替わったら, その問いへ入力の位置を移す
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section, revealed, declinedCount, choosing])
+  }, [section, revealed, declinedCount, choosing, expanded])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -1114,11 +1128,14 @@ export function ProblemPage() {
     // 型が答えを入れて閉じてある問いへ移るときは, その段の問いを開く
     if (typeClosed.has(questionId))
       setTypeOpened((now) => ({ ...now, [`${id}:${localOf(questionId).part ?? 0}`]: true }))
+    // 答えて畳んだ問いへ移るときは, その問いを開く (開いた後の effect で入力へ移る)
+    const opening = target.section === section && collapsedOf(target)
+    setExpanded((now) => ({ ...now, [`${id}:${questionId}`]: true }))
     // 畳んだ問いへ移るときは, その節の問いを全て出す (出した後の effect で入力へ移る)
     const unfold = foldedIn(target.section).has(questionId)
     if (unfold) setRevealed((now) => ({ ...now, [`${id}:${target.section}`]: true }))
     if (target.section !== section) select(target.section)
-    else if (!unfold) focusJumpTo(jumping, section)
+    else if (!unfold && !opening) focusJumpTo(jumping, section)
   }
   const closeRename = () => {
     setRenaming(null)
@@ -1151,6 +1168,57 @@ export function ProblemPage() {
   const { next: nextHere } = focused(visible, todoIds, section)
   const { first: todoHere } = nextInSection(visible, todoIds, section, isSource)
   const folded = foldedIn(section)
+  // 節を初めて描いたときに, 次に答える問いがあれば, その節では答えた問いを畳む (描く間に覚える)
+  if (!(`${id}:${section}` in stepping))
+    setStepping((now) => ({ ...now, [`${id}:${section}`]: !!nextHere }))
+  // 答えの要約 1 行に畳む, 答えた問い. 次に答える問いのある節で, 次に答える問いが替わったときに, その
+  // 節の答えた問いを畳む問いに足す. 次に答える問い, 確認の付いた問い, 入力中の問い (focus があるか書き
+  // かけがある), 保存中か保存に失敗した問い, 列を選び終える前の問い, 手元のデータの問いは足さない. 押して
+  // 開いた問いは畳まない (DESIGN の「答えた問いを畳む」)
+  // 型が答えを入れる問い (型の欄の「答えを直す」で開け閉めするので, ここでは畳まない)
+  const typeKeys = new Set(
+    problem.uses_ml === true ? (problem.part_types ?? []).flatMap(({ state }) => state.keys) : [],
+  )
+  const foldable = (question: Question): boolean => {
+    const key = `${id}:${question.id}`
+    const draft = question.kind === 'text' ? loadDraft(draftKey(id, question.id)) : null
+    return (
+      question.answered &&
+      question.id !== nextHere?.id &&
+      !flagged.has(question.id) &&
+      typing !== key &&
+      lastAnswered !== key &&
+      !typeKeys.has(question.id) &&
+      !isSource(question.id) &&
+      choosingId !== question.id &&
+      savingId !== question.id &&
+      sending[key] === undefined &&
+      results[key]?.failed !== true &&
+      (draft === null || draft.text === draft.base)
+    )
+  }
+  const collapseKey = `${id}:${section}:${nextHere?.id ?? ''}`
+  if (collapseKey !== collapsedAt && stepping[`${id}:${section}`]) {
+    setCollapsedAt(collapseKey)
+    const adding = visible.filter((q) => q.section === section && foldable(q))
+    if (adding.length > 0)
+      setCollapsing((now) => ({
+        ...now,
+        ...Object.fromEntries(adding.map((q) => [`${id}:${q.id}`, true])),
+      }))
+  }
+  const collapsedOf = (question: Question): boolean => {
+    const key = `${id}:${question.id}`
+    return (
+      !!collapsing[key] &&
+      !typeKeys.has(question.id) &&
+      lastAnswered !== key &&
+      !expanded[key] &&
+      question.answered &&
+      question.id !== nextHere?.id &&
+      !flagged.has(question.id)
+    )
+  }
   // 今の節の直すところの数 (節を終えたときの文に添える)
   const errorsHere = shownFindings.filter(
     (f) => f.level === 'error' && findingQuestion(problem, f.id)?.section === section,
@@ -1529,6 +1597,7 @@ export function ProblemPage() {
                   /^ml\.parts\.\d+\.role$/.test(question.id) && problem.uses_ml === true
                     ? problem.part_types?.[typeIndex]
                     : undefined
+                const collapsed = question.section === section && collapsedOf(question)
                 // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
                 // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
                 // 同じく保存したら次へ移す
@@ -1600,87 +1669,109 @@ export function ProblemPage() {
                           次に答える問い
                         </p>
                       )}
-                      <QuestionField
-                        question={question}
-                        problemId={id}
-                        nextId={isNext ? `n-${question.id}` : undefined}
-                        columns={columnNamesOf(part)}
-                        findings={shownFindings.filter(
-                          // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
-                          // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
-                          (f) => findingQuestion(problem, f.id)?.id === question.id,
-                        )}
-                        saving={
-                          savingId === question.id ||
-                          sending[`${id}:${question.id}`] !== undefined ||
-                          (isColumns(question.id) && columns.isPending) ||
-                          (isSource(question.id) &&
-                            (pick.isPending ||
-                              attach.isPending ||
-                              detach.isPending ||
-                              reshape.isPending))
-                        }
-                        suggestion={
-                          insight.isFetching
-                            ? undefined
-                            : insight.data?.suggestions.find((s) => s.id === question.id)
-                        }
-                        overview={isSource(question.id) ? overviewOf(question.id) : undefined}
-                        candidates={candidatesOf(question.id)}
-                        onAttach={
-                          isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined
-                        }
-                        onReshape={
-                          isSource(question.id)
-                            ? (path) => reshape.mutate({ path, part })
-                            : undefined
-                        }
-                        onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
-                        // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
-                        error={
-                          sending[`${id}:${question.id}`] === undefined
-                            ? (results[`${id}:${question.id}`]?.message ?? null)
-                            : null
-                        }
-                        result={results[`${id}:${question.id}`]}
-                        // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
-                        levers={
-                          question.id === 'action.what'
-                            ? leverChoices(
-                                problem.questions.find((q) => q.id === 'decomposition')?.value,
-                              )
-                            : undefined
-                        }
-                        onAnswer={(value) => {
-                          // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
-                          // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
-                          if (checkable && (isNext || choosingId === question.id))
-                            setChoosing(value === null ? null : `${id}:${question.id}`)
-                          answer.mutate({ problem: id, question: question.id, value })
-                        }}
-                        onReadColumns={
-                          isColumns(question.id)
-                            ? (path) =>
-                                columns.mutate(
-                                  { path, part },
-                                  {
-                                    onSuccess: () => record(id, question.id, false),
-                                    onError: () => record(id, question.id, true),
-                                  },
+                      {collapsed && (
+                        <button
+                          type="button"
+                          aria-expanded={false}
+                          aria-controls={`answer-${question.id}`}
+                          onClick={() => {
+                            // 開いた問いの入力へ移る (描いた後の effect で)
+                            jumping.current = { id: question.id, section }
+                            setExpanded((now) => ({ ...now, [`${id}:${question.id}`]: true }))
+                          }}
+                          className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
+                        >
+                          <span className="shrink-0 text-ink-2">{question.title}</span>
+                          <span className="min-w-0 flex-1 truncate">{answerSummary(question)}</span>
+                          <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
+                        </button>
+                      )}
+                      <div id={`answer-${question.id}`} hidden={collapsed}>
+                        <QuestionField
+                          question={question}
+                          problemId={id}
+                          nextId={isNext ? `n-${question.id}` : undefined}
+                          columns={columnNamesOf(part)}
+                          findings={shownFindings.filter(
+                            // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
+                            // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
+                            (f) => findingQuestion(problem, f.id)?.id === question.id,
+                          )}
+                          saving={
+                            savingId === question.id ||
+                            sending[`${id}:${question.id}`] !== undefined ||
+                            (isColumns(question.id) && columns.isPending) ||
+                            (isSource(question.id) &&
+                              (pick.isPending ||
+                                attach.isPending ||
+                                detach.isPending ||
+                                reshape.isPending))
+                          }
+                          suggestion={
+                            insight.isFetching
+                              ? undefined
+                              : insight.data?.suggestions.find((s) => s.id === question.id)
+                          }
+                          overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+                          candidates={candidatesOf(question.id)}
+                          onAttach={
+                            isSource(question.id)
+                              ? (path) => pick.mutate({ path, part })
+                              : undefined
+                          }
+                          onReshape={
+                            isSource(question.id)
+                              ? (path) => reshape.mutate({ path, part })
+                              : undefined
+                          }
+                          onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+                          // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
+                          error={
+                            sending[`${id}:${question.id}`] === undefined
+                              ? (results[`${id}:${question.id}`]?.message ?? null)
+                              : null
+                          }
+                          result={results[`${id}:${question.id}`]}
+                          // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
+                          levers={
+                            question.id === 'action.what'
+                              ? leverChoices(
+                                  problem.questions.find((q) => q.id === 'decomposition')?.value,
                                 )
-                            : undefined
-                        }
-                        dataAttached={
-                          part === null
-                            ? attached
-                            : sources.some(
-                                (q) =>
-                                  localOf(q.id).part === part &&
-                                  typeof q.value === 'string' &&
-                                  q.value !== '',
-                              )
-                        }
-                      />
+                              : undefined
+                          }
+                          onAnswer={(value) => {
+                            // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
+                            // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
+                            if (checkable && (isNext || choosingId === question.id))
+                              setChoosing(value === null ? null : `${id}:${question.id}`)
+                            setLastAnswered(`${id}:${question.id}`)
+                            answer.mutate({ problem: id, question: question.id, value })
+                          }}
+                          onReadColumns={
+                            isColumns(question.id)
+                              ? (path) =>
+                                  columns.mutate(
+                                    { path, part },
+                                    {
+                                      onSuccess: () => record(id, question.id, false),
+                                      onError: () => record(id, question.id, true),
+                                    },
+                                  )
+                              : undefined
+                          }
+                          dataAttached={
+                            part === null
+                              ? attached
+                              : sources.some(
+                                  (q) =>
+                                    localOf(q.id).part === part &&
+                                    typeof q.value === 'string' &&
+                                    q.value !== '',
+                                )
+                          }
+                        />
+                      </div>
                       {isNext && question.ask && !question.answered && (
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                           <p id={`ask-${question.id}`} className="flex-1">

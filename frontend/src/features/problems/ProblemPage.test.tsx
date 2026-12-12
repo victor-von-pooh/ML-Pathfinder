@@ -20,6 +20,19 @@ function confirmText(box: HTMLElement, value: string) {
   fireEvent.click(field.getByRole('button', { name: '確定' }))
 }
 
+/** 答えて畳んだ問いを, 要約の行を押して開く (畳んでいなければ何もしない) */
+async function openAnswered(title: string) {
+  const name = new RegExp(`^${title}`)
+  // 描かれるまで待つ (畳んだ要約の行か, 開いた欄のどちらか)
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name }) ?? screen.queryByRole('textbox', { name: title }),
+    ).not.toBeNull(),
+  )
+  const row = screen.queryByRole('button', { name })
+  if (row?.getAttribute('aria-expanded') === 'false') fireEvent.click(row)
+}
+
 /** 節の問い (文で答える, 要る問い) */
 function questionOf(id: string, section: number, title: string): Question {
   return {
@@ -1001,6 +1014,8 @@ describe('まだ答えていない問いと直すところ', () => {
       ],
     }
     renderMixed(before, after)
+    await openAnswered('誰の課題ですか')
+    await openAnswered('何に困っていますか')
     const pain = await screen.findByRole('textbox', { name: '何に困っていますか' })
     confirmText(screen.getByRole('textbox', { name: '誰の課題ですか' }), '')
     fireEvent.focus(pain)
@@ -1087,10 +1102,20 @@ describe('まだ答えていない問いと直すところ', () => {
     // 手元のデータの欄は, 後ろに必須の問いが残る間は先に答える問いにする
     expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '必須の問い' })).toBeVisible()
+    // 答えた問いは答えの要約 1 行に畳み, 押すと開く
+    expect(screen.queryByRole('textbox', { name: '答えた問い' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^答えた問い/ }))
     expect(screen.getByRole('textbox', { name: '答えた問い' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: '確認の付いた問い' })).toBeVisible()
     expect(screen.queryByRole('textbox', { name: '空の任意の問い' })).toBeNull()
     expect(screen.getByText(/ほかに 1 問あります/)).toBeInTheDocument()
+  })
+
+  it('答えの埋まった節を開いたときは, 答えた問いを畳まない', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    renderMixed({ ...MIXED, questions: [pain, MIXED.questions[1]!], findings: [] })
+    expect(await screen.findByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^何に困っていますか/ })).toBeNull()
   })
 
   it('節の必須の問いに全て答えると, 次の節へ進むボタンを出す', async () => {
@@ -1305,6 +1330,7 @@ describe('まだ答えていない問いと直すところ', () => {
     }
     const after = { ...before, questions: [pain, asked, owner, MIXED.questions[1]!] }
     renderMixed(before, after)
+    await openAnswered('まとめて予測する列はありますか')
     const box = await screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
     confirmText(box, '')
     expect(
@@ -1383,7 +1409,10 @@ describe('まだ答えていない問いと直すところ', () => {
       </QueryClientProvider>,
     )
     // 保存した値ごとに欄を作り直すので, 毎回探し直す
-    const field = () => screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    const field = async () => {
+      await openAnswered('まとめて予測する列はありますか')
+      return screen.findByRole('textbox', { name: 'まとめて予測する列はありますか' })
+    }
     const save = async (value: string) => {
       const box = await field()
       confirmText(box, value)
@@ -2025,9 +2054,9 @@ describe('段を足す入口と目的変数の他の列', () => {
     // 5 の節の頭の段の欄と, 2 段目の役割の問いの下の 2 か所だけ
     const notes = screen.getAllByText(reason)
     expect(notes).toHaveLength(2)
-    const second = document.getElementById('field-ml.parts.1.role')!.parentElement!
+    const second = document.getElementById('answer-ml.parts.1.role')!.parentElement!
     expect(within(second).getByText(reason)).toBeInTheDocument()
-    const first = document.getElementById('field-ml.parts.0.role')!.parentElement!
+    const first = document.getElementById('answer-ml.parts.0.role')!.parentElement!
     expect(within(first).queryByText(reason)).toBeNull()
     expect(screen.queryByText(ROLE_NOTE)).toBeNull()
     expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
