@@ -37,3 +37,14 @@ export function shortPath(path: string, home?: string | null): string {
 export function withPeriod(text: string): string {
   return text.endsWith('.') || text.endsWith('。') ? text : `${text}。`
 }
+
+/**
+ * 進み具合を節の単位で書いた文 (答え終えた最後の節 through と, 節の数 count から). 問題の画面の要点と
+ * 問題の一覧で同じ言い方にする. 答えで後の節の問いが増えても下がって見えないように, 問いの数でなく
+ * 節で出す
+ */
+export function throughText(through: number, count: number): string {
+  if (count > 0 && through >= count) return '全ての節に答えた'
+  if (through <= 0) return 'これから答える'
+  return `${through} の節まで答えた`
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shortPath } from './format'
+import { shortPath, throughText } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -26,5 +26,17 @@ describe('shortPath', () => {
   it('ホームの外と相対パスはそのまま返す', () => {
     expect(shortPath('/private/tmp/x', '/Users/alice')).toBe('/private/tmp/x')
     expect(shortPath('outputs/dataset', '/Users/alice')).toBe('outputs/dataset')
+  })
+})
+
+describe('throughText', () => {
+  it('答え終えた節を節の単位で書く', () => {
+    expect(throughText(0, 10)).toBe('これから答える')
+    expect(throughText(4, 10)).toBe('4 の節まで答えた')
+    expect(throughText(10, 10)).toBe('全ての節に答えた')
+  })
+
+  it('節の数が分からない (読めない問題) ときは, 全ての節に答えたとしない', () => {
+    expect(throughText(0, 0)).toBe('これから答える')
   })
 })

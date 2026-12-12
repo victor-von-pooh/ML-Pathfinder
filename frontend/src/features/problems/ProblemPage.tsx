@@ -27,7 +27,7 @@ import { forgetDrafts } from '../../lib/textDraft'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
-import { formatTime, withPeriod } from '../../lib/format'
+import { formatTime, throughText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -1237,11 +1237,7 @@ export function ProblemPage() {
                 {/* 答えで問いが増えても下がらない節の単位で出し, 問いの数は小さく添える */}
                 <dd className="flex items-center gap-2 pt-1">
                   <span className="text-xl font-semibold">
-                    {through >= SECTION_COUNT
-                      ? '全ての節に答えた'
-                      : through === 0
-                        ? 'これから答える'
-                        : `${through} の節まで答えた`}
+                    {throughText(through, SECTION_COUNT)}
                   </span>
                   {required > 0 &&
                     answered === required &&

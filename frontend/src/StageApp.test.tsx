@@ -75,6 +75,7 @@ const ITEMS: ProblemItem[] = [
     uses_ml: null,
     progress: { answered: 0, required: 0, sections: [] },
     errors: 0,
+    through: 0,
     ready: false,
     finished: false,
   },

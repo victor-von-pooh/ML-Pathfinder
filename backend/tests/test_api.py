@@ -466,6 +466,34 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
     assert problem["name"] == FORECAST_SAMPLE
 
 
+def test_list_through(client: TestClient) -> None:
+    """
+    一覧の進み具合 (through) が, 答え終えた最後の節を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    """
+    # 見本は必須の問いに全て答えているが, 5 の節に流れで問う問いが残る
+    view = client.post("/api/problems",
+                       json={"example": "総菜を作る量"}).json()
+    url = f"/api/problems/{view['id']}"
+
+    def through() -> int:
+        value: int = client.get("/api/problems").json()[0]["through"]
+        return value
+
+    assert through() == 4
+    # 流れで問う問いを「答えない」にすると, 全ての節を終える
+    assert decline_asked(client, url)
+    assert through() == 10
+    # 前の節の答えを消すと, その前の節で止まる
+    assert client.put(f"{url}/answers", json={
+        "id": "issue.kpi.name", "value": None}).is_success
+    assert through() == 1
+
+
 def test_declined_file(tmp_path: Path) -> None:
     """
     「答えない」を選んだ問いの記録が問題ごとに残り, 読めないファイルは

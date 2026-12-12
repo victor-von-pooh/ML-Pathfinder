@@ -579,6 +579,8 @@ export interface ProblemItem {
   errors: number
   /** 段に分けた問題の段の名前 (段が 1 つの問題では空) */
   parts?: (string | null)[]
+  /** 1 の節から順に答え終えた最後の節 (まだ 1 の節も終えていなければ 0. 問題の画面の要点と同じ数え方) */
+  through: number
 }
 
 /** 節, 問題の設定の形のバージョン, 受け渡しの分割など */

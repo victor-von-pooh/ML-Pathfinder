@@ -63,3 +63,44 @@ describe('ProblemsPage の空の一覧', () => {
     expect(screen.queryByText(/見本/)).toBeNull()
   })
 })
+
+describe('ProblemsPage の一覧の行', () => {
+  it('進み具合を問いの数でなく, 答え終えた節で出す', async () => {
+    const sections = Array.from({ length: 10 }, (_, i) => ({
+      number: i + 1,
+      title: `節 ${i + 1}`,
+      answered: 0,
+      required: 0,
+    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json([
+            {
+              id: 'aaaaaaaaaaaa',
+              name: '総菜を作る量',
+              updated_at: null,
+              uses_ml: true,
+              progress: { answered: 20, required: 33, sections },
+              ready: false,
+              finished: false,
+              errors: 0,
+              parts: [],
+              through: 4,
+            },
+          ]),
+        ),
+      ),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ProblemsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('4 の節まで答えた')).toBeInTheDocument()
+    expect(screen.queryByText(/答えた問い/)).toBeNull()
+  })
+})

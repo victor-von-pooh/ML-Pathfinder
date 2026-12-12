@@ -1115,7 +1115,54 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     return view
 
 
-def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
+def answered_through(
+    questions: list[dict[str, Any]], sections: list[dict[str, Any]],
+    declined: Collection[str] = ()
+) -> int:
+    """
+    1 の節から順に答え終えた最後の節を返す関数
+
+    問題の画面の要点の進み具合 (ProblemPage.tsx の answeredThrough) と同じ
+    数え方にする. 要る問いに答えた数が足りない節か, まだ答えていない問い
+    (答えていない必須の問いと, 答えておらず「答えない」も選んでいない流れで
+    問う問い) が残る節で止める. 問いの無い節は終えたとみなす. 一覧と問題の
+    画面で, 同じ問題の進み具合が食い違わないようにするため
+
+    Parameters
+    ----------
+    questions: list[dict[str, Any]]
+        問いの並び (ml_quest.questions の結果)
+    sections: list[dict[str, Any]]
+        節ごとの進み具合 (number, answered, required. 節の順)
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子
+
+    Returns
+    ----------
+    through: int
+        答え終えた最後の節 (まだ 1 の節も終えていなければ 0)
+    """
+    # まだ答えていない問いが残る節
+    waiting = {
+        item["section"] for item in questions
+        if item["applies"] and not item["answered"] and (
+            item["required"]
+            or (item.get("ask") and item["id"] not in declined))
+    }
+    through = 0
+    for section in sections:
+        if (section["answered"] < section["required"]
+                or section["number"] in waiting):
+            break
+        through = section["number"]
+
+    return through
+
+
+def list_item(
+    problem_id: str, problem: dict[str, Any],
+    declined: Collection[str] = ()
+) -> dict[str, Any]:
     """
     一覧の 1 行 (名前, 進み具合, 渡せるか) を作る関数
 
@@ -1125,6 +1172,8 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
         識別子
     problem: dict[str, Any]
         問題の設定
+    declined: Collection[str] = ()
+        「答えない」を選んだ問いの識別子 (進み具合の節に使う)
 
     Returns
     ----------
@@ -1144,6 +1193,9 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
                          if f["level"] == "error" and f["id"] not in todo)
     item["broken"] = None
     item["parts"] = [part["name"] for part in view["parts"]]
+    # 答えで問いが増えても下がらない, 節の単位の進み具合
+    item["through"] = answered_through(
+        view["questions"], view["progress"]["sections"], declined)
 
     return item
 
@@ -1170,7 +1222,7 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         "updated_at": None, "uses_ml": None,
         "progress": {"answered": 0, "required": 0, "sections": []},
         "ready": False, "finished": False, "errors": 0,
-        "broken": user_error(error).detail, "parts": [],
+        "broken": user_error(error).detail, "parts": [], "through": 0,
     }
 
     return item
@@ -1439,11 +1491,13 @@ def list_problems(request: Request) -> list[dict[str, Any]]:
     # 保存場所の全て (読めないファイルと, 形の崩れで確認が落ちるものも
     # 消せるように行に残す)
     items = []
-    for problem_id, problem in get_store(request).list_all():
+    store = get_store(request)
+    for problem_id, problem in store.list_all():
         try:
             if isinstance(problem, Exception):
                 raise problem
-            items.append(list_item(problem_id, problem))
+            items.append(list_item(problem_id, problem,
+                                   declined_of(store, problem_id)))
         except (*READ_ERRORS, TypeError, KeyError, AttributeError) as error:
             items.append(broken_item(problem_id, error))
 
