@@ -7,7 +7,7 @@
  * 各アプリの components/ui.tsx に置き, そこから common を書き出す
  */
 import clsx from 'clsx'
-import { AlertTriangle, Loader2, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Check, Loader2, type LucideIcon } from 'lucide-react'
 import {
   useEffect,
   useId,
@@ -156,6 +156,18 @@ export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode
       )}
     >
       {children}
+    </span>
+  )
+}
+
+/**
+ * 答えた問いと節の印. 見た目はチェックの印だけにし, 読み上げでは「回答済み」と読む
+ */
+export function DoneMark() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-label-done-border bg-label-done-bg p-0.5 text-label-done-text">
+      <Check className="size-3.5" strokeWidth={3} aria-hidden />
+      <span className="sr-only">回答済み</span>
     </span>
   )
 }

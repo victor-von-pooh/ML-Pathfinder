@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   Card,
+  DoneMark,
   ErrorBox,
   PageHeader,
   Spinner,
@@ -231,7 +232,7 @@ function SectionList({
                   : remainingOf(s)
                     ? `（残り ${remainingOf(s)}）`
                     : s.required > 0
-                      ? '（答えた）'
+                      ? '（回答済み）'
                       : ''}
             </option>
           ))}
@@ -272,7 +273,7 @@ function SectionList({
                     // まだ答えていない問いは, エラーの色でなく落ち着いた文字で数だけ出す
                     <span className="tabular-nums text-xs text-ink-3">残り {remaining}</span>
                   ) : (
-                    done && <Badge tone="done">答えた</Badge>
+                    done && <DoneMark />
                   )}
                 </button>
               </li>

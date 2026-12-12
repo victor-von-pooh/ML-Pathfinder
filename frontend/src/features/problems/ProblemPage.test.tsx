@@ -574,7 +574,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(checks).getByRole('heading', { name: '確認 (0)' })).toBeInTheDocument()
     expect(checks).toHaveTextContent('今のところ、答えの食い違いはありません。')
     const nav = screen.getByRole('navigation', { name: '問いの節' })
-    expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('答えた')
+    expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('回答済み')
   })
 
   it('書き出せない理由は, 答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
@@ -1101,7 +1101,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('流れで問う任意の問いが残る節は「答えた」にせず, 要点も全て済みと出さず, 「答えない」を押すとバックエンドにも記録する', async () => {
+  it('流れで問う任意の問いが残る節は回答済みにせず, 要点も全て済みと出さず, 「答えない」を押すとバックエンドにも記録する', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
@@ -1124,14 +1124,14 @@ describe('まだ答えていない問いと直すところ', () => {
     // 必須の問いに全て答えても, 流れで問う問いが残る間は「残り 1」のまま
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
-    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('答えた')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
     // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止め, 「そろった」を出さない
     expect(screen.getByText('これから答える')).toBeInTheDocument()
     expect(screen.queryByText('そろった')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
-    // 「答えない」を選ぶと節は「答えた」になり, 要点も全ての節に答えたと出て, 選んだことをバックエンドに送る
+    // 「答えない」を選ぶと節は回答済みになり, 要点も全ての節に答えたと出て, 選んだことをバックエンドに送る
     await waitFor(() =>
-      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('答えた'),
+      expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
     expect(screen.getByText('2 の節まで答えた')).toBeInTheDocument()
     expect(screen.getByText('そろった')).toBeInTheDocument()
