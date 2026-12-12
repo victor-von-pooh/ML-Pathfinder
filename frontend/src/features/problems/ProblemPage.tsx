@@ -230,7 +230,7 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
  * answered_through だけが持ち, 画面は問題の応答の値を使う (一覧と要点の進み具合が食い違わないように).
  * ただし, 列を選ぶ問いに印を付けている途中 (choosingId) は, 1 つ目の印で答えたことになっていても, その
  * 問いの節を終えたことにしない. 節の一覧と「次にすること」がその節を指すのに, 要点だけが先へ進んで
- * 食い違わないようにするため. その節より前の節は応答で終えているので, 残る問いはその問いの 1 問
+ * 食い違うことが無いようにするため. その節より前の節は応答で終えているので, 残る問いはその 1 問だけ
  */
 function answeredThrough(
   problem: Problem,
