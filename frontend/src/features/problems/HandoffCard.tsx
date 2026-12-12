@@ -1,6 +1,6 @@
 import { createContext, Fragment, useContext, useState, type ReactNode } from 'react'
 
-import type { Choice, Decision, Problem } from '../../api/types'
+import type { Choice, Decision, Handoff, Problem } from '../../api/types'
 import { Badge, Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -34,6 +34,30 @@ function HandoffShell({ children }: { children: ReactNode }) {
 const PART = 'ml.parts.0'
 
 /** 問いの選択肢 (ML-Quest が返すもの) */
+/** 意思決定しない予測で, 予測の使い道ごとに何が起きるか (ML-Quest の筋道の文と同じ言い方) */
+const NONE_REASONS: Record<string, string> = {
+  human: '人が予測を見て決める',
+  rule: '決まりで決める損得が未入力',
+  system: '予測を次の仕組みに渡す',
+  model: '予測を次の機械学習に渡す',
+  deliver: '予測をそのまま届ける',
+}
+
+/**
+ * 意思決定しない予測の意思決定の文. 「しない」を繰り返さず「なし」とし, 括弧に何が起きるかを書く.
+ * 最後でない段は次の段に渡し, 使い道を答えていなければ括弧を付けない
+ */
+function noneText(problem: Problem, handoff: Handoff): string {
+  const consumer = problem.questions.find((q) => q.id === `${PART}.consumer`)?.value
+  const reason =
+    handoff.chain?.final === false
+      ? '予測を次の段に渡す'
+      : typeof consumer === 'string'
+        ? NONE_REASONS[consumer]
+        : undefined
+  return reason ? `なし (${reason})` : 'なし'
+}
+
 function choicesOf(problem: Problem, id: string): Choice[] {
   return problem.questions.find((question) => question.id === id)?.choices ?? []
 }
@@ -1559,7 +1583,7 @@ function HandoffBody({
         <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
         <dd className="flex flex-col gap-1">
           <span>
-            意思決定: {decision ? (type?.label ?? decision.type) : 'しない (人が予測を見て決める)'}
+            意思決定: {decision ? (type?.label ?? decision.type) : noneText(problem, handoff)}
           </span>
           {decision && (
             <span className="flex flex-wrap gap-1">

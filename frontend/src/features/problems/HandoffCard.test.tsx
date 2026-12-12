@@ -147,6 +147,36 @@ describe('HandoffCard の要点と詳しく', () => {
     expect(screen.getByText('3 期先だけを予測します')).toBeVisible()
   })
 
+  it('意思決定しない予測は, 「しない」を繰り返さず使い道から何が起きるかを書く', () => {
+    const consumer = (value: string | null): Question => ({
+      id: 'ml.parts.0.consumer',
+      section: 5,
+      kind: 'choice',
+      title: '予測を何に使いますか',
+      help: '',
+      required: false,
+      choices: [],
+      value,
+      answered: value !== null,
+      applies: true,
+      multiline: false,
+    })
+    const text = (handoff: Handoff, questions: Question[]) => {
+      const { unmount } = render(<HandoffCard problem={problemWith(handoff, questions)} />)
+      const found = screen.getByText(/^意思決定:/).textContent
+      unmount()
+      return found
+    }
+    expect(text(COLUMN, [consumer('human')])).toBe('意思決定: なし (人が予測を見て決める)')
+    expect(text(COLUMN, [consumer('model')])).toBe('意思決定: なし (予測を次の機械学習に渡す)')
+    // 使い道を答えていなければ括弧を付けない
+    expect(text(COLUMN, [consumer(null)])).toBe('意思決定: なし')
+    // 最後でない段は, 使い道によらず次の段に渡す
+    expect(text({ ...COLUMN, chain: { final: false } }, [consumer('human')])).toBe(
+      '意思決定: なし (予測を次の段に渡す)',
+    )
+  })
+
   it('開いた「詳しく」は, 答えで欄の形が替わっても開いたまま', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     client.setQueryData(['info'], { home: '/Users/alice' } as Info)
