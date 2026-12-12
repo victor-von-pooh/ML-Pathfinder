@@ -26,7 +26,7 @@ import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { draftKey, forgetDrafts, loadDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
-import { nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from '../../lib/findings'
+import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime, nextSectionText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -226,19 +226,20 @@ function countBySection(problem: Problem, findings: Finding[]): Record<number, n
 
 /**
  * 1 の節から順に答え終えた最後の節 (through. まだ 1 の節も終えていなければ 0) と, 次の節に残る問いの数
- * (left) を返す. 問いの無い節は終えたとみなす. 要点の進み具合に使い, 一覧の行と同じ言い方で出す.
- * ある節に答えて, それより後の節の問いが増えても下がらない (前の節の問いが増えたときは下がり, 増えた節を要点の
- * 一言で出す). 節の一覧と同じく, 次に答える問いの候補 (pending) が残る節でも
- * 止める. 候補には, まだ答えていない流れで問う問い (答えておらず「答えない」も選んでいない問い) を含む.
- * 節の一覧と「次にすること」がその節を指すのに, 要点だけが全て済みと出て食い違わないようにするため
+ * (left) を返す. 要点の進み具合に使い, 一覧の行と同じ言い方で出す. 数え方はバックエンドの
+ * answered_through だけが持ち, 画面は問題の応答の値を使う (一覧と要点の進み具合が食い違わないように).
+ * ただし, 列を選ぶ問いに印を付けている途中 (choosingId) は, 1 つ目の印で答えたことになっていても, その
+ * 問いの節を終えたことにしない. 節の一覧と「次にすること」がその節を指すのに, 要点だけが先へ進んで
+ * 食い違わないようにするため. その節より前の節は応答で終えているので, 残る問いはその問いの 1 問
  */
 function answeredThrough(
   problem: Problem,
-  todo: Finding[],
-  pending: Set<string>,
+  choosingId: string | null,
 ): { through: number; left: number } {
-  const ids = new Set([...todo.map((f) => f.id), ...pending])
-  return throughOf(problem.progress.sections, problem.questions, ids)
+  const choosing = problem.questions.find((q) => q.id === choosingId && q.applies)
+  if (choosing !== undefined && choosing.section <= problem.through)
+    return { through: choosing.section - 1, left: 1 }
+  return { through: problem.through, left: problem.left }
 }
 
 /** 問いの節の一覧 (広い画面は縦の一覧, 狭い画面は選ぶ欄) */
@@ -1269,7 +1270,7 @@ export function ProblemPage() {
   const neededNote =
     optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
   const { answered, required } = problem.progress
-  const { through, left: leftInNext } = answeredThrough(problem, todo, todoIds)
+  const { through, left: leftInNext } = answeredThrough(problem, choosingId)
   // 要点の進み具合の文 (問題の一覧の行と同じ). 大きい字は括弧の前まで
   const progressText = nextSectionText(
     through,

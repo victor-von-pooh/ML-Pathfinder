@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Finding, Question } from '../api/types'
-import throughCases from '../test/throughCases.json'
-import { isTodo, nextInPart, nextInSection, pendingSummary, splitTodo, throughOf } from './findings'
+import { isTodo, nextInPart, nextInSection, pendingSummary, splitTodo } from './findings'
 
 function question(id: string, answered: boolean, applies = true, required = true): Question {
   return {
@@ -146,23 +145,5 @@ describe('nextInSection', () => {
   it('ほかの節の問いは見ない', () => {
     const other = { ...question('z', false), section: 2 }
     expect(nextInSection([other], new Set(['z']), 1, isSource).next).toBeUndefined()
-  })
-})
-
-describe('throughOf', () => {
-  // 一覧の進み具合 (backend の answered_through) と同じ固定のテストデータで, 同じ節を返すことを確かめる.
-  // 次に答える問いの候補は, 画面の pendingOf と同じく, 答えていない必須の問いと, 答えておらず「答えない」も
-  // 選んでいない任意の問い (答えると後の結果が変わる問い)
-  it.each(throughCases.cases)('$name', (c) => {
-    const declined = new Set(c.declined)
-    const pending = new Set(
-      c.questions
-        .filter((q) => q.applies && !q.answered && (q.required || (q.ask && !declined.has(q.id))))
-        .map((q) => q.id),
-    )
-    expect(throughOf(c.sections, c.questions, pending)).toEqual({
-      through: c.through,
-      left: c.left,
-    })
   })
 })
