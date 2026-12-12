@@ -144,13 +144,8 @@ export function FinishNote({
             go ? `書き出した後は${STAGE_NAMES[go.stage]}の段階へ進めます。` : ''
           }`
       action = (
-        <Button
-          id={id}
-          variant="primary"
-          icon={FolderOutput}
-          disabled={go?.busy}
-          onClick={() => onExport(true)}
-        >
+        // 要点の欄のボタンと並ぶので, 緑にしない (塗りの緑は 1 画面に 1 つ)
+        <Button id={id} icon={FolderOutput} disabled={go?.busy} onClick={() => onExport(true)}>
           {stale ? '書き出し直す' : '書き出す'}
         </Button>
       )

@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowRight, Download, FolderOutput, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRight, Download, FolderOutput, Pencil } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
@@ -18,6 +18,7 @@ import {
   Card,
   DoneMark,
   ErrorBox,
+  MoreMenu,
   PageHeader,
   Spinner,
   StatTile,
@@ -1370,8 +1371,8 @@ export function ProblemPage() {
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 {go ? (
                   <>
+                    {/* ML-Studio の下では, 塗りの緑は次にすることの帯のボタンだけにする (緑を 2 つ並べないため) */}
                     <Button
-                      variant="primary"
                       icon={go.writes || go.choose ? ArrowRight : FolderOutput}
                       disabled={go.busy}
                       aria-describedby="export-reason"
@@ -1972,16 +1973,21 @@ export function ProblemPage() {
                 <Download className="size-4" aria-hidden />
                 problem.yaml
               </a>
-              <Button
-                variant="danger"
-                icon={Trash2}
-                aria-label="消す"
-                disabled={remove.isPending}
-                onClick={() =>
-                  window.confirm(`「${problem.name}」を消しますか。`) && remove.mutate()
-                }
+              {/* たまにしか使わない取り消せない操作なので, 「…」のメニューに入れる */}
+              <MoreMenu
+                actions={[
+                  {
+                    label: 'この問題を消す',
+                    danger: true,
+                    disabled: remove.isPending,
+                    onSelect: () =>
+                      window.confirm(`「${problem.name}」を消しますか。`) && remove.mutate(),
+                  },
+                ]}
               />
             </div>
+            {/* 「…」のメニューは閉じた後なので, 消せなかった理由はここに出す */}
+            {remove.error && <ErrorBox error={remove.error} />}
             {renaming !== null && (
               <form
                 className="flex flex-wrap items-center gap-2"
