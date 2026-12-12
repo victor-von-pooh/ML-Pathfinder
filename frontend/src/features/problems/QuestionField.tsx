@@ -78,17 +78,24 @@ interface TextState {
 
 /**
  * 文の欄の確定と修正 (DESIGN の「文の欄の確定と修正」). 答えの無い欄と「修正」で開いた欄は書ける形で,
- * 「確定」で保存して読むだけの形にする. 書きかけは localStorage にも残し, 開き直したときに戻す.
- * 保存した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
- * 書きかけを作り直す. それ以外 (別のタブや他の段階での書き換え) は書きかけを残し, 変わったことを出す.
- * 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は保存した答えと同じ文かを見る関数
+ * 「確定」で保存して読み取り専用の表示にする. 書きかけは localStorage にも残し, 開き直したときに戻す.
+ * localStorage の書きかけを消すのは, 保存できたと分かってから (送っている間に離れても戻せるように).
+ * 確定した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
+ * 書きかけを作り直す. 書いている間に別のタブや他の段階で答えが書き換えられたときは, 書きかけを残して
+ * 変わったことを出す. 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は確定した答えと
+ * 同じ文かを見る関数
  */
 function useConfirm(
   saved: string,
-  { errorId, storeKey, own }: { errorId?: string; storeKey?: string; own: number },
+  {
+    errorId,
+    storeKey,
+    own,
+    saving,
+  }: { errorId?: string; storeKey?: string; own: number; saving: boolean },
   same: (a: string, b: string) => boolean,
 ) {
-  // 残した書きかけがあり, 保存した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
+  // 残した書きかけがあり, 確定した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
   const [initial] = useState(() => {
     const kept = storeKey ? loadDraft(storeKey) : null
     if (kept && !same(kept.text, saved)) return { draft: kept.text, changed: kept.base !== saved }
@@ -97,19 +104,20 @@ function useConfirm(
   })
   const [draft, setText] = useState(initial?.draft ?? saved)
   const [editing, setEditing] = useState(initial !== null || saved.trim() === '')
-  // 書いている間に, 保存した答えが他で変わったか
+  // 書いている間に, 別のタブや他の段階で答えが書き換えられたか
   const [changed, setChanged] = useState(initial?.changed ?? false)
-  // 前の描画の保存した答え, エラー, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
+  // 前の描画の確定した答え, エラー, 保存中か, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
   const [base, setBase] = useState(saved)
   const [failed, setFailed] = useState(errorId)
+  const [wasSaving, setWasSaving] = useState(saving)
   const [ownBase, setOwnBase] = useState(own)
-  // 「確定」で送り, まだ保存した答えが返っていないか
+  // 「確定」で送り, まだ保存できたと分かっていないか
   const [sent, setSent] = useState(false)
   const dirty = !same(draft, saved)
   if (base !== saved) {
     setBase(saved)
     setOwnBase(own)
-    // 書きかけ (書ける形で, 前の保存した答えと違う文) は, 他で変わったときだけ残す
+    // 書きかけ (書ける形で, 前の確定した答えと違う文) は, 外で書き換えられたときだけ残す
     const writing = editing && !same(draft, base)
     if (sent || !writing || own !== ownBase) {
       setText(saved)
@@ -124,14 +132,25 @@ function useConfirm(
   if (failed !== errorId) {
     setFailed(errorId)
     if (errorId) {
-      // 送った文を書きかけとして残し直す (保存できなかったため)
+      // 送った文を書ける形に戻す (localStorage の書きかけは, 保存できるまで残している)
       setEditing(true)
       setSent(false)
-      if (storeKey && dirty) saveDraft(storeKey, { text: draft, base: saved })
     }
   }
-  // 書きかけがある間は, 画面を離れる前にブラウザの確認を出す (書きかけは localStorage にも残る)
-  const unsaved = editing && dirty
+  if (wasSaving !== saving) {
+    setWasSaving(saving)
+    if (!saving) {
+      // 保存を終えた. 失敗したユーザー自身の操作は数えない (後の書き換えで書きかけを上書きしないため)
+      setOwnBase(own)
+      // 確定した文の保存を終え, エラーが無ければ書きかけを消す (答えが同じ値に直されて変わらないときも)
+      if (sent && !errorId) {
+        setSent(false)
+        if (storeKey) dropDraft(storeKey)
+      }
+    }
+  }
+  // 書きかけがある間と, 確定した文を送っている間は, 画面を離れる前にブラウザの確認を出す
+  const unsaved = (editing && dirty) || sent
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -144,12 +163,14 @@ function useConfirm(
     if (same(text, saved)) dropDraft(storeKey)
     else saveDraft(storeKey, { text, base: saved })
   }
-  /** 確定する (send は書きかけを保存する関数. 保存した答えと同じなら送らない) */
+  /** 確定する (send は書きかけを保存する関数. 確定した答えと同じなら送らない) */
   const confirm = (send: (text: string) => void) => {
     setEditing(false)
     setChanged(false)
-    if (storeKey) dropDraft(storeKey)
-    if (!dirty) return
+    if (!dirty) {
+      if (storeKey) dropDraft(storeKey)
+      return
+    }
     setSent(true)
     send(draft)
   }
@@ -179,9 +200,9 @@ function ConfirmBar({
   saving: boolean
   editing: boolean
   dirty: boolean
-  /** 書いている間に, 保存した答えが他で変わったか */
+  /** 書いている間に, 別のタブや他の段階で答えが書き換えられたか */
   changed: boolean
-  /** 保存した答えも書きかけも空か (確定するものが無い) */
+  /** 確定した答えも書きかけも空か (確定するものが無い) */
   empty: boolean
   onConfirm: () => void
   onEdit: () => void
@@ -207,7 +228,7 @@ function ConfirmBar({
         {editing && dirty && <Badge tone="warn">未保存</Badge>}
         {editing && changed && (
           <span className="text-xs text-warning-text">
-            書いている間に、保存した答えが変わりました。「やめる」を押すと、変わった答えを出します。
+            書いている間に、確定した答えが変わりました。「やめる」を押すと、書いた文を捨てて、変わった答えに替わります。
           </span>
         )}
       </span>
@@ -239,7 +260,7 @@ function TextInput({
   const shape = (value: string) => (numbers ? listText(value.trim()) : value.trim())
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    { errorId, storeKey, own },
+    { errorId, storeKey, own, saving },
     (a, b) => shape(a) === shape(b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
@@ -448,7 +469,7 @@ function ListInput({
   const saved = savedText(question.value)
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
-    { errorId, storeKey, own },
+    { errorId, storeKey, own, saving },
     (a, b) => a.trim() === b.trim(),
   )
   const field = useRef<HTMLTextAreaElement>(null)
@@ -1300,7 +1321,7 @@ export function QuestionField({
   ])
   // 文の欄は, 保存した答えが変わっても作り直さない (確定した後も focus を欄かボタンに残すため.
   // 書きかけは欄の中で作り直す)
-  const textKey = JSON.stringify([question.id, usesColumns ? choices : null])
+  const textKey = JSON.stringify([problemId, question.id, usesColumns ? choices : null])
   const errorId = error ? `e-${question.id}` : undefined
   const state: InputState = { question, onAnswer, saving, errorId, nextId }
   const text: TextState = {
