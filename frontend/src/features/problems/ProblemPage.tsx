@@ -1163,7 +1163,6 @@ export function ProblemPage() {
     .filter((f) => f.level === 'error')
     .map((f) => findingQuestion(problem, f.id)?.id)
     .find((questionId) => questionId !== undefined)
-  const warningCount = shownFindings.filter((f) => f.level === 'warning').length
   // 書き出せない理由 (ML-Quest の文) が, まだ答えていない問いの催促だけか. 直すところが無く,
   // 理由の文がまだ答えていない問いの確認の文を含むときだけ (型を書き出せないなど, 答えても
   // 消えない理由は隠さないため)
@@ -1173,6 +1172,15 @@ export function ProblemPage() {
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo, todoIds)
+  // たどり着いた節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節で, まだ答えて
+  // いない問いに付いた「見直す」の確認は, 要点にも確認の欄にも出さない (まだ答えていない先の問いに
+  // 気を取られないため). 答えた問いの「見直す」(答えどうしの食い違いなど) は先の節でも出す
+  const reached = Math.max(through + 1, section)
+  const ahead = (f: Finding) => {
+    const target = f.level === 'warning' ? findingQuestion(problem, f.id) : undefined
+    return target !== undefined && !target.answered && target.section > reached
+  }
+  const warningCount = shownFindings.filter((f) => f.level === 'warning' && !ahead(f)).length
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
   // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
@@ -1845,7 +1853,7 @@ export function ProblemPage() {
           </Card>
           <FindingsCard
             problem={problem}
-            all={allFindings}
+            all={allFindings.filter((f) => !ahead(f))}
             pending={todoIds}
             nextIn={(number) => focused(visible, todoIds, number).next}
             onJump={jump}
