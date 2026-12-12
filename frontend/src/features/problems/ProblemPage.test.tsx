@@ -624,6 +624,28 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.queryByRole('group', { name: '答え終えたときの案内' })).toBeNull()
   })
 
+  it('要点のまだ答えていない問いの数は, 確認の欄と同じく流れで問う任意の問いも数える', async () => {
+    // ML-Quest の書き出す前の一覧 (open_errors) は必須の 1 問だけでも, 要点と確認の欄は同じ 2 問
+    const asked = {
+      ...questionOf('issue.guard.name', 2, '守る指標の名前は何ですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({
+      ...MIXED,
+      uses_ml: true,
+      exportable: true,
+      questions: [MIXED.questions[0]!, MIXED.questions[1]!, asked],
+      findings: [MIXED.findings[0]!],
+      open_errors: [MIXED.findings[0]!],
+    })
+    expect(
+      await screen.findByText(/まだ答えていない問いが 2 問あります。書き出すときに/),
+    ).toBeInTheDocument()
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent('まだ答えていない問いが 2 問あります。')
+  })
+
   it('答えていない問いは赤い「直す」にせず, 残りの数と次の問いを出す', async () => {
     renderMixed(MIXED)
     const nav = await screen.findByRole('navigation', { name: '問いの節' })

@@ -164,7 +164,14 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる. 答えを消しただけなので,
   // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
-  await expect(page.getByText(/まだ答えていない問いが 1 問あります。書き出すときに/)).toBeVisible()
+  // 要点の数は, 確認の欄と同じ次に答える問いの候補から数える (流れで問う任意の問いも含むので,
+  // 書き出す前の一覧の必須の 1 問より多い)
+  const checks = page.getByRole('region', { name: '確認' })
+  await expect(checks).toContainText('まだ答えていない問いが')
+  const left = (await checks.innerText()).match(/まだ答えていない問いが (\d+) 問/)?.[1]
+  await expect(
+    page.getByText(`まだ答えていない問いが ${left} 問あります。書き出すときに`, { exact: false }),
+  ).toBeVisible()
   await expect(page.getByRole('region', { name: '要点' }).getByText('食い違いなし')).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await expect(open).toBeEnabled()

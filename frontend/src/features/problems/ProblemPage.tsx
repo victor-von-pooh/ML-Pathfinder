@@ -1170,6 +1170,11 @@ export function ProblemPage() {
     errorCount === 0 && todo.some((f) => text.includes(f.message.replace(/。$/, '')))
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
+  // 要点の「まだ答えていない問い」の数. 確認の欄と節の一覧と同じ候補から数える (同じ画面に違う数を
+  // 出さないため). 候補が無いのに書き出す前の一覧に残るときだけ, その数を使う
+  const leftCount =
+    pendingSummary(problem.questions, todoIds, () => undefined).count ||
+    problem.open_errors.length - openErrors.length
   const { answered, required } = problem.progress
   const through = answeredThrough(problem, todo, todoIds)
   // たどり着いた節 (答え終えた節の次の節と, 今開いている節のうち後の方). それより後の節で, まだ答えて
@@ -1340,9 +1345,9 @@ export function ProblemPage() {
             {!chained && problem.exportable && problem.open_errors.length > 0 && (
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                 {openErrors.length === 0
-                  ? `まだ答えていない問いが ${problem.open_errors.length} 問あります。`
-                  : openErrors.length < problem.open_errors.length
-                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${problem.open_errors.length - openErrors.length} 問あります。`
+                  ? `まだ答えていない問いが ${leftCount} 問あります。`
+                  : leftCount > 0
+                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${leftCount} 問あります。`
                     : `直すところが ${openErrors.length} 件残っています。`}
                 書き出すときに一覧を見て、続けるかを選べます。
               </p>
