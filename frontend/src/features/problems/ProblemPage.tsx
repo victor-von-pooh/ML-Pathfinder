@@ -36,6 +36,7 @@ import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
+import { PartTypeCard } from './PartTypeCard'
 import { ProjectDialog } from './ProjectDialog'
 import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
@@ -578,6 +579,8 @@ export function ProblemPage() {
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
   // 問いは, 押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  // 「答えを直す」で, 型が答えを入れた問いを開いた段 (キーは問題と段の番号)
+  const [typeOpened, setTypeOpened] = useState<Record<string, boolean>>({})
   // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
   // 記録. localStorage の問い (応答を待たずに次の問いへ進むために保持する, まだ送っていない記録) のうち,
   // 今流れで問う問いだけをバックエンドの記録に足して使う. 段を変える前の古い識別子を, 別の問いに当てない
@@ -1082,6 +1085,16 @@ export function ProblemPage() {
         : q,
     )
   const here = visible.filter((q) => q.section === section)
+  // 型を選んだ段で, 型が答えを入れた問いは閉じる (「答えを直す」で開く. 型と違う答えは閉じない)
+  const typeClosed = new Set(
+    problem.uses_ml === true
+      ? (problem.part_types ?? []).flatMap(({ state }, index) =>
+          state.value !== null && !typeOpened[`${id}:${index}`]
+            ? state.keys.filter((key) => !state.changed.includes(key))
+            : [],
+        )
+      : [],
+  )
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
   // 節は引数を置き換えて移す (履歴は増やさない. ML-Studio の検索の引数は残す). 片付けは下の effect
@@ -1103,6 +1116,9 @@ export function ProblemPage() {
     // 節を出し直した後に (引数の移動は描き直しが後になるので, 描いた後の effect で), その問いを
     // 見える所に出して入力へ
     jumping.current = { id: questionId, section: target.section }
+    // 型が閉じた問いへ移るときは, その段の問いを開く
+    if (typeClosed.has(questionId))
+      setTypeOpened((now) => ({ ...now, [`${id}:${localOf(questionId).part ?? 0}`]: true }))
     // 畳んだ問いへ移るときは, その節の問いを全て出す (出した後の effect で入力へ移る)
     const unfold = foldedIn(target.section).has(questionId)
     if (unfold) setRevealed((now) => ({ ...now, [`${id}:${target.section}`]: true }))
@@ -1488,6 +1504,12 @@ export function ProblemPage() {
                     ? problem.parts[part]
                     : undefined
                 const isNext = question.id === nextHere?.id
+                // 段の役割の問いの頭に, 段の型の欄を出す (機械学習を使うと決めたとき)
+                const typeIndex = localOf(question.id).part ?? 0
+                const typePair =
+                  /^ml\.parts\.\d+\.role$/.test(question.id) && problem.uses_ml === true
+                    ? problem.part_types?.[typeIndex]
+                    : undefined
                 // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
                 // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
                 // 同じく保存したら次へ移す
@@ -1511,8 +1533,36 @@ export function ProblemPage() {
                         「{partLabel(heading)}」の段
                       </h3>
                     )}
+                    {typePair && (
+                      <div hidden={question.section !== section}>
+                        <PartTypeCard
+                          problem={problem}
+                          index={typeIndex}
+                          pair={typePair}
+                          former={chained && typeIndex < problem.parts.length - 1}
+                          opened={typeOpened[`${id}:${typeIndex}`] === true}
+                          onOpen={() =>
+                            setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))
+                          }
+                          onSaved={(view) => {
+                            // 型を入れ直したら, 開いていた問いを閉じ直す
+                            setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
+                            store(view, '型を選んだので、')
+                            note(view, '型')
+                          }}
+                          onJump={(findingId) => {
+                            const target = findingQuestion(problem, findingId)
+                            if (target) jump(target.id)
+                          }}
+                        />
+                      </div>
+                    )}
                     <div
-                      hidden={question.section !== section || folded.has(question.id)}
+                      hidden={
+                        question.section !== section ||
+                        folded.has(question.id) ||
+                        typeClosed.has(question.id)
+                      }
                       data-next-question={isNext || undefined}
                       className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
                     >
