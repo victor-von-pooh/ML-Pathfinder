@@ -577,6 +577,35 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('回答済み')
   })
 
+  it('任意の問いだけの節は, 回答済みでも問いなしでもなく「任意」と出す', async () => {
+    // 画像の既製のモデルの 6 の節は, 任意の「必要なのに手元に無いデータ」だけが出る
+    const missing = {
+      ...questionOf('data.missing', 6, '必要なのに手元に無いデータは何ですか'),
+      required: false,
+    }
+    renderMixed({
+      ...MIXED,
+      questions: [...MIXED.questions, missing],
+      progress: {
+        ...MIXED.progress,
+        sections: [
+          ...MIXED.progress.sections,
+          { number: 6, title: '予測の時点で使える情報', answered: 0, required: 0 },
+          { number: 8, title: '学習で見る指標', answered: 0, required: 0 },
+        ],
+      },
+    })
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    const optional = within(nav).getByRole('button', { name: /^6\b/ })
+    expect(optional).toHaveTextContent('任意')
+    expect(optional).not.toHaveTextContent('回答済み')
+    expect(optional).not.toHaveTextContent('問いなし')
+    expect(within(nav).getByRole('button', { name: /^8\b/ })).toHaveTextContent('問いなし')
+    expect(
+      screen.getByRole('option', { name: /^6\. 予測の時点で使える情報（任意）$/ }),
+    ).toBeInTheDocument()
+  })
+
   it('書き出せない理由は, 答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
     const todoOnly = { ...MIXED, findings: [MIXED.findings[0]!] }
     renderMixed({

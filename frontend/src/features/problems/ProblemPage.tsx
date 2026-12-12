@@ -233,7 +233,7 @@ function SectionList({
                     ? `（残り ${remainingOf(s)}）`
                     : s.required > 0
                       ? '（回答済み）'
-                      : ''}
+                      : '（任意）'}
             </option>
           ))}
         </select>
@@ -272,8 +272,11 @@ function SectionList({
                   ) : remaining > 0 ? (
                     // まだ答えていない問いは, エラーの色でなく落ち着いた文字で数だけ出す
                     <span className="tabular-nums text-xs text-ink-3">残り {remaining}</span>
+                  ) : done ? (
+                    <DoneMark />
                   ) : (
-                    done && <DoneMark />
+                    // 必須の問いが無く任意の問いだけの節 (印が無いと問いの無い節に見えるため)
+                    <span className="text-xs text-ink-3">任意</span>
                   )}
                 </button>
               </li>
