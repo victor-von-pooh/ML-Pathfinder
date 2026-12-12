@@ -321,6 +321,8 @@ export interface FeatureRequirement {
 /** 後ろの段階ごとの値 (列の予測でなければ, data の目的の列, タスク, 分割は null) */
 export interface Handoff {
   part: Part
+  /** 段に分けた問題で, 段のつなぎ (ML-Quest の part_link. 段が 1 つなら無い). final は, その段が最後かどうか */
+  chain?: { final: boolean } | null
   data: {
     target: string | null
     task: string | null

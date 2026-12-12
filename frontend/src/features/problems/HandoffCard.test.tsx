@@ -147,6 +147,47 @@ describe('HandoffCard の要点と詳しく', () => {
     expect(screen.getByText('3 期先だけを予測します')).toBeVisible()
   })
 
+  it('意思決定しない予測は, 「なし」とし括弧に使い道ごとの理由を書く', () => {
+    const consumer = (value: string | null, applies = true): Question => ({
+      id: 'ml.parts.0.consumer',
+      section: 5,
+      kind: 'choice',
+      title: '予測を何に使いますか',
+      help: '',
+      required: false,
+      choices: [],
+      value,
+      answered: value !== null,
+      applies,
+      multiline: false,
+    })
+    const text = (handoff: Handoff, questions: Question[]) => {
+      const { unmount } = render(<HandoffCard problem={problemWith(handoff, questions)} />)
+      const found = screen.getByText(/^意思決定:/).textContent
+      unmount()
+      return found
+    }
+    for (const [value, reason] of [
+      ['human', '人が予測を見て決める'],
+      ['rule', '決まりで決める損得が未入力'],
+      ['system', '予測を次の仕組みに渡す'],
+      ['model', '予測を次の機械学習に渡す'],
+      ['deliver', '予測をそのまま届ける'],
+    ]) {
+      expect(text(COLUMN, [consumer(value!)])).toBe(`意思決定: なし (${reason})`)
+    }
+    // 使い道を答えていないか, 今は要らない答えなら括弧を付けない
+    expect(text(COLUMN, [consumer(null)])).toBe('意思決定: なし')
+    expect(text(COLUMN, [consumer('human', false)])).toBe('意思決定: なし')
+    // 最後でない段は, 使い道によらず次の段に渡す. 最後の段は使い道のまま
+    expect(text({ ...COLUMN, chain: { final: false } }, [consumer('human')])).toBe(
+      '意思決定: なし (予測を次の段に渡す)',
+    )
+    expect(text({ ...COLUMN, chain: { final: true } }, [consumer('human')])).toBe(
+      '意思決定: なし (人が予測を見て決める)',
+    )
+  })
+
   it('開いた「詳しく」は, 答えで欄の形が替わっても開いたまま', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     client.setQueryData(['info'], { home: '/Users/alice' } as Info)
