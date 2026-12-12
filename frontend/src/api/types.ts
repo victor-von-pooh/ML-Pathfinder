@@ -96,7 +96,7 @@ export interface DecisionField {
   list?: boolean
 }
 
-/** 要因と打てる手の 1 行 */
+/** 要因と打ち手の 1 行 */
 export interface Lever {
   cause: string
   lever: string

@@ -325,12 +325,12 @@ function ListInput({
 }
 
 /**
- * 要因と打てる手の欄. 書いた文を全て読めるように, 折り返して書いた分だけ高くする
+ * 要因と打ち手の欄. 書いた文を全て読めるように, 折り返して書いた分だけ高くする
  * (field-sizing の無いブラウザは縦に広げられる)
  */
 const LEVER_TEXT = clsx(INPUT, 'min-h-8 resize-y py-1.5 [field-sizing:content]')
 
-/** 要因と打てる手: 行を足して書き, 保存を押す */
+/** 要因と打ち手: 行を足して書き, 保存を押す */
 function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
   const saved = toLevers(question.value)
   const [rows, setRows] = useState<Lever[]>(
@@ -344,7 +344,7 @@ function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   return (
     <div className="flex flex-col gap-2">
-      {/* 1 行ずつ, 要因と打てる手を縦に並べる (狭い列に横に並べると文が細く切れるため) */}
+      {/* 1 行ずつ, 要因と打ち手を縦に並べる (狭い列に横に並べると文が細く切れるため) */}
       <ol className="flex flex-col gap-2" aria-labelledby={`t-${question.id}`}>
         {rows.map((row, index) => (
           <li key={index} className="flex flex-col gap-1 rounded-lg border border-line p-2">
@@ -361,10 +361,10 @@ function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
               className={LEVER_TEXT}
             />
             <span aria-hidden className="text-xs text-ink-3">
-              打てる手
+              打ち手
             </span>
             <textarea
-              aria-label={`打てる手 ${index + 1}`}
+              aria-label={`打ち手 ${index + 1}`}
               value={row.lever}
               onChange={(event) => update(index, { lever: event.target.value })}
               rows={1}

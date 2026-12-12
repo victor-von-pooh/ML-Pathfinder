@@ -56,7 +56,7 @@ export function splitLines(text: string): string[] {
     .filter(Boolean)
 }
 
-/** 保存した要因と打てる手を, 形を確かめて行の並びに (崩れた行は除く) */
+/** 保存した要因と打ち手を, 形を確かめて行の並びに (崩れた行は除く) */
 export function toLevers(value: unknown): Lever[] {
   if (!Array.isArray(value)) return []
   return value
