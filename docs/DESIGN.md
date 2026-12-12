@@ -291,7 +291,7 @@ API と, 認証の確認と画面の配信を, 2 つの FastAPI のアプリに�
 | GET | `/problems` | 一覧 |
 | POST | `/problems` | 名前から作る. 画面は名前だけを送る. テストは `example` (ML-Quest の `EXAMPLES` の鍵) を送ると, 答えの埋まった問題を作れる (名前の付き方は下) |
 | POST | `/problems/import` | 手元の `problem.yaml` をコピーして取り込む. コピーの元の場所 (`origin`) は外す (取り込んだものが元になるため) |
-| GET | `/problems/{id}` | 問題と, 問い, 進み具合, 確認, 要約, 受け渡し, 必要な機能と入れ方 (`requires`. 受け渡せる前から), 書き出せるか (`exportable` と組めない理由の `export_error`), 書き出す雛形の型 (`skeleton_type`. 下), 一から学習する列の予測の入力の種類ごとの雛形 (`column_examples`. `table`, `image`, `text`, `pointcloud` から同梱の例の名前. 当たらなければ空), 書き出すときに残っている直すところ (`open_errors`. 下), 書き出したプロジェクトの記録 (`project`. 無ければ null), 段ごとの型 (`part_types`. 段の順の並びで, 1 つは選べる型の並びと選んでいる型の組. 選べる型は ML-Quest の `part_types`, 選んでいる型は `part_type` の値. 段が 1 つの問題と, 役割にまだ答えていない問題も 1 つの組を返す), ファイルの中身のハッシュ値 (`version`) とファイルに書いてあるバージョン (`file_version`). 保存して返す全ての応答も同じ |
+| GET | `/problems/{id}` | 問題と, 問い, 進み具合, 確認, 要約, 受け渡し, 必要な機能と入れ方 (`requires`. 受け渡せる前から), 書き出せるか (`exportable` と組めない理由の `export_error`), 書き出す雛形の型 (`skeleton_type`. 下), 一から学習する列の予測の入力の種類ごとの雛形 (`column_examples`. `table`, `image`, `text`, `pointcloud` から同梱の例の名前. 当たらなければ空), 書き出すときに残っている直すところ (`open_errors`. 下), 書き出したプロジェクトの記録 (`project`. 無ければ null), 段ごとの型 (`part_types`. 段の順の並びで, 1 つは選べる型の並び `types` と選んでいる型 `state` の組. `types` は ML-Quest の `part_types`, `state` は `part_type` の値. 段の中身が正しくない段は, `types` を空にし, 選んでいない形にする. 段が 1 つの問題と, 役割にまだ答えていない問題も 1 つの組を返す), ファイルの中身のハッシュ値 (`version`) とファイルに書いてあるバージョン (`file_version`). 保存して返す全ての応答も同じ |
 | GET | `/progress?problem=<識別子>` | ML-Studio の段階の並びに出す進捗 (`state`, `summary`, `back`) と次にすること (`next`). 決め方は下 |
 | GET | `/problems/{id}/version` | ファイルの中身のハッシュ値だけ (他での書き換えに気付くため. 軽い) |
 | PUT | `/problems/{id}/answers` | 問いに答える (`null` で消す). 形のエラーは 400 |

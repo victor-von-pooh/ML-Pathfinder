@@ -4804,3 +4804,97 @@ def test_add_part_error_matches_quest(
                   and item["id"].startswith("ml.parts.0.")
                   and "前の段に" in item["message"]]
         assert bool(errors) == refused, errors
+
+
+def test_part_type(client: TestClient) -> None:
+    """
+    段の型のカードを選ぶと答えがまとめて入り, 直した答えと型を外した形が
+    問題の画面に出ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        TestClient (API を呼ぶクライアント)
+
+    Returns
+    ----------
+    None
+    """
+    # 新しい問題は 1 段目だけで, 全ての型を選べて, まだ選んでいない
+    view = client.post("/api/problems", json={"name": "型"}).json()
+    url = f"/api/problems/{view['id']}"
+    assert len(view["part_types"]) == 1
+    first = view["part_types"][0]
+    assert [item["value"] for item in first["types"]] == [
+        item["value"] for item in ml_quest.PART_TYPES]
+    assert first["state"] == {"value": None, "chosen": False,
+                              "manual": False, "keys": [], "changed": []}
+
+    # 型を選ぶと, 役割から問題の種類までが入る
+    chosen = client.put(f"{url}/parts/0/type", json={"type": "forecasting"})
+    assert chosen.status_code == 200, chosen.text
+    state = chosen.json()["part_types"][0]["state"]
+    assert state["value"] == "forecasting" and state["chosen"]
+    assert "ml.parts.0.task" in state["keys"] and state["changed"] == []
+    values = {item["id"]: item["value"]
+              for item in chosen.json()["questions"]}
+    assert values["ml.parts.0.role"] == "predict"
+    assert values["ml.parts.0.task"] == "forecasting"
+
+    # 答えを 1 つ直すと, 型から外れた問いに出る
+    edited = client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.method", "value": "pretrained"}).json()
+    assert edited["part_types"][0]["state"]["changed"] == [
+        "ml.parts.0.method"]
+
+    # 型を外すと 1 つずつ答える形になり, 答えは残る
+    manual = client.put(f"{url}/parts/0/type", json={"type": None}).json()
+    assert manual["part_types"][0]["state"]["manual"]
+    assert manual["part_types"][0]["state"]["value"] is None
+    assert client.get(url).json()["part_types"][0]["state"]["manual"]
+
+    # 知らない型と範囲の外の段は 400 で, 問題は変えない
+    before = client.get(f"{url}/version").json()
+    unknown = client.put(f"{url}/parts/0/type", json={"type": "magic"})
+    assert unknown.status_code == 400
+    assert unknown.json()["detail"] == "「magic」という型はありません。"
+    outside = client.put(f"{url}/parts/3/type",
+                         json={"type": "forecasting"})
+    assert outside.status_code == 400
+    assert client.get(f"{url}/version").json() == before
+
+
+def test_part_type_former(client: TestClient) -> None:
+    """
+    後ろに段がある段では, 表の列を予測する型だけを選べることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        TestClient (API を呼ぶクライアント)
+
+    Returns
+    ----------
+    None
+    """
+    # 段を足すと, 前の段は時系列予測とクラス分類だけ
+    view = client.post("/api/problems", json={"name": "段の型"}).json()
+    url = f"/api/problems/{view['id']}"
+    client.put(f"{url}/parts/0/type", json={"type": "forecasting"})
+    added = client.post(f"{url}/parts", json={"name": "判定"})
+    assert added.status_code == 200, added.text
+    pairs = added.json()["part_types"]
+    assert len(pairs) == 2
+    assert [item["value"] for item in pairs[0]["types"]] == [
+        "forecasting", "classification"]
+    assert len(pairs[1]["types"]) == len(ml_quest.PART_TYPES)
+    assert pairs[0]["state"]["value"] == "forecasting"
+
+    # 前の段に置けない型は 400. 最後の段は選べる
+    refused = client.put(f"{url}/parts/0/type", json={"type": "uplift"})
+    assert refused.status_code == 400
+    assert "後ろに段がある段では選べません" in refused.json()["detail"]
+    last = client.put(f"{url}/parts/1/type",
+                      json={"type": "classification"})
+    assert last.status_code == 200, last.text
+    assert last.json()["part_types"][1]["state"]["value"] == "classification"
