@@ -1,4 +1,5 @@
 import type { Finding, Question } from '../api/types'
+import { localOf } from './parts'
 
 /**
  * まだ答えていない問いへの確認か. 今の答えで問う必須の問いのうち, 答えが空のものに付いたエラー
@@ -29,12 +30,6 @@ export function splitTodo(
   return { todo, rest }
 }
 
-/** まだ答えていない問いのうち, 問いの並びで最初のもの (無ければ undefined) */
-export function nextTodo(questions: Question[], todo: Finding[]): Question | undefined {
-  const ids = new Set(todo.map((f) => f.id))
-  return questions.find((q) => ids.has(q.id))
-}
-
 /**
  * 節の中で, 次に答える問いと, まだ答えていない最初の必須の問い (first) を求める. 次に答える問いは
  * first だが, それより前にまだ入れていない手元のデータの欄があれば, そちらを先にする (任意だが, 入れると
@@ -55,4 +50,46 @@ export function nextInSection(
         .find((q) => isSource(q.id) && q.applies && !q.answered)
     : undefined
   return { questions: inSection, first, next: source ?? first }
+}
+
+/**
+ * 段を選んで開いたときの, 節の次に答える問い (nextInSection の結果). 段に分けた問題を検索の引数
+ * handoff で段を選んで開いたときは, その段の問いと段に関係のない問いから先に選ぶ (ML-Studio の
+ * 「次にすること」がその段を指すため). その段の問いが節に残っていなければ, 他の段の問いから選ぶ
+ * (他の段の必須の問いが残るのに, 次に答える問いが消えて, 何に答えればよいか分からなくならないように).
+ * part が null (引数が無いときと段が 1 つの問題) なら, 全ての問いから選ぶ
+ */
+export function nextInPart(
+  questions: Question[],
+  todoIds: Set<string>,
+  section: number,
+  isSource: (id: string) => boolean,
+  part: number | null,
+): ReturnType<typeof nextInSection> {
+  const own =
+    part === null ? questions : questions.filter((q) => [null, part].includes(localOf(q.id).part))
+  const found = nextInSection(own, todoIds, section, isSource)
+  return found.first || part === null ? found : nextInSection(questions, todoIds, section, isSource)
+}
+
+/**
+ * 次に答える問いの候補 (pending. 答えていない必須の問いと, 答えておらず「答えない」も選んでいない
+ * 流れで問う任意の問いなど. 画面の pendingOf) の数と, 最初の節で次に答える問い. 右の確認の欄が, 節の
+ * 一覧と ML-Studio の「次にすること」と同じ問いを数えて指すようにするため (必須の問いだけを数えると,
+ * 流れで問う問いが残る節を飛ばして次の節を指してしまう). 数は全ての段の合計. 次に答える問いは, 候補が
+ * 残る最初の節で nextIn (節の画面と同じ求め方. 開いている段の問いと, 先に入れる手元のデータの欄を
+ * 先にする) から求める
+ */
+export function pendingSummary(
+  questions: Question[],
+  pending: Set<string>,
+  nextIn: (section: number) => Question | undefined,
+): { count: number; next: Question | undefined } {
+  const left = questions.filter((q) => q.applies && pending.has(q.id))
+  const first = left.reduce<Question | undefined>(
+    (low, q) => (low === undefined || q.section < low.section ? q : low),
+    undefined,
+  )
+  const next = first && (nextIn(first.section) ?? first)
+  return { count: left.length, next }
 }

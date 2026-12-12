@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Finding, Question } from '../api/types'
-import { isTodo, nextInSection, nextTodo, splitTodo } from './findings'
+import { isTodo, nextInPart, nextInSection, pendingSummary, splitTodo } from './findings'
 
 function question(id: string, answered: boolean, applies = true, required = true): Question {
   return {
@@ -40,14 +40,82 @@ describe('isTodo', () => {
     expect(isTodo(QUESTIONS, { level: 'warning', id: 'a', message: 'm' })).toBe(false)
   })
 
-  it('分けた後の最初の問いを, 問いの並びの順で返す', () => {
+  it('答えていない問いのエラーは, 同じ問いなら 1 件と数える', () => {
     const questions = [question('x', false), ...QUESTIONS]
     const { todo, rest } = splitTodo(questions, [error('a'), error('b'), error('x')])
+    expect(todo.map((f) => f.id)).toEqual(['a', 'x'])
     expect(rest.map((f) => f.id)).toEqual(['b'])
     // 1 つの問いに付いた 2 つのエラーは 1 問と数える
     expect(splitTodo(questions, [error('a'), error('a')]).todo).toHaveLength(1)
-    expect(nextTodo(questions, todo)?.id).toBe('x')
-    expect(nextTodo(questions, [])).toBeUndefined()
+  })
+})
+
+describe('pendingSummary', () => {
+  const at = (q: Question, section: number): Question => ({ ...q, section })
+  const isSource = (id: string) => id.endsWith('data.source')
+  // 6 の節に流れで問う任意の問い (unknown) が残り, 7 の節に必須の問い (cost) が残る
+  const questions = [
+    at(question('known', true), 6),
+    at(question('unknown', false, true, false), 6),
+    at(question('cost', false), 7),
+    at(question('hidden', false, false), 7),
+  ]
+  const nextIn =
+    (pending: Set<string>, part: number | null = null) =>
+    (section: number) =>
+      nextInPart(questions, pending, section, isSource, part).next
+
+  it('流れで問う任意の問いが残る節を飛ばさずに, 次の問いとして指す', () => {
+    const pending = new Set(['unknown', 'cost'])
+    const { count, next } = pendingSummary(questions, pending, nextIn(pending))
+    expect(count).toBe(2)
+    expect(next?.id).toBe('unknown')
+  })
+
+  it('「答えない」を選んで候補から外れた問いは, 数えずに次の節を指す', () => {
+    const pending = new Set(['cost'])
+    const { count, next } = pendingSummary(questions, pending, nextIn(pending))
+    expect(count).toBe(1)
+    expect(next?.id).toBe('cost')
+  })
+
+  it('今は問わない問いと, 候補が空のときは数えない', () => {
+    const hidden = new Set(['hidden'])
+    expect(pendingSummary(questions, hidden, nextIn(hidden)).count).toBe(0)
+    expect(pendingSummary(questions, new Set(), nextIn(new Set())).next).toBeUndefined()
+  })
+
+  it('段に分けた問題で段を選んで開いたときは, 数は全ての段の合計で, 開いた段の問いを指す', () => {
+    const parts = [
+      at(question('ml.parts.0.baseline', false), 5),
+      at(question('ml.parts.1.baseline', false), 5),
+      at(question('ml.parts.1.metric', false), 8),
+    ]
+    const pending = new Set(parts.map((q) => q.id))
+    const pick = (part: number | null) => (section: number) =>
+      nextInPart(parts, pending, section, isSource, part).next
+    expect(pendingSummary(parts, pending, pick(1))).toMatchObject({
+      count: 3,
+      next: { id: 'ml.parts.1.baseline' },
+    })
+    expect(pendingSummary(parts, pending, pick(0)).next?.id).toBe('ml.parts.0.baseline')
+    // 開いた段の問いが節に残っていなければ, 他の段の問いを指す
+    const rest = new Set(['ml.parts.0.baseline', 'ml.parts.1.metric'])
+    const other = (section: number) => nextInPart(parts, rest, section, isSource, 1).next
+    expect(pendingSummary(parts, rest, other).next?.id).toBe('ml.parts.0.baseline')
+  })
+
+  it('最初の必須の問いより前に入れていない手元のデータの欄があれば, データの欄を指す', () => {
+    const withSource = [
+      at(question('data.source', false, true, false), 5),
+      at(question('target', false), 5),
+    ]
+    const pending = new Set(['target'])
+    const pick = (section: number) => nextInPart(withSource, pending, section, isSource, null).next
+    expect(pendingSummary(withSource, pending, pick)).toMatchObject({
+      count: 1,
+      next: { id: 'data.source' },
+    })
   })
 })
 

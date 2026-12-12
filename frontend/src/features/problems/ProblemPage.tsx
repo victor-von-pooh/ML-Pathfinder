@@ -24,7 +24,7 @@ import {
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { toLevers } from '../../lib/draft'
-import { nextInSection, nextTodo, splitTodo } from '../../lib/findings'
+import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { isShaped } from '../../lib/shape'
 import { formatTime, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -301,25 +301,34 @@ function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
 function FindingsCard({
   problem,
   all,
+  pending,
+  nextIn,
   onJump,
 }: {
   problem: Problem
   /** データからの確認も含めた確認 */
   all: Finding[]
+  /**
+   * 次に答える問いの候補 (節の一覧と同じ組. 流れで問う任意の問いのうち, 答えておらず「答えない」も
+   * 選んでいない問いを含む). 残りの数と次の問いは, 節の一覧と「次にすること」と同じ数え方にする
+   */
+  pending: Set<string>
+  /** 節の次に答える問い (節の画面と同じ求め方. 「次は」の問いを節の一覧と揃えるため) */
+  nextIn: (section: number) => Question | undefined
   onJump: (questionId: string) => void
 }) {
   // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
-  const { todo, rest } = splitTodo(problem.questions, all)
+  const { rest } = splitTodo(problem.questions, all)
   const findings = [...rest].sort((a, b) => order[a.level] - order[b.level])
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
-  const next = nextTodo(problem.questions, todo)
+  const { count, next } = pendingSummary(problem.questions, pending, nextIn)
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない「確認」にする
     <Card title={`確認 (${findings.length})`} name="確認">
       {next && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
-          <p>{`まだ答えていない問いが ${todo.length} 問あります。`}</p>
+          <p>{`まだ答えていない問いが ${count} 問あります。`}</p>
           <p className="mt-1">
             {`次は ${next.section} の節の「${next.title}」です。`}
             <button
@@ -510,23 +519,12 @@ export function ProblemPage() {
         .map((q) => q.id),
       ...questions.filter((q) => q.id === choosingId && q.applies).map((q) => q.id),
     ])
-  // 節の次に答える問い (nextInSection). 段に分けた問題を検索の引数 handoff で段を選んで開いたときは,
-  // その段の問いと段に関係のない問いから先に選ぶ (ML-Studio の「次にすること」がその段を指すため).
-  // その段の問いが節に残っていなければ, 他の段の問いから選ぶ (他の段の必須の問いが残るのに, 次に
-  // 答える問いが消えて, 何に答えればよいか分からなくならないように). 引数が無いときと段が 1 つの
-  // 問題は, 全ての問いから選ぶ
+  // 節の次に答える問い. 段に分けた問題を検索の引数 handoff で段を選んで開いたときは, その段の問いを
+  // 先に選ぶ (決め方は nextInPart). 引数が無いときと段が 1 つの問題は, 全ての問いから選ぶ
   const nextOf = (view: Problem) => {
     const part = isChained(view) ? askedHandoff(params.get('handoff'), view.parts.length) : null
-    return (questions: Question[], todoIds: Set<string>, number: number) => {
-      const own =
-        part === null
-          ? questions
-          : questions.filter((q) => [null, part].includes(localOf(q.id).part))
-      const found = nextInSection(own, todoIds, number, isSource)
-      return found.first || part === null
-        ? found
-        : nextInSection(questions, todoIds, number, isSource)
-    }
+    return (questions: Question[], todoIds: Set<string>, number: number) =>
+      nextInPart(questions, todoIds, number, isSource, part)
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
@@ -1695,7 +1693,13 @@ export function ProblemPage() {
               </ul>
             )}
           </Card>
-          <FindingsCard problem={problem} all={allFindings} onJump={jump} />
+          <FindingsCard
+            problem={problem}
+            all={allFindings}
+            pending={todoIds}
+            nextIn={(number) => focused(visible, todoIds, number).next}
+            onJump={jump}
+          />
           {shownPart ? (
             <div className="flex flex-col gap-2">
               {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}

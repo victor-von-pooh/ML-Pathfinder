@@ -893,11 +893,15 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await page.getByRole('button', { name: /学習で見る指標/ }).click()
   const name = page.getByRole('textbox', { name: questionTitle('ml.parts.0.evaluation.name') })
   await expect(name).toHaveCount(0)
+  // 確認の欄の残りの数 (節の一覧と同じく, 5 の節の流れで問う任意の問いも数える)
+  const checks = page.getByRole('region', { name: '確認' })
+  const left = async () =>
+    Number((await checks.innerText()).match(/まだ答えていない問いが (\d+) 問/)?.[1] ?? 0)
+  await expect(checks).toContainText('まだ答えていない問いが')
+  const before = await left()
   await choose(page, questionTitle('ml.parts.0.evaluation.metric'), /^その他/)
-  // 新しく問う指標の名前は, 確認の欄の頭に次に答える問いとして出る
-  await expect(page.getByRole('region', { name: '確認' })).toContainText(
-    `「${questionTitle('ml.parts.0.evaluation.name')}」です。`,
-  )
+  // 新しく問う指標の名前と向きの 2 問が, 確認の欄の残りの数に入る
+  await expect.poll(left).toBe(before + 2)
   await write(page, questionTitle('ml.parts.0.evaluation.name'), 'wape')
   await choose(
     page,
