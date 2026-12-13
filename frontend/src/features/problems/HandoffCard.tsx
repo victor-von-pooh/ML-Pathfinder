@@ -853,7 +853,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           <span className="text-xs text-ink-2">
             {labeled
-              ? '評価は、異常の行のある分割でPrecision@K と PR-AUC を数えます。異常の割合が小さいと、Precision@K は低く出ます。'
+              ? '評価は、異常の行のある分割で Precision@K と PR-AUC を数えます。異常の割合が小さいと、Precision@K は低く出ます。'
               : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
           </span>
         </dd>
