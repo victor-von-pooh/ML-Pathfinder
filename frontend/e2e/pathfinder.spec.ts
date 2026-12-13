@@ -1927,7 +1927,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     'オートエンコーダーの再構成の誤差',
   )
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
-  await expect(card.getByText(/上位 K 件の precision と PR-AUC/)).toBeVisible()
+  await expect(card.getByText(/Precision@K と PR-AUC/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/average_precision\s*\(PR-AUC\)/)
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
@@ -1938,7 +1938,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   const target = await exportProject(page, 'anomaly-project', [
     '異常の検知の表をデータセットの書き出し先',
     'tabular_autoencoder',
-    '上位 K 件の precision と PR-AUC',
+    'Precision@K と PR-AUC',
     '異常スコアを出す推論パッケージ',
   ])
   for (const name of ['train.py', 'README.md', 'configs/default/train.yaml', 'data/sensors.csv'])
@@ -2108,7 +2108,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /値を決める手伝い/ })).toHaveCount(0)
 
-  // 8 の節で Qini の係数と, 評価の上位の割合 K を答える
+  // 8 の節で Qini 係数と, 評価の上位の割合 K を答える
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await choose(
     page,
@@ -2144,7 +2144,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
     '上位 K 割の効果の差',
   )
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の曲線')
-  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の係数')
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini 係数')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)
   await expect(card.getByText(/^意思決定:/)).toContainText('効果の上位から配る')

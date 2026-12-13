@@ -642,7 +642,7 @@ export function ProjectDialog({
                   <li>
                     学習・評価の段階で train.py を動かします。
                     {labeled
-                      ? '異常の行のある分割で、上位 K 件の precision と PR-AUC を evaluations/ に書きます。'
+                      ? '異常の行のある分割で、Precision@K と PR-AUC を evaluations/ に書きます。'
                       : '正解が無いので、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) を evaluations/ に書きます。'}
                   </li>
                   <li>
@@ -664,7 +664,7 @@ export function ProjectDialog({
                       : 'モデルの作成・選定の段階で、行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'}
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かします。検証用とテスト用の分割で、Qini の係数
+                    学習・評価の段階で train.py を動かします。検証用とテスト用の分割で、Qini 係数
                     (効果の大きい順に配ったときに、でたらめに配るよりどれだけ良いか) と上位 K
                     割の効果の差 (処置群と対照群の結果の平均の差) と Qini の曲線を evaluations/
                     に書き、行ごとの効果 (uplift_effects.csv) を実験に残します。
