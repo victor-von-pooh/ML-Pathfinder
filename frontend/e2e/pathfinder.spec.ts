@@ -2164,6 +2164,16 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   expect(config).toContain('valid/qini')
   expect(config).toContain('purchased_uplift')
   expect(config).toMatch(/^ {2}budget: 50$/m)
+
+  // 幅 390 でも, 節を選ぶ欄と節のカードはページの幅に収まる (長い答えの行で横に広がらない)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByLabel('節', { exact: true })).toBeVisible()
+  type Box = { scrollWidth: number; clientWidth: number }
+  const width = (node: Box) => ({ scroll: node.scrollWidth, client: node.clientWidth })
+  for (const area of [page.locator('html'), page.locator('main')]) {
+    const { scroll, client } = await area.evaluate(width)
+    expect(scroll).toBeLessThanOrEqual(client)
+  }
 })
 
 test('効果を見積もるで今ある記録の値段を変えたと画面で答え, 売れ行きの記録を入れると, 列と値段の候補と上限を選べて価格の最適化の骨組みを書き出す', async ({

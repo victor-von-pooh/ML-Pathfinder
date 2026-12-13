@@ -1545,7 +1545,8 @@ export function ProblemPage() {
               </p>
             )}
           <RequiresCard requires={problem.requires} />
-          <div className="grid items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
+          {/* 狭い幅でも 1 列の幅を画面に収める (既定の列は中身の幅まで広がり, ページの横幅を広げるため) */}
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
             <SectionList
               problem={problem}
               findings={allFindings}
