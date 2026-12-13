@@ -1001,6 +1001,106 @@ describe('ProjectDialog', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
     const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
     expect(JSON.parse(String(init.body))).not.toHaveProperty('accept_errors')
+    // 見直すところも無ければ, その並びも出さない
+    expect(screen.queryByRole('list', { name: /見直すところ/ })).toBeNull()
+  })
+
+  /** 6 の節のまだ答えていない任意の問い (問題の画面では, たどり着くまで「見直す」を出さない) */
+  const STOP: Question = {
+    ...KIND,
+    id: 'ml.parts.0.stop',
+    section: 6,
+    title: '止める条件',
+    required: false,
+    value: null,
+    answered: false,
+  }
+  const REVIEW: Finding = {
+    level: 'warning',
+    id: 'ml.parts.0.stop',
+    message: '止める条件が空です。',
+  }
+
+  it('先の節の見直すところも一覧に出し, それだけなら確認の印なしで書き出せる', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    renderDialog({ ...problemWith([]), questions: [KIND, OWNER, STOP], findings: [REVIEW] })
+    expect(screen.getByRole('heading', { name: '見直すところが 1 件あります' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: /見直すところ/ })).toHaveTextContent(
+      '6. 止める条件: 止める条件が空です。',
+    )
+    expect(screen.queryByRole('checkbox', { name: /それでも書き出す/ })).toBeNull()
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    const submit = screen.getByRole('button', { name: '書き出す' })
+    expect(submit).toBeEnabled()
+    fireEvent.click(submit)
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    expect(JSON.parse(String(init.body))).not.toHaveProperty('accept_errors')
+  })
+
+  it('直すところと見直すところが両方あれば, 確認の印は直すところのためだけに要る', () => {
+    const error: Finding = { level: 'error', id: 'issue.owner', message: '答えてください' }
+    renderDialog({
+      ...problemWith([error]),
+      questions: [KIND, OWNER, STOP],
+      findings: [error, REVIEW],
+    })
+    expect(screen.getByRole('list', { name: '残っている直すところ' })).toHaveTextContent(
+      '1. 誰の課題ですか: 答えてください',
+    )
+    // 見直すところは直すところの一覧に混ぜず, 別の並びに出す
+    expect(screen.getByRole('list', { name: '残っている直すところ' })).not.toHaveTextContent(
+      '止める条件',
+    )
+    expect(screen.getByRole('list', { name: /見直すところ/ })).toHaveTextContent(
+      '6. 止める条件: 止める条件が空です。',
+    )
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    expect(screen.getByRole('button', { name: '書き出す' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
+    expect(screen.getByRole('button', { name: '直すところが残ったまま書き出す' })).toBeEnabled()
+  })
+
+  it('まだ答えていない問いだけのときも, 見直すところを薄い色の枠の中の確認の印の前に出す', () => {
+    const empty: Question = { ...OWNER, value: null, answered: false }
+    const todo: Finding = { level: 'error', id: 'issue.owner', message: '答えてください' }
+    renderDialog({
+      ...problemWith([todo]),
+      questions: [KIND, empty, STOP],
+      findings: [todo, REVIEW],
+    })
+    const section = screen.getByRole('region', { name: 'まだ答えていない問いが 1 問あります' })
+    // 直すところが無いので, 枠は失敗の色にしない
+    expect(section).not.toHaveClass('bg-critical/5')
+    expect(screen.queryByRole('list', { name: '残っている直すところ' })).toBeNull()
+    const reviews = screen.getByRole('list', { name: /見直すところ/ })
+    expect(reviews).toHaveTextContent('6. 止める条件: 止める条件が空です。')
+    expect(section).toContainElement(reviews)
+    // 見直すところは確認の印の前に並ぶ
+    const checkbox = screen.getByRole('checkbox', { name: /それでも書き出す/ })
+    expect(
+      reviews.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    expect(screen.getByRole('button', { name: '書き出す' })).toBeDisabled()
+    fireEvent.click(checkbox)
+    expect(
+      screen.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }),
+    ).toBeEnabled()
+  })
+
+  it('見直すところだけの枠は見出しで名前を付ける', () => {
+    renderDialog({ ...problemWith([]), questions: [KIND, OWNER, STOP], findings: [REVIEW] })
+    expect(screen.getByRole('region', { name: '見直すところが 1 件あります' })).toBeInTheDocument()
   })
 
   describe('書き出した後の段階へのボタン', () => {
