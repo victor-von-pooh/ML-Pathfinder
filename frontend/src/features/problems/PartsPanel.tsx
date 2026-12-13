@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
 import { Badge, Button, ErrorBox } from '../../components/common'
-import { isChained, partLabel } from '../../lib/parts'
+import { isChained, partLabel, partTitle } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
@@ -84,8 +84,7 @@ export function PartsPanel({
                   onClick={() => onSelect(part.index)}
                   className="flex-1 text-left"
                 >
-                  <span className="mr-1 text-xs text-ink-3 tabular-nums">{part.index + 1}.</span>
-                  {label}
+                  {partTitle(part)}
                   {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
                   <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
                     {part.project?.path ? (

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { localOf, partKey } from './parts'
+import type { ProblemPart } from '../api/types'
+
+import { localOf, partKey, partTitle } from './parts'
 
 describe('段の場所の識別子', () => {
   it('段の問いを段の番号と段が 1 つの問題での識別子に分ける', () => {
@@ -19,5 +21,23 @@ describe('段の場所の識別子', () => {
     expect(partKey(1, 'ml.parts.0.task')).toBe('ml.parts.1.task')
     expect(partKey(1, 'data.source')).toBe('ml.parts.1.data.source')
     expect(partKey(1, 'action.decision')).toBe('action.decision')
+  })
+})
+
+describe('段の並びに出す段の題', () => {
+  // 題に使う値だけを持つ段
+  const part = (index: number, name: string | null) => ({ index, name }) as ProblemPart
+
+  it('名前を「<段の順> 段目」の後に「」で囲んで付ける', () => {
+    expect(partTitle(part(1, '傘'))).toBe('2 段目「傘」')
+  })
+
+  it('名前が既定の「<段の順> 段目」か無いときは, 番号が 2 つ並ばないよう名前を付けない', () => {
+    expect(partTitle(part(0, '1 段目'))).toBe('1 段目')
+    expect(partTitle(part(2, null))).toBe('3 段目')
+  })
+
+  it('既定の形でも, 順と違う番号の名前は名前として付ける', () => {
+    expect(partTitle(part(0, '2 段目'))).toBe('1 段目「2 段目」')
   })
 })
