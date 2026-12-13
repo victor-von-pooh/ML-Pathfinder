@@ -1712,10 +1712,16 @@ export function ProblemPage() {
                           }}
                           className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
                         >
-                          <span className="max-w-[50%] shrink-0 truncate text-ink-2">
+                          {/* 狭い幅では切れるので, 全文は title で読めるようにする */}
+                          <span
+                            title={question.title}
+                            className="max-w-[50%] shrink-0 truncate text-ink-2"
+                          >
                             {question.title}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">{answerSummary(question)}</span>
+                          <span title={answerSummary(question)} className="min-w-0 flex-1 truncate">
+                            {answerSummary(question)}
+                          </span>
                           <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
                         </button>
                       )}
