@@ -43,6 +43,16 @@ export const isChained = (problem: Problem) => problem.parts.length > 1
 /** 段の名前 (名前が無ければ番号から) */
 export const partLabel = (part: ProblemPart) => part.name ?? `${part.index + 1} 段目`
 
+/**
+ * 段の並びに出す段の題 (「<段の順> 段目「<段の名前>」」. 名前が既定の「<段の順> 段目」なら名前を
+ * 付けない. 「1. 1 段目」だと番号が 2 つ並び, 小数のようにも読めるため. ML-Studio の段の欄と同じ形)
+ */
+export function partTitle(part: ProblemPart): string {
+  const order = `${part.index + 1} 段目`
+  const label = partLabel(part)
+  return label === order ? order : `${order}「${label}」`
+}
+
 /** 識別子を段が 1 つの問題での場所にした確認 */
 const localFinding = (finding: Finding): Finding => ({ ...finding, id: localOf(finding.id).local })
 
