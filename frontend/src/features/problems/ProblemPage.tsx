@@ -25,7 +25,7 @@ import {
   type BadgeTone,
 } from '../../components/common'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { draftKey, forgetDrafts, loadDraft } from '../../lib/textDraft'
+import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
@@ -1172,12 +1172,12 @@ export function ProblemPage() {
   // ある問いも畳まない. 必須の問いと流れで問う任意の問いが残っていなければ, 節を終えたことにする
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
-  // 文の欄に書きかけ (確定していない文) があるか. 書きかけのある問いは, focus が外れても畳まない
-  // (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると, 書いていた欄が見えなくなるため)
+  // 書いて答える欄 (文, 数, 数の並び, 列, 並び) に書きかけ (確定していない値) があるか. 書きかけの
+  // ある問いは, focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
+  // 書いていた欄が見えなくなるため). 選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と同じ
   const drafting = (question: Question): boolean => {
-    if (question.kind !== 'text') return false
     const draft = loadDraft(draftKey(id, question.id))
-    return draft !== null && draft.text !== draft.base
+    return draft !== null && !sameDraft(question.kind, draft.text, draft.base)
   }
   // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
   const focused = nextOf(problem)

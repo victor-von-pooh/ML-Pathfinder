@@ -1054,24 +1054,29 @@ describe('まだ答えていない問いと直すところ', () => {
 
   /**
    * 答えた「誰の課題ですか」の答えを消して確定し, すぐ後ろの「何に困っていますか」の欄に移って書き始める.
-   * 応答が来て, 次に答える問いが「誰の課題ですか」に戻るまで待ち, 書いている欄を返す
+   * 応答が来て, 次に答える問いが「誰の課題ですか」に戻るまで待ち, 書いている欄を返す.
+   * kind で「何に困っていますか」の形 (文か数の並びか) を, typed で書く値を決める
    */
-  async function clearOwnerAndType(): Promise<HTMLElement> {
+  async function clearOwnerAndType(
+    kind: Question['kind'] = 'text',
+    typed = '廃棄が',
+  ): Promise<HTMLElement> {
     Element.prototype.scrollIntoView = () => undefined
     const owner = {
       ...questionOf('issue.owner', 1, '誰の課題ですか'),
       value: '店長',
       answered: true,
     }
+    const rest = MIXED.questions.map((q) => (q.id === 'issue.pain' ? { ...q, kind } : q))
     const before = {
       ...MIXED,
-      questions: [owner, ...MIXED.questions],
+      questions: [owner, ...rest],
       findings: [MIXED.findings[0]!],
     }
     // 誰の課題かの答えを消した後の応答 (次に答える問いが前の問いに戻る)
     const after = {
       ...before,
-      questions: [{ ...owner, value: null, answered: false }, ...MIXED.questions],
+      questions: [{ ...owner, value: null, answered: false }, ...rest],
       findings: [
         {
           level: 'error' as const,
@@ -1087,7 +1092,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const pain = await screen.findByRole('textbox', { name: '何に困っていますか' })
     confirmText(screen.getByRole('textbox', { name: '誰の課題ですか' }), '')
     fireEvent.focus(pain)
-    fireEvent.change(pain, { target: { value: '廃棄が' } })
+    fireEvent.change(pain, { target: { value: typed } })
     await waitFor(() =>
       expect(
         within(screen.getByText('次に答える問い').parentElement!).getByRole('textbox', {
@@ -1125,6 +1130,19 @@ describe('まだ答えていない問いと直すところ', () => {
     // 問いの外へ focus が移っても, 書きかけがあるので畳まない
     fireEvent.blur(confirm)
     expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+  })
+
+  it('数の並びの問いも, 書きかけがあれば focus が外れても畳まない', async () => {
+    const levels = await clearOwnerAndType('numbers', '0.1,0.5')
+    fireEvent.blur(levels)
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    // 書きかけを消して focus が外れたら, 今までどおり畳む
+    fireEvent.focus(levels)
+    fireEvent.change(levels, { target: { value: '' } })
+    fireEvent.blur(levels)
+    await waitFor(() =>
+      expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull(),
+    )
   })
 
   it('書きかけのある問いは, 画面を開き直しても畳まない', async () => {

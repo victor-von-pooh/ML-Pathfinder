@@ -33,7 +33,7 @@ import {
   toLevers,
 } from '../../lib/draft'
 import { checkDuration, pickedCheck } from '../../lib/dataCheck'
-import { draftKey, dropDraft, loadDraft, saveDraft } from '../../lib/textDraft'
+import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 
 /** 入力の共通の見た目 */
@@ -283,12 +283,11 @@ function TextInput({
   const numbers = question.kind === 'numbers'
   const text = savedText(question.value, numbers)
   const saved = multiline ? text : text.replace(/[^\S\r\n]*\r?\n\s*/g, ' ')
-  // 数の並びは空白の違いだけなら同じ値と見る
-  const shape = (value: string) => (numbers ? listText(value.trim()) : value.trim())
+  // 空白の違いだけなら同じ値と見る (数の並びは区切りの前後の空白も)
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
     { errorId, storeKey, own, result },
-    (a, b) => shape(a) === shape(b),
+    (a, b) => sameDraft(question.kind, a, b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
@@ -594,7 +593,7 @@ function ListInput({
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     saved,
     { errorId, storeKey, own, result },
-    (a, b) => a.trim() === b.trim(),
+    (a, b) => sameDraft(question.kind, a, b),
   )
   const field = useRef<HTMLTextAreaElement>(null)
   const [picking, setPicking] = useState(false)
