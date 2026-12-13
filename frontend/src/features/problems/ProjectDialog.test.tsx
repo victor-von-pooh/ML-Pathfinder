@@ -562,8 +562,8 @@ describe('ProjectDialog', () => {
       '無作為に配った記録を前提にする',
     )
     expect(screen.getByText(/tabular_uplift/)).toBeInTheDocument()
-    expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('上位 K 割の効果の差')
-    expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('でたらめに配るよりどれだけ良いか')
+    expect(screen.getByText(/Qini 曲線/)).toHaveTextContent('上位 K 割の効果の差')
+    expect(screen.getByText(/Qini 曲線/)).toHaveTextContent('でたらめに配るよりどれだけ良いか')
     await waitFor(() =>
       expect(screen.getByText(/介入の記録の表をデータセットの書き出し先/)).toHaveTextContent(
         '種類の列は「ワンホットエンコード」の手順で数の列にします',

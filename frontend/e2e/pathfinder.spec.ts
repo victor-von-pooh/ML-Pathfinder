@@ -2143,7 +2143,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText(
     '上位 K 割の効果の差',
   )
-  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini の曲線')
+  await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini 曲線')
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini 係数')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)

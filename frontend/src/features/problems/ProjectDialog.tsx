@@ -666,7 +666,7 @@ export function ProjectDialog({
                   <li>
                     学習・評価の段階で train.py を動かします。検証用とテスト用の分割で、Qini 係数
                     (効果の大きい順に配ったときに、でたらめに配るよりどれだけ良いか) と上位 K
-                    割の効果の差 (処置群と対照群の結果の平均の差) と Qini の曲線を evaluations/
+                    割の効果の差 (処置群と対照群の結果の平均の差) と Qini 曲線を evaluations/
                     に書き、行ごとの効果 (uplift_effects.csv) を実験に残します。
                   </li>
                   <li>
