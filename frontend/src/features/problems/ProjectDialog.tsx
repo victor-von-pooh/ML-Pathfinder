@@ -50,7 +50,7 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
 }
 
 /**
- * 書き出すダイアログの見直すところの一覧 (見出しと, 問いの節と題と確認の文の並び).
+ * 書き出すダイアログの見直すところの一覧 (見出しと, 問いごとの節の番号, 題, 確認の文の一覧).
  * 見直すところは書き出しを止めないので, 失敗の色にしない
  */
 function WarningList({ problem, warnings }: { problem: Problem; warnings: Finding[] }) {
@@ -126,9 +126,9 @@ export function ProjectDialog({
   // まだ答えていない問い (todo) は, 直すところ (rest) と分けて出す (答えていないだけのユーザーに
   // 「直すところ」と出すと, 間違えていないのに怒られているように読めるため)
   const { todo, rest } = splitTodo(problem.questions, errors)
-  // 見直すところ (問題の確認の「見直す」). 問題の画面は, まだたどり着いていない節のまだ答えていない
-  // 問いの「見直す」を出さないが, ここでは節にかかわらず全て出す (書き出す前に一度は目に入るように).
-  // 書き出しは止めないので, 確認の印は要らない
+  // 見直すところ (問題の確認の「見直す」. データからの確認は含めない). 問題の画面は, まだたどり着いて
+  // いない節にある, 答えていない問いの「見直す」を出さないが, ここでは節にかかわらず全て出す (書き出す
+  // 前に一度は目に入るように). 書き出しは止めないので, 確認の印は要らない
   const warnings = problem.findings.filter((f) => f.level === 'warning')
   const heading =
     rest.length === 0
@@ -379,7 +379,7 @@ export function ProjectDialog({
         )}
         {errors.length === 0 && warnings.length > 0 && !write.data && (
           <section
-            aria-label="見直すところ"
+            aria-labelledby="review-findings-title"
             className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm"
           >
             <WarningList problem={problem} warnings={warnings} />

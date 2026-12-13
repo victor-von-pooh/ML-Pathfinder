@@ -1068,6 +1068,41 @@ describe('ProjectDialog', () => {
     expect(screen.getByRole('button', { name: '直すところが残ったまま書き出す' })).toBeEnabled()
   })
 
+  it('まだ答えていない問いだけのときも, 見直すところを薄い色の枠の中の確認の印の前に出す', () => {
+    const empty: Question = { ...OWNER, value: null, answered: false }
+    const todo: Finding = { level: 'error', id: 'issue.owner', message: '答えてください' }
+    renderDialog({
+      ...problemWith([todo]),
+      questions: [KIND, empty, STOP],
+      findings: [todo, REVIEW],
+    })
+    const section = screen.getByRole('region', { name: 'まだ答えていない問いが 1 問あります' })
+    // 直すところが無いので, 枠は失敗の色にしない
+    expect(section).not.toHaveClass('bg-critical/5')
+    expect(screen.queryByRole('list', { name: '残っている直すところ' })).toBeNull()
+    const reviews = screen.getByRole('list', { name: /見直すところ/ })
+    expect(reviews).toHaveTextContent('6. 止める条件: 止める条件が空です。')
+    expect(section).toContainElement(reviews)
+    // 見直すところは確認の印の前に並ぶ
+    const checkbox = screen.getByRole('checkbox', { name: /それでも書き出す/ })
+    expect(
+      reviews.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    expect(screen.getByRole('button', { name: '書き出す' })).toBeDisabled()
+    fireEvent.click(checkbox)
+    expect(
+      screen.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }),
+    ).toBeEnabled()
+  })
+
+  it('見直すところだけの枠は見出しで名前を付ける', () => {
+    renderDialog({ ...problemWith([]), questions: [KIND, OWNER, STOP], findings: [REVIEW] })
+    expect(screen.getByRole('region', { name: '見直すところが 1 件あります' })).toBeInTheDocument()
+  })
+
   describe('書き出した後の段階へのボタン', () => {
     /** ML-Studio とのやり取りを渡して描き, 書き出す */
     async function exportWith(value: Partial<StageValue>) {
