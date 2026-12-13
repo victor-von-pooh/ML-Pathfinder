@@ -55,6 +55,14 @@ function problemWith(errors: Finding[]): Problem {
   }
 }
 
+/** 書き出しの API に送った内容 (/api/names への呼び出しは除く. まだ呼ばれていなければエラーを投げる) */
+function exportInit(fetchMock: ReturnType<typeof vi.fn>): RequestInit {
+  const calls = fetchMock.mock.calls as unknown as [string, RequestInit][]
+  const call = calls.find(([url]) => !url.endsWith('/names'))
+  if (!call) throw new Error('書き出しをまだ呼んでいません')
+  return call[1]
+}
+
 /** ダイアログを描く (問い合わせの部品で包む) */
 function renderDialog(problem: Problem) {
   const client = new QueryClient()
@@ -241,8 +249,7 @@ describe('ProjectDialog', () => {
     const accepted = screen.getByRole('button', { name: '直すところが残ったまま書き出す' })
     expect(accepted).toBeEnabled()
     fireEvent.click(accepted)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    const init = await waitFor(() => exportInit(fetchMock))
     expect(JSON.parse(String(init.body))).toMatchObject({ path: '/x', accept_errors: true })
 
     // 書き出した後は, 場所などを変えるまで押せない. 領域の推論パッケージも確かめて書き出したと添える
@@ -517,8 +524,11 @@ describe('ProjectDialog', () => {
   })
 
   it('効果の見積もりは, 介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
+    // 手順の名前はバックエンド (/api/names) から読む
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith('/names')
+        ? Response.json({ steps: { one_hot: 'ワンホットエンコード' } })
+        : Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
     vi.stubGlobal('fetch', fetchMock)
     const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'effect' }
@@ -554,8 +564,10 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/tabular_uplift/)).toBeInTheDocument()
     expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('上位 K 割の効果の差')
     expect(screen.getByText(/Qini の曲線/)).toHaveTextContent('でたらめに配るよりどれだけ良いか')
-    expect(screen.getByText(/介入の記録の表をデータセットの書き出し先/)).toHaveTextContent(
-      '種類の列は「ワンホットエンコード」の手順で数の列にします',
+    await waitFor(() =>
+      expect(screen.getByText(/介入の記録の表をデータセットの書き出し先/)).toHaveTextContent(
+        '種類の列は「ワンホットエンコード」の手順で数の列にします',
+      ),
     )
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の高い順に上限の数まで',
@@ -998,8 +1010,7 @@ describe('ProjectDialog', () => {
       target: { value: '/x' },
     })
     fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    const init = await waitFor(() => exportInit(fetchMock))
     expect(JSON.parse(String(init.body))).not.toHaveProperty('accept_errors')
     // 見直すところも無ければ, その並びも出さない
     expect(screen.queryByRole('list', { name: /見直すところ/ })).toBeNull()
@@ -1038,8 +1049,7 @@ describe('ProjectDialog', () => {
     const submit = screen.getByRole('button', { name: '書き出す' })
     expect(submit).toBeEnabled()
     fireEvent.click(submit)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    const init = await waitFor(() => exportInit(fetchMock))
     expect(JSON.parse(String(init.body))).not.toHaveProperty('accept_errors')
   })
 

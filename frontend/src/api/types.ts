@@ -604,6 +604,12 @@ export interface Info {
   sensitivity_fields: Record<string, string[]>
 }
 
+/** 画面に出す名前の表 (GET /api/names) */
+export interface Names {
+  /** 前処理の手順の名前 (ML-EDA の STEP_NAMES. キーは手順の op) */
+  steps: Record<string, string>
+}
+
 /** 骨組みの書き出しの結果 */
 export interface ProjectResult {
   path: string

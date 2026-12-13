@@ -10,6 +10,7 @@ import type {
   Info,
   Insight,
   Listing,
+  Names,
   Problem,
   ProblemItem,
   ProjectResult,
@@ -65,6 +66,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 export function createApi(base: string) {
   return {
     info: () => request<Info>(`${base}/info`),
+    /** 画面に出す名前の表 (前処理の手順の名前は ML-EDA から) */
+    names: () => request<Names>(`${base}/names`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     finder: () => request<FinderInfo>(`${base}/finder`),
     // Finder のダイアログを開く (選ぶか閉じるまで返らない)
