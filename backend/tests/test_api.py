@@ -87,6 +87,24 @@ def client(tmp_path: Path) -> TestClient:
     return client
 
 
+def test_names_are_read_from_ml_eda(client: TestClient) -> None:
+    """
+    /api/names が ML-EDA の手順の名前をそのまま返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+
+    Returns
+    ----------
+    None
+    """
+    names = client.get("/api/names").json()
+    assert names == {"steps": ml_eda.STEP_NAMES}
+    assert names["steps"]["one_hot"] == "ワンホットエンコード"
+
+
 def test_info_home_is_the_server_home(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

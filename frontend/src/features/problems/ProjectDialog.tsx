@@ -7,6 +7,7 @@ import type { Finding, Problem } from '../../api/types'
 import { splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { useQuotedStep } from '../../lib/useNames'
 import { PathField } from '../../components/PathPicker'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
 
@@ -95,6 +96,7 @@ export function ProjectDialog({
   optionalLeft?: boolean
 }) {
   const api = useApi()
+  const quoted = useQuotedStep()
   // 画像の領域と点群, 画像と表の生成, 並べる, まとめる, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注, 方策の, 列の予測と違う既定の名前と次にすること
   // 骨組みの型は ML-Quest の skeleton_type (書き出せるのは機械学習を使うときだけなので, 無いか知らない型なら列の予測)
   const given = problem.skeleton_type
@@ -654,9 +656,7 @@ export function ProjectDialog({
               ) : type === 'uplift' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {
-                      'データの分析の段階で、介入の記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は処置で層を作り、全ての分割に処置群と対照群が入ります。処置は無作為に配った記録を前提にするので、処置群と対照群のバランスと、配った後に決まる列を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は「ワンホットエンコード」の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。'
-                    }
+                    {`データの分析の段階で、介入の記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は処置で層を作り、全ての分割に処置群と対照群が入ります。処置は無作為に配った記録を前提にするので、処置群と対照群のバランスと、配った後に決まる列を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
                     {sLearner
@@ -681,9 +681,7 @@ export function ProjectDialog({
               ) : type === 'price' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {
-                      'データの分析の段階で、値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は値段の段 (値段の高さで行を分けた組) で層を作ります。値段は試しに変えた記録 (無作為に近い) を前提にするので、商品ごとの試した値段と、値段と他の列の偏りを、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は「ワンホットエンコード」の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。'
-                    }
+                    {`データの分析の段階で、値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は値段の段 (値段の高さで行を分けた組) で層を作ります。値段は試しに変えた記録 (無作為に近い) を前提にするので、商品ごとの試した値段と、値段と他の列の偏りを、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
                     {
@@ -712,9 +710,7 @@ export function ProjectDialog({
               ) : type === 'demand' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {
-                      'データの分析の段階で、需要の記録の表 (1 行が商品と発注を決める日。正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は発注を決める日の順。過去の販売数は「ラグと移動平均」の手順でずらした列に、曜日は「日時の分解」の手順で列にします。商品ごとの記録の日数、欠損の日、在庫が 0 の日を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は「ワンホットエンコード」の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。'
-                    }
+                    {`データの分析の段階で、需要の記録の表 (1 行が商品と発注を決める日。正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は発注を決める日の順。過去の販売数は${quoted('lag')}の手順でずらした列に、曜日は${quoted('datetime_parts')}の手順で列にします。商品ごとの記録の日数、欠損の日、在庫が 0 の日を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
                     {

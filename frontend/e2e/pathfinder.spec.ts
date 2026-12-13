@@ -2562,6 +2562,8 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   // 書き出すと, 需要の予測と発注の手順と, 入れた表のコピーができる
   const target = await exportProject(page, 'demand-project', [
     '需要の記録の表 (1 行が商品と発注を決める日',
+    // 前処理の手順は ML-EDA の名前 (バックエンドの /api/names から読む)
+    '「ラグと移動平均」の手順でずらした列に、曜日は「日時の分解」の手順で列にします',
     'tabular_demand',
     'demand_orders.csv',
     'demand_estimator.json',

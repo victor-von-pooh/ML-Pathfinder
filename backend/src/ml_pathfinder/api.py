@@ -1275,6 +1275,27 @@ def get_info() -> dict[str, Any]:
     return info
 
 
+@router.get("/names")
+def get_names() -> dict[str, dict[str, str]]:
+    """
+    画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    names: dict[str, dict[str, str]]
+        steps (前処理の手順の名前. ML-EDA の STEP_NAMES)
+    """
+    # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
+    eda = importlib.import_module("ml_eda")
+    names = {"steps": dict(eda.STEP_NAMES)}
+
+    return names
+
+
 # 手元のデータを入れるのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
 # (コピー, 読み込み, データの確認の合計. 表は 17 MB で約 4 秒, 176 MB で
 # 15〜90 秒. 画像は 1 枚 4 KB を 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの.
