@@ -89,7 +89,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     """
-    /api/names が ML-EDA の手順の名前をそのまま返すことを確かめる関数
+    /api/names が ML-EDA の手順の名前をそのまま返すことを確認する関数
 
     Parameters
     ----------

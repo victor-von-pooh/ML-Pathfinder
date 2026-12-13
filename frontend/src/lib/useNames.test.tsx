@@ -26,7 +26,7 @@ it('手順の名前を読むまではキーのまま, 読んだらバックエ�
   const { result } = renderHook(() => useQuotedStep(), { wrapper })
   expect(result.current('lag')).toBe('「lag」')
   await waitFor(() => expect(result.current('lag')).toBe('「ラグと移動平均」'))
-  // 表に無い手順と Object の持つ名前はキーのまま
+  // 表に無い手順と, `toString` のような Object の組み込みの名前は, キーのまま
   expect(result.current('toString')).toBe('「toString」')
 })
 

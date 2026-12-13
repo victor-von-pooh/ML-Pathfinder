@@ -55,7 +55,7 @@ function problemWith(errors: Finding[]): Problem {
   }
 }
 
-/** 書き出しの呼び出しの中身 (名前の表の /api/names の呼び出しは除く. まだ呼んでいなければ例外) */
+/** 書き出しの API に送った内容 (/api/names への呼び出しは除く. まだ呼ばれていなければエラーを投げる) */
 function exportInit(fetchMock: ReturnType<typeof vi.fn>): RequestInit {
   const calls = fetchMock.mock.calls as unknown as [string, RequestInit][]
   const call = calls.find(([url]) => !url.endsWith('/names'))
