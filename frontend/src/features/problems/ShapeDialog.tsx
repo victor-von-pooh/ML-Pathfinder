@@ -124,7 +124,7 @@ export function ShapeDialog({
             行を出しています。左の番号は、ファイルの上から何行目かを表します。
           </p>
           <div className="flex flex-wrap gap-4">
-            <label className="flex items-center gap-2">
+            <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
               列の名前の行
               <select
                 value={draft.headerRow ?? ''}
@@ -137,7 +137,7 @@ export function ShapeDialog({
                     ),
                   )
                 }
-                className={clsx(INPUT, 'h-8 max-w-[24rem]')}
+                className={clsx(INPUT, 'h-8 max-w-full min-w-0 sm:max-w-[24rem]')}
               >
                 <option value="">無し（列の名前は自分で付ける）</option>
                 {shape.rows.map((row, i) =>
@@ -149,12 +149,12 @@ export function ShapeDialog({
                 )}
               </select>
             </label>
-            <label className="flex items-center gap-2">
+            <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
               データの始まる行
               <select
                 value={draft.dataStart}
                 onChange={(event) => setDraft({ ...draft, dataStart: Number(event.target.value) })}
-                className={clsx(INPUT, 'h-8 max-w-[24rem]')}
+                className={clsx(INPUT, 'h-8 max-w-full min-w-0 sm:max-w-[24rem]')}
               >
                 {starts.map((i) => (
                   <option key={i} value={i}>
