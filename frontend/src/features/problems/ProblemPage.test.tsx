@@ -233,6 +233,31 @@ describe('ProblemPage のパス', () => {
     expect(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
   })
 
+  it('問題を読む間は, 見出しに識別子を出さず読み込み中と読める', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        return new Promise<Response>(() => {})
+      }),
+    )
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent('問題を読み込み中')
+    expect(heading).not.toHaveTextContent('aaaaaaaaaaaa')
+  })
+
   it('問題の読み込みに失敗しても, 検索の引数 export を外す', async () => {
     // 読み直して開けたときに, 思わず書き出すダイアログが開かないように
     vi.stubGlobal(
