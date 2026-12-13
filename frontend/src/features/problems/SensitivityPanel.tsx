@@ -75,7 +75,7 @@ function FieldTable({
         </span>
       </h4>
       <p className="text-xs text-ink-2">{field.sentence}</p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="text-xs">
           <thead>
             <tr className="text-left text-ink-3">
