@@ -1052,11 +1052,23 @@ export function ProblemPage() {
   }, [askedExport, loaded, loadFailed, setParams])
   // 手元のデータが入っているか (段に分けていない問題の欄に出す)
   const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
-  // 読み込み中も見出しを置く (名前が分かるまでは識別子)
+  // 読み込み中も見出しを置く (R12). 名前が分かるまでは識別子でなく帯を出す (識別子はユーザーには
+  // 意味が分からず, 違う問題を開いたように見えるため)
   if (query.isPending)
     return (
       <>
-        <PageHeader breadcrumb={<Link to="/">問題の設定</Link>} title={id} />
+        <PageHeader
+          breadcrumb={<Link to="/">問題の設定</Link>}
+          title={
+            <>
+              <span
+                aria-hidden
+                className="inline-block h-7 w-64 max-w-full rounded bg-line align-middle motion-safe:animate-pulse"
+              />
+              <span className="sr-only">問題を読み込み中</span>
+            </>
+          }
+        />
         <Spinner />
       </>
     )
