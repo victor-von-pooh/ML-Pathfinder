@@ -10,6 +10,8 @@ import { ProblemPage } from './ProblemPage'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  // 文の欄の書きかけ (localStorage) を次のテストに残さない
+  localStorage.clear()
 })
 
 /** 文の欄に書いて「確定」を押す (確定した答えの欄は, 先に「修正」で開く) */
@@ -1099,7 +1101,12 @@ describe('まだ答えていない問いと直すところ', () => {
   it('答えを消して次に答える問いが前に戻っても, 入力中の問いは畳まない', async () => {
     const pain = await clearOwnerAndType()
     expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
-    // focus が外れたら, 今までどおり畳む
+    // 書きかけがあるので, focus が外れても畳まない (別のアプリへ移った後に戻っても欄が見える)
+    fireEvent.blur(pain)
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+    // 書きかけを消して focus が外れたら, 今までどおり畳む
+    fireEvent.focus(pain)
+    fireEvent.change(pain, { target: { value: '' } })
     fireEvent.blur(pain)
     await waitFor(() =>
       expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull(),
@@ -1115,11 +1122,36 @@ describe('まだ答えていない問いと直すところ', () => {
     fireEvent.blur(pain, { relatedTarget: confirm })
     expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
     fireEvent.focus(confirm)
-    // 問いの外へ focus が移ると畳む
+    // 問いの外へ focus が移っても, 書きかけがあるので畳まない
     fireEvent.blur(confirm)
-    await waitFor(() =>
-      expect(screen.queryByRole('textbox', { name: '何に困っていますか' })).toBeNull(),
+    expect(screen.getByRole('textbox', { name: '何に困っていますか' })).toBeVisible()
+  })
+
+  it('書きかけのある問いは, 画面を開き直しても畳まない', async () => {
+    await clearOwnerAndType()
+    // 別のアプリへ移って戻ったときのように, focus の無い状態で描き直す
+    cleanup()
+    renderMixed(
+      {
+        ...MIXED,
+        questions: [
+          { ...questionOf('issue.owner', 1, '誰の課題ですか'), value: null, answered: false },
+          ...MIXED.questions,
+        ],
+        findings: [
+          {
+            level: 'error' as const,
+            id: 'issue.owner',
+            message: '「誰の課題ですか」に答えてください。',
+          },
+          MIXED.findings[0]!,
+        ],
+      },
+      MIXED,
     )
+    const pain = await screen.findByRole('textbox', { name: '何に困っていますか' })
+    expect(pain).toBeVisible()
+    expect(pain).toHaveValue('廃棄が')
   })
 
   it('次に答える問いより後のまだ答えていない問いは畳み, 押すと全て出す', async () => {

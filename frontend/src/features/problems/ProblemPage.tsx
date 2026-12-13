@@ -1168,10 +1168,17 @@ export function ProblemPage() {
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
   // まだ答えていない最初の必須の問い (か流れで問う任意の問い) より後の, まだ答えていない問いを畳む
-  // (決め方は nextInSection). 確認の付いた問いは, 場所が見えるように畳まない. 必須の問いと流れで
-  // 問う任意の問いが残っていなければ, 節を終えたことにする
+  // (決め方は nextInSection). 確認の付いた問いは, 場所が見えるように畳まない. 入力中の問いと書きかけの
+  // ある問いも畳まない. 必須の問いと流れで問う任意の問いが残っていなければ, 節を終えたことにする
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
+  // 文の欄に書きかけ (確定していない文) があるか. 書きかけのある問いは, focus が外れても畳まない
+  // (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると, 書いていた欄が見えなくなるため)
+  const drafting = (question: Question): boolean => {
+    if (question.kind !== 'text') return false
+    const draft = loadDraft(draftKey(id, question.id))
+    return draft !== null && draft.text !== draft.base
+  }
   // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
   const focused = nextOf(problem)
   const foldedIn = (number: number): Set<string> => {
@@ -1181,7 +1188,10 @@ export function ProblemPage() {
       first && !revealed[`${id}:${number}`]
         ? questions
             .slice(questions.indexOf(first) + 1)
-            .filter((q) => !q.answered && !flagged.has(q.id) && typing !== `${id}:${q.id}`)
+            .filter(
+              (q) =>
+                !q.answered && !flagged.has(q.id) && typing !== `${id}:${q.id}` && !drafting(q),
+            )
             .map((q) => q.id)
         : [],
     )
@@ -1202,7 +1212,6 @@ export function ProblemPage() {
   )
   const foldable = (question: Question): boolean => {
     const key = `${id}:${question.id}`
-    const draft = question.kind === 'text' ? loadDraft(draftKey(id, question.id)) : null
     return (
       question.answered &&
       question.id !== nextHere?.id &&
@@ -1215,7 +1224,7 @@ export function ProblemPage() {
       savingId !== question.id &&
       sending[key] === undefined &&
       results[key]?.failed !== true &&
-      (draft === null || draft.text === draft.base)
+      !drafting(question)
     )
   }
   const collapseKey = `${id}:${section}:${nextHere?.id ?? ''}`
@@ -1669,7 +1678,8 @@ export function ProblemPage() {
                         folded.has(question.id) ||
                         typeClosed.has(question.id)
                       }
-                      // 問いの中の入力に focus がある間は, その問いを畳まない
+                      // 問いの中の入力に focus がある間は, その問いを畳まない (書きかけがあれば
+                      // focus が外れても畳まない. drafting を見る)
                       onFocus={() => setTyping(`${id}:${question.id}`)}
                       onBlur={(event) => {
                         if (event.currentTarget.contains(event.relatedTarget)) return
