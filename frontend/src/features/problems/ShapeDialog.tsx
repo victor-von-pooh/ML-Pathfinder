@@ -164,7 +164,7 @@ export function ShapeDialog({
               </select>
             </label>
           </div>
-          <div className="max-h-72 overflow-auto rounded-lg border border-line">
+          <div className="max-h-72 relative overflow-auto rounded-lg border border-line">
             <table className="text-xs">
               <caption className="sr-only">ファイルの先頭の行</caption>
               <tbody>
@@ -230,7 +230,7 @@ export function ShapeDialog({
               使わない列（{unused} 列）も見る
             </label>
           )}
-          <div className="max-h-80 overflow-auto rounded-lg border border-line">
+          <div className="max-h-80 relative overflow-auto rounded-lg border border-line">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-surface-2 text-left">
                 <tr>
