@@ -853,7 +853,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           <span className="text-xs text-ink-2">
             {labeled
-              ? '評価は、異常の行のある分割で上位 K 件の precision と PR-AUC を数えます。異常の割合が小さいと、precision は低く出ます。'
+              ? '評価は、異常の行のある分割で Precision@K と PR-AUC を数えます。異常の割合が小さいと、Precision@K は低く出ます。'
               : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
           </span>
         </dd>
@@ -1021,7 +1021,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             顧客ごとの正解の効果は見えません。評価は、効果の見積もりの高い順に次の 3 つで数えます。
             <ul className="list-disc pl-5">
               <li>Qini の曲線</li>
-              <li>Qini の係数 (でたらめに配るよりどれだけ良いか)</li>
+              <li>Qini 係数 (でたらめに配るよりどれだけ良いか)</li>
               <li>上位 K 割の効果の差 (処置群と対照群の結果の平均の差)</li>
             </ul>
           </div>

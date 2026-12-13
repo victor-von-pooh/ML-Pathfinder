@@ -628,7 +628,7 @@ describe('HandoffCard', () => {
       '異常スコアの決め方: 正常の行だけで学ぶオートエンコーダーの再構成の誤差 (大きいほど異常)',
     )
     expect(screen.getByText(/件数の上限は 20 件/)).toHaveTextContent('K は 20')
-    expect(screen.getByText(/上位 K 件の precision と PR-AUC/)).toBeInTheDocument()
+    expect(screen.getByText(/Precision@K と PR-AUC/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_autoencoder')
     expect(screen.getByText(/出力の大きさ 2/)).toBeInTheDocument()
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
@@ -780,7 +780,7 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent('Qini の曲線')
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
-      'Qini の係数 (でたらめに配るよりどれだけ良いか)',
+      'Qini 係数 (でたらめに配るよりどれだけ良いか)',
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift')
     expect(screen.getByText(/^出力は処置したとき/)).toHaveTextContent('それぞれの大きさ 1')
