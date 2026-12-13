@@ -248,7 +248,7 @@ export function PathPicker({
       {listing.error && <ErrorBox error={listing.error} />}
       <ul
         aria-label="フォルダの中身"
-        className="mb-4 max-h-72 overflow-auto rounded-lg border border-line"
+        className="mb-4 max-h-72 relative overflow-auto rounded-lg border border-line"
       >
         {listing.data?.entries.map((entry) => {
           const selectable = entry.is_dir ? pickDirs : pickFiles
