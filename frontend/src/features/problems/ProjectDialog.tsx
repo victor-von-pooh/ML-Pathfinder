@@ -49,6 +49,31 @@ function questionTitle(problem: Problem, finding: Finding): string | null {
   return found ? `${found.section}. ${found.title}` : null
 }
 
+/**
+ * 書き出すダイアログの見直すところの一覧 (見出しと, 問いの節と題と確認の文の並び).
+ * 見直すところは書き出しを止めないので, 失敗の色にしない
+ */
+function WarningList({ problem, warnings }: { problem: Problem; warnings: Finding[] }) {
+  return (
+    <>
+      <h3 id="review-findings-title" className="mb-1 font-medium">
+        見直すところが {warnings.length} 件あります
+      </h3>
+      <ul aria-labelledby="review-findings-title" className="mb-2 list-disc pl-5 text-xs">
+        {warnings.map((finding) => {
+          const title = questionTitle(problem, finding)
+          return (
+            <li key={`${finding.id}:${finding.message}`} className="break-words">
+              {title ?? <span className="font-mono">{finding.id}</span>}:{' '}
+              <span className="whitespace-pre-line">{finding.message}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
 /** 学習のプロジェクトの骨組みを書き出すダイアログ */
 export function ProjectDialog({
   problem,
@@ -101,6 +126,10 @@ export function ProjectDialog({
   // まだ答えていない問い (todo) は, 直すところ (rest) と分けて出す (答えていないだけのユーザーに
   // 「直すところ」と出すと, 間違えていないのに怒られているように読めるため)
   const { todo, rest } = splitTodo(problem.questions, errors)
+  // 見直すところ (問題の確認の「見直す」). 問題の画面は, まだたどり着いていない節のまだ答えていない
+  // 問いの「見直す」を出さないが, ここでは節にかかわらず全て出す (書き出す前に一度は目に入るように).
+  // 書き出しは止めないので, 確認の印は要らない
+  const warnings = problem.findings.filter((f) => f.level === 'warning')
   const heading =
     rest.length === 0
       ? `まだ答えていない問いが ${todo.length} 問あります`
@@ -333,6 +362,7 @@ export function ProjectDialog({
                 })}
               </ul>
             )}
+            {warnings.length > 0 && <WarningList problem={problem} warnings={warnings} />}
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -345,6 +375,14 @@ export function ProjectDialog({
               />
               それでも書き出す (一覧を確認した)
             </label>
+          </section>
+        )}
+        {errors.length === 0 && warnings.length > 0 && !write.data && (
+          <section
+            aria-label="見直すところ"
+            className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm"
+          >
+            <WarningList problem={problem} warnings={warnings} />
           </section>
         )}
         {write.error && <ErrorBox error={write.error} />}
