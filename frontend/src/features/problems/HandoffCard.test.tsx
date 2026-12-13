@@ -778,7 +778,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
       '上位 K 割の効果の差 (処置群と対照群の結果の平均の差)',
     )
-    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent('Qini の曲線')
+    expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent('Qini 曲線')
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
       'Qini 係数 (でたらめに配るよりどれだけ良いか)',
     )

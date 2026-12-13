@@ -1020,7 +1020,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           <div className="text-xs text-ink-2">
             顧客ごとの正解の効果は見えません。評価は、効果の見積もりの高い順に次の 3 つで数えます。
             <ul className="list-disc pl-5">
-              <li>Qini の曲線</li>
+              <li>Qini 曲線</li>
               <li>Qini 係数 (でたらめに配るよりどれだけ良いか)</li>
               <li>上位 K 割の効果の差 (処置群と対照群の結果の平均の差)</li>
             </ul>
