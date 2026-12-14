@@ -4688,6 +4688,13 @@ def test_shape_and_attach_with_options(
     columns = next(q for q in attached.json()["questions"]
                    if q["id"] == "information.columns")["value"]
     assert columns == ["date", "temp", "rain", "umbrella"]
+    # 読み方を決めて入れたので, 画面の「調整する」の欄で変えた項目に数える
+    assert view["shaped"] is False
+    # 他の問いを出すか決める問いには gate が付く (任意の問いでも決める欄に残す)
+    gates = {q["id"]: q["gate"] for q in view["questions"]}
+    assert gates["ml.use"] is True
+    assert gates["issue.kpi.current"] is False
+    assert attached.json()["shaped"] is True
     stored = yaml.safe_load(
         (tmp_path / "home" / "problems" / view["id"] / "problem.yaml")
         .read_text(encoding="utf-8")

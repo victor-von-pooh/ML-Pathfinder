@@ -1,6 +1,7 @@
 import importlib
 import json
 import logging
+import re
 import shutil
 import threading
 import uuid
@@ -15,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
 from ml_quest.parts import chained_key, part_name
-from ml_quest.questions import HORIZON_MODES
+from ml_quest.questions import HORIZON_MODES, QUESTIONS
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
@@ -48,6 +49,63 @@ SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 
 # 表に整える読み方の設定の名前 (どれかがあれば「読み方を決める」で決めた
 # 読み方)
+def condition_ids(node: Any) -> set[str]:
+    """
+    問いの条件 (when, ask_when) が見る問いの識別子を集める関数
+
+    Parameters
+    ----------
+    node: Any
+        条件 (辞書, 並び, 値の入れ子)
+
+    Returns
+    ----------
+    ids: set[str]
+        条件が見る問いの識別子
+    """
+    found: set[str] = set()
+    if isinstance(node, dict):
+        if isinstance(node.get("id"), str):
+            found.add(node["id"])
+        for value in node.values():
+            found |= condition_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            found |= condition_ids(value)
+
+    return found
+
+
+# 答えで他の問いを出すか決める問い (段の問いは 1 段目の識別子). 画面は,
+# 任意の問いでもこの問いは決める欄に残す (答えで後の問いが変わり, 問題の
+# 形を決めるため)
+GATES = frozenset(
+    key
+    for question in QUESTIONS
+    for key in condition_ids([question.get("when"), question.get("ask_when")])
+)
+
+# 段の問いの識別子の段の番号
+PART_PREFIX = re.compile(r"^ml\.parts\.\d+\.")
+
+
+def is_gate(question_id: str) -> bool:
+    """
+    答えで他の問いを出すか決める問いかを返す関数
+
+    Parameters
+    ----------
+    question_id: str
+        問いの識別子 (段の問いは段の番号付き)
+
+    Returns
+    ----------
+    gate: bool
+        他の問いの条件が見る問いなら True
+    """
+    return PART_PREFIX.sub("ml.parts.0.", question_id) in GATES
+
+
 SHAPE_KEYS = ("header_row", "data_start", "columns", "names", "headers",
               "derive")
 
@@ -668,7 +726,8 @@ def problem_view(
     """
     # 機械学習を使わない出口と, 直すところの残る問題の設定は受け渡し不可.
     # 段に分けた問題の受け渡しと書き出しは段ごと (parts)
-    items = ml_quest.questions(problem)
+    items = [{**item, "gate": is_gate(item["id"])}
+             for item in ml_quest.questions(problem)]
     findings = ml_quest.check(problem)
     uses = ml_quest.get_value(problem, "ml.use")
     chained = ml_quest.is_chained(problem)
@@ -685,6 +744,7 @@ def problem_view(
                              "書き出します。"),
             "skeleton_type": None, "data_table": False,
             "column_examples": {}, "open_errors": [], "project": None,
+            "shaped": False,
             "requires": (merged_requires(parts) if with_requires else []),
         }
     else:
@@ -916,9 +976,33 @@ def part_view(
         "project": project_of(single),
         "requires": requires_of(single) if with_requires and chained
         else [],
+        "shaped": shaped_of(single),
     }
 
     return view
+
+
+def shaped_of(problem: dict[str, Any]) -> bool:
+    """
+    手元のデータを, 読み方を決めて入れたかを返す関数
+
+    問題の画面の「調整する」の欄で, 既定から変えた項目に数えるため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    shaped: bool
+        読み方 (data.options) に表に整える設定があれば True
+    """
+    options = ml_quest.get_value(problem, "data.options")
+
+    return isinstance(options, dict) and any(
+        key in options for key in SHAPE_KEYS
+    )
 
 
 def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:

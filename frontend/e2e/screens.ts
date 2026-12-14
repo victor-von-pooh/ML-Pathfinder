@@ -50,6 +50,9 @@ async function choose(page: Page, title: string, label: string | RegExp) {
 }
 
 async function write(page: Page, title: string, text: string) {
+  // 流れで問わない任意の問いは ② 調整する欄にあるので, 先に開く
+  const adjust = page.getByRole('button', { name: /^調整する/ })
+  if ((await adjust.getAttribute('aria-expanded')) !== 'true') await adjust.click()
   const box = page.getByRole('textbox', { name: title, exact: true })
   await confirmText(box, text)
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
@@ -62,8 +65,12 @@ async function section(page: Page, n: number) {
     .click()
 }
 
-async function shot(page: Page, name: string) {
-  await openHandoff(page)
+/**
+ * 画面を撮る. folded が真なら ② と ③ をたたんだまま撮る (問題の画面の例で, 開いたときの 3 つの欄の
+ * 並びを見せるため). 偽なら ③ の後続の段階に渡す値を開いて撮る
+ */
+async function shot(page: Page, name: string, folded = false) {
+  if (!folded) await openHandoff(page)
   // 保存の通知が消え, 場所の置き換えが済むのを待つ
   await page.waitForTimeout(4500)
   await page.mouse.move(0, 0)
@@ -135,7 +142,7 @@ await section(page, 7)
 await shot(page, 'decision')
 
 await openSample(page, '総菜を作る量')
-await shot(page, 'problem')
+await shot(page, 'problem', true)
 await section(page, 5)
 await page.getByRole('radio', { name: /分類/ }).check()
 await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(

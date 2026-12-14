@@ -128,6 +128,11 @@ export interface Question {
    * 真なら, 必須の問いと同じく「次に答える問い」になり, 「答えない」を選べる
    */
   ask?: boolean
+  /**
+   * 答えで他の問いを出すか決める問いか (他の問いの条件が見る問い). 任意の問いでも ② 調整する欄に
+   * 置かず ① に残す (答えで後の問いが変わり, 問題の形を決めるため)
+   */
+  gate?: boolean
   /** 段に分けた問題での段の番号 (課題に 1 つの問いは null. 段が 1 つの問題では無い) */
   part?: number | null
 }
@@ -493,6 +498,8 @@ export interface Problem {
   open_errors: Finding[]
   /** 書き出した学習のプロジェクト (書き出していなければ null) */
   project?: ProjectRecord | null
+  /** 手元のデータを読み方を決めて入れたか (段に分けた問題では段ごとの parts の値を見る) */
+  shaped?: boolean
   finished: boolean
   /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
   file_version: number | null
@@ -572,6 +579,8 @@ export interface ProblemPart {
   open_errors: Finding[]
   project?: ProjectRecord | null
   requires: FeatureRequirement[]
+  /** 手元のデータを読み方を決めて入れたか */
+  shaped?: boolean
 }
 
 /** 一覧の 1 行 */

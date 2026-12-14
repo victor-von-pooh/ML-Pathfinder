@@ -32,9 +32,10 @@ async function confirmText(box: Locator, text: string) {
 /**
  * 今の節で畳んだ問いを全て出す (畳んでいなければ何もしない). 画面は次に答える問いより後のまだ答えて
  * いない問いと, 答えた問いを畳むので, 問いの並びと違う順で答えるテストや, 答えた問いを直すテストは
- * 先に出す
+ * 先に出す. 流れで問わない任意の問いは ② 調整する欄にあるので, ② も開く
  */
 async function unfold(page: Page) {
+  await openFold(page, '調整する')
   const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
   if (await more.isVisible()) await more.click()
   // 型を選んだ段 (答えが型と全て同じ段も) は, 型が入れた問いを閉じるので「答えを直す」で開く
@@ -88,9 +89,13 @@ const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
 
 /** 確認が通知 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
 async function expectOnlyNotice(page: Page, text: string) {
+  // ① の確認はエラーだけで, お知らせは ③ 詳しく見る欄の「注意と参考」に並ぶ
   const checks = page.getByRole('region', { name: '確認' })
-  await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
-  const item = page.getByRole('list', { name: '確認', exact: true }).getByRole('listitem')
+  await expect(checks.getByRole('heading', { name: '確認 (0)' })).toBeVisible()
+  await openFold(page, '詳しく見る')
+  const notes = page.getByRole('region', { name: '注意と参考' })
+  await expect(notes.getByRole('heading', { name: '注意と参考 (1)' })).toBeVisible()
+  const item = page.getByRole('list', { name: '注意と参考', exact: true }).getByRole('listitem')
   await expect(item).toContainText('通知')
   await expect(item).toContainText(text)
 }
@@ -432,6 +437,8 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
       kind: string
       applies: boolean
       multiline: boolean
+      required: boolean
+      ask?: boolean
     }[]
   ).filter((q) => q.kind === 'text' && q.applies)
   // 名前で答える問い (課題の持ち主, 指標の名前と単位, 承認する人など) は 1 行, 他は複数行
@@ -447,6 +454,8 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
       page.getByRole('heading', { level: 2, name: new RegExp(`^${question.section}\\. `) }),
     ).toBeVisible()
     await unfold(page)
+    // 流れで問わない任意の問いは ② 調整する欄にある
+    if (!question.required && !question.ask) await openFold(page, '調整する')
     const box = page.locator(`[id="q-${question.id}"]`)
     await expect(box).toBeVisible()
     expect(await box.evaluate((node) => node.tagName), question.id).toBe(
@@ -550,9 +559,11 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^6\b/ })
     .click()
+  // 漏れの疑いは注意なので, ③ 詳しく見る欄の「注意と参考」に出る
+  await openFold(page, '詳しく見る')
   await expect(
     page
-      .getByRole('list', { name: '確認', exact: true })
+      .getByRole('list', { name: '注意と参考', exact: true })
       .getByText(/customers は目的変数とほぼ同じ動き/),
   ).toBeVisible({ timeout: 20_000 })
 })
@@ -612,7 +623,8 @@ test('説明の行がある CSV は, 読み方を決めて入れられ, 後か�
     page.getByRole('textbox', { name: questionTitle('information.columns'), exact: true }),
   ).toHaveValue('date\n平均気温(℃)\nrain\numbrella')
 
-  // 読み方を変えると今の読み方で開き, 作る列を消して読み直せる
+  // 読み方を変えると今の読み方で開き, 作る列を消して読み直せる (② 調整する欄のデータの読み方)
+  await openFold(page, '調整する')
   await page.getByRole('button', { name: '読み方を変える' }).click()
   await expect(shape.getByText('今の読み方です', { exact: false })).toBeVisible()
   await expect(
@@ -671,6 +683,8 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
 
   // 7 の節で「1 日前と同じ」と書くと, 曜日の差の分の損が出る
   await nav.getByRole('button', { name: /^7\b/ }).click()
+  // 今のやり方は流れで問わない任意の問いなので, ② 調整する欄で答える
+  await openFold(page, '調整する')
   await page.getByLabel(questionTitle('action.current')).selectOption('lag')
   // 期の数の欄の名前は ML-Quest の問いの欄から
   await page.getByLabel(/期の数 k/).fill('1')
@@ -704,12 +718,16 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(page.getByText('40 行、7 列')).toBeVisible()
   await nav.getByRole('button', { name: /^7\b/ }).click()
+  // 今のやり方は流れで問わない任意の問いなので, ② 調整する欄で答える
+  await openFold(page, '調整する')
   await page.getByLabel(questionTitle('action.current')).selectOption('lag')
   await page.getByLabel(/期の数 k/).fill('1')
   await page.getByRole('button', { name: '保存' }).last().click()
   await expect(page.getByText(/今のやり方の損は 39 日で/).first()).toBeVisible({ timeout: 20_000 })
 
-  // 開くと幅の欄が出る (今ある量と量の刻みは結論を変えないので出さない)
+  // 値を決める手伝いは ③ 詳しく見る欄にある. 開くと幅の欄が出る (今ある量と量の刻みは結論を
+  // 変えないので出さない)
+  await openFold(page, '詳しく見る')
   await page.getByRole('button', { name: '値を決める手伝い' }).click()
   await expect(page.getByLabel('今ある量の下')).toHaveCount(0)
   await page.getByLabel('1 単位足りないときの損の下').fill('100')
@@ -776,10 +794,10 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   )
   await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
   await page.getByRole('button', { name: '保存' }).first().click()
-  await expect(page.getByRole('list', { name: '確認', exact: true })).not.toContainText(
-    'effect_goal',
-  )
-  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('無作為')
+  await expect(page.getByRole('region', { name: '確認' })).not.toContainText('effect_goal')
+  // 無作為に割り当てて確かめる案内はお知らせなので, ③ 詳しく見る欄の「注意と参考」に出る
+  await openFold(page, '詳しく見る')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('無作為')
 })
 
 test('守る指標の名前を書くと, 向きと守る線の問いが出て, 筋道に出る', async ({ page }) => {
@@ -797,7 +815,9 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出して守る線に答える
   await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
-  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText('守る線')
+  // 守る線を成功の基準に書く案内はお知らせなので, ③ 詳しく見る欄の「注意と参考」に出る
+  await openFold(page, '詳しく見る')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('守る線')
   await confirmText(page.getByRole('textbox', { name: questionTitle('issue.guard.line') }), '5')
   await page
     .getByRole('radiogroup', { name: contains(questionTitle('issue.guard.better')) })
@@ -819,7 +839,9 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
     .getByRole('radio', { name: contains(choiceLabel('ml.parts.0.consumer', 'system')) })
     .check()
   await expect(downstream).toBeVisible()
-  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
+  // 後段が求めるものが空という注意は, ③ 詳しく見る欄の「注意と参考」に出る
+  await openFold(page, '詳しく見る')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText(
     '後段が求める形と精度',
   )
   await confirmText(downstream, '発注の仕組み. 品ごとの個数')
@@ -2564,6 +2586,8 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   await expect(page.getByRole('heading', { name: CLASSIFICATION_SAMPLE })).toBeVisible()
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^7\b/ }).click()
+  // 数える量は流れで問わない任意の問いなので, ② 調整する欄にある
+  await openFold(page, '調整する')
   const title = questionTitle('issue.guard.counted')
   const group = page.getByRole('radiogroup', { name: title, exact: true })
   // 選ぶ意思決定の量だけ (量を決める型の量は出ない)
@@ -2586,6 +2610,8 @@ test('意思決定のある問題は 7 の節で行動の言い方, 数え方, �
   await openSample(page, CLASSIFICATION_SAMPLE)
   const nav = page.getByRole('navigation', { name: '問いの節' })
   await nav.getByRole('button', { name: /^7\b/ }).click()
+  // 行動の言い方, 数え方, 損の単位は流れで問わない任意の問いなので, ② 調整する欄にある
+  await openFold(page, '調整する')
   const action = page.getByRole('textbox', { name: contains(questionTitle('action.terms.action')) })
   const unit = page.getByRole('textbox', { name: contains(questionTitle('action.terms.unit')) })
   const lossUnit = page.getByRole('textbox', {
@@ -2613,6 +2639,8 @@ test('意思決定のある問題は 7 の節で行動の言い方, 数え方, �
   )
   await page.reload()
   await nav.getByRole('button', { name: /^7\b/ }).click()
+  // 開き直すと ② はたたんだ形に戻るので, 開いてから見る
+  await openFold(page, '調整する')
   await expect(action).toHaveValue('に連絡する')
   await expect(unit).toHaveValue('名')
   await expect(lossUnit).toHaveValue('分')
@@ -2796,6 +2824,8 @@ test('図形の写真の仕分けの問題は, 画像のフォルダを入れて
     .locator('input[value="accuracy"]')
     .check()
   await expect(page.getByText(`「${metricTitle}」を保存しました`)).toBeVisible()
+  // 指標の今の値は流れで問わない任意の問いなので, ② 調整する欄にある
+  await openFold(page, '調整する')
   await expect(page.getByText(/で、accuracy はいくつですか \(分かれば\)/)).toBeVisible()
 
   const dir = await exportProject(page, 'shapes-project')

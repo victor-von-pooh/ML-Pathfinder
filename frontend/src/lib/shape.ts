@@ -1,5 +1,8 @@
 import type { Shape } from '../api/types'
 
+/** 「読み方を決める」で読み方を変えられるファイル (ML-EDA の csv の読み込みの拡張子) */
+export const CSV_PATTERN = /\.(csv|tsv|txt|dat|data)$/i
+
 /** 作る列の比べ方 (ML-EDA の condition の compare のうち, 値と比べるもの) と画面の名前 */
 export const COMPARES = [
   { value: '>=', label: '以上' },
