@@ -15,6 +15,12 @@ afterEach(() => {
 })
 
 /** 文の欄に書いて「確定」を押す (確定した答えの欄は, 先に「修正」で開く) */
+/** たたんだ欄 (② 調整する, ③ 詳しく見る) を開く (R32 の 3 つの欄) */
+async function openFold(title: '調整する' | '詳しく見る') {
+  const toggle = await screen.findByRole('button', { name: new RegExp(`^${title}`) })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
+}
+
 function confirmText(box: HTMLElement, value: string) {
   const field = within(box.closest<HTMLElement>('[id^="field-"]')!)
   if (box.hasAttribute('readonly')) fireEvent.click(field.getByRole('button', { name: '修正' }))
@@ -493,9 +499,10 @@ describe('ProblemPage のパス', () => {
     expect(within(summary).getByRole('button', { name: '答えていない問いへ' })).toBeInTheDocument()
   })
 
-  it('右の欄の筋道は頭の 4 つの文だけを出し, 「全てを見る」で開いて「閉じる」で戻す', async () => {
+  it('詳しく見る欄の筋道は頭の 4 つの文だけを出し, 「全てを見る」で開いて「閉じる」で戻す', async () => {
     const summary = ['課題の文', '指標の文', '分解の文', '決めることの文', '役割の文', '使い道の文']
     renderProblem({ ...PROBLEM, summary }, '/problems/aaaaaaaaaaaa?section=1')
+    await openFold('詳しく見る')
     const list = await screen.findByRole('list', { name: '筋道' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(4)
     expect(list).not.toHaveTextContent('役割の文')
@@ -513,6 +520,7 @@ describe('ProblemPage のパス', () => {
       { ...PROBLEM, summary: ['課題の文', '指標の文'] },
       '/problems/aaaaaaaaaaaa?section=1',
     )
+    await openFold('詳しく見る')
     const list = await screen.findByRole('list', { name: '筋道' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /全てを見る/ })).toBeNull()
@@ -2021,6 +2029,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     stubExport('none')
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
     await enabled('書き出して次の段階へ')
+    await openFold('調整する')
     fireEvent.click(screen.getByRole('button', { name: '名前を変える' }))
     expect(screen.getByRole('button', { name: '変える' })).toBeInTheDocument()
     expect(greenButtons()).toBe(0)
@@ -2582,10 +2591,15 @@ describe('段に分けた問題', () => {
     return { scrolled }
   }
   /** 受け渡しの欄で選ばれている段のボタン */
-  const shownHandoff = async () =>
-    within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
-      pressed: true,
-    })
+  const shownHandoff = async () => {
+    await openFold('詳しく見る')
+    return within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole(
+      'button',
+      {
+        pressed: true,
+      },
+    )
+  }
 
   it('機械学習を使わない段に分けた問題は, 段ごとに書き出す文も書き出すボタンも要点の欄に出さない', async () => {
     vi.stubGlobal(
@@ -2667,6 +2681,48 @@ describe('段に分けた問題', () => {
     // 段の名前が数字でも, 番号の 0 として 1 つ目の段を開かない
     renderChained('/problems/aaaaaaaaaaaa?section=5&part=0')
     expect(await shownHandoff()).toHaveTextContent('傘')
+  })
+
+  it('開いたときは調整する欄と詳しく見る欄をたたみ, 次にすることの書き出すボタンは上に出す', async () => {
+    renderChained('/problems/aaaaaaaaaaaa?section=5&handoff=1')
+    const adjust = await screen.findByRole('button', { name: /^調整する/ })
+    const details = screen.getByRole('button', { name: /^詳しく見る/ })
+    expect(adjust).toHaveAttribute('aria-expanded', 'false')
+    expect(details).toHaveAttribute('aria-expanded', 'false')
+    // たたんだ中身は描かない
+    expect(screen.queryByRole('group', { name: '受け渡しを見る段' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '名前を変える' })).toBeNull()
+    // 確認の欄はたたまない
+    expect(screen.getByRole('region', { name: '確認' })).toBeVisible()
+  })
+
+  it('段だけを指す行き先 (handoff だけ) で開いたときは, 詳しく見る欄を開いて受け渡しの欄を出す', async () => {
+    renderChained('/problems/aaaaaaaaaaaa?handoff=0')
+    expect(await screen.findByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(
+      within(await screen.findByRole('group', { name: '受け渡しを見る段' })).getByRole('button', {
+        pressed: true,
+      }),
+    ).toHaveTextContent('天気')
+    expect(screen.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('段だけを指す行き先で開いた後に節を選んでも, 詳しく見る欄は開いたまま', async () => {
+    renderChained('/problems/aaaaaaaaaaaa?handoff=0')
+    const details = await screen.findByRole('button', { name: /^詳しく見る/ })
+    expect(details).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '次の節' }))
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent('section='))
+    expect(screen.getByRole('button', { name: /^詳しく見る/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
   })
 
   /** 1 段目と 2 段目に答えていない問いがあり, 1 段目の手元のデータも入っていない問題 */

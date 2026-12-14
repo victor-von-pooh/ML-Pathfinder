@@ -246,8 +246,9 @@ describe('StageApp', () => {
     it('消すと呼び, 消せなければ呼ばない', async () => {
       vi.stubGlobal('confirm', () => true)
       stubApi()
-      // 消すのは「…」のメニューの中
+      // 消すのはたたんだ「調整する」の「…」のメニューの中
       const remove = async () => {
+        fireEvent.click(await screen.findByRole('button', { name: /^調整する/ }))
         fireEvent.click(await screen.findByRole('button', { name: 'その他の操作' }))
         fireEvent.click(screen.getByRole('menuitem', { name: 'この問題を消す' }))
       }

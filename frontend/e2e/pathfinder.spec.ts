@@ -10,6 +10,7 @@ import {
   IMAGE_SAMPLE,
   RANK_SAMPLE,
   READY_SAMPLE,
+  openFold,
   openHandoff,
   openSample,
 } from './samples.js'
@@ -822,7 +823,8 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
     '後段が求める形と精度',
   )
   await confirmText(downstream, '発注の仕組み. 品ごとの個数')
-  // 筋道は頭の 4 つの文だけを出すので, 全てを開いてから見る
+  // 筋道は詳しく見る欄の中にあり, 頭の 4 つの文だけを出すので, 全てを開いてから見る
+  await openFold(page, '詳しく見る')
   await page.getByRole('button', { name: /^全てを見る/ }).click()
   await expect(page.getByText(/予測の使い道: 後段の仕組みに渡す/)).toBeVisible()
 })
@@ -940,9 +942,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   )
 
   // 役割, 正解の種類と出どころ, 処理, 指標が渡り, データが無くても骨組みを書き出せる
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: 予測する')
   await expect(card).toContainText('正解の種類: 点群')
@@ -1022,9 +1022,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expectOnlyNotice(page, FORECAST_NOTICE)
 
   // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
   await expect(card.getByText(/監視する指標\s*valid\/wape/)).toBeVisible()
@@ -1078,9 +1076,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
-  const prepare = page.locator('section').filter({
-    has: page.getByRole('heading', { name: /学習・評価の段階の準備/ }),
-  })
+  const prepare = page.getByRole('region', { name: /学習・評価の段階の準備/ })
   await expect(prepare).toHaveCount(0)
 
   // 効果の見積もりで, シミュレータ (MuJoCo) で試して集める. 答えの途中からカードが出る
@@ -1101,6 +1097,8 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     questionTitle('ml.parts.0.collect'),
     startsWith(choiceLabel('ml.parts.0.collect', 'simulator')),
   )
+  // 準備のカードは詳しく見る欄の中
+  await openFold(page, '詳しく見る')
   await expect(prepare).toContainText('強化学習')
   await choose(
     page,
@@ -1173,9 +1171,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await expectOnlyNotice(page, EFFECT_NOTICE)
 
   // 後ろの段階に渡す値に, 要る機能と方策の守り, 人が決めることが出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('方策の安全上の制約')
   await expect(card).toContainText('各関節の速さは毎秒 0.5 rad まで')
@@ -1308,9 +1304,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   await page.reload()
 
   // 後ろの段階に渡す値は, 画像と表の生成では分割を渡すと書く
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText(
     /画像と表の生成、クラスタリング: 分割\s*ランキング: 分割と反応の時刻の列/,
@@ -1439,9 +1433,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await expect(page.locator('#export-reason')).toHaveCount(0)
 
   // 後ろの段階に渡す値に, 表の生成の雛形と, 分布の近さを小さく見る監視が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('正解の種類: 表')
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
@@ -1583,9 +1575,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 並べる件数と列の役割, 時刻の順の分割, 2 塔の雛形が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: ランキング')
   await expect(card).toContainText('ユーザーごとに上位 10 件を並べる')
@@ -1741,9 +1731,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 群の数と列, 数え方の言葉, 評価, 無作為の分割, 雛形が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: クラスタリング')
   await expect(card).toContainText('3 つのグループに分ける')
@@ -1916,9 +1904,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 列, 度合いの決め方の言葉, 件数の上限, 評価, 振り分けが出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('正解の種類: 異常か正常か')
   await expect(card.getByText(/^異常の正解の列/)).toHaveText(/is_anomaly/)
@@ -2128,9 +2114,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 列, 効果の意味, K と配る数の上限, 評価, 配る判断が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^処置の列/)).toHaveText(/coupon/)
@@ -2337,9 +2321,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 列, 今の値段, 候補と上限, 評価, 値段の判断が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: 効果を見積もる')
   await expect(card.getByText(/^値段の列/)).toHaveText(/price/)
@@ -2534,9 +2516,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 後ろの段階に渡す値に, 列, 期間, 水準と τ, 評価, 発注の判断が出る
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: 予測する')
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
@@ -2592,9 +2572,7 @@ test('守る指標の数える量は 7 の節に意思決定の型に合う選�
   ).toBeVisible()
   await expect(group.getByLabel(/足りなかった/)).toHaveCount(0)
   await choose(page, title, choiceLabel('issue.guard.counted', 'selected'))
-  const card = page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: '後続の段階に渡す値' }) })
+  const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card.getByText(/バックテストで数える量/)).toHaveText(
     'バックテストで数える量: 選んだ件数',
@@ -2836,18 +2814,13 @@ test('クーポンを配る相手の問題は, 全て答えた状態で開き, �
   await exportProject(page, 'uplift-sample-project')
 })
 
-// 節の問いの欄は, 右の補足の欄が長くても中身の高さで終わる (下に空の余白を作らない)
+// 節の問いの欄は, 右の確認の欄が長くても中身の高さで終わる (下に空の余白を作らない)
 test('問題の画面の節の問いの欄は中身の下に余白を作らない', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
   const card = page.getByRole('region', { name: '節の問い' })
   await expect(card).toBeVisible()
-  // 右の補足の欄が節の問いより長い (余白が出る条件) ことを先に確かめる
-  const aside = page.getByRole('complementary', { name: 'この問題の補足' })
-  const asideHeight = (await aside.boundingBox())?.height ?? 0
-  const cardHeight = (await card.boundingBox())?.height ?? 0
-  expect(asideHeight).toBeGreaterThan(cardHeight)
   // 枠の余白だけ (中身の下に右の欄の高さまでの空きがない)
   await expect
     .poll(() =>
@@ -2911,7 +2884,8 @@ test('段の次にすることの行き先を開くと, その段の次に答え
   await expect(next).toBeInViewport()
   // ユーザーが入力欄を探さずにそのまま答えられるように, 問いの入力にフォーカスがある
   await expect(next.locator(':focus')).toHaveCount(1)
-  // 受け渡しの欄も 2 段目
+  // 受け渡しの欄 (詳しく見る欄の中) も 2 段目
+  await openFold(page, '詳しく見る')
   await expect(
     page.getByRole('group', { name: '受け渡しを見る段' }).getByRole('button', { pressed: true }),
   ).toHaveText(/傘/)

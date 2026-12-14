@@ -12,7 +12,7 @@ const OpenContext = createContext<{ open: boolean; setOpen: (open: boolean) => v
 
 /**
  * 渡せるときの欄. 要点 (状態のラベルと 1 文) を出し, 段階ごとの値は「詳しく」に畳む
- * (値の並びが長く, 補足の欄を埋めるため)
+ * (値の並びが長く, ③ 詳しく見る欄を埋めるため)
  */
 function HandoffShell({ children }: { children: ReactNode }) {
   const { open, setOpen } = useContext(OpenContext)

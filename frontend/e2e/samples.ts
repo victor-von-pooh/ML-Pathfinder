@@ -66,10 +66,21 @@ export async function openSample(page: Page, name: string): Promise<void> {
 }
 
 /**
- * 後続の段階に渡す値の「詳しく」を開く (渡せないうちは「詳しく」が無いので何もしない).
- * 開いたかは欄が持っているので, 答えで欄の形が替わっても開いたまま
+ * たたんだ欄 (② 調整する, ③ 詳しく見る) を開く. 開いていれば何もしない. 本物の Chrome では
+ * ボタンの名前が「調整する 、 既定のまま」のように読まれるので, 前だけで合わせる
+ */
+export async function openFold(page: Page, title: '調整する' | '詳しく見る'): Promise<void> {
+  const toggle = page.getByRole('button', { name: new RegExp(`^${title}`) })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
+/**
+ * 詳しく見る欄を開き, 後続の段階に渡す値の「詳しく」を開く (渡せないうちは「詳しく」が無いので
+ * 何もしない). 開いたかは欄が持っているので, 答えで欄の形が替わっても開いたまま
  */
 export async function openHandoff(page: Page): Promise<void> {
+  await openFold(page, '詳しく見る')
   const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')
   if ((await details.count()) === 0) return
   if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open)))

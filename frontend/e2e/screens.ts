@@ -88,6 +88,9 @@ async function openSample(page: Page, name: string) {
 
 /** 後続の段階に渡す値の「詳しく」を開く (画面の例で渡す値を見せるため) */
 async function openHandoff(page: Page) {
+  // 受け渡しの欄は ③ 詳しく見る欄の中
+  const toggle = page.getByRole('button', { name: /^詳しく見る/ })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
   const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')
   if ((await details.count()) === 0) return
   if (!(await details.evaluate((element) => (element as HTMLDetailsElement).open)))
