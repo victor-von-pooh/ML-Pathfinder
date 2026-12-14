@@ -18,6 +18,7 @@ import {
   Card,
   DoneMark,
   ErrorBox,
+  Fold,
   MoreMenu,
   PageHeader,
   Spinner,
@@ -49,7 +50,7 @@ import { ShapeDialog } from './ShapeDialog'
 /** 節の数 (ML-Quest の SECTIONS) */
 const SECTION_COUNT = 10
 
-/** 右の欄の筋道で, 開く前に出す頭の文の数 (筋道は左の列の答えと同じ内容なので, 長く出さない) */
+/** ③ 詳しく見る欄の筋道で, 開く前に出す頭の文の数 (筋道は左の列の答えと同じ内容なので, 長く出さない) */
 const PATH_HEAD = 4
 
 /** 検索の引数 section の節 (無いか範囲の外なら null) */
@@ -977,6 +978,16 @@ export function ProblemPage() {
   const handoffParam = params.get('handoff')
   const exportParam = params.get('export')
   const scrolledTo = useRef<string | null>(null)
+  // 行き先が段だけを指す (検索の引数 handoff だけで, 節も書き出しも指さない) か. ③ の受け渡しの欄を
+  // 指すので, ③ を開いて始める (R32 の「指す欄を開いて出す」). 開いた画面のまま行き先が段だけに
+  // 替わったときは, ③ の key を替えて開き直す. 節を選んで外れたときは, 開いた形のまま残す
+  const handoffOnly = params.has('handoff') && !params.has('section') && !params.has('export')
+  const [handoffShown, setHandoffShown] = useState(handoffOnly)
+  const [detailsKey, setDetailsKey] = useState(0)
+  if (handoffOnly !== handoffShown) {
+    setHandoffShown(handoffOnly)
+    if (handoffOnly) setDetailsKey((now) => now + 1)
+  }
   const hasProblem = query.data !== undefined
   const dialogOpen = exporting !== false || exportParam !== null
   useEffect(() => {
@@ -1467,7 +1478,8 @@ export function ProblemPage() {
                       // 返すので, 書き出せると約束しない
                       'まだ答えていない問いに答えると、書き出せるかが分かります。'
                     : withPeriod(problem.export_error)}
-                {problem.ready && '渡す値は「後続の段階に渡す値」の欄で見られます。'}
+                {problem.ready &&
+                  '渡す値は「詳しく見る」の「後続の段階に渡す値」の欄で見られます。'}
               </p>
             )}
             {!chained && problem.exportable && problem.open_errors.length > 0 && (
@@ -1556,7 +1568,6 @@ export function ProblemPage() {
                 {`次に変えると、バージョン ${formatVersion} で書きます。`}
               </p>
             )}
-          <RequiresCard requires={problem.requires} />
           {/* 狭い幅でも 1 列の幅を画面に収める (既定の列は中身の幅まで広がり, ページの横幅を広げるため) */}
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
             <SectionList
@@ -1990,12 +2001,23 @@ export function ProblemPage() {
             </Card>
           </div>
         </div>
-        <aside
-          aria-label="この問題の補足"
-          className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 text-[15px]"
-        >
-          <div className="flex flex-col gap-2 border-b border-line pb-5">
-            <h2 className="text-[15px] font-bold">この問題</h2>
+        {/* 確認は ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを直す」も
+            ここを指すため. 注意と参考を ③ に分けるのは TODO) */}
+        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 text-[15px]">
+          <FindingsCard
+            problem={problem}
+            all={allFindings.filter((f) => !ahead(f))}
+            pending={todoIds}
+            nextIn={(number) => focused(visible, todoIds, number).next}
+            onJump={jump}
+          />
+        </div>
+      </div>
+      <div className="mt-6 flex flex-col gap-6">
+        {/* ② 調整する欄 (R32). 既定の値のある部品はまだ無いので, たたんだ行に要約を出さない */}
+        <Fold title="調整する">
+          <div className="flex flex-col gap-2">
+            <h3 className="text-[15px] font-bold">この問題</h3>
             <p className="text-ink-2">更新 {formatTime(problem.updated_at)}</p>
             <div className="flex flex-wrap gap-2">
               <Button icon={Pencil} onClick={() => setRenaming(problem.name)}>
@@ -2053,73 +2075,73 @@ export function ProblemPage() {
               </form>
             )}
           </div>
-          <Card title="課題から行動までの筋道">
-            {problem.summary.length === 0 ? (
-              <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
-            ) : (
-              <>
-                <ul
-                  id="summary-list"
-                  aria-label="筋道"
-                  className="flex list-disc flex-col gap-1 pl-5 text-sm"
-                >
-                  {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
-                    (sentence) => (
-                      <li key={sentence} className="whitespace-pre-line">
-                        {sentence}
-                      </li>
-                    ),
-                  )}
-                </ul>
-                {problem.summary.length > PATH_HEAD && (
-                  <Button
-                    variant="ghost"
-                    className="mt-2"
-                    aria-expanded={pathOpen}
-                    aria-controls="summary-list"
-                    onClick={() => setPathOpenFor(pathOpen ? null : id)}
+        </Fold>
+        {/* ③ 詳しく見る欄 (R32). 次にすることのバーが段だけを指して (?handoff=<段>) 開いたときは,
+          受け渡しの欄を見せるために開いて始める */}
+        <Fold key={`${id}:${detailsKey}`} title="詳しく見る" defaultOpen={handoffOnly}>
+          <div className="flex flex-col gap-6 text-[15px]">
+            <RequiresCard requires={problem.requires} />
+            <Card title="課題から行動までの筋道">
+              {problem.summary.length === 0 ? (
+                <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
+              ) : (
+                <>
+                  <ul
+                    id="summary-list"
+                    aria-label="筋道"
+                    className="flex list-disc flex-col gap-1 pl-5 text-sm"
                   >
-                    {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
-                  </Button>
-                )}
-              </>
-            )}
-          </Card>
-          <FindingsCard
-            problem={problem}
-            all={allFindings.filter((f) => !ahead(f))}
-            pending={todoIds}
-            nextIn={(number) => focused(visible, todoIds, number).next}
-            onJump={jump}
-          />
-          {shownPart ? (
-            <div className="flex flex-col gap-2">
-              {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
-              <div role="group" aria-label="受け渡しを見る段" className="flex flex-wrap gap-1.5">
-                {problem.parts.map((part) => (
-                  <Button
-                    key={part.index}
-                    aria-pressed={part.index === shownPart.index}
-                    className={clsx(
-                      part.index === shownPart.index &&
-                        'border-accent bg-accent-soft text-accent-text',
+                    {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
+                      (sentence) => (
+                        <li key={sentence} className="whitespace-pre-line">
+                          {sentence}
+                        </li>
+                      ),
                     )}
-                    onClick={() => selectPart(part.index)}
-                  >
-                    {partLabel(part)}
-                  </Button>
-                ))}
+                  </ul>
+                  {problem.summary.length > PATH_HEAD && (
+                    <Button
+                      variant="ghost"
+                      className="mt-2"
+                      aria-expanded={pathOpen}
+                      aria-controls="summary-list"
+                      onClick={() => setPathOpenFor(pathOpen ? null : id)}
+                    >
+                      {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
+                    </Button>
+                  )}
+                </>
+              )}
+            </Card>
+            {shownPart ? (
+              <div className="flex flex-col gap-2">
+                {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
+                <div role="group" aria-label="受け渡しを見る段" className="flex flex-wrap gap-1.5">
+                  {problem.parts.map((part) => (
+                    <Button
+                      key={part.index}
+                      aria-pressed={part.index === shownPart.index}
+                      className={clsx(
+                        part.index === shownPart.index &&
+                          'border-accent bg-accent-soft text-accent-text',
+                      )}
+                      onClick={() => selectPart(part.index)}
+                    >
+                      {partLabel(part)}
+                    </Button>
+                  ))}
+                </div>
+                <HandoffCard
+                  problem={partProblem(problem, shownPart)}
+                  splits={info.data?.splits}
+                  onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+                />
               </div>
-              <HandoffCard
-                problem={partProblem(problem, shownPart)}
-                splits={info.data?.splits}
-                onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
-              />
-            </div>
-          ) : (
-            <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
-          )}
-        </aside>
+            ) : (
+              <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
+            )}
+          </div>
+        </Fold>
       </div>
       {shaping && (
         <ShapeDialog
