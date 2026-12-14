@@ -395,12 +395,15 @@ function FindingsCard({
   nextIn,
   onJump,
   notes = false,
+  onOpenNotes,
 }: {
   problem: Problem
   /** データからの確認も含めた確認 */
   all: Finding[]
   /** ③ の「注意と参考」として描くか (偽なら ① の「確認」) */
   notes?: boolean
+  /** ① から ③ の「注意と参考」を開いて移る */
+  onOpenNotes?: () => void
   /**
    * 次に答える問いの候補 (節の一覧と同じ組. 流れで問う任意の問いのうち, 答えておらず「答えない」も
    * 選んでいない問いを含む). 残りの数と次の問いは, 節の一覧と「次にすること」と同じ数え方にする
@@ -480,9 +483,16 @@ function FindingsCard({
         </ul>
       )}
       {noteCount > 0 && (
-        <p className="mt-3 text-xs text-ink-2">
-          {`ほかに、見直すところや参考の項目が ${noteCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
-        </p>
+        <div className="mt-3 flex flex-col items-start gap-2 text-xs text-ink-2">
+          <p id="notes-count">
+            {`ほかに、見直すところや参考の項目が ${noteCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
+          </p>
+          {onOpenNotes && (
+            <Button variant="ghost" aria-describedby="notes-count" onClick={onOpenNotes}>
+              注意と参考を開く
+            </Button>
+          )}
+        </div>
       )}
     </Card>
   )
@@ -1009,21 +1019,45 @@ export function ProblemPage() {
     setHandoffShown(handoffOnly)
     if (handoffOnly) setDetailsKey((now) => now + 1)
   }
-  // ② 調整する欄を開いて始めるか. ② の中を指す操作 (② の問いへ移る, 段を足す欄へ) で, 閉じていれば
-  // key を替えて開いた形で作り直す (Fold は開いたかを中だけで持つため). 問題を替えたら初めの形に戻す
-  const [adjustOpen, setAdjustOpen] = useState({ id: '', count: 0 })
+  // ② と ③ を開いて始めるか. 欄の中を指す操作 (② の問いへ移る, 段を足す欄へ, 注意と参考を開く) で,
+  // 閉じていれば key を替えて開いた形で作り直す (Fold は開いたかを中だけで持つため). 別の問題へ
+  // 移ったら数を捨てる (戻ったときに, 前に開いた欄が開いたまま始まらないように)
+  const [forced, setForced] = useState({ id: '', adjust: 0, details: 0 })
+  if (forced.id !== '' && forced.id !== id) setForced({ id: '', adjust: 0, details: 0 })
+  const adjustCount = forced.id === id ? forced.adjust : 0
+  const detailsCount = forced.id === id ? forced.details : 0
   const adjustRef = useRef<HTMLDivElement>(null)
-  // ② を開いた後に動かす (② の中の入力へ移るなど)
-  const afterAdjust = useRef<(() => void) | null>(null)
-  const adjustShown = () =>
-    adjustRef.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') ===
-    'true'
-  const openAdjust = () =>
-    setAdjustOpen((now) => ({ id, count: now.id === id ? now.count + 1 : 1 }))
+  const detailsRef = useRef<HTMLDivElement>(null)
+  // 欄を開いた後に動かす (欄の中の入力へ移るなど)
+  const afterOpen = useRef<(() => void) | null>(null)
+  const shownIn = (ref: { current: HTMLDivElement | null }) =>
+    ref.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
+  const adjustShown = () => shownIn(adjustRef)
+  const openPane = (pane: 'adjust' | 'details') =>
+    setForced((now) => {
+      const base = now.id === id ? now : { id, adjust: 0, details: 0 }
+      return { ...base, [pane]: base[pane] + 1 }
+    })
+  const openAdjust = () => openPane('adjust')
+  // 欄を開いて (開いていればそのまま) go を動かす
+  const withPane = (pane: 'adjust' | 'details', go: () => void) => {
+    if (shownIn(pane === 'adjust' ? adjustRef : detailsRef)) go()
+    else {
+      afterOpen.current = go
+      openPane(pane)
+    }
+  }
   useEffect(() => {
-    afterAdjust.current?.()
-    afterAdjust.current = null
-  }, [adjustOpen])
+    afterOpen.current?.()
+    afterOpen.current = null
+  }, [forced])
+  // ③ の「注意と参考」を開いて移り, focus を移す
+  const goNotes = () =>
+    withPane('details', () => {
+      const pane = document.getElementById('notes-pane')
+      pane?.scrollIntoView({ block: 'start' })
+      pane?.focus({ preventScroll: true })
+    })
   // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある)
   const goParts = () => {
     const go = () => {
@@ -1032,11 +1066,8 @@ export function ProblemPage() {
       ;(input ?? panel)?.scrollIntoView({ block: 'center' })
       input?.focus({ preventScroll: true })
     }
-    if ((query.data !== undefined && isChained(query.data)) || adjustShown()) go()
-    else {
-      afterAdjust.current = go
-      openAdjust()
-    }
+    if (query.data !== undefined && isChained(query.data)) go()
+    else withPane('adjust', go)
   }
   const hasProblem = query.data !== undefined
   const dialogOpen = exporting !== false || exportParam !== null
@@ -1061,7 +1092,7 @@ export function ProblemPage() {
   // 「答えない」と「選び終えた」で次に答える問いが替わったら, その問いへ入力の位置を移す
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section, revealed, declinedCount, choosing, expanded, adjustOpen])
+  }, [section, revealed, declinedCount, choosing, expanded, forced])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -1461,9 +1492,20 @@ export function ProblemPage() {
         shaped: (part === null ? problem.shaped : problem.parts[part]?.shaped) === true,
       }
     })
-  // ② のたたんだ行の要約の数. 答えた任意の問いと, 読み方を決めて入れたデータ
-  const changedCount =
-    adjustQuestions.filter((q) => q.answered).length + readings.filter((r) => r.shaped).length
+  // ② のたたんだ行の要約. 数えるのは, 答えた任意の問いと, 読み方を決めて入れたデータ (手元のデータの
+  // 問いの節に数える). ② に見えるのは今の節の問いなので, 今の節の数を出し, 他の節にもあれば全体の
+  // 数を添える
+  const changedIn = (number: number | null) =>
+    adjustQuestions.filter((q) => q.answered && (number === null || q.section === number)).length +
+    readings.filter((r) => r.shaped && (number === null || r.question.section === number)).length
+  const changedHere = changedIn(section)
+  const changedAll = changedIn(null)
+  const adjustSummary =
+    changedAll === 0
+      ? '既定のまま'
+      : `${changedHere === 0 ? 'この節は既定のまま' : `この節で ${changedHere} 項目を変えた`}${
+          changedAll > changedHere ? ` (全体で ${changedAll} 項目)` : ''
+        }`
   // 段の欄 (段に分けた問題では ① の 5 の節の頭, 段が 1 つの問題では ② に置く)
   const partsPanel =
     problem.uses_ml === true ? (
@@ -2015,17 +2057,13 @@ export function ProblemPage() {
                   </p>
                   <Button
                     variant="ghost"
-                    onClick={() => {
-                      const go = () =>
+                    onClick={() =>
+                      withPane('adjust', () =>
                         document
                           .getElementById('adjust-questions')
-                          ?.scrollIntoView({ block: 'start' })
-                      if (adjustShown()) go()
-                      else {
-                        afterAdjust.current = go
-                        openAdjust()
-                      }
-                    }}
+                          ?.scrollIntoView({ block: 'start' }),
+                      )
+                    }
                   >
                     任意の問いを開く
                   </Button>
@@ -2111,6 +2149,7 @@ export function ProblemPage() {
             pending={todoIds}
             nextIn={(number) => focused(visible, todoIds, number).next}
             onJump={jump}
+            onOpenNotes={goNotes}
           />
         </div>
       </div>
@@ -2118,10 +2157,10 @@ export function ProblemPage() {
         {/* ② 調整する欄 (R32). たたんだ行に, 答えた任意の問いと読み方を決めたデータの数を出す */}
         <div ref={adjustRef} className="flex flex-col">
           <Fold
-            key={`${id}:${adjustOpen.id === id ? adjustOpen.count : 0}`}
+            key={`${id}:${adjustCount}`}
             title="調整する"
-            summary={changedCount === 0 ? '既定のまま' : `${changedCount} 項目を変えた`}
-            defaultOpen={adjustOpen.id === id}
+            summary={adjustSummary}
+            defaultOpen={adjustCount > 0}
           >
             <div className="flex flex-col gap-6 text-[15px]">
               <section aria-labelledby="adjust-questions" className="flex flex-col">
@@ -2234,90 +2273,103 @@ export function ProblemPage() {
         </div>
         {/* ③ 詳しく見る欄 (R32). 次にすることのバーが段だけを指して (?handoff=<段>) 開いたときは,
           受け渡しの欄を見せるために開いて始める */}
-        <Fold key={`${id}:${detailsKey}`} title="詳しく見る" defaultOpen={handoffOnly}>
-          <div className="flex flex-col gap-6 text-[15px]">
-            <FindingsCard
-              notes
-              problem={problem}
-              all={allFindings.filter((f) => !ahead(f))}
-              pending={todoIds}
-              nextIn={(number) => focused(visible, todoIds, number).next}
-              onJump={jump}
-            />
-            {decisionQuestion && (
-              <Card title="値を決める手伝い">
-                <p className="text-[13px] text-ink-2">
-                  {`${decisionQuestion.section} の節の「${decisionQuestion.title}」で保存した値に幅を書き、値を変えたときに結論が変わるかを確かめます。`}
-                </p>
-                <SensitivityPanel
-                  problemId={id}
-                  question={decisionQuestion}
-                  fields={info.data?.sensitivity_fields}
-                />
-              </Card>
-            )}
-            <RequiresCard requires={problem.requires} />
-            <Card title="課題から行動までの筋道">
-              {problem.summary.length === 0 ? (
-                <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
-              ) : (
-                <>
-                  <ul
-                    id="summary-list"
-                    aria-label="筋道"
-                    className="flex list-disc flex-col gap-1 pl-5 text-sm"
-                  >
-                    {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
-                      (sentence) => (
-                        <li key={sentence} className="whitespace-pre-line">
-                          {sentence}
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                  {problem.summary.length > PATH_HEAD && (
-                    <Button
-                      variant="ghost"
-                      className="mt-2"
-                      aria-expanded={pathOpen}
-                      aria-controls="summary-list"
-                      onClick={() => setPathOpenFor(pathOpen ? null : id)}
-                    >
-                      {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
-                    </Button>
-                  )}
-                </>
-              )}
-            </Card>
-            {shownPart ? (
-              <div className="flex flex-col gap-2">
-                {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
-                <div role="group" aria-label="受け渡しを見る段" className="flex flex-wrap gap-1.5">
-                  {problem.parts.map((part) => (
-                    <Button
-                      key={part.index}
-                      aria-pressed={part.index === shownPart.index}
-                      className={clsx(
-                        part.index === shownPart.index &&
-                          'border-accent bg-accent-soft text-accent-text',
-                      )}
-                      onClick={() => selectPart(part.index)}
-                    >
-                      {partLabel(part)}
-                    </Button>
-                  ))}
-                </div>
-                <HandoffCard
-                  problem={partProblem(problem, shownPart)}
-                  splits={info.data?.splits}
-                  onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+        <div ref={detailsRef} className="flex flex-col">
+          <Fold
+            key={`${id}:${detailsKey}:${detailsCount}`}
+            title="詳しく見る"
+            defaultOpen={handoffOnly || detailsCount > 0}
+          >
+            <div className="flex flex-col gap-6 text-[15px]">
+              {/* ① の「注意と参考を開く」で focus を移す先 */}
+              <div id="notes-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+                <FindingsCard
+                  notes
+                  problem={problem}
+                  all={allFindings.filter((f) => !ahead(f))}
+                  pending={todoIds}
+                  nextIn={(number) => focused(visible, todoIds, number).next}
+                  onJump={jump}
                 />
               </div>
-            ) : (
-              <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
-            )}
-          </div>
-        </Fold>
+              {decisionQuestion && (
+                <Card title="値を決める手伝い">
+                  <p className="text-[13px] text-ink-2">
+                    {`${decisionQuestion.section} の節の「${decisionQuestion.title}」で保存した値に幅を書き、値を変えたときに結論が変わるかを確かめます。`}
+                  </p>
+                  <SensitivityPanel
+                    problemId={id}
+                    question={decisionQuestion}
+                    fields={info.data?.sensitivity_fields}
+                  />
+                </Card>
+              )}
+              <RequiresCard requires={problem.requires} />
+              <Card title="課題から行動までの筋道">
+                {problem.summary.length === 0 ? (
+                  <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
+                ) : (
+                  <>
+                    <ul
+                      id="summary-list"
+                      aria-label="筋道"
+                      className="flex list-disc flex-col gap-1 pl-5 text-sm"
+                    >
+                      {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
+                        (sentence) => (
+                          <li key={sentence} className="whitespace-pre-line">
+                            {sentence}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                    {problem.summary.length > PATH_HEAD && (
+                      <Button
+                        variant="ghost"
+                        className="mt-2"
+                        aria-expanded={pathOpen}
+                        aria-controls="summary-list"
+                        onClick={() => setPathOpenFor(pathOpen ? null : id)}
+                      >
+                        {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Card>
+              {shownPart ? (
+                <div className="flex flex-col gap-2">
+                  {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
+                  <div
+                    role="group"
+                    aria-label="受け渡しを見る段"
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {problem.parts.map((part) => (
+                      <Button
+                        key={part.index}
+                        aria-pressed={part.index === shownPart.index}
+                        className={clsx(
+                          part.index === shownPart.index &&
+                            'border-accent bg-accent-soft text-accent-text',
+                        )}
+                        onClick={() => selectPart(part.index)}
+                      >
+                        {partLabel(part)}
+                      </Button>
+                    ))}
+                  </div>
+                  <HandoffCard
+                    problem={partProblem(problem, shownPart)}
+                    splits={info.data?.splits}
+                    onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+                  />
+                </div>
+              ) : (
+                <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
+              )}
+            </div>
+          </Fold>
+        </div>
       </div>
       {shaping && (
         <ShapeDialog

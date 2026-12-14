@@ -89,7 +89,7 @@ const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
 
 /** 確認が通知 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
 async function expectOnlyNotice(page: Page, text: string) {
-  // ① の確認はエラーだけで, お知らせは ③ 詳しく見る欄の「注意と参考」に並ぶ
+  // ① の確認はエラーだけで, 通知は ③ 詳しく見る欄の「注意と参考」に並ぶ
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks.getByRole('heading', { name: '確認 (0)' })).toBeVisible()
   await openFold(page, '詳しく見る')
@@ -795,7 +795,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
   await page.getByRole('button', { name: '保存' }).first().click()
   await expect(page.getByRole('region', { name: '確認' })).not.toContainText('effect_goal')
-  // 無作為に割り当てて確かめる案内はお知らせなので, ③ 詳しく見る欄の「注意と参考」に出る
+  // 無作為に割り当てて確かめる案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
   await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('無作為')
 })
@@ -815,7 +815,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出して守る線に答える
   await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
-  // 守る線を成功の基準に書く案内はお知らせなので, ③ 詳しく見る欄の「注意と参考」に出る
+  // 守る線を成功の基準に書く案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
   await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('守る線')
   await confirmText(page.getByRole('textbox', { name: questionTitle('issue.guard.line') }), '5')

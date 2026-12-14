@@ -47,8 +47,6 @@ ATTACHING: Counter[str] = Counter()
 # 同じ. 大文字と小文字は区別しない)
 SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 
-# 表に整える読み方の設定の名前 (どれかがあれば「読み方を決める」で決めた
-# 読み方)
 def condition_ids(node: Any) -> set[str]:
     """
     問いの条件 (when, ask_when) が見る問いの識別子を集める関数
@@ -106,6 +104,8 @@ def is_gate(question_id: str) -> bool:
     return PART_PREFIX.sub("ml.parts.0.", question_id) in GATES
 
 
+# 表に整える読み方の設定の名前 (どれかがあれば「読み方を決める」で決めた
+# 読み方)
 SHAPE_KEYS = ("header_row", "data_start", "columns", "names", "headers",
               "derive")
 

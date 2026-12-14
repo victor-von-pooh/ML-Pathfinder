@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Info, Problem, Question } from '../../api/types'
@@ -107,6 +107,23 @@ function problemOf(extra: Partial<Problem> = {}, now: Partial<Question> = {}): P
   }
 }
 
+/** 画面の外から問題を替えるボタン (ML-Studio の問題の欄の代わり) と, 今のパス */
+function Outside() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  return (
+    <>
+      <button type="button" onClick={() => void navigate('/problems/bbbbbbbbbbbb?section=2')}>
+        別の問題へ
+      </button>
+      <button type="button" onClick={() => void navigate('/problems/aaaaaaaaaaaa?section=2')}>
+        元の問題へ
+      </button>
+      <p data-testid="path">{location.pathname}</p>
+    </>
+  )
+}
+
 function renderPage(problem: Problem, entry = '/problems/aaaaaaaaaaaa?section=1') {
   vi.stubGlobal(
     'fetch',
@@ -116,12 +133,14 @@ function renderPage(problem: Problem, entry = '/problems/aaaaaaaaaaaa?section=1'
       if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
       if (url.endsWith('/insight'))
         return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-      return Promise.resolve(Response.json(problem))
+      const id = /problems\/(\w+)/.exec(url)?.[1] ?? problem.id
+      return Promise.resolve(Response.json({ ...problem, id }))
     }),
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[entry]}>
+        <Outside />
         <Routes>
           <Route path="/problems/:id" element={<ProblemPage />} />
         </Routes>
@@ -205,10 +224,27 @@ describe('問題の画面の 3 つの欄', () => {
     expect(await foldButton('調整する')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('② の要約は, 答えた任意の問いと読み方を決めたデータを数え, 読み方を変えるボタンを ② に出す', async () => {
-    renderPage(problemOf({ shaped: true }, { value: '120', answered: true }))
+  it('② の要約は, 今の節で変えた数を出し, 他の節にもあれば全体の数を添える', async () => {
+    const changed = problemOf({ shaped: true }, { value: '120', answered: true })
+    // 1 の節には変えた項目が無い (2 の節の任意の問いと 5 の節の読み方を変えた)
+    renderPage(changed)
+    expect(await foldButton('調整する')).toHaveTextContent('この節は既定のまま (全体で 2 項目)')
+    cleanup()
+    renderPage(changed, '/problems/aaaaaaaaaaaa?section=2')
+    expect(await foldButton('調整する')).toHaveTextContent(
+      'この節で 1 項目を変えた (全体で 2 項目)',
+    )
+    cleanup()
+    // 変えた項目が今の節だけなら全体の数は添えない
+    renderPage(problemOf({}, { value: '120', answered: true }), '/problems/aaaaaaaaaaaa?section=2')
+    expect(await foldButton('調整する')).toHaveTextContent('この節で 1 項目を変えた')
+    expect(await foldButton('調整する')).not.toHaveTextContent('全体で')
+  })
+
+  it('② のデータの読み方に, 読み方を決めたかと読み方を変えるボタンを出す', async () => {
+    renderPage(problemOf({ shaped: true }), '/problems/aaaaaaaaaaaa?section=5')
     const adjust = await foldButton('調整する')
-    expect(adjust).toHaveTextContent('2 項目を変えた')
+    expect(adjust).toHaveTextContent('この節で 1 項目を変えた')
     fireEvent.click(adjust)
     const readings = screen.getByRole('heading', { name: 'データの読み方' }).parentElement!
     expect(readings).toHaveTextContent('/data/sales.csv')
@@ -243,5 +279,92 @@ describe('問題の画面の 3 つの欄', () => {
     expect(screen.queryByLabelText('足す段の名前')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '段を足す欄へ' }))
     await waitFor(() => expect(screen.getByLabelText('足す段の名前')).toHaveFocus())
+  })
+  it('① の「注意と参考を開く」で ③ を開き, 注意と参考に focus を移す', async () => {
+    renderPage(problemOf())
+    const details = await foldButton('詳しく見る')
+    expect(details).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(screen.getByRole('button', { name: '注意と参考を開く' }))
+    await waitFor(() => expect(document.getElementById('notes-pane')).toHaveFocus())
+    expect(await foldButton('詳しく見る')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent(
+      '今の値を見直してください。',
+    )
+  })
+
+  it('段だけを指す行き先 (?handoff= だけ) で開くと, ③ を開いて始め, ② はたたんだまま', async () => {
+    renderPage(problemOf(), '/problems/aaaaaaaaaaaa?handoff=0')
+    expect(await foldButton('詳しく見る')).toHaveAttribute('aria-expanded', 'true')
+    expect(await foldButton('調整する')).toHaveAttribute('aria-expanded', 'false')
+    expect(await screen.findByRole('region', { name: '注意と参考' })).toBeInTheDocument()
+  })
+
+  /** 2 つの段に分けた問題 (どちらの段にも CSV を入れ, 1 段目だけ読み方を決めた) */
+  function chainedOf(): Problem {
+    const base = problemOf()
+    const part = (index: number, shaped: boolean) => ({
+      index,
+      name: index === 0 ? '天気' : '傘',
+      final: index === 1,
+      handoff: null,
+      handoff_error: null,
+      exportable: false,
+      export_error: '答えが足りません',
+      skeleton_type: null,
+      data_table: true,
+      open_errors: [],
+      project: null,
+      requires: [],
+      shaped,
+    })
+    const source = (index: number) =>
+      questionOf(`ml.parts.${index}.data.source`, 5, '手元のデータはどこにありますか', {
+        kind: 'source',
+        required: false,
+        value: `/data/part${index}.csv`,
+        answered: true,
+        part: index,
+      })
+    return {
+      ...base,
+      exportable: false,
+      questions: [...base.questions.filter((q) => q.id !== 'data.source'), source(0), source(1)],
+      parts: [part(0, true), part(1, false)],
+    }
+  }
+
+  it('段に分けた問題では, 段の欄を ① の 5 の節に出し, ② には出さない', async () => {
+    renderPage(chainedOf(), '/problems/aaaaaaaaaaaa?section=5')
+    expect(await screen.findByRole('region', { name: '段' })).toBeVisible()
+    fireEvent.click(await foldButton('調整する'))
+    // ② を開いても, 段の欄は ① の 1 つだけ
+    expect(screen.getAllByRole('region', { name: '段' })).toHaveLength(1)
+    expect(screen.getByRole('heading', { name: 'データの読み方' })).toBeVisible()
+  })
+
+  it('段に分けた問題では, 読み方を決めたかを段ごとに数えて出す', async () => {
+    renderPage(chainedOf(), '/problems/aaaaaaaaaaaa?section=5')
+    const adjust = await foldButton('調整する')
+    expect(adjust).toHaveTextContent('この節で 1 項目を変えた')
+    fireEvent.click(adjust)
+    const rows = within(
+      screen.getByRole('heading', { name: 'データの読み方' }).parentElement!,
+    ).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('「天気」の段: /data/part0.csv')
+    expect(rows[0]).toHaveTextContent('読み方を決めた')
+    expect(rows[1]).toHaveTextContent('「傘」の段: /data/part1.csv')
+    expect(rows[1]).toHaveTextContent('既定の読み方')
+  })
+
+  it('② を開いたまま別の問題へ移って戻ると, ② はたたんだ形で始まる', async () => {
+    renderPage(problemOf(), '/problems/aaaaaaaaaaaa?section=2')
+    fireEvent.click(await screen.findByRole('button', { name: '任意の問いを開く' }))
+    expect(await foldButton('調整する')).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '別の問題へ' }))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('bbbbbbbbbbbb'))
+    fireEvent.click(screen.getByRole('button', { name: '元の問題へ' }))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('aaaaaaaaaaaa'))
+    await screen.findByRole('heading', { name: '2. 解けたと言える指標' })
+    expect(await foldButton('調整する')).toHaveAttribute('aria-expanded', 'false')
   })
 })
