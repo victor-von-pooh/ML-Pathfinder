@@ -31,7 +31,7 @@ import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
-import { formatTime, nextSectionText, withPeriod } from '../../lib/format'
+import { formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -245,7 +245,7 @@ function answeredThrough(
 ): { through: number; left: number } {
   const choosing = problem.questions.find((q) => q.id === choosingId && q.applies)
   if (choosing !== undefined && choosing.section <= problem.through)
-    return { through: choosing.section - 1, left: 1 }
+    return { through: choosing.section - 1, left: Math.max(problem.left, 1) }
   return { through: problem.through, left: problem.left }
 }
 
@@ -278,13 +278,15 @@ function SectionList({
     rest.filter((f) => f.level === 'error'),
   )
   const left = countBySection(problem, todo)
-  // 流れで問う任意の問いも含めた, 節ごとの次に答える問いの候補の数
+  // 次に答える問いの候補のうち, 必須の問いと印を付けている途中の列を選ぶ問いの, 節ごとの数.
+  // 流れで問う任意の問いは数えない (画面の数は全て書き出しに要る問いだけを数える. 残る節は「任意」の印で出す)
   const asked: Record<number, number> = {}
   for (const q of problem.questions) {
-    if (q.applies && pending.has(q.id)) asked[q.section] = (asked[q.section] ?? 0) + 1
+    if (q.applies && pending.has(q.id) && (q.required || q.answered))
+      asked[q.section] = (asked[q.section] ?? 0) + 1
   }
   // 残りの問いの数 (ML-Quest の確認が形のエラーで早く止まり, 催促が出ないときも数えるよう,
-  // 進み具合の数とも比べる. 流れで問う任意の問いが残る節も, 済んだと思って先へ進まないよう数える)
+  // 進み具合の数とも比べる)
   const remainingOf = (s: { number: number; answered: number; required: number }) =>
     Math.max(s.required - s.answered, left[s.number] ?? 0, asked[s.number] ?? 0)
   const isEmpty = (number: number) =>
@@ -295,6 +297,12 @@ function SectionList({
     problem.questions
       .filter((q) => q.section === number && q.applies)
       .every((q) => q.answered || declined.has(q.id))
+  // まだ答えていない流れで問う任意の問いが残る節 (数には入れず, 回答済みにもせずに「任意」と出す.
+  // 節が済んだと思って先へ進まないように)
+  const askLeft = (number: number) =>
+    problem.questions.some(
+      (q) => q.section === number && q.applies && !q.required && !q.answered && pending.has(q.id),
+    )
   return (
     <>
       <div className="xl:hidden">
@@ -316,7 +324,7 @@ function SectionList({
                   ? `（直す ${errors[s.number]}）`
                   : remainingOf(s)
                     ? `（残り ${remainingOf(s)}）`
-                    : s.required > 0 || settled(s.number)
+                    : (s.required > 0 || settled(s.number)) && !askLeft(s.number)
                       ? '（回答済み）'
                       : '（任意）'}
             </option>
@@ -333,7 +341,10 @@ function SectionList({
             const count = errors[section.number] ?? 0
             const remaining = remainingOf(section)
             const done =
-              (section.required > 0 || settled(section.number)) && count === 0 && remaining === 0
+              (section.required > 0 || settled(section.number)) &&
+              !askLeft(section.number) &&
+              count === 0 &&
+              remaining === 0
             return (
               <li key={section.number}>
                 <button
@@ -392,12 +403,15 @@ function FindingsCard({
   problem,
   all,
   pending,
+  left,
   nextIn,
   onJump,
   notes = false,
   onOpenNotes,
 }: {
   problem: Problem
+  /** 書き出しに要る問いの残りの数 (要点の進み具合と同じ数) */
+  left: number
   /** データからの確認も含めた確認 */
   all: Finding[]
   /** ③ の「注意と参考」として描くか (偽なら ① の「確認」) */
@@ -406,7 +420,7 @@ function FindingsCard({
   onOpenNotes?: () => void
   /**
    * 次に答える問いの候補 (節の一覧と同じ組. 流れで問う任意の問いのうち, 答えておらず「答えない」も
-   * 選んでいない問いを含む). 残りの数と次の問いは, 節の一覧と「次にすること」と同じ数え方にする
+   * 選んでいない問いを含む). 次の問いは, 節の一覧と同じ求め方にする. 数は left を使う
    */
   pending: Set<string>
   /** 節の次に答える問い (節の画面と同じ求め方. 「次は」の問いを節の一覧と揃えるため) */
@@ -422,18 +436,22 @@ function FindingsCard({
   // ① で, ③ に分けた注意と参考の数 (① だけを見る人が, 見直す所の有無を知れるように)
   const noteCount = notes ? 0 : rest.length - findings.length
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
-  const { count, next } = notes
-    ? { count: 0, next: undefined }
-    : pendingSummary(problem.questions, pending, nextIn)
+  const { next } = notes ? { next: undefined } : pendingSummary(problem.questions, pending, nextIn)
   const name = notes ? '注意と参考' : '確認'
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない名前にする
     <Card title={`${name} (${findings.length})`} name={name}>
       {next && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
-          <p>{`まだ答えていない問いが ${count} 問あります。`}</p>
+          <p>
+            {left > 0
+              ? `まだ答えていない問いが ${left} 問あります。`
+              : '必須の問いには全て答えました。'}
+          </p>
           <p className="mt-1">
-            {`次は ${next.section} の節の「${next.title}」です。`}
+            {left > 0 || next.required
+              ? `次は ${next.section} の節の「${next.title}」です。`
+              : `次は ${next.section} の節の任意の問い「${next.title}」です。`}
             <button
               type="button"
               onClick={() => onJump(next.id)}
@@ -1415,23 +1433,18 @@ export function ProblemPage() {
     errorCount === 0 && todo.some((f) => text.includes(f.message.replace(/。$/, '')))
   // 書き出す前に残る直すところのうち, まだ答えていない問いでないもの
   const openErrors = splitTodo(problem.questions, problem.open_errors).rest
-  // 要点の「まだ答えていない問い」の数. 書き出しに要る必須の問いの数 (書き出す前の一覧と同じ) と,
-  // 確認の欄と節の一覧と同じ候補の数を分けて持つ (同じ画面に違う数を出さないため). 候補の数が
-  // 必須の数より多いのは, 答えなくても先へ進める任意の問いが残るとき
+  // 書き出す前の一覧のまだ答えていない問いの数 (書き出しに要る必須の問い. 要点と確認の欄と同じ数え方)
   const neededCount = problem.open_errors.length - openErrors.length
-  const leftCount = Math.max(
-    pendingSummary(problem.questions, todoIds, () => undefined).count,
-    neededCount,
-  )
-  const optionalLeft = !chained && leftCount > neededCount
-  const neededNote =
-    optionalLeft && neededCount > 0 ? `書き出しに必要なのは、このうち ${neededCount} 問です。` : ''
   const { answered } = problem.progress
-  const { through, left: leftInNext } = answeredThrough(problem, choosingId)
+  // 要点の進み具合と確認の欄の数 (書き出しに要る問いの残り. 同じ画面に違う数え方の数を出さないため)
+  const { through, left: leftTotal } = answeredThrough(problem, choosingId)
+  // 答えなくても書き出せる流れで問う任意の問いが残るか (書き出すダイアログで, 一覧に出さないと添える)
+  const optionalLeft =
+    !chained && problem.questions.some((q) => q.applies && !q.required && todoIds.has(q.id))
   // 要点の進み具合の文 (問題の一覧の行と同じ). 大きい字は括弧の前まで
   const progressText = nextSectionText(
     through,
-    leftInNext,
+    leftTotal,
     problem.progress.sections.length,
     answered > 0,
   )
@@ -1590,7 +1603,7 @@ export function ProblemPage() {
               onSaved={(view) => {
                 // 型を入れ直したら, 開いていた問いを閉じ直す
                 setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
-                store(view, '型を選んだので、')
+                store(view, typeCause(problem, view))
                 note(view, '型')
               }}
               onJump={(findingId) => {
@@ -1925,9 +1938,9 @@ export function ProblemPage() {
               <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                 {/* 必須の問いが残らなければ, 任意の問いが残っても書き出す前の一覧と同じ文にする */}
                 {openErrors.length === 0
-                  ? `まだ答えていない問いが ${leftCount} 問あります。${neededNote}`
+                  ? `まだ答えていない問いが ${neededCount} 問あります。`
                   : neededCount > 0
-                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${leftCount} 問あります。${neededNote}`
+                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${neededCount} 問あります。`
                     : `直すところが ${openErrors.length} 件残っています。`}
                 書き出すときに一覧を見て、続けるかを選べます。
               </p>
@@ -2154,6 +2167,7 @@ export function ProblemPage() {
             problem={problem}
             all={allFindings.filter((f) => !ahead(f))}
             pending={todoIds}
+            left={leftTotal}
             nextIn={(number) => focused(visible, todoIds, number).next}
             onJump={jump}
             onOpenNotes={goNotes}
@@ -2294,6 +2308,7 @@ export function ProblemPage() {
                   problem={problem}
                   all={allFindings.filter((f) => !ahead(f))}
                   pending={todoIds}
+                  left={0}
                   nextIn={(number) => focused(visible, todoIds, number).next}
                   onJump={jump}
                 />

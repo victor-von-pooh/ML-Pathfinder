@@ -487,16 +487,16 @@ def test_example_copy_names_concurrent(tmp_path: Path) -> None:
 
 def test_list_through(client: TestClient) -> None:
     """
-    一覧の進み具合 (through と left) が, 答え終えた最後の節と, 次の節に残る
-    問いの数を返し, 問題の応答の進み具合と同じことを確かめる関数
+    一覧の進み具合 (through と left) が, 答え終えた最後の節と, 書き出しに
+    要る問いの残りの数を返し, 問題の応答の進み具合と同じことを確かめる関数
 
     Parameters
     ----------
     client: TestClient
         API を呼ぶクライアント
     """
-    # 見本は必須の問いに全て答えているが, 5 の節に任意の問い (答えると後の
-    # 結果が変わる問い) が 3 問残る
+    # 見本は必須の問いに全て答えている. 5 の節に残る流れで問う任意の問い
+    # 3 問は数えない
     view = client.post("/api/problems",
                        json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
@@ -509,8 +509,8 @@ def test_list_through(client: TestClient) -> None:
             item["through"], item["left"])
         return item["through"], item["left"]
 
-    assert (view["through"], view["left"]) == through() == (4, 3)
-    # 任意の問いを「答えない」にすると, 全ての節を終える
+    assert (view["through"], view["left"]) == through() == (10, 0)
+    # 任意の問いを「答えない」にしても変わらない
     assert decline_asked(client, url)
     assert through() == (10, 0)
     # 2 の節の答えを 1 つ消すと, 1 の節まで答えて 2 の節に 1 問残る.
@@ -525,7 +525,7 @@ def test_list_through(client: TestClient) -> None:
 def test_decline_through(client: TestClient) -> None:
     """
     「答えない」を記録した応答に, 記録の後の進み具合 (through と left) が入り,
-    一覧の行と同じことを確かめる関数
+    一覧の行と同じで, 流れで問う任意の問いを数えないことを確かめる関数
 
     Parameters
     ----------
@@ -546,9 +546,8 @@ def test_decline_through(client: TestClient) -> None:
         item = client.get("/api/problems").json()[0]
         assert (body["through"], body["left"]) == (
             item["through"], item["left"])
-        # 残りが減り, 最後の 1 問で全ての節を終える
-        expected = (10, 0) if count == len(ids) else (4, len(ids) - count)
-        assert (body["through"], body["left"]) == expected
+        # 流れで問う任意の問いは数えないので, 初めから全ての節を終えている
+        assert (body["through"], body["left"]) == (10, 0), count
 
 
 def test_list_through_chained(client: TestClient) -> None:
@@ -580,17 +579,17 @@ def test_list_through_chained(client: TestClient) -> None:
     ids=lambda case: case["name"])
 def test_answered_through_cases(case: dict[str, Any]) -> None:
     """
-    答え終えた最後の節と次の節に残る問いの数を, 固定のテストデータで
-    確かめる関数
+    答え終えた最後の節と書き出しに要る問いの残りの数を, 固定のテストデータ
+    で確かめる関数
 
     Parameters
     ----------
     case: dict[str, Any]
-        問い, 節ごとの進み具合, 「答えない」を選んだ問いと, 期待する値
+        問い, 節ごとの進み具合と, 期待する値
     """
-    # 問いの無い節, 流れで問う問い, 「答えない」を選んだ問いを含む
+    # 問いの無い節と, 流れで問う任意の問い (数えない) を含む
     assert api.answered_through(
-        case["questions"], case["sections"], case["declined"]
+        case["questions"], case["sections"]
     ) == (case["through"], case["left"])
 
 

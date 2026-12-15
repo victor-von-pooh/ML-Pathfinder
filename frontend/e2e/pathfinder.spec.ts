@@ -187,17 +187,15 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる. 答えを消しただけなので,
   // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
-  // 要点の数は, 確認の欄と同じ次に答える問いの候補から数える (答えなくても先へ進める任意の問いも
-  // 含むので, 書き出しに要る必須の 1 問より多い). 書き出しに要る数も添える
+  // 要点, 確認の欄, 書き出すボタンの下の文は, 同じく書き出しに要る問いだけを数える (答えなくても
+  // 先へ進める任意の問いは数えない)
   const checks = page.getByRole('region', { name: '確認' })
-  await expect(checks).toContainText('まだ答えていない問いが')
-  const left = (await checks.innerText()).match(/まだ答えていない問いが (\d+) 問/)?.[1]
+  await expect(checks).toContainText('まだ答えていない問いが 1 問あります。')
+  await expect(page.getByRole('region', { name: '要点' })).toContainText('全体で残り 1 問')
   await expect(
-    page.getByText(
-      `まだ答えていない問いが ${left} 問あります。書き出しに必要なのは、このうち 1 問です。`,
-      { exact: false },
-    ),
+    page.getByText('まだ答えていない問いが 1 問あります。書き出すときに', { exact: false }),
   ).toBeVisible()
+  await expect(page.getByText('書き出しに必要なのは', { exact: false })).toHaveCount(0)
   await expect(page.getByRole('region', { name: '要点' }).getByText('食い違いなし')).toBeVisible()
   const open = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
   await expect(open).toBeEnabled()
@@ -1026,11 +1024,11 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await page.getByRole('button', { name: /学習で見る指標/ }).click()
   const name = page.getByRole('textbox', { name: questionTitle('ml.parts.0.evaluation.name') })
   await expect(name).toHaveCount(0)
-  // 確認の欄の残りの数 (節の一覧と同じく, 5 の節の流れで問う任意の問いも数える)
+  // 確認の欄の残りの数 (書き出しに要る問いだけを数える. 必須の問いに全て答えていれば 0)
   const checks = page.getByRole('region', { name: '確認' })
   const left = async () =>
     Number((await checks.innerText()).match(/まだ答えていない問いが (\d+) 問/)?.[1] ?? 0)
-  await expect(checks).toContainText('まだ答えていない問いが')
+  await expect(checks).toContainText(/まだ答えていない問いが|必須の問いには全て答えました/)
   const before = await left()
   await choose(page, questionTitle('ml.parts.0.evaluation.metric'), /^その他/)
   // 新しく問う指標の名前と向きの 2 問が, 確認の欄の残りの数に入る

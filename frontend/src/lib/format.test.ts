@@ -32,8 +32,8 @@ describe('shortPath', () => {
 describe('nextSectionText', () => {
   it('止まった節と, その節に残る問いの数を書く', () => {
     expect(nextSectionText(0, 3, 10, false)).toBe('これから答える')
-    expect(nextSectionText(0, 2, 10, true)).toBe('次は 1 の節 (残り 2 問)')
-    expect(nextSectionText(1, 1, 10, true)).toBe('次は 2 の節 (残り 1 問)')
+    expect(nextSectionText(0, 2, 10, true)).toBe('次は 1 の節 (全体で残り 2 問)')
+    expect(nextSectionText(1, 1, 10, true)).toBe('次は 2 の節 (全体で残り 1 問)')
     expect(nextSectionText(10, 0, 10, true)).toBe('全ての節に答えた')
   })
 

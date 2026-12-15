@@ -1,5 +1,5 @@
 {
-  "_説明": "答え終えた最後の節と次の節に残る問いの数 (backend の answered_through. 問題の一覧と, 問題の画面の要点の進み具合) を確かめる固定のテストデータ",
+  "_説明": "答え終えた最後の節と, 書き出しに要る問いの残りの数 (backend の answered_through. 問題の一覧と, 問題の画面の要点の進み具合) を確かめる固定のテストデータ",
   "cases": [
     {
       "name": "何も答えていない",
@@ -46,9 +46,8 @@
           "required": 0
         }
       ],
-      "declined": [],
       "through": 0,
-      "left": 2
+      "left": 3
     },
     {
       "name": "2 の節に 1 問だけ残る",
@@ -103,12 +102,11 @@
           "required": 1
         }
       ],
-      "declined": [],
       "through": 1,
-      "left": 1
+      "left": 2
     },
     {
-      "name": "必須の問いに全て答えたが, 任意の問い (答えると後の結果が変わる問い) が残る",
+      "name": "必須の問いに全て答えれば, 流れで問う任意の問いが残っても全ての節を終える",
       "questions": [
         {
           "id": "a",
@@ -160,64 +158,6 @@
           "required": 1
         }
       ],
-      "declined": [],
-      "through": 1,
-      "left": 1
-    },
-    {
-      "name": "任意の問いを「答えない」にすると全ての節を終える",
-      "questions": [
-        {
-          "id": "a",
-          "section": 1,
-          "required": true,
-          "applies": true,
-          "answered": true,
-          "ask": false
-        },
-        {
-          "id": "b",
-          "section": 2,
-          "required": true,
-          "applies": true,
-          "answered": true,
-          "ask": false
-        },
-        {
-          "id": "e",
-          "section": 2,
-          "required": false,
-          "applies": true,
-          "answered": false,
-          "ask": true
-        },
-        {
-          "id": "d",
-          "section": 3,
-          "required": true,
-          "applies": true,
-          "answered": true,
-          "ask": false
-        }
-      ],
-      "sections": [
-        {
-          "number": 1,
-          "answered": 1,
-          "required": 1
-        },
-        {
-          "number": 2,
-          "answered": 1,
-          "required": 1
-        },
-        {
-          "number": 3,
-          "answered": 1,
-          "required": 1
-        }
-      ],
-      "declined": ["e"],
       "through": 3,
       "left": 0
     },
@@ -258,7 +198,6 @@
           "required": 1
         }
       ],
-      "declined": [],
       "through": 2,
       "left": 1
     },
@@ -315,7 +254,6 @@
           "required": 1
         }
       ],
-      "declined": [],
       "through": 3,
       "left": 0
     }
