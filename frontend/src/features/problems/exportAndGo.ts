@@ -35,7 +35,8 @@ export interface ExportAction {
  * ML-Studio の下で, 答えがそろった問題を 1 回の操作で次の段階へ進めるボタンの動き
  *
  * 書き出していなければ既定の場所 (記録があればその場所) に書き出してから移り, 書き出し済みで
- * 新しければそのまま移る. 書き出した後に答えが変わった (stale) ときと, 直すところが残るときは,
+ * 新しければそのまま移る. 答えていない必須の問いを残したまま書き出した (partial) ときも, 書き出した
+ * 学習のプロジェクトで次の段階へ進めるので, そのまま移る. 書き出した後に答えが変わった (stale) ときと, 直すところが残るときは,
  * 上書きと確認の扱いはユーザーが決めるので, ダイアログを開く. ML-Studio に載せていない, 次の段階が無い,
  * 雛形を組めないときは null (今まで通り「学習のプロジェクトを書き出す」のダイアログだけ)
  */
@@ -83,7 +84,7 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
   const state = progress.isError ? 'none' : progress.data?.state
   const busy = (progress.isPending && !progress.isError) || write.isPending
   let action: ExportAction
-  if (state === 'done') {
+  if (state === 'done' || state === 'partial') {
     action = {
       label: `${STAGE_NAMES[next]}の段階へ`,
       run: () => onStageChange?.(next),

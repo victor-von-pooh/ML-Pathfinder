@@ -817,6 +817,61 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                       params={"problem": problem_id}).status_code == 422
 
 
+def test_progress_partial(client: TestClient, tmp_path: Path) -> None:
+    """
+    答えていない必須の問いを残したまま書き出すと, GET /progress が done で
+    なく partial を返し, 次にすることがその問いを指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本から必須の問いを 2 つ空にして, 残したまま書き出す
+    example = next(iter(ml_quest.EXAMPLES))
+    view = client.post("/api/problems", json={"example": example}).json()
+    problem_id = view["id"]
+    url = f"/api/problems/{problem_id}"
+    required = [item for item in view["questions"]
+                if item["applies"] and item["required"]
+                and item["answered"] and item["section"] <= 2]
+    for item in required[:2]:
+        client.put(f"{url}/answers", json={"id": item["id"], "value": None})
+    left = [item for item in client.get(url).json()["questions"]
+            if item["applies"] and item["required"]
+            and not item["answered"]]
+    assert left
+    written = client.post(f"{url}/project", json={
+        "path": str(tmp_path / "project"), "accept_errors": True
+    })
+    assert written.status_code == 200, written.text
+
+    # 答えは書き出したときと同じでも, 必須の問いが残るので partial
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert progress["state"] == "partial" and progress["back"] is None
+    assert progress["summary"] == (
+        "学習のプロジェクトは書き出しましたが、答えていない必須の問いが "
+        f"{len(left)} 件残っています。データの分析には進めます。")
+    assert progress["next"]["label"] == "問いに答える"
+    assert progress["next"]["path"] == (
+        f"/problems/{problem_id}?section={left[0]['section']}")
+
+    # 答えると答えが変わるので stale (書き出し直す)
+    for item in required[:2]:
+        client.put(f"{url}/answers",
+                   json={"id": item["id"], "value": item["value"]})
+    after = client.get("/api/progress",
+                       params={"problem": problem_id}).json()
+    assert after["state"] == "stale"
+
+
 def test_progress_next(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
