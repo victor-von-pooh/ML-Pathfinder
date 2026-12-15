@@ -2142,7 +2142,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(await screen.findByText(/^書き出す段が見つかりませんでした。/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '場所を選んで書き出す' }))
     const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
-    fireEvent.click(within(dialog).getByRole('button', { name: /^書き出す$/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き出して次の段階へ' }))
     await waitFor(() =>
       expect(screen.queryByText(/^書き出す段が見つかりませんでした。/)).toBeNull(),
     )
@@ -2179,21 +2179,24 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.includes('/progress'))).toBe(false)
   })
 
-  it('stale からダイアログで同じ場所に書き出し直すと, 進捗を読み直して次の段階へのボタンになる', async () => {
+  it('stale からダイアログで同じ場所に書き出し直すと, 次の段階へ移り, 進捗を読み直して次の段階へのボタンになる', async () => {
     const state = { value: 'stale' }
     stubExport(state)
-    renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
     fireEvent.click(await enabled('書き出し直す'))
     // 同じ場所に書き出すので問題の目印 (version) は変わらない
     state.value = 'done'
-    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    const dialog = screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き出して次の段階へ' }))
     await screen.findByRole('button', { name: '書き出し済み' })
+    expect(onStageChange).toHaveBeenCalledWith('data')
     fireEvent.click(screen.getAllByRole('button', { name: '閉じる' })[0]!)
     expect(await enabled('データの分析の段階へ')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '書き出し直す' })).toBeNull()
   })
 
-  it('none でダイアログから既定の場所に書き出すと, 主なボタンは書き出さずに移る', async () => {
+  it('none でダイアログから書き出すとそのまま移り, その後の主なボタンは書き出さずに移る', async () => {
     const state = { value: 'none' }
     const calls = stubExport(state)
     const onStageChange = vi.fn()
@@ -2201,11 +2204,14 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     await enabled('書き出して次の段階へ')
     fireEvent.click(screen.getByRole('button', { name: '場所を選んで書き出す' }))
     state.value = 'done'
-    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    const dialog = screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き出して次の段階へ' }))
     await screen.findByRole('button', { name: '書き出し済み' })
+    expect(onStageChange).toHaveBeenCalledTimes(1)
+    expect(onStageChange).toHaveBeenCalledWith('data')
     fireEvent.click(screen.getAllByRole('button', { name: '閉じる' })[0]!)
     fireEvent.click(await enabled('データの分析の段階へ'))
-    expect(onStageChange).toHaveBeenCalledWith('data')
+    expect(onStageChange).toHaveBeenCalledTimes(2)
     expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })
 

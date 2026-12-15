@@ -10,6 +10,7 @@ import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useQuotedStep } from '../../lib/useNames'
 import { PathField } from '../../components/PathPicker'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
+import { EXPORT_AND_GO } from './exportAndGo'
 
 /** 問いの答え (受け渡しの値は直すところが残ると無いので, 問いの答えから読む) */
 function answerOf(problem: Problem, id: string): string | null {
@@ -171,6 +172,8 @@ export function ProjectDialog({
       // 書き出した場所は後ろの段階の前提の物なので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       onWritten?.()
+      // ML-Studio の下では, ボタンの名前 (「書き出して次の段階へ」) のとおり次の段階へ移る
+      if (next) onStageChange?.(next)
     },
     // 画面の一覧に無い直すところが見つかった (409) ら, 読み直して一覧を出す
     onError: (error) => {
@@ -215,7 +218,7 @@ export function ProjectDialog({
           {/* 使う人は README のコマンドでなく画面で次の段階へ進むので, README の手順は案内しない.
               単独で作った問題も ML-Studio で開ける (問題の保存場所の既定が同じ) */}
           {next
-            ? `書き出したら、${STAGE_NAMES[next]}の段階に進めます。`
+            ? `書き出すと、${STAGE_NAMES[next]}の段階へ移ります。`
             : embedded
               ? ''
               : '次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。'}
@@ -801,11 +804,13 @@ export function ProjectDialog({
               ? '書き出しています…'
               : write.isSuccess
                 ? '書き出し済み'
-                : accepted
-                  ? rest.length > 0
-                    ? '直すところが残ったまま書き出す'
-                    : '答えていない問いが残ったまま書き出す'
-                  : '書き出す'}
+                : `${
+                    accepted
+                      ? rest.length > 0
+                        ? '直すところが残ったまま'
+                        : '答えていない問いが残ったまま'
+                      : ''
+                  }${next ? EXPORT_AND_GO : '書き出す'}`}
           </Button>
         </div>
       </div>

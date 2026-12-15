@@ -1138,17 +1138,25 @@ describe('ProjectDialog', () => {
         </QueryClientProvider>,
       )
       fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
-      fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+      // ML-Studio の下で次の段階があれば, ボタンの名前は「書き出して次の段階へ」
+      const go = value.onStageChange && value.nextStage
+      fireEvent.click(
+        screen.getByRole('button', { name: go ? '書き出して次の段階へ' : '書き出す' }),
+      )
       await screen.findByRole('button', { name: '書き出し済み' })
       return stage
     }
 
-    it('nextStage の段階の名前のボタンを出し, 押すと onStageChange を呼ぶ', async () => {
+    it('書き出せたらそのまま nextStage へ移り, 段階の名前のボタンでも移れる', async () => {
       const onStageChange = vi.fn()
       const stage = await exportWith({ onStageChange, nextStage: 'model' })
-      fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
+      // ボタンの名前のとおり, 書き出した後に押し直さずに次の段階へ移る
+      expect(onStageChange).toHaveBeenCalledTimes(1)
       expect(onStageChange).toHaveBeenCalledWith('model')
       expect(stage.onProgressChange).toHaveBeenCalledTimes(1)
+      // 自動で移れなかったときのため, 段階の名前のボタンも残す
+      fireEvent.click(screen.getByRole('button', { name: 'モデルの作成・選定の段階へ' }))
+      expect(onStageChange).toHaveBeenCalledTimes(2)
       // 場所, ファイル, 手順は「詳しく」の中で閉じておく
       const details = screen.getByText(/^詳しく/).closest('details')
       expect(details).not.toHaveAttribute('open')
@@ -1159,7 +1167,7 @@ describe('ProjectDialog', () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: 'data' })
       expect(
         screen.getByText(
-          '学習のプロジェクトの雛形を書き出します。書き出したら、データの分析の段階に進めます。',
+          '学習のプロジェクトの雛形を書き出します。書き出すと、データの分析の段階へ移ります。',
         ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/README の手順で/)).toBeNull()
@@ -1222,9 +1230,75 @@ describe('ProjectDialog', () => {
       expect(screen.queryByText(/README の手順で/)).toBeNull()
     })
 
+    it('nextStage が null なら書き出しても段階を移らない', async () => {
+      const onStageChange = vi.fn()
+      await exportWith({ onStageChange, nextStage: null })
+      expect(onStageChange).not.toHaveBeenCalled()
+    })
+
     it('onStageChange があっても nextStage が undefined ならボタンを出さない', async () => {
       await exportWith({ onStageChange: vi.fn() })
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
+    })
+
+    it('直すところを確かめた後のボタンも, 次の段階へ移ることを名前に入れる', () => {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <StageContext.Provider
+            value={{
+              project: null,
+              onProjectChange: () => undefined,
+              onProjectsChange: () => undefined,
+              embedded: true,
+              onProgressChange: vi.fn(),
+              onStageChange: vi.fn(),
+              nextStage: 'data',
+            }}
+          >
+            <ProjectDialog
+              problem={problemWith([
+                { level: 'error', id: 'issue.owner', message: '答えてください' },
+              ])}
+              onClose={() => undefined}
+            />
+          </StageContext.Provider>
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
+      expect(screen.getByRole('button', { name: '書き出して次の段階へ' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
+      expect(
+        screen.getByRole('button', { name: '直すところが残ったまま書き出して次の段階へ' }),
+      ).toBeEnabled()
+    })
+
+    it('書き出せなければ次の段階へ移らない', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ detail: '書き出せませんでした' }, { status: 400 })),
+      )
+      const onStageChange = vi.fn()
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <StageContext.Provider
+            value={{
+              project: null,
+              onProjectChange: () => undefined,
+              onProjectsChange: () => undefined,
+              embedded: true,
+              onProgressChange: vi.fn(),
+              onStageChange,
+              nextStage: 'data',
+            }}
+          >
+            <ProjectDialog problem={problemWith([])} onClose={() => undefined} />
+          </StageContext.Provider>
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
+      fireEvent.click(screen.getByRole('button', { name: '書き出して次の段階へ' }))
+      expect(await screen.findByText(/書き出せませんでした/)).toBeInTheDocument()
+      expect(onStageChange).not.toHaveBeenCalled()
     })
 
     it('単独 (onStageChange と nextStage が無い) ではボタンを出さず文だけを出す', async () => {
