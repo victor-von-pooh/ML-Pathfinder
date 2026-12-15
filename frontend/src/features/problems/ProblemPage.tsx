@@ -31,7 +31,7 @@ import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
-import { formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
+import { fileName, formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
@@ -2209,10 +2209,11 @@ export function ProblemPage() {
                   <ul className="flex flex-col gap-2">
                     {readings.map(({ question, part, path, shaped }) => (
                       <li key={question.id} className="flex flex-wrap items-center gap-2 text-sm">
-                        <span className="font-mono break-all">
+                        {/* 全体のパスは title に置き, ファイルの名前だけを出す */}
+                        <span className="break-all" title={path}>
                           {part === null
-                            ? path
-                            : `「${problem.parts[part] ? partLabel(problem.parts[part]) : `${part + 1} 段目`}」の段: ${path}`}
+                            ? fileName(path)
+                            : `「${problem.parts[part] ? partLabel(problem.parts[part]) : `${part + 1} 段目`}」の段: ${fileName(path)}`}
                         </span>
                         <Badge tone="todo" mark={false}>
                           {shaped ? '読み方を決めた' : '既定の読み方'}
