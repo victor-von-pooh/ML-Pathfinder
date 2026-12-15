@@ -375,7 +375,9 @@ describe('ProblemPage のパス', () => {
       '/problems/aaaaaaaaaaaa?section=1',
     )
     const summary = await screen.findByRole('region', { name: '要点' })
-    const findings = screen.getByRole('region', { name: '確認' })
+    // 注意と参考は ③ 詳しく見る欄の「注意と参考」に並べる
+    await openFold('詳しく見る')
+    const findings = screen.getByRole('region', { name: '注意と参考' })
     // 1 の節に答えている間は, 2 の節の見直すところを数えない (お知らせは出す)
     expect(summary).not.toHaveTextContent('見直す')
     expect(findings).not.toHaveTextContent('指標の名前が空です。')
@@ -404,7 +406,10 @@ describe('ProblemPage のパス', () => {
     )
     const summary = await screen.findByRole('region', { name: '要点' })
     expect(within(summary).getByText('見直す 1 件')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '確認' })).toHaveTextContent('指標が食い違います。')
+    await openFold('詳しく見る')
+    expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent(
+      '指標が食い違います。',
+    )
   })
 
   it('要点は 3 つの数字の枠で, 直すところと見直すところが両方あれば見直すところを枠の下に添える', async () => {
@@ -450,7 +455,8 @@ describe('ProblemPage のパス', () => {
     )
     const summary = await screen.findByRole('region', { name: '要点' })
     expect(within(summary).getByText('見直す 1 件')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '確認' })).toHaveTextContent('単位が空です。')
+    await openFold('詳しく見る')
+    expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent('単位が空です。')
   })
 
   it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
@@ -830,12 +836,12 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.queryByText('「何に困っていますか」に答えてください。')).toBeNull()
   })
 
-  it('答えていない問いだけなら, 要点は「食い違いなし」で確認の欄は食い違いが無いと出す', async () => {
+  it('答えていない問いだけなら, 要点は「食い違いなし」で確認の欄は直すところが無いと出す', async () => {
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] })
     expect(await screen.findByText('食い違いなし')).toBeInTheDocument()
     const checks = screen.getByRole('region', { name: '確認' })
     expect(within(checks).getByRole('heading', { name: '確認 (0)' })).toBeInTheDocument()
-    expect(checks).toHaveTextContent('今のところ、答えの食い違いはありません。')
+    expect(checks).toHaveTextContent('今のところ、直すところはありません。')
     const nav = screen.getByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('回答済み')
   })
@@ -1229,9 +1235,11 @@ describe('まだ答えていない問いと直すところ', () => {
 
   it('まだ入れていない手元のデータを次に答える問いにし, 答えた問いと確認の付いた問いは畳まない', async () => {
     const source = { ...dataQuestion(null), section: 1 }
+    // 流れで問う任意の問い (流れで問わない任意の問いは ② 調整する欄に置くため)
     const later = (id: string, title: string, extra: Partial<Question> = {}): Question => ({
       ...questionOf(id, 1, title),
       required: false,
+      ask: true,
       ...extra,
     })
     renderMixed({
@@ -2009,7 +2017,8 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     })
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
     await enabled('書き出して次の段階へ')
-    // 問いの保存のボタンは出ているが, 緑でない
+    // 問いの保存のボタンは出ているが, 緑でない (任意の問いは ② 調整する欄の中)
+    await openFold('調整する')
     expect(screen.getByRole('button', { name: '保存' }).className).not.toContain('bg-primary-bg')
     const summary = screen.getByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('まだ書き出していない')
@@ -2270,7 +2279,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     )
     const note = await screen.findByRole('note')
     expect(note).toHaveTextContent('3 の節で「機械学習で手伝う」に印を付けた行が 2 つあります。')
-    expect(note).toHaveTextContent('前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。')
+    expect(note).toHaveTextContent('前の行の出力を次の行で使うなら、「段を足す」で段に分ける。')
     expect(note).toHaveTextContent('手 0')
     expect(note).toHaveTextContent('手 2')
     expect(note).not.toHaveTextContent('手 1')
@@ -2345,9 +2354,10 @@ describe('段を足す入口と目的変数の他の列', () => {
   it('段を足せないときは, 入口の文とボタンを出さず, 役割の問いの下に足せない理由を出す', async () => {
     const reason = '役割が「クラスタリング」なので、後ろに段を足せません。'
     renderRole(() => ({ add_part_error: reason }))
-    const notes = await screen.findAllByText(reason)
-    // 5 の節の頭の段の欄と, 役割の問いの下の 2 か所
-    expect(notes).toHaveLength(2)
+    // 役割の問いの下と, ② 調整する欄の段の欄の 2 か所
+    expect(await screen.findAllByText(reason)).toHaveLength(1)
+    await openFold('調整する')
+    expect(screen.getAllByText(reason)).toHaveLength(2)
     expect(screen.queryByText(ROLE_NOTE)).toBeNull()
     expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
   })
@@ -2856,6 +2866,7 @@ describe('段に分けた問題', () => {
               ...questionOf('ml.target.extra', 5, 'まとめて予測する列はありますか'),
               kind: 'columns',
               required: false,
+              ask: true,
               value: saved[id] ?? null,
             },
           ],

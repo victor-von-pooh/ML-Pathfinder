@@ -4688,6 +4688,14 @@ def test_shape_and_attach_with_options(
     columns = next(q for q in attached.json()["questions"]
                    if q["id"] == "information.columns")["value"]
     assert columns == ["date", "temp", "rain", "umbrella"]
+    # 読み方を決めずに作った問題は数えず, 読み方を決めて入れると, 画面の
+    # 「調整する」の欄で変えた項目に数える
+    assert view["shaped"] is False
+    assert attached.json()["shaped"] is True
+    # 他の問いを出すか決める問いには gate が付く (任意の問いでも決める欄に残す)
+    gates = {q["id"]: q["gate"] for q in view["questions"]}
+    assert gates["ml.use"] is True
+    assert gates["issue.kpi.current"] is False
     stored = yaml.safe_load(
         (tmp_path / "home" / "problems" / view["id"] / "problem.yaml")
         .read_text(encoding="utf-8")
@@ -4798,6 +4806,10 @@ def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
         "path": str(raw), "part": 0, "options": options
     })
     assert attached.status_code == 200
+    # 読み方を決めたかは段ごと (1 段目だけ). 段に分けた問題の全体には付けない
+    parts = attached.json()["parts"]
+    assert [part["shaped"] for part in parts] == [True, False]
+    assert attached.json()["shaped"] is False
 
     # 2 段目に同じファイルを入れるときは, 1 段目の読み方を返す
     other = client.post(f"{url}/shape",

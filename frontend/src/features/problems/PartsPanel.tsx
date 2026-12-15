@@ -10,7 +10,8 @@ import { isChained, partLabel, partTitle } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
- * 段の一覧と, 段を足す, 消す, 段ごとに学習のプロジェクトを書き出す操作 (5 の節の頭に出す).
+ * 段の一覧と, 段を足す, 消す, 段ごとに学習のプロジェクトを書き出す操作 (段が 1 つの問題では ② 調整する欄,
+ * 段に分けた問題では 5 の節の頭に出す).
  * 1 回の予測で答えが出ない課題を, 前の段の出力を次の段の入力につないで 1 つの問題で解くため
  */
 export function PartsPanel({

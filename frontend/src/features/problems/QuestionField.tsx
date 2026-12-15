@@ -39,9 +39,6 @@ import { LEVEL_NAMES } from '../../lib/labels'
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
 
-/** 「読み方を決める」で読み方を変えられるファイル (ML-EDA の csv の読み込みの拡張子) */
-const CSV_PATTERN = /\.(csv|tsv|txt|dat|data)$/i
-
 /**
  * 問いの最後の保存の結果. n は結果ごとに増える通し番号. failed は失敗したか. message は問いの下に
  * 出すエラーメッセージ (列を読むときのエラーは節の上に出すので持たない)
@@ -1004,14 +1001,12 @@ function SourceInput({
   broken,
   onAttach,
   onDetach,
-  onReshape,
 }: InputState & {
   overview: Insight['overview'] | undefined
   /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
   broken: boolean
   onAttach?: (path: string) => void
   onDetach?: () => void
-  onReshape?: (path: string) => void
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -1047,12 +1042,7 @@ function SourceInput({
             {detachable ? 'データを入れ直す' : 'データを入れる'}
           </Button>
         )}
-        {/* 入れた CSV は, 読み方 (列の名前の行, 使う列, 作る列など) を後から変えられる */}
-        {onReshape && CSV_PATTERN.test(value) && (
-          <Button disabled={saving} onClick={() => onReshape(value)}>
-            読み方を変える
-          </Button>
-        )}
+        {/* 入れた CSV の読み方を後から変えるボタンは, ② 調整する欄の「データの読み方」に置く */}
         {detachable && onDetach && (
           <Button
             variant="ghost"
@@ -1392,7 +1382,6 @@ export function QuestionField({
   overview,
   onAttach,
   onDetach,
-  onReshape,
   candidates,
   nextId,
   problemId,
@@ -1411,8 +1400,6 @@ export function QuestionField({
   overview?: Insight['overview']
   onAttach?: (path: string) => void
   onDetach?: () => void
-  /** 入れた CSV の読み方を変える (「読み方を決める」を開く. 引数は入れたデータの場所) */
-  onReshape?: (path: string) => void
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
   /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
@@ -1499,7 +1486,6 @@ export function QuestionField({
         broken={findings.some((f) => f.level === 'error')}
         onAttach={onAttach}
         onDetach={onDetach}
-        onReshape={onReshape}
       />
     )
   else if (question.kind === 'baseline')

@@ -30,7 +30,7 @@ import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraf
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
-import { isShaped } from '../../lib/shape'
+import { CSV_PATTERN, isShaped } from '../../lib/shape'
 import { formatTime, nextSectionText, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
 import { useShortPath } from '../../lib/useShortPath'
@@ -63,7 +63,7 @@ function askedSection(text: string | null): number | null {
  * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 役割の問いの下の案内.
  * 1 つの問題に書ける機械学習の役割は 1 つなので, 残りの行は別の問題で書くよう案内する
  */
-function ExtraMlRows({ problem }: { problem: Problem }) {
+function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) {
   const rows = extraMlRows(problem)
   if (rows.length < 2) return null
   return (
@@ -82,10 +82,10 @@ function ExtraMlRows({ problem }: { problem: Problem }) {
         ))}
       </ul>
       <ul aria-label="書き方" className="list-disc pl-5">
-        <li>前の行の出力を次の行で使うなら、上の「段を足す」で段に分ける。</li>
+        <li>前の行の出力を次の行で使うなら、「段を足す」で段に分ける。</li>
         <li>つながらない行は、新しい問題を作って書く。</li>
       </ul>
-      {!problem.add_part_error && <GoPartsButton />}
+      {!problem.add_part_error && <GoPartsButton onGo={onGo} />}
     </div>
   )
 }
@@ -97,37 +97,38 @@ function extraMlRows(problem: Problem) {
 }
 
 /**
- * 5 の節の頭の「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す
- * (段を足せないときは出さない)
+ * 「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す (段を足せないときは
+ * 出さない). 段が 1 つの問題では段の欄は ② 調整する欄にあるので, onGo が ② を開いてから移る
  */
-function GoPartsButton() {
+function GoPartsButton({ onGo }: { onGo: () => void }) {
   return (
-    <Button
-      className="mt-1 h-7 px-2 text-xs"
-      onClick={() => {
-        const input = document.getElementById('part-name')
-        const panel = document.getElementById('parts-title')
-        ;(input ?? panel)?.scrollIntoView({ block: 'center' })
-        input?.focus({ preventScroll: true })
-      }}
-    >
+    <Button className="mt-1 h-7 px-2 text-xs" onClick={onGo}>
       段を足す欄へ
     </Button>
   )
 }
 
 /**
- * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は 5 の節の頭にあり, 下の問いに答えている間は
- * 見えないため. 課題の分解の案内 (ExtraMlRows) が出るときは, そちらにボタンを置くので出さない
+ * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は ② 調整する欄 (段に分けた問題では 5 の節の頭)
+ * にあり, 問いに答えている間は見えないため. 課題の分解の案内 (ExtraMlRows) が出るときは, そちらに
+ * ボタンを置くので出さない
  */
-function RoleParts({ extraShown, error }: { extraShown: boolean; error: string | null }) {
+function RoleParts({
+  extraShown,
+  error,
+  onGo,
+}: {
+  extraShown: boolean
+  error: string | null
+  onGo: () => void
+}) {
   // 段を足せないとき (役割がクラスタリングなど) は, 足せない理由と直し方を出す
   if (error) return <p className="mt-2 text-xs text-ink-2">{error}</p>
   if (extraShown) return null
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
       <p>役割が 2 つ以上あるなら、段を足して分けます。</p>
-      <GoPartsButton />
+      <GoPartsButton onGo={onGo} />
     </div>
   )
 }
@@ -383,8 +384,9 @@ function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
 }
 
 /**
- * 全体の確認 (直す, 見直す, 通知). 押すとその問いへ移る. まだ答えていない問いは確認に並べず,
- * 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように)
+ * 全体の確認. 押すとその問いへ移る. ① の「確認」はエラー (直す) だけを並べ, まだ答えていない問いは
+ * 確認に並べず, 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように).
+ * ③ の「注意と参考」は注意 (見直す) と参考を並べる (段階を済みにさせないのはエラーだけのため. R32)
  */
 function FindingsCard({
   problem,
@@ -392,10 +394,16 @@ function FindingsCard({
   pending,
   nextIn,
   onJump,
+  notes = false,
+  onOpenNotes,
 }: {
   problem: Problem
   /** データからの確認も含めた確認 */
   all: Finding[]
+  /** ③ の「注意と参考」として描くか (偽なら ① の「確認」) */
+  notes?: boolean
+  /** ① から ③ の「注意と参考」を開いて移る */
+  onOpenNotes?: () => void
   /**
    * 次に答える問いの候補 (節の一覧と同じ組. 流れで問う任意の問いのうち, 答えておらず「答えない」も
    * 選んでいない問いを含む). 残りの数と次の問いは, 節の一覧と「次にすること」と同じ数え方にする
@@ -408,12 +416,19 @@ function FindingsCard({
   // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
   const { rest } = splitTodo(problem.questions, all)
-  const findings = [...rest].sort((a, b) => order[a.level] - order[b.level])
+  const findings = [...rest]
+    .filter((f) => (f.level === 'error') !== notes)
+    .sort((a, b) => order[a.level] - order[b.level])
+  // ① で, ③ に分けた注意と参考の数 (① だけを見る人が, 見直す所の有無を知れるように)
+  const noteCount = notes ? 0 : rest.length - findings.length
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
-  const { count, next } = pendingSummary(problem.questions, pending, nextIn)
+  const { count, next } = notes
+    ? { count: 0, next: undefined }
+    : pendingSummary(problem.questions, pending, nextIn)
+  const name = notes ? '注意と参考' : '確認'
   return (
-    // 件数で見出しが変わるので, 区域の名前は変わらない「確認」にする
-    <Card title={`確認 (${findings.length})`} name="確認">
+    // 件数で見出しが変わるので, 区域の名前は変わらない名前にする
+    <Card title={`${name} (${findings.length})`} name={name}>
       {next && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <p>{`まだ答えていない問いが ${count} 問あります。`}</p>
@@ -430,13 +445,17 @@ function FindingsCard({
         </div>
       )}
       {findings.length === 0 ? (
-        <p className="text-sm text-good-text">
-          {next
-            ? '今のところ、答えの食い違いはありません。'
-            : '食い違いも、まだ答えていない問いもありません。'}
-        </p>
+        notes ? (
+          <p className="text-sm text-ink-3">見直すところも、参考の項目もありません。</p>
+        ) : (
+          <p className="text-sm text-good-text">
+            {next
+              ? '今のところ、直すところはありません。'
+              : '直すところも、まだ答えていない問いもありません。'}
+          </p>
+        )
       ) : (
-        <ul aria-label="確認" className="flex flex-col gap-2">
+        <ul aria-label={name} className="flex flex-col gap-2">
           {findings.map((finding) => {
             const target = findingQuestion(problem, finding.id)
             return (
@@ -462,6 +481,18 @@ function FindingsCard({
             )
           })}
         </ul>
+      )}
+      {noteCount > 0 && (
+        <div className="mt-3 flex flex-col items-start gap-2 text-xs text-ink-2">
+          <p id="notes-count">
+            {`ほかに、見直すところや参考の項目が ${noteCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
+          </p>
+          {onOpenNotes && (
+            <Button variant="ghost" aria-describedby="notes-count" onClick={onOpenNotes}>
+              注意と参考を開く
+            </Button>
+          )}
+        </div>
       )}
     </Card>
   )
@@ -988,6 +1019,59 @@ export function ProblemPage() {
     setHandoffShown(handoffOnly)
     if (handoffOnly) setDetailsKey((now) => now + 1)
   }
+  // ② と ③ を開いて始めるか. 欄の中を指す操作 (② の問いへ移る, 段を足す欄へ, 注意と参考を開く) で,
+  // 閉じていれば key を替えて開いた形で作り直す (Fold は開いたかを中だけで持つため). 別の問題へ
+  // 移ったら数を捨てる (戻ったときに, 前に開いた欄が開いたまま始まらないように)
+  const [forced, setForced] = useState({ id: '', adjust: 0, details: 0 })
+  if (forced.id !== '' && forced.id !== id) setForced({ id: '', adjust: 0, details: 0 })
+  const adjustCount = forced.id === id ? forced.adjust : 0
+  const detailsCount = forced.id === id ? forced.details : 0
+  const adjustRef = useRef<HTMLDivElement>(null)
+  const detailsRef = useRef<HTMLDivElement>(null)
+  // 欄を開いた後に動かす (欄の中の入力へ移るなど)
+  const afterOpen = useRef<(() => void) | null>(null)
+  const shownIn = (ref: { current: HTMLDivElement | null }) =>
+    ref.current?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true'
+  const adjustShown = () => shownIn(adjustRef)
+  const openPane = (pane: 'adjust' | 'details') =>
+    setForced((now) => {
+      const base = now.id === id ? now : { id, adjust: 0, details: 0 }
+      return { ...base, [pane]: base[pane] + 1 }
+    })
+  const openAdjust = () => openPane('adjust')
+  // 欄を開いて (開いていればそのまま) go を動かす
+  const withPane = (pane: 'adjust' | 'details', go: () => void) => {
+    if (shownIn(pane === 'adjust' ? adjustRef : detailsRef)) go()
+    else {
+      afterOpen.current = go
+      openPane(pane)
+    }
+  }
+  useEffect(() => {
+    afterOpen.current?.()
+    afterOpen.current = null
+  }, [forced])
+  // ③ の「注意と参考」を開いて移り, focus を移す
+  const goNotes = () => {
+    // 前に移る先にした問いが残っていると, 欄を開いた後の effect がその問いへ focus を奪うので外す
+    jumping.current = null
+    withPane('details', () => {
+      const pane = document.getElementById('notes-pane')
+      pane?.scrollIntoView({ block: 'start' })
+      pane?.focus({ preventScroll: true })
+    })
+  }
+  // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある)
+  const goParts = () => {
+    const go = () => {
+      const input = document.getElementById('part-name')
+      const panel = document.getElementById('parts-title')
+      ;(input ?? panel)?.scrollIntoView({ block: 'center' })
+      input?.focus({ preventScroll: true })
+    }
+    if (query.data !== undefined && isChained(query.data)) go()
+    else withPane('adjust', go)
+  }
   const hasProblem = query.data !== undefined
   const dialogOpen = exporting !== false || exportParam !== null
   useEffect(() => {
@@ -1011,7 +1095,7 @@ export function ProblemPage() {
   // 「答えない」と「選び終えた」で次に答える問いが替わったら, その問いへ入力の位置を移す
   useEffect(() => {
     focusJumpTo(jumping, section)
-  }, [section, revealed, declinedCount, choosing, expanded])
+  }, [section, revealed, declinedCount, choosing, expanded, forced])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -1178,8 +1262,11 @@ export function ProblemPage() {
     // 畳んだ問いへ移るときは, その節の問いを全て出す (出した後の effect で入力へ移る)
     const unfold = foldedIn(target.section).has(questionId)
     if (unfold) setRevealed((now) => ({ ...now, [`${id}:${target.section}`]: true }))
+    // ② の問いへ移るときは, ② を開く (開いた後の effect で入力へ移る)
+    const adjusting = adjustable(target) && !adjustShown()
+    if (adjusting) openAdjust()
     if (target.section !== section) select(target.section)
-    else if (!unfold && !opening) focusJumpTo(jumping, section)
+    else if (!unfold && !opening && !adjusting) focusJumpTo(jumping, section)
   }
   const closeRename = () => {
     setRenaming(null)
@@ -1195,6 +1282,24 @@ export function ProblemPage() {
   // ある問いも畳まない. 必須の問いと流れで問う任意の問いが残っていなければ, 節を終えたことにする
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
+  // 型が答えを入れる問い (型の欄の「答えを直す」で開け閉めするので, ここでは畳まない)
+  const typeKeys = new Set(
+    problem.uses_ml === true ? (problem.part_types ?? []).flatMap(({ state }) => state.keys) : [],
+  )
+  // エラーの付いた問い (② に置かず ① に出す. エラーは段階を済みにさせないため)
+  const broke = new Set(
+    shownFindings.filter((f) => f.level === 'error').map((f) => findingQuestion(problem, f.id)?.id),
+  )
+  // ② 調整する欄に置く問い (R32). 答えなくても書き出せて, 流れで問わない任意の問い. 答えで後の問いが
+  // 変わる問い (gate), 手元のデータの場所 (必須の問いと並ぶ決めること), 型が答えを入れる問い (① の
+  // 型の欄で開け閉めする), エラーの付いた問いは ① に残す
+  const adjustable = (question: Question): boolean =>
+    !question.required &&
+    !question.ask &&
+    !question.gate &&
+    !isSource(question.id) &&
+    !typeKeys.has(question.id) &&
+    !broke.has(question.id)
   // 書いて答える欄 (文, 数, 数の並び, 列, 並び) に書きかけ (確定していない値) があるか. 書きかけの
   // ある問いは, focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
   // 書いていた欄が見えなくなるため). 選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と同じ
@@ -1213,7 +1318,11 @@ export function ProblemPage() {
             .slice(questions.indexOf(first) + 1)
             .filter(
               (q) =>
-                !q.answered && !flagged.has(q.id) && typing !== `${id}:${q.id}` && !drafting(q),
+                !q.answered &&
+                !adjustable(q) &&
+                !flagged.has(q.id) &&
+                typing !== `${id}:${q.id}` &&
+                !drafting(q),
             )
             .map((q) => q.id)
         : [],
@@ -1229,10 +1338,6 @@ export function ProblemPage() {
   // 節の答えた問いを畳む問いに足す. 次に答える問い, 確認の付いた問い, 入力中の問い (focus があるか書き
   // かけがある), 保存中か保存に失敗した問い, 列を選び終える前の問い, 手元のデータの問いは足さない. 押して
   // 開いた問いは畳まない (DESIGN の「答えた問いを畳む」)
-  // 型が答えを入れる問い (型の欄の「答えを直す」で開け閉めするので, ここでは畳まない)
-  const typeKeys = new Set(
-    problem.uses_ml === true ? (problem.part_types ?? []).flatMap(({ state }) => state.keys) : [],
-  )
   const foldable = (question: Question): boolean => {
     const key = `${id}:${question.id}`
     return (
@@ -1365,6 +1470,340 @@ export function ProblemPage() {
         : problem.exportable
           ? '書き出せる'
           : 'まだ書き出せない'
+  // ③ の値を決める手伝いの元になる意思決定の問い (型と, 幅を渡せる項目があるときだけ)
+  const decisionQuestion = visible.find((q) => {
+    const value = q.value
+    const type =
+      q.id === 'action.decision' && value && typeof value === 'object' && 'type' in value
+        ? (value as { type: unknown }).type
+        : undefined
+    return typeof type === 'string' && (info.data?.sensitivity_fields?.[type]?.length ?? 0) > 0
+  })
+  // ② に置く問い (全ての節. 書きかけが節を移っても消えないように置いて, 今の節だけを見せる)
+  const adjustQuestions = visible.filter(adjustable)
+  const adjustHere = adjustQuestions.filter((q) => q.section === section)
+  // ② のデータの読み方. 入れた CSV ごとに「読み方を変える」を出す (そのままでは読めない CSV は,
+  // 入れるときに ① で「読み方を決める」を開くので, ここは既定で読めた後に変えるとき)
+  const readings = visible
+    .filter((q) => isSource(q.id) && typeof q.value === 'string' && CSV_PATTERN.test(q.value))
+    .map((question) => {
+      const part = partOf(question.id)
+      return {
+        question,
+        part,
+        path: question.value as string,
+        shaped: (part === null ? problem.shaped : problem.parts[part]?.shaped) === true,
+      }
+    })
+  // ② のたたんだ行の要約. ② に見える任意の問いは今の節のものなので, 答えた問いは今の節の数を出し,
+  // 他の節にもあれば全体の数を添える. データの読み方は節に依らず ② に出るので, 節の数に入れず
+  // 「読み方を N 件決めた」と別に出す (開いたときに要約どおりの物が見えるように)
+  const changedIn = (number: number | null) =>
+    adjustQuestions.filter((q) => q.answered && (number === null || q.section === number)).length
+  const changedHere = changedIn(section)
+  const changedAll = changedIn(null)
+  const shapedCount = readings.filter((r) => r.shaped).length
+  const adjustSummary =
+    [
+      changedAll === 0
+        ? null
+        : `${changedHere === 0 ? 'この節は既定のまま' : `この節で ${changedHere} 項目を変えた`}${
+            changedAll > changedHere ? ` (全体で ${changedAll} 項目)` : ''
+          }`,
+      shapedCount === 0 ? null : `読み方を ${shapedCount} 件決めた`,
+    ]
+      .filter((part) => part !== null)
+      .join('、') || '既定のまま'
+  // 段の欄 (段に分けた問題では ① の 5 の節の頭, 段が 1 つの問題では ② に置く)
+  const partsPanel =
+    problem.uses_ml === true ? (
+      <PartsPanel
+        problem={problem}
+        selected={shownPart?.index ?? 0}
+        onSelect={selectPart}
+        onSaved={(view) => {
+          // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
+          // バックエンドが記録に対して行う)
+          dropHere(null)
+          // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
+          // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
+          onProjectsChange()
+          store(view, '段を変えたので、')
+          note(view, '段')
+        }}
+        onExport={(index) => setExporting(index)}
+      />
+    ) : null
+  // 問いを 1 つ描く. ① の節の問いと ② の任意の問いで同じ形にする (list は同じ欄に並べる問い. adjust は
+  // ② に置くか. ② の問いは次に答える問いより後でも畳まない)
+  const questionBlock = (question: Question, index: number, list: Question[], adjust: boolean) => {
+    const part = partOf(question.id)
+    const before = list
+      .slice(0, index)
+      .filter((q) => q.section === question.section)
+      .at(-1)
+    // 段に分けた問題では, 段の問いの頭に段の名前を出す
+    const heading =
+      part !== null && (before === undefined || partOf(before.id) !== part)
+        ? problem.parts[part]
+        : undefined
+    const isNext = question.id === nextHere?.id
+    // 段の役割の問いの頭に, 段の型の欄を出す (機械学習を使うと決めたとき)
+    const typeIndex = localOf(question.id).part ?? 0
+    const typePair =
+      /^ml\.parts\.\d+\.role$/.test(question.id) && problem.uses_ml === true
+        ? problem.part_types?.[typeIndex]
+        : undefined
+    const collapsed = question.section === section && collapsedOf(question)
+    // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
+    // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
+    // 同じく保存したら次へ移す
+    const cands = candidatesOf(question.id)
+    const pickable = columnNamesOf(part).filter(
+      (name) => cands === undefined || cands.includes(name),
+    )
+    const checkable = question.kind === 'columns' && pickable.length > 0
+    // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
+    // 前の段の下に並ばないように)
+    const partFolded = list
+      .filter((q) => q.section === question.section && partOf(q.id) === part)
+      .every((q) => folded.has(q.id))
+    return (
+      <Fragment key={question.id}>
+        {heading && (
+          <h3
+            hidden={question.section !== section || partFolded}
+            className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text"
+          >
+            「{partLabel(heading)}」の段
+          </h3>
+        )}
+        {typePair && (
+          <div hidden={question.section !== section}>
+            <PartTypeCard
+              problem={problem}
+              index={typeIndex}
+              pair={typePair}
+              former={chained && typeIndex < problem.parts.length - 1}
+              opened={typeOpened[`${id}:${typeIndex}`] === true}
+              onOpen={() => setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))}
+              onSaved={(view) => {
+                // 型を入れ直したら, 開いていた問いを閉じ直す
+                setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
+                store(view, '型を選んだので、')
+                note(view, '型')
+              }}
+              onJump={(findingId) => {
+                const target = findingQuestion(problem, findingId)
+                if (target) jump(target.id)
+              }}
+            />
+          </div>
+        )}
+        <div
+          hidden={
+            question.section !== section ||
+            (!adjust && folded.has(question.id)) ||
+            typeClosed.has(question.id)
+          }
+          // 問いの中の入力に focus がある間は, その問いを畳まない (書きかけがあれば
+          // focus が外れても畳まない. drafting を見る)
+          onFocus={() => setTyping(`${id}:${question.id}`)}
+          onBlur={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget)) return
+            const key = `${id}:${question.id}`
+            setTyping((now) => (now === key ? null : now))
+          }}
+          data-next-question={isNext || undefined}
+          className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
+        >
+          {isNext && (
+            <p id={`n-${question.id}`} className="mt-3 text-xs font-medium text-accent-text">
+              次に答える問い
+            </p>
+          )}
+          {collapsed && (
+            <button
+              type="button"
+              aria-expanded={false}
+              aria-controls={`answer-${question.id}`}
+              // 題と答えが続けて聞こえないように, 区切って読み上げる
+              aria-label={`${question.title}、答え: ${answerSummary(question)}、開いて直す`}
+              onClick={() => {
+                // 開いた問いの入力へ移る (描いた後の effect で)
+                jumping.current = { id: question.id, section }
+                setExpanded((now) => ({ ...now, [`${id}:${question.id}`]: true }))
+              }}
+              className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
+            >
+              {/* 狭い幅では切れるので, 全文は title で読めるようにする */}
+              <span title={question.title} className="max-w-[50%] shrink-0 truncate text-ink-2">
+                {question.title}
+              </span>
+              <span title={answerSummary(question)} className="min-w-0 flex-1 truncate">
+                {answerSummary(question)}
+              </span>
+              <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
+            </button>
+          )}
+          <div id={`answer-${question.id}`} hidden={collapsed}>
+            <QuestionField
+              question={question}
+              problemId={id}
+              nextId={isNext ? `n-${question.id}` : undefined}
+              columns={columnNamesOf(part)}
+              findings={shownFindings.filter(
+                // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
+                // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
+                (f) => findingQuestion(problem, f.id)?.id === question.id,
+              )}
+              saving={
+                savingId === question.id ||
+                sending[`${id}:${question.id}`] !== undefined ||
+                (isColumns(question.id) && columns.isPending) ||
+                (isSource(question.id) &&
+                  (pick.isPending || attach.isPending || detach.isPending || reshape.isPending))
+              }
+              suggestion={
+                insight.isFetching
+                  ? undefined
+                  : insight.data?.suggestions.find((s) => s.id === question.id)
+              }
+              overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+              candidates={candidatesOf(question.id)}
+              onAttach={isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined}
+              onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+              // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
+              error={
+                sending[`${id}:${question.id}`] === undefined
+                  ? (results[`${id}:${question.id}`]?.message ?? null)
+                  : null
+              }
+              result={results[`${id}:${question.id}`]}
+              // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
+              levers={
+                question.id === 'action.what'
+                  ? leverChoices(problem.questions.find((q) => q.id === 'decomposition')?.value)
+                  : undefined
+              }
+              onAnswer={(value) => {
+                // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
+                // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
+                if (checkable && (isNext || choosingId === question.id))
+                  setChoosing(value === null ? null : `${id}:${question.id}`)
+                setLastAnswered(`${id}:${question.id}`)
+                answer.mutate({ problem: id, question: question.id, value })
+              }}
+              onReadColumns={
+                isColumns(question.id)
+                  ? (path) =>
+                      columns.mutate(
+                        { path, part },
+                        {
+                          onSuccess: () => record(id, question.id, false),
+                          onError: () => record(id, question.id, true),
+                        },
+                      )
+                  : undefined
+              }
+              dataAttached={
+                part === null
+                  ? attached
+                  : sources.some(
+                      (q) =>
+                        localOf(q.id).part === part &&
+                        typeof q.value === 'string' &&
+                        q.value !== '',
+                    )
+              }
+            />
+          </div>
+          {isNext && question.ask && !question.answered && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+              <p id={`ask-${question.id}`} className="flex-1">
+                任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。
+              </p>
+              <Button
+                aria-describedby={`ask-${question.id}`}
+                onClick={() => {
+                  // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
+                  // 節を終えたときの「先へ進む」へ
+                  const after = focused(
+                    visible,
+                    pendingOf(visible, new Set(todo.map((f) => f.id)), question.id),
+                    section,
+                  ).next
+                  jumping.current = after
+                    ? { id: after.id, section }
+                    : { id: 'section-forward', section }
+                  decline(question.id)
+                  setSaved(null)
+                  setSkipNote(
+                    `「${question.title}」は答えないことにしました。${after ? `次は「${after.title}」です。` : ''}`,
+                  )
+                }}
+              >
+                答えない
+              </Button>
+            </div>
+          )}
+          {isNext && choosingId === question.id && question.answered && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
+              <p id={`choose-${question.id}`} className="flex-1">
+                列は 2
+                つ以上選べます。必要な列を選んだら「選び終えた」を押すと、次の問いへ進みます。
+              </p>
+              <Button
+                aria-describedby={`choose-${question.id}`}
+                disabled={savingId === question.id}
+                onClick={() => {
+                  // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
+                  // 節を終えたときの「先へ進む」へ
+                  const rest = pendingOf(visible, new Set(todo.map((f) => f.id)))
+                  rest.delete(question.id)
+                  const after = focused(visible, rest, section).next
+                  jumping.current = after
+                    ? { id: after.id, section }
+                    : { id: 'section-forward', section }
+                  setChoosing(null)
+                  setSaved(null)
+                  setSkipNote(
+                    `「${question.title}」を選び終えました。${after ? `次は「${after.title}」です。` : ''}`,
+                  )
+                }}
+              >
+                選び終えた
+              </Button>
+            </div>
+          )}
+          {question.id === 'ml.parts.0.role' && !chained && (
+            <ExtraMlRows problem={problem} onGo={goParts} />
+          )}
+          {/^ml\.parts\.\d+\.role$/.test(question.id) &&
+            question.answered &&
+            // 足せない理由は最後の段について決まるので, 段に分けた問題では最後の段の
+            // 役割の問いの下だけに出し, 他の段の下には何も出さない
+            (!problem.add_part_error || !chained || part === problem.parts.length - 1) && (
+              <RoleParts
+                onGo={goParts}
+                error={problem.add_part_error ?? null}
+                extraShown={
+                  question.id === 'ml.parts.0.role' && !chained && extraMlRows(problem).length >= 2
+                }
+              />
+            )}
+          {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
+            <TargetExtra
+              extra={problem.questions.find(
+                (q) => q.id === question.id.replace(/\.column$/, '.extra'),
+              )}
+              onJump={jump}
+            />
+          )}
+        </div>
+      </Fragment>
+    )
+  }
   return (
     <>
       <PageHeader
@@ -1595,7 +2034,6 @@ export function ProblemPage() {
             >
               {columns.error && <ErrorBox error={columns.error} />}
               {pick.error && <ErrorBox error={pick.error} />}
-              {reshape.error && <ErrorBox error={reshape.error} />}
               {detach.error && <ErrorBox error={detach.error} />}
               {insight.isFetching && (
                 <p role="status" className="mb-2 text-xs text-ink-3">
@@ -1611,325 +2049,34 @@ export function ProblemPage() {
                       : 'この節の問いは、前の節の答え（タスクなど）で必要なくなりました。'}
                 </p>
               )}
-              {section === 5 && problem.uses_ml === true && (
-                <PartsPanel
-                  problem={problem}
-                  selected={shownPart?.index ?? 0}
-                  onSelect={selectPart}
-                  onSaved={(view) => {
-                    // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
-                    // バックエンドが記録に対して行う)
-                    dropHere(null)
-                    // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
-                    // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
-                    onProjectsChange()
-                    store(view, '段を変えたので、')
-                    note(view, '段')
-                  }}
-                  onExport={(index) => setExporting(index)}
-                />
-              )}
+              {/* 段に分けた問題では, 段ごとの書き出すボタンが主な操作なので段の欄を ① に出す. 段が 1 つの
+                  問題では ② に置く (段を足さなくても書き出せるため) */}
+              {section === 5 && chained && partsPanel}
               {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
-              {visible.map((question, index) => {
-                const part = partOf(question.id)
-                const before = visible
-                  .slice(0, index)
-                  .filter((q) => q.section === question.section)
-                  .at(-1)
-                // 段に分けた問題では, 段の問いの頭に段の名前を出す
-                const heading =
-                  part !== null && (before === undefined || partOf(before.id) !== part)
-                    ? problem.parts[part]
-                    : undefined
-                const isNext = question.id === nextHere?.id
-                // 段の役割の問いの頭に, 段の型の欄を出す (機械学習を使うと決めたとき)
-                const typeIndex = localOf(question.id).part ?? 0
-                const typePair =
-                  /^ml\.parts\.\d+\.role$/.test(question.id) && problem.uses_ml === true
-                    ? problem.part_types?.[typeIndex]
-                    : undefined
-                const collapsed = question.section === section && collapsedOf(question)
-                // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
-                // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
-                // 同じく保存したら次へ移す
-                const cands = candidatesOf(question.id)
-                const pickable = columnNamesOf(part).filter(
-                  (name) => cands === undefined || cands.includes(name),
-                )
-                const checkable = question.kind === 'columns' && pickable.length > 0
-                // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
-                // 前の段の下に並ばないように)
-                const partFolded = visible
-                  .filter((q) => q.section === question.section && partOf(q.id) === part)
-                  .every((q) => folded.has(q.id))
-                return (
-                  <Fragment key={question.id}>
-                    {heading && (
-                      <h3
-                        hidden={question.section !== section || partFolded}
-                        className="mt-4 border-b border-line pb-1 text-sm font-medium text-accent-text"
-                      >
-                        「{partLabel(heading)}」の段
-                      </h3>
-                    )}
-                    {typePair && (
-                      <div hidden={question.section !== section}>
-                        <PartTypeCard
-                          problem={problem}
-                          index={typeIndex}
-                          pair={typePair}
-                          former={chained && typeIndex < problem.parts.length - 1}
-                          opened={typeOpened[`${id}:${typeIndex}`] === true}
-                          onOpen={() =>
-                            setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))
-                          }
-                          onSaved={(view) => {
-                            // 型を入れ直したら, 開いていた問いを閉じ直す
-                            setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
-                            store(view, '型を選んだので、')
-                            note(view, '型')
-                          }}
-                          onJump={(findingId) => {
-                            const target = findingQuestion(problem, findingId)
-                            if (target) jump(target.id)
-                          }}
-                        />
-                      </div>
-                    )}
-                    <div
-                      hidden={
-                        question.section !== section ||
-                        folded.has(question.id) ||
-                        typeClosed.has(question.id)
-                      }
-                      // 問いの中の入力に focus がある間は, その問いを畳まない (書きかけがあれば
-                      // focus が外れても畳まない. drafting を見る)
-                      onFocus={() => setTyping(`${id}:${question.id}`)}
-                      onBlur={(event) => {
-                        if (event.currentTarget.contains(event.relatedTarget)) return
-                        const key = `${id}:${question.id}`
-                        setTyping((now) => (now === key ? null : now))
-                      }}
-                      data-next-question={isNext || undefined}
-                      className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
-                    >
-                      {isNext && (
-                        <p
-                          id={`n-${question.id}`}
-                          className="mt-3 text-xs font-medium text-accent-text"
-                        >
-                          次に答える問い
-                        </p>
-                      )}
-                      {collapsed && (
-                        <button
-                          type="button"
-                          aria-expanded={false}
-                          aria-controls={`answer-${question.id}`}
-                          // 題と答えが続けて聞こえないように, 区切って読み上げる
-                          aria-label={`${question.title}、答え: ${answerSummary(question)}、開いて直す`}
-                          onClick={() => {
-                            // 開いた問いの入力へ移る (描いた後の effect で)
-                            jumping.current = { id: question.id, section }
-                            setExpanded((now) => ({ ...now, [`${id}:${question.id}`]: true }))
-                          }}
-                          className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
-                        >
-                          {/* 狭い幅では切れるので, 全文は title で読めるようにする */}
-                          <span
-                            title={question.title}
-                            className="max-w-[50%] shrink-0 truncate text-ink-2"
-                          >
-                            {question.title}
-                          </span>
-                          <span title={answerSummary(question)} className="min-w-0 flex-1 truncate">
-                            {answerSummary(question)}
-                          </span>
-                          <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
-                        </button>
-                      )}
-                      <div id={`answer-${question.id}`} hidden={collapsed}>
-                        <QuestionField
-                          question={question}
-                          problemId={id}
-                          nextId={isNext ? `n-${question.id}` : undefined}
-                          columns={columnNamesOf(part)}
-                          findings={shownFindings.filter(
-                            // 手元のデータの項目そのものと元の場所のエラーも, 手元のデータの欄に出す.
-                            // まだ答えていないことは問いの下に出さない (「必須」の印で分かるため)
-                            (f) => findingQuestion(problem, f.id)?.id === question.id,
-                          )}
-                          saving={
-                            savingId === question.id ||
-                            sending[`${id}:${question.id}`] !== undefined ||
-                            (isColumns(question.id) && columns.isPending) ||
-                            (isSource(question.id) &&
-                              (pick.isPending ||
-                                attach.isPending ||
-                                detach.isPending ||
-                                reshape.isPending))
-                          }
-                          suggestion={
-                            insight.isFetching
-                              ? undefined
-                              : insight.data?.suggestions.find((s) => s.id === question.id)
-                          }
-                          overview={isSource(question.id) ? overviewOf(question.id) : undefined}
-                          candidates={candidatesOf(question.id)}
-                          onAttach={
-                            isSource(question.id)
-                              ? (path) => pick.mutate({ path, part })
-                              : undefined
-                          }
-                          onReshape={
-                            isSource(question.id)
-                              ? (path) => reshape.mutate({ path, part })
-                              : undefined
-                          }
-                          onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
-                          // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
-                          error={
-                            sending[`${id}:${question.id}`] === undefined
-                              ? (results[`${id}:${question.id}`]?.message ?? null)
-                              : null
-                          }
-                          result={results[`${id}:${question.id}`]}
-                          // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
-                          levers={
-                            question.id === 'action.what'
-                              ? leverChoices(
-                                  problem.questions.find((q) => q.id === 'decomposition')?.value,
-                                )
-                              : undefined
-                          }
-                          onAnswer={(value) => {
-                            // 次に答える問いで列に印を付けたら, 選び終えるまで次に答える問いのままにする.
-                            // 印を全て外したら, 1 つを選ぶ問いと同じく答えに合わせて移る
-                            if (checkable && (isNext || choosingId === question.id))
-                              setChoosing(value === null ? null : `${id}:${question.id}`)
-                            setLastAnswered(`${id}:${question.id}`)
-                            answer.mutate({ problem: id, question: question.id, value })
-                          }}
-                          onReadColumns={
-                            isColumns(question.id)
-                              ? (path) =>
-                                  columns.mutate(
-                                    { path, part },
-                                    {
-                                      onSuccess: () => record(id, question.id, false),
-                                      onError: () => record(id, question.id, true),
-                                    },
-                                  )
-                              : undefined
-                          }
-                          dataAttached={
-                            part === null
-                              ? attached
-                              : sources.some(
-                                  (q) =>
-                                    localOf(q.id).part === part &&
-                                    typeof q.value === 'string' &&
-                                    q.value !== '',
-                                )
-                          }
-                        />
-                      </div>
-                      {isNext && question.ask && !question.answered && (
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
-                          <p id={`ask-${question.id}`} className="flex-1">
-                            任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。
-                          </p>
-                          <Button
-                            aria-describedby={`ask-${question.id}`}
-                            onClick={() => {
-                              // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
-                              // 節を終えたときの「先へ進む」へ
-                              const after = focused(
-                                visible,
-                                pendingOf(visible, new Set(todo.map((f) => f.id)), question.id),
-                                section,
-                              ).next
-                              jumping.current = after
-                                ? { id: after.id, section }
-                                : { id: 'section-forward', section }
-                              decline(question.id)
-                              setSaved(null)
-                              setSkipNote(
-                                `「${question.title}」は答えないことにしました。${after ? `次は「${after.title}」です。` : ''}`,
-                              )
-                            }}
-                          >
-                            答えない
-                          </Button>
-                        </div>
-                      )}
-                      {isNext && choosingId === question.id && question.answered && (
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
-                          <p id={`choose-${question.id}`} className="flex-1">
-                            列は 2
-                            つ以上選べます。必要な列を選んだら「選び終えた」を押すと、次の問いへ進みます。
-                          </p>
-                          <Button
-                            aria-describedby={`choose-${question.id}`}
-                            disabled={savingId === question.id}
-                            onClick={() => {
-                              // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
-                              // 節を終えたときの「先へ進む」へ
-                              const rest = pendingOf(visible, new Set(todo.map((f) => f.id)))
-                              rest.delete(question.id)
-                              const after = focused(visible, rest, section).next
-                              jumping.current = after
-                                ? { id: after.id, section }
-                                : { id: 'section-forward', section }
-                              setChoosing(null)
-                              setSaved(null)
-                              setSkipNote(
-                                `「${question.title}」を選び終えました。${after ? `次は「${after.title}」です。` : ''}`,
-                              )
-                            }}
-                          >
-                            選び終えた
-                          </Button>
-                        </div>
-                      )}
-                      {question.id === 'ml.parts.0.role' && !chained && (
-                        <ExtraMlRows problem={problem} />
-                      )}
-                      {/^ml\.parts\.\d+\.role$/.test(question.id) &&
-                        question.answered &&
-                        // 足せない理由は最後の段について決まるので, 段に分けた問題では最後の段の
-                        // 役割の問いの下だけに出し, 他の段の下には何も出さない
-                        (!problem.add_part_error ||
-                          !chained ||
-                          part === problem.parts.length - 1) && (
-                          <RoleParts
-                            error={problem.add_part_error ?? null}
-                            extraShown={
-                              question.id === 'ml.parts.0.role' &&
-                              !chained &&
-                              extraMlRows(problem).length >= 2
-                            }
-                          />
-                        )}
-                      {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
-                        <TargetExtra
-                          extra={problem.questions.find(
-                            (q) => q.id === question.id.replace(/\.column$/, '.extra'),
-                          )}
-                          onJump={jump}
-                        />
-                      )}
-                      {question.id === 'action.decision' && (
-                        <SensitivityPanel
-                          problemId={id}
-                          question={question}
-                          fields={info.data?.sensitivity_fields}
-                        />
-                      )}
-                    </div>
-                  </Fragment>
-                )
-              })}
+              {visible
+                .filter((q) => !adjustable(q))
+                .map((question, index, list) => questionBlock(question, index, list, false))}
+              {/* ② に置いた任意の問いの数と, ② を開くボタン (① だけを見る人が, 他にも答えられる問いが
+                  あると分かるように) */}
+              {adjustHere.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                  <p className="flex-1">
+                    {`この節には、答えなくても書き出せる任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      withPane('adjust', () =>
+                        document
+                          .getElementById('adjust-questions')
+                          ?.scrollIntoView({ block: 'start' }),
+                      )
+                    }
+                  >
+                    任意の問いを開く
+                  </Button>
+                </div>
+              )}
               {/* 畳んだ問いの数と全て出すボタンは, 次に答える問いが替わっても消えないよう, 節の問いの
                   後に 1 つだけ置く (キーボードで答えたときに focus が外れないように) */}
               {folded.size > 0 && (
@@ -2001,8 +2148,8 @@ export function ProblemPage() {
             </Card>
           </div>
         </div>
-        {/* 確認は ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを直す」も
-            ここを指すため. 注意と参考を ③ に分けるのは TODO) */}
+        {/* 確認のエラーは ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを
+            直す」もここを指すため). 注意と参考は段階を止めないので ③ に分ける */}
         <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 text-[15px]">
           <FindingsCard
             problem={problem}
@@ -2010,138 +2157,227 @@ export function ProblemPage() {
             pending={todoIds}
             nextIn={(number) => focused(visible, todoIds, number).next}
             onJump={jump}
+            onOpenNotes={goNotes}
           />
         </div>
       </div>
       <div className="mt-6 flex flex-col gap-6">
-        {/* ② 調整する欄 (R32). 既定の値のある部品はまだ無いので, たたんだ行に要約を出さない */}
-        <Fold title="調整する">
-          <div className="flex flex-col gap-2">
-            <h3 className="text-[15px] font-bold">この問題</h3>
-            <p className="text-ink-2">更新 {formatTime(problem.updated_at)}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button icon={Pencil} onClick={() => setRenaming(problem.name)}>
-                名前を変える
-              </Button>
-              <a
-                href={api.downloadUrl(id)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-[15px] font-medium hover:bg-line/40"
-              >
-                <Download className="size-4" aria-hidden />
-                problem.yaml
-              </a>
-              {/* たまにしか使わない取り消せない操作なので, 「…」のメニューに入れる */}
-              <MoreMenu
-                actions={[
-                  {
-                    label: 'この問題を消す',
-                    danger: true,
-                    disabled: remove.isPending,
-                    onSelect: () =>
-                      window.confirm(`「${problem.name}」を消しますか。`) && remove.mutate(),
-                  },
-                ]}
-              />
+        {/* ② 調整する欄 (R32). たたんだ行に, 答えた任意の問いと読み方を決めたデータの数を出す */}
+        <div ref={adjustRef} className="flex flex-col">
+          <Fold
+            key={`${id}:${adjustCount}`}
+            title="調整する"
+            summary={adjustSummary}
+            defaultOpen={adjustCount > 0}
+          >
+            <div className="flex flex-col gap-6 text-[15px]">
+              <section aria-labelledby="adjust-questions" className="flex flex-col">
+                <h3 id="adjust-questions" className="text-[15px] font-bold">
+                  {`${section}. ${title}の任意の問い`}
+                </h3>
+                <p className="mt-1 text-[13px] text-ink-2">
+                  答えなくても書き出せる問いです。答えると、後の段階の既定の値が変わります。
+                </p>
+                {adjustHere.length === 0 && (
+                  <p className="mt-2 text-sm text-ink-3">この節には、任意の問いはありません。</p>
+                )}
+                {adjustQuestions.map((question, index, list) =>
+                  questionBlock(question, index, list, true),
+                )}
+              </section>
+              {readings.length > 0 && (
+                <section aria-labelledby="adjust-readings" className="flex flex-col gap-2">
+                  <h3 id="adjust-readings" className="text-[15px] font-bold">
+                    データの読み方
+                  </h3>
+                  <p className="text-[13px] text-ink-2">
+                    入れた CSV の列の名前の行、使う列、作る列などを変えられます。
+                  </p>
+                  <ul className="flex flex-col gap-2">
+                    {readings.map(({ question, part, path, shaped }) => (
+                      <li key={question.id} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-mono break-all">
+                          {part === null
+                            ? path
+                            : `「${problem.parts[part] ? partLabel(problem.parts[part]) : `${part + 1} 段目`}」の段: ${path}`}
+                        </span>
+                        <Badge tone="todo" mark={false}>
+                          {shaped ? '読み方を決めた' : '既定の読み方'}
+                        </Badge>
+                        <Button
+                          disabled={reshape.isPending || attach.isPending}
+                          onClick={() => reshape.mutate({ path, part })}
+                        >
+                          読み方を変える
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  {reshape.error && <ErrorBox error={reshape.error} />}
+                </section>
+              )}
+              {!chained && partsPanel}
+              <div className="flex flex-col gap-2">
+                <h3 className="text-[15px] font-bold">この問題</h3>
+                <p className="text-ink-2">更新 {formatTime(problem.updated_at)}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button icon={Pencil} onClick={() => setRenaming(problem.name)}>
+                    名前を変える
+                  </Button>
+                  <a
+                    href={api.downloadUrl(id)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3 text-[15px] font-medium hover:bg-line/40"
+                  >
+                    <Download className="size-4" aria-hidden />
+                    problem.yaml
+                  </a>
+                  {/* たまにしか使わない取り消せない操作なので, 「…」のメニューに入れる */}
+                  <MoreMenu
+                    actions={[
+                      {
+                        label: 'この問題を消す',
+                        danger: true,
+                        disabled: remove.isPending,
+                        onSelect: () =>
+                          window.confirm(`「${problem.name}」を消しますか。`) && remove.mutate(),
+                      },
+                    ]}
+                  />
+                </div>
+                {/* 「…」のメニューは閉じた後なので, 消せなかった理由はここに出す */}
+                {remove.error && <ErrorBox error={remove.error} />}
+                {renaming !== null && (
+                  <form
+                    className="flex flex-wrap items-center gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      if (renaming.trim()) rename.mutate(renaming.trim())
+                    }}
+                    onKeyDown={(event) => event.key === 'Escape' && closeRename()}
+                  >
+                    <label htmlFor="rename" className="text-sm">
+                      新しい名前
+                    </label>
+                    <input
+                      id="rename"
+                      value={renaming}
+                      maxLength={80}
+                      autoFocus
+                      onChange={(event) => setRenaming(event.target.value)}
+                      className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+                    />
+                    <Button type="submit" disabled={!renaming.trim() || rename.isPending}>
+                      変える
+                    </Button>
+                    <Button variant="ghost" onClick={closeRename}>
+                      やめる
+                    </Button>
+                    {rename.error && <ErrorBox error={rename.error} />}
+                  </form>
+                )}
+              </div>
             </div>
-            {/* 「…」のメニューは閉じた後なので, 消せなかった理由はここに出す */}
-            {remove.error && <ErrorBox error={remove.error} />}
-            {renaming !== null && (
-              <form
-                className="flex flex-wrap items-center gap-2"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  if (renaming.trim()) rename.mutate(renaming.trim())
-                }}
-                onKeyDown={(event) => event.key === 'Escape' && closeRename()}
-              >
-                <label htmlFor="rename" className="text-sm">
-                  新しい名前
-                </label>
-                <input
-                  id="rename"
-                  value={renaming}
-                  maxLength={80}
-                  autoFocus
-                  onChange={(event) => setRenaming(event.target.value)}
-                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-                />
-                <Button type="submit" disabled={!renaming.trim() || rename.isPending}>
-                  変える
-                </Button>
-                <Button variant="ghost" onClick={closeRename}>
-                  やめる
-                </Button>
-                {rename.error && <ErrorBox error={rename.error} />}
-              </form>
-            )}
-          </div>
-        </Fold>
+          </Fold>
+        </div>
         {/* ③ 詳しく見る欄 (R32). 次にすることのバーが段だけを指して (?handoff=<段>) 開いたときは,
           受け渡しの欄を見せるために開いて始める */}
-        <Fold key={`${id}:${detailsKey}`} title="詳しく見る" defaultOpen={handoffOnly}>
-          <div className="flex flex-col gap-6 text-[15px]">
-            <RequiresCard requires={problem.requires} />
-            <Card title="課題から行動までの筋道">
-              {problem.summary.length === 0 ? (
-                <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
-              ) : (
-                <>
-                  <ul
-                    id="summary-list"
-                    aria-label="筋道"
-                    className="flex list-disc flex-col gap-1 pl-5 text-sm"
-                  >
-                    {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
-                      (sentence) => (
-                        <li key={sentence} className="whitespace-pre-line">
-                          {sentence}
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                  {problem.summary.length > PATH_HEAD && (
-                    <Button
-                      variant="ghost"
-                      className="mt-2"
-                      aria-expanded={pathOpen}
-                      aria-controls="summary-list"
-                      onClick={() => setPathOpenFor(pathOpen ? null : id)}
-                    >
-                      {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
-                    </Button>
-                  )}
-                </>
-              )}
-            </Card>
-            {shownPart ? (
-              <div className="flex flex-col gap-2">
-                {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
-                <div role="group" aria-label="受け渡しを見る段" className="flex flex-wrap gap-1.5">
-                  {problem.parts.map((part) => (
-                    <Button
-                      key={part.index}
-                      aria-pressed={part.index === shownPart.index}
-                      className={clsx(
-                        part.index === shownPart.index &&
-                          'border-accent bg-accent-soft text-accent-text',
-                      )}
-                      onClick={() => selectPart(part.index)}
-                    >
-                      {partLabel(part)}
-                    </Button>
-                  ))}
-                </div>
-                <HandoffCard
-                  problem={partProblem(problem, shownPart)}
-                  splits={info.data?.splits}
-                  onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+        <div ref={detailsRef} className="flex flex-col">
+          <Fold
+            key={`${id}:${detailsKey}:${detailsCount}`}
+            title="詳しく見る"
+            defaultOpen={handoffOnly || detailsCount > 0}
+          >
+            <div className="flex flex-col gap-6 text-[15px]">
+              {/* ① の「注意と参考を開く」で focus を移す先 */}
+              <div id="notes-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+                <FindingsCard
+                  notes
+                  problem={problem}
+                  all={allFindings.filter((f) => !ahead(f))}
+                  pending={todoIds}
+                  nextIn={(number) => focused(visible, todoIds, number).next}
+                  onJump={jump}
                 />
               </div>
-            ) : (
-              <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
-            )}
-          </div>
-        </Fold>
+              {decisionQuestion && (
+                <Card title="値を決める手伝い">
+                  <p className="text-[13px] text-ink-2">
+                    {`${decisionQuestion.section} の節の「${decisionQuestion.title}」で保存した値に幅を書き、値を変えたときに結論が変わるかを確かめます。`}
+                  </p>
+                  <SensitivityPanel
+                    problemId={id}
+                    question={decisionQuestion}
+                    fields={info.data?.sensitivity_fields}
+                  />
+                </Card>
+              )}
+              <RequiresCard requires={problem.requires} />
+              <Card title="課題から行動までの筋道">
+                {problem.summary.length === 0 ? (
+                  <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
+                ) : (
+                  <>
+                    <ul
+                      id="summary-list"
+                      aria-label="筋道"
+                      className="flex list-disc flex-col gap-1 pl-5 text-sm"
+                    >
+                      {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
+                        (sentence) => (
+                          <li key={sentence} className="whitespace-pre-line">
+                            {sentence}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                    {problem.summary.length > PATH_HEAD && (
+                      <Button
+                        variant="ghost"
+                        className="mt-2"
+                        aria-expanded={pathOpen}
+                        aria-controls="summary-list"
+                        onClick={() => setPathOpenFor(pathOpen ? null : id)}
+                      >
+                        {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Card>
+              {shownPart ? (
+                <div className="flex flex-col gap-2">
+                  {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}
+                  <div
+                    role="group"
+                    aria-label="受け渡しを見る段"
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {problem.parts.map((part) => (
+                      <Button
+                        key={part.index}
+                        aria-pressed={part.index === shownPart.index}
+                        className={clsx(
+                          part.index === shownPart.index &&
+                            'border-accent bg-accent-soft text-accent-text',
+                        )}
+                        onClick={() => selectPart(part.index)}
+                      >
+                        {partLabel(part)}
+                      </Button>
+                    ))}
+                  </div>
+                  <HandoffCard
+                    problem={partProblem(problem, shownPart)}
+                    splits={info.data?.splits}
+                    onJump={(questionId) => jump(partKey(shownPart.index, questionId))}
+                  />
+                </div>
+              ) : (
+                <HandoffCard problem={problem} splits={info.data?.splits} onJump={jump} />
+              )}
+            </div>
+          </Fold>
+        </div>
       </div>
       {shaping && (
         <ShapeDialog

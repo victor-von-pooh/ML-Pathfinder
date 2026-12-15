@@ -45,11 +45,17 @@ async function confirmText(box: Locator, text: string) {
 }
 
 async function choose(page: Page, title: string, label: string | RegExp) {
+  // 流れで 1 問ずつ出す段は, 先の問いもまとめて出す
+  const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
+  if (await more.isVisible()) await more.click()
   await page.getByRole('radiogroup', { name: title, exact: true }).getByLabel(label).check()
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
 async function write(page: Page, title: string, text: string) {
+  // 流れで問わない任意の問いは ② 調整する欄にあるので, 先に開く
+  const adjust = page.getByRole('button', { name: /^調整する/ })
+  if ((await adjust.getAttribute('aria-expanded')) !== 'true') await adjust.click()
   const box = page.getByRole('textbox', { name: title, exact: true })
   await confirmText(box, text)
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
@@ -62,8 +68,12 @@ async function section(page: Page, n: number) {
     .click()
 }
 
-async function shot(page: Page, name: string) {
-  await openHandoff(page)
+/**
+ * 画面を撮る. folded が真なら ② と ③ をたたんだまま, 今の場所で撮る (節の問い, 確認, 書き出しの
+ * ダイアログを見せる例). 偽なら ③ の後続の段階に渡す値を開いて撮る
+ */
+async function shot(page: Page, name: string, folded = false) {
+  if (!folded) await openHandoff(page)
   // 保存の通知が消え, 場所の置き換えが済むのを待つ
   await page.waitForTimeout(4500)
   await page.mouse.move(0, 0)
@@ -90,6 +100,8 @@ async function openSample(page: Page, name: string) {
 async function openHandoff(page: Page) {
   // 受け渡しの欄は ③ 詳しく見る欄の中
   const toggle = page.getByRole('button', { name: /^詳しく見る/ })
+  // 問題の一覧の画面などには欄が無い
+  if ((await toggle.count()) === 0) return
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
   const details = page.getByRole('region', { name: '後続の段階に渡す値' }).locator('details')
   if ((await details.count()) === 0) return
@@ -132,11 +144,13 @@ await page.goto('/api/auth?token=screens-token')
 // テスト用の問題の設定 2 つと, 画面で答える問題 (売れる数の予測, 腕の制御, 撮影から形の点群)
 await openSample(page, '解約の引き止め')
 await section(page, 7)
-await shot(page, 'decision')
+await shot(page, 'decision', true)
 
 await openSample(page, '総菜を作る量')
-await shot(page, 'problem')
+await shot(page, 'problem', true)
 await section(page, 5)
+// 型を選んだ段は, 型が答えを入れた問い (問題の種類など) を閉じるので, 「答えを直す」で開く
+await page.getByRole('button', { name: '答えを直す', exact: true }).click()
 await page.getByRole('radio', { name: /分類/ }).check()
 await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
   '「量を決める」判断には',
@@ -144,7 +158,7 @@ await expect(page.getByRole('list', { name: '確認', exact: true })).toContainT
 await page
   .getByRole('list', { name: '確認', exact: true })
   .evaluate((list) => list.scrollIntoView({ block: 'center' }))
-await shot(page, 'conflict')
+await shot(page, 'conflict', true)
 await page.getByRole('radio', { name: /時系列の予測/ }).check()
 await expect(page.getByRole('region', { name: '要点' }).getByText('直すところなし')).toBeVisible()
 await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
@@ -152,7 +166,9 @@ const dialog = page.getByRole('dialog')
 await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill('~/projects/souzai')
 await dialog.getByRole('button', { name: '書き出す' }).click()
 await expect(dialog.getByRole('status')).toContainText('train.py')
-await shot(page, 'export')
+// 書き出した場所, ファイル, 次にすることを見せる
+await dialog.getByText(/^詳しく \(書き出した場所/).click()
+await shot(page, 'export', true)
 await page.keyboard.press('Escape')
 
 await create(page, '売れる数の予測')
@@ -164,7 +180,7 @@ await pick(page, /^sales\.csv/)
 await expect(page.getByText(/240 行、7 列/)).toBeVisible()
 await choose(page, 'どの種類の問題ですか', /^時系列の予測/)
 await page.getByText('データからの候補').first().scrollIntoViewIfNeeded()
-await shot(page, 'data_candidates')
+await shot(page, 'data_candidates', true)
 
 await create(page, '腕の制御')
 await section(page, 5)
@@ -174,6 +190,8 @@ await choose(page, '機械学習が続けて自分で行動を選びますか (�
 await choose(page, '行動の結果のデータはどう集めますか', /^シミュレータで試して集める/)
 await choose(page, 'どのシミュレータを使いますか', /^MuJoCo/)
 await write(page, 'Gymnasium の環境の登録名は何ですか (あれば)', 'Hopper-v5')
+// 段階の準備の欄は ③ 詳しく見る欄の中なので, 先に開く
+await openHandoff(page)
 await page.getByRole('heading', { name: /学習・評価の段階の準備/ }).scrollIntoViewIfNeeded()
 await shot(page, 'policy')
 
@@ -218,6 +236,7 @@ await expect(
 ).toBeVisible({ timeout: 20_000 })
 await section(page, 8)
 await choose(page, '最も良いモデルを何で選びますか', /Chamfer/)
+await openHandoff(page)
 await page
   .getByRole('heading', { name: '後続の段階に渡す値' })
   .evaluate((heading) => heading.scrollIntoView({ block: 'start' }))
