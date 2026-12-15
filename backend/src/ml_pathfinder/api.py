@@ -2192,11 +2192,9 @@ def part_step(
     いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
     問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
     節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
-    できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) も, 答えて
-    おらず「答えない」も選んでいなければ, 答えていない問いとして指す (問題の
-    画面の「次に答える問い」と同じ問いを指し, 節を済んだと思わせないため).
-    ただし, 必須の問いもデータも残っていなければ, 流れで問う問いは指さずに
-    書き出し (または書き出し直し) へ進める (任意の問いは書き出しを止めないため)
+    できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) は指さない
+    (問題の画面の要点の進み具合, 確認の欄の「次は」, 書き出すダイアログの一覧と
+    同じく, 必須の問いの残りだけを見る. 任意の問いは書き出しを止めないため)
 
     Parameters
     ----------
@@ -2226,13 +2224,12 @@ def part_step(
     if part is not None and state == "done":
         return None
     # 要る問いの最初の答えていない問いと, 今要るのに入っていない手元のデータ
-    # まだ答えていない問いは, 答えていない必須の問いと, 答えておらず
-    # 「答えない」も選んでいない流れで問う問い. 問題の画面の節の一覧と同じ
-    # 数え方にする
+    # まだ答えていない問いは, 答えていない必須の問いだけ. 前の節に流れで問う
+    # 任意の問いが残っていても指さない (問題の画面の要点と確認の欄と同じ節を
+    # 指すため)
     def waiting(item: dict[str, Any]) -> bool:
-        return bool(item["applies"] and not item["answered"] and (
-            item["required"]
-            or (item.get("ask") and item["id"] not in declined)))
+        return bool(item["applies"] and not item["answered"]
+                    and item["required"])
 
     every = ml_quest.questions(current)
     items = (every if part is None
@@ -2241,15 +2238,6 @@ def part_step(
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
-    # 必須の問いもデータも残っておらず, 流れで問う任意の問いだけが残るときは,
-    # その問いを指さずに書き出しへ進める (任意の問いは書き出しを止めないため.
-    # 指し続けると, 書き出していない問題と古い問題で, ML-Studio のバーが
-    # 「書き出す」「書き出し直す」の代わりに任意の問いを出し続ける)
-    if data is None and not any(
-        item["applies"] and item["required"] and not item["answered"]
-        for item in items
-    ):
-        left = None
 
     def answer_step(
         item: dict[str, Any], at: Optional[int] = part
@@ -2283,8 +2271,7 @@ def part_step(
         return None
 
     # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
-    # 問いのどちらかより前の節に残る, 他の段のまだ答えていない問い (流れで
-    # 問う問いも含む)
+    # 問いのどちらかより前の節に残る, 他の段のまだ答えていない必須の問い
     if part is not None and (left is not None or data is not None):
         bound = min(item["section"] for item in (left, data)
                     if item is not None)
