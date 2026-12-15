@@ -106,7 +106,7 @@ describe('ProblemsPage の一覧の行', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    expect(await screen.findByText('次は 5 の節 (残り 3 問)')).toBeInTheDocument()
+    expect(await screen.findByText('次は 5 の節 (全体で残り 3 問)')).toBeInTheDocument()
     // 1 問も答えていない問題と, 全ての節を終えた問題
     expect(screen.getByText('これから答える')).toBeInTheDocument()
     expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()

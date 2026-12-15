@@ -1198,23 +1198,23 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
             "file_version": written, "declined": declined}
     # 要点の進み具合 (一覧の行と同じ数え方)
     view["through"], view["left"] = answered_through(
-        view["questions"], view["progress"]["sections"], declined)
+        view["questions"], view["progress"]["sections"])
 
     return view
 
 
 def answered_through(
-    questions: list[dict[str, Any]], sections: list[dict[str, Any]],
-    declined: Collection[str] = ()
+    questions: list[dict[str, Any]], sections: list[dict[str, Any]]
 ) -> tuple[int, int]:
     """
-    1 の節から順に答え終えた最後の節と, 次の節に残る問いの数を返す関数
+    1 の節から順に答え終えた最後の節と, 書き出しに要る問いの残りの数を
+    返す関数
 
-    止まる節は 2 つ. 必須の問いに答えた数が足りない節と, まだ答えていない問い
-    が残る節. まだ答えていない問いは, 答えていない必須の問いと, 答えず, かつ
-    「答えない」を選んでいない任意の問い (答えると後の結果が変わる問い) の
-    こと. 問いの無い節は終えたとみなす. 一覧の行も問題の応答も, この関数で
-    数える (画面の要点は応答の値を使う). 一覧と要点の進み具合が
+    数えるのは書き出しに要る問い (今問う必須の問い) だけ. 流れで問う任意の
+    問いは, 答えなくても書き出せるので数えない (画面の全ての数と同じ数え方).
+    止まる節は, 必須の問いに答えた数が足りない節か, まだ答えていない必須の
+    問いが残る節. 問いの無い節は終えたとみなす. 一覧の行も問題の応答も, この
+    関数で数える (画面の要点は応答の値を使う). 一覧と要点の進み具合が
     食い違わないようにするため
 
     Parameters
@@ -1223,40 +1223,38 @@ def answered_through(
         問いの並び (ml_quest.questions の結果)
     sections: list[dict[str, Any]]
         節ごとの進み具合 (number, answered, required. 節の順)
-    declined: Collection[str] = ()
-        「答えない」を選んだ問いの識別子
 
     Returns
     ----------
     through: int
         答え終えた最後の節 (まだ 1 の節も終えていなければ 0)
     left: int
-        through の次の節に残る問いの数 (全ての節を終えていれば 0). 節の一覧
-        の「残り」と同じく, 必須の問いの足りない数と, まだ答えていない問いの
-        数のうち大きい方
+        全ての節を合わせた, 書き出しに要る問いの残りの数 (全ての節を終えて
+        いれば 0). 節ごとに, 必須の問いにあと何問足りないかと, まだ答えて
+        いない必須の問いの数を比べ, 大きい方を足す (節の一覧の「残り」の
+        合計)
     """
-    # 節ごとの, まだ答えていない問いの数
+    # 節ごとの, まだ答えていない必須の問いの数
     waiting: dict[int, int] = {}
     for item in questions:
-        if item["applies"] and not item["answered"] and (
-                item["required"]
-                or (item.get("ask") and item["id"] not in declined)):
+        if item["applies"] and not item["answered"] and item["required"]:
             waiting[item["section"]] = waiting.get(item["section"], 0) + 1
     through = 0
+    stopped = False
+    left = 0
     for section in sections:
-        missing = section["required"] - section["answered"]
-        rest = waiting.get(section["number"], 0)
-        if missing > 0 or rest > 0:
-            return through, max(missing, rest)
-        through = section["number"]
+        rest = max(section["required"] - section["answered"],
+                   waiting.get(section["number"], 0))
+        left += rest
+        if rest > 0:
+            stopped = True
+        if not stopped:
+            through = section["number"]
 
-    return through, 0
+    return through, left
 
 
-def list_item(
-    problem_id: str, problem: dict[str, Any],
-    declined: Collection[str] = ()
-) -> dict[str, Any]:
+def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     """
     一覧の 1 行 (名前, 進み具合, 渡せるか) を作る関数
 
@@ -1266,8 +1264,6 @@ def list_item(
         識別子
     problem: dict[str, Any]
         問題の設定
-    declined: Collection[str] = ()
-        「答えない」を選んだ問いの識別子 (進み具合を節で数えるときに使う)
 
     Returns
     ----------
@@ -1287,9 +1283,9 @@ def list_item(
                          if f["level"] == "error" and f["id"] not in todo)
     item["broken"] = None
     item["parts"] = [part["name"] for part in view["parts"]]
-    # 答えで問いが増えても下がらない, 節の単位の進み具合
+    # 進み具合 (止まる節と, 書き出しに要る問いの残りの数)
     item["through"], item["left"] = answered_through(
-        view["questions"], view["progress"]["sections"], declined)
+        view["questions"], view["progress"]["sections"])
 
     return item
 
@@ -1612,8 +1608,7 @@ def list_problems(request: Request) -> list[dict[str, Any]]:
         try:
             if isinstance(problem, Exception):
                 raise problem
-            items.append(list_item(problem_id, problem,
-                                   declined_of(store, problem_id)))
+            items.append(list_item(problem_id, problem))
         except (*READ_ERRORS, TypeError, KeyError, AttributeError) as error:
             items.append(broken_item(problem_id, error))
 

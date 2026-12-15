@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { nextSectionText, shortPath } from './format'
+import type { Problem, Question } from '../api/types'
+import { nextSectionText, shortPath, typeCause } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -32,12 +33,38 @@ describe('shortPath', () => {
 describe('nextSectionText', () => {
   it('止まった節と, その節に残る問いの数を書く', () => {
     expect(nextSectionText(0, 3, 10, false)).toBe('これから答える')
-    expect(nextSectionText(0, 2, 10, true)).toBe('次は 1 の節 (残り 2 問)')
-    expect(nextSectionText(1, 1, 10, true)).toBe('次は 2 の節 (残り 1 問)')
+    expect(nextSectionText(0, 2, 10, true)).toBe('次は 1 の節 (全体で残り 2 問)')
+    expect(nextSectionText(1, 1, 10, true)).toBe('次は 2 の節 (全体で残り 1 問)')
     expect(nextSectionText(10, 0, 10, true)).toBe('全ての節に答えた')
   })
 
   it('読めない問題 (節の数が 0) は, これから答えるとする', () => {
     expect(nextSectionText(0, 0, 0, false)).toBe('これから答える')
+  })
+})
+
+describe('typeCause', () => {
+  /** 問いだけを持つ問題 (typeCause は問いだけを見る) */
+  const problemOf = (questions: Partial<Question>[]) => ({ questions }) as unknown as Problem
+  const question = (id: string, answered: boolean, applies = true): Partial<Question> => ({
+    id,
+    answered,
+    applies,
+  })
+
+  it('型で答えが入った問いの数を書き, 後ろに増えた数の文が続く形にする', () => {
+    const before = problemOf([question('a', false), question('b', false), question('c', true)])
+    const after = problemOf([
+      question('a', true),
+      question('b', true),
+      question('c', true),
+      question('d', false),
+    ])
+    expect(typeCause(before, after)).toBe('型を選んで 2 問に答えが入りました。この答えによって、')
+  })
+
+  it('答えが入った問いが無ければ, 型を選んだことだけを書く', () => {
+    const same = problemOf([question('a', true)])
+    expect(typeCause(same, same)).toBe('型を選んだので、')
   })
 })

@@ -1,3 +1,5 @@
+import type { Problem } from '../api/types'
+
 /** ファイルの大きさを読みやすい単位で */
 export function formatBytes(value: number | null | undefined): string {
   if (value === null || value === undefined) return ''
@@ -39,9 +41,9 @@ export function withPeriod(text: string): string {
 }
 
 /**
- * 一覧の行と要点の進み具合の文. 止まる節と, その節に残る問いの数を書く (ほぼ終わった問題が,
- * 始めたばかりに見えないように). through は答え終えた最後の節, left は次の節に残る問いの数, count は
- * 節の数, started は 1 問でも答えたか
+ * 一覧の行と要点の進み具合の文. 止まる節と, 全体の書き出しに要る問いの残りの数を書く (ほぼ終わった
+ * 問題が, 始めたばかりに見えないように. 数は確認の欄と同じ). through は答え終えた最後の節, left は
+ * 書き出しに要る問いの残りの数, count は節の数, started は 1 問でも答えたか
  */
 export function nextSectionText(
   through: number,
@@ -51,5 +53,23 @@ export function nextSectionText(
 ): string {
   if (count > 0 && through >= count) return '全ての節に答えた'
   if (!started) return 'これから答える'
-  return `次は ${through + 1} の節 (残り ${left} 問)`
+  return `次は ${through + 1} の節 (全体で残り ${left} 問)`
+}
+
+/**
+ * 型を選んだときの, 答える問いの数が変わった理由の文 (後ろに「答える問いが <数> 問増えました。」が続く).
+ * 型が答えた問いの数を書く. 型を選ぶと答えた問いに合わせて新しい問いが出て, 節の「残り」が増えることが
+ * あり, 理由が分からないと答えたのに戻ったように見えるため
+ *
+ * @param before - 型を選ぶ前の問題
+ * @param after - 型を選んだ後の問題
+ */
+export function typeCause(before: Problem, after: Problem): string {
+  const old = new Map(before.questions.map((q) => [q.id, q]))
+  const filled = after.questions.filter(
+    (q) => q.applies && q.answered && old.get(q.id)?.answered !== true,
+  ).length
+  return filled > 0
+    ? `型を選んで ${filled} 問に答えが入りました。この答えによって、`
+    : '型を選んだので、'
 }

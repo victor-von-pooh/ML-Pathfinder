@@ -747,8 +747,8 @@ describe('まだ答えていない問いと直すところ', () => {
     ask: true,
   }
 
-  it('要点のまだ答えていない問いの数は, 確認の欄と同じく答えなくても先へ進める任意の問いも数える', async () => {
-    // ML-Quest の書き出す前の一覧 (open_errors) に必須の 1 問しか無くても, 要点と確認の欄は 2 問と出す
+  it('要点と確認の欄の数は, 答えなくても書き出せる任意の問いを数えない', async () => {
+    // 流れで問う任意の問いが残っても, 要点, 確認の欄, 書き出す前の一覧は同じ 1 問と出す
     renderMixed({
       ...MIXED,
       uses_ml: true,
@@ -757,14 +757,14 @@ describe('まだ答えていない問いと直すところ', () => {
       findings: [MIXED.findings[0]!],
       open_errors: [MIXED.findings[0]!],
     })
-    expect(
-      await screen.findByText(
-        /まだ答えていない問いが 2 問あります。書き出しに必要なのは、このうち 1 問です。書き出すときに/,
-      ),
-    ).toBeInTheDocument()
+    const note = await screen.findByText(/まだ答えていない問いが 1 問あります。書き出すときに/)
+    expect(note).not.toHaveTextContent('書き出しに必要なのは')
+    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent(
+      /次は 1 の節\s*\(全体で残り 1 問\)/,
+    )
     const checks = screen.getByRole('region', { name: '確認' })
-    expect(checks).toHaveTextContent('まだ答えていない問いが 2 問あります。')
-    // ダイアログの一覧は書き出しに要る 1 問だけで, 任意の問いを出していないと添える
+    expect(checks).toHaveTextContent('まだ答えていない問いが 1 問あります。')
+    // ダイアログの一覧も書き出しに要る 1 問だけで, 任意の問いを出していないと添える
     fireEvent.click(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' }))
     const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
     expect(
@@ -952,11 +952,11 @@ describe('まだ答えていない問いと直すところ', () => {
     renderMixed({ ...MIXED, findings: [MIXED.findings[0]!] }, grown)
     // 要点の進み具合は問題の一覧の行と同じ言い方で, 問いの数は出さない
     const summary = await screen.findByRole('region', { name: '要点' })
-    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(全体で残り 1 問\)/)
     expect(screen.queryByText(/答えた問い/)).toBeNull()
     const box = screen.getByRole('textbox', { name: '何に困っていますか' })
     confirmText(box, '廃棄が多い')
-    await waitFor(() => expect(summary).toHaveTextContent(/次は 2 の節\s*\(残り 2 問\)/))
+    await waitFor(() => expect(summary).toHaveTextContent(/次は 2 の節\s*\(全体で残り 2 問\)/))
     expect(
       screen.getByText(
         '「何に困っていますか」に答えたので、答える問いが 2 問増えました。増えたのは 2 の節です。',
@@ -1553,11 +1553,11 @@ describe('まだ答えていない問いと直すところ', () => {
     const summary = await screen.findByRole('region', { name: '要点' })
     const box = () => screen.getByText('次に答える問い').parentElement!
     await screen.findByText('次に答える問い')
-    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(全体で残り 1 問\)/)
     // 1 つ目の印で答えたことになっても, 「選び終えた」を押すまでは 1 の節に残る
     fireEvent.click(within(box()).getByRole('checkbox', { name: /humidity/ }))
     expect(await within(box()).findByRole('button', { name: '選び終えた' })).toBeVisible()
-    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
+    expect(summary).toHaveTextContent(/次は 1 の節\s*\(全体で残り 1 問\)/)
     // 「選び終えた」を押すと, 応答のとおり全ての節を終える
     fireEvent.click(within(box()).getByRole('button', { name: '選び終えた' }))
     await waitFor(() => expect(summary).toHaveTextContent('全ての節に答えた'))
@@ -1765,7 +1765,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('流れで問う任意の問いが残る節は回答済みにせず, 要点も全て済みと出さず, 「答えない」を押すとバックエンドにも記録する', async () => {
+  it('流れで問う任意の問いが残る節は数に入れずに「任意」と出し, 「答えない」を押すとバックエンドにも記録する', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
@@ -1783,25 +1783,30 @@ describe('まだ答えていない問いと直すところ', () => {
         sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
       },
       findings: [],
+      // 流れで問う任意の問いは数えないので, バックエンドは全ての節を終えたと数える
+      through: 2,
+      left: 0,
     }
-    // 記録した後は, バックエンドが全ての節を終えたと数え直す
-    renderMixed(problem, undefined, '/problems/aaaaaaaaaaaa', { through: 2, left: 0 })
-    // 必須の問いに全て答えても, 流れで問う問いが残る間は「残り 1」のまま
+    renderMixed(problem)
+    // 必須の問いに全て答えれば, 流れで問う問いが残っても数に入れず, 回答済みでもなく「任意」と出す
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
-    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('任意')
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('残り')
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
-    // 要点の進み具合も, 必須の問いがそろっていても 1 の節で止める
-    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent(
-      /次は 1 の節\s*\(残り 1 問\)/,
+    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent('全ての節に答えた')
+    // 確認の欄は, 必須の問いには答えたことと, 次の任意の問いを出す
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent(
+      '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。',
     )
-    expect(screen.queryByText('全ての節に答えた')).toBeNull()
+    expect(checks).toHaveTextContent(
+      '次は 1 の節の任意の問い「予測の時点では分からない列はどれですか」です。',
+    )
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
-    // 「答えない」を選ぶと節は回答済みになり, 選んだことをバックエンドに送る. 要点は記録の応答の進み具合で,
-    // 全ての節に答えたと出る
+    // 「答えない」を選ぶと節は回答済みになり, 選んだことをバックエンドに送る
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
-    expect(await screen.findByText('全ての節に答えた')).toBeInTheDocument()
     const fetchMock = vi.mocked(fetch)
     await waitFor(() =>
       expect(
@@ -1816,7 +1821,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('「答えない」の記録の POST が失敗したら, 要点は進まず, 問いを元に戻してエラーを出す', async () => {
+  it('「答えない」の記録の POST が失敗したら, 問いを元に戻してエラーを出す', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
@@ -1834,6 +1839,8 @@ describe('まだ答えていない問いと直すところ', () => {
         sections: [{ ...MIXED.progress.sections[0]!, answered: 1 }, MIXED.progress.sections[1]!],
       },
       findings: [],
+      through: 2,
+      left: 0,
     }
     // 記録の応答を返さずに止めておき, 後で失敗させる
     let fail: (response: Response) => void = () => undefined
@@ -1860,21 +1867,16 @@ describe('まだ答えていない問いと直すところ', () => {
       </QueryClientProvider>,
     )
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
-    const summary = screen.getByRole('region', { name: '要点' })
     fireEvent.click(screen.getByRole('button', { name: '答えない' }))
-    // 記録の応答を待つ間, 節の一覧は先に進むが, 要点の進み具合はまだ進まない
+    // 記録の応答を待つ間, 節の一覧は先に進む
     await waitFor(() =>
       expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('回答済み'),
     )
-    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
-    expect(screen.queryByText('全ての節に答えた')).toBeNull()
     // 記録に失敗すると, 問いを元に戻し, 問いの下にエラーを出す (もう一度押せる)
     fail(Response.json({ detail: '記録できません。' }, { status: 500 }))
     expect(await screen.findByText(/記録できません/)).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
-    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('残り 1')
-    expect(summary).toHaveTextContent(/次は 1 の節\s*\(残り 1 問\)/)
-    expect(screen.queryByText('全ての節に答えた')).toBeNull()
+    expect(within(nav).getByRole('button', { name: /^1\b/ })).toHaveTextContent('任意')
     expect(screen.queryByText(/は答えないことにしました/)).toBeNull()
     expect(screen.getByRole('button', { name: '答えない' })).toBeEnabled()
     expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull()
