@@ -21,11 +21,11 @@ import {
   Fold,
   MoreMenu,
   PageHeader,
-  PlaceDetails,
   Spinner,
   StatTile,
   type BadgeTone,
 } from '../../components/common'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'

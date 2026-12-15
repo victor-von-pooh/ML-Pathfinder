@@ -19,9 +19,9 @@ import {
   DoneMark,
   ErrorBox,
   FieldError,
-  PlaceDetails,
   type BadgeTone,
 } from '../../components/common'
+import { PlaceDetails } from '../../components/PlaceDetails'
 import { describedBy } from '../../components/common-utils'
 import {
   decisionDraft,
