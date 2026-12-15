@@ -2191,7 +2191,9 @@ def part_step(
     節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
     できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) も, 答えて
     おらず「答えない」も選んでいなければ, 答えていない問いとして指す (問題の
-    画面の「次に答える問い」と同じ問いを指し, 節を済んだと思わせないため)
+    画面の「次に答える問い」と同じ問いを指し, 節を済んだと思わせないため).
+    ただし, 必須の問いもデータも残っていなければ, 流れで問う問いは指さずに
+    書き出し (または書き出し直し) へ進める (任意の問いは書き出しを止めないため)
 
     Parameters
     ----------
@@ -2236,6 +2238,15 @@ def part_step(
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
+    # 必須の問いもデータも残っておらず, 流れで問う任意の問いだけが残るときは,
+    # その問いを指さずに書き出しへ進める (任意の問いは書き出しを止めないため.
+    # 指し続けると, 書き出していない問題と古い問題で, ML-Studio のバーが
+    # 「書き出す」「書き出し直す」の代わりに任意の問いを出し続ける)
+    if data is None and not any(
+        item["applies"] and item["required"] and not item["answered"]
+        for item in items
+    ):
+        left = None
 
     def answer_step(
         item: dict[str, Any], at: Optional[int] = part

@@ -4195,8 +4195,8 @@ def test_progress_next_asked_question(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    流れで問う任意の問いが残る間は, 次にすることがその問いの節を指し,
-    「答えない」を選ぶと次へ進むことを確認する関数
+    流れで問う任意の問いは, 必須の問いかデータが残る間だけ次にすることに
+    なり, それ以外は書き出しと書き出し直しを先にすることを確認する関数
 
     Parameters
     ----------
@@ -4209,11 +4209,34 @@ def test_progress_next_asked_question(
     ----------
     None
     """
-    # 見本を開き, データを入れる (必須の問いは全て答え済み)
+    # 見本を開く (必須の問いは全て答え済みで, データは無い)
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
     problem_id = view["id"]
     url = f"/api/problems/{problem_id}"
+
+    def next_of() -> Optional[dict[str, Any]]:
+        step: Optional[dict[str, Any]] = client.get(
+            "/api/progress", params={"problem": problem_id}
+        ).json()["next"]
+        return step
+
+    def asked_left() -> list[dict[str, Any]]:
+        declined = set(client.get(url).json()["declined"])
+        return [item for item in client.get(url).json()["questions"]
+                if item["applies"] and item["ask"] and not item["answered"]
+                and item["id"] not in declined]
+
+    # データが残る間は, 流れで問う問いも残りの問いに数える (同じ節なので
+    # データを先に選び, 理由の文で残りの問いに触れる)
+    assert asked_left()
+    assert next_of() == {
+        "label": "データを選ぶ",
+        "detail": "データを入れると、残りの問いの答えの候補が出ます。",
+        "path": f"/problems/{problem_id}?section=5",
+    }
+
+    # データを入れると, 流れで問う問いが残っていても書き出す
     rows = 120
     pd.DataFrame({
         "member_id": range(rows), "plan": ["a", "b"] * (rows // 2),
@@ -4225,52 +4248,108 @@ def test_progress_next_asked_question(
     assert client.post(f"{url}/data", json={
         "path": str(tmp_path / "churn.csv")
     }).status_code == 200
-
-    def next_of() -> dict[str, Any]:
-        step: dict[str, Any] = client.get(
-            "/api/progress", params={"problem": problem_id}
-        ).json()["next"]
-        return step
-
-    # 予測の時点では分からない列の問いが残る間は, 6 の節を指す
-    asked = [item for item in client.get(url).json()["questions"]
-             if item["applies"] and item["ask"] and not item["answered"]]
-    unknown = next(item for item in asked
-                   if item["id"] == "information.unknown")
-    first = min(asked, key=lambda item: (item["section"],
-                                         asked.index(item)))
+    asked = asked_left()
+    assert any(item["id"] == "information.unknown" for item in asked)
     assert next_of() == {
-        "label": "問いに答える",
-        "detail": (f"「{first['section']}. "
-                   f"{ml_quest.SECTIONS[first['section']]}」に答えていない"
-                   "問いがあります。"),
-        "path": f"/problems/{problem_id}?section={first['section']}",
+        "label": "書き出す",
+        "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
+                   "書き出した後に次の段階へ進めます。"),
+        "path": f"/problems/{problem_id}?export=0",
     }
+
+    # 必須の問いが残れば, その問いを先にする
+    pain = next(item for item in client.get(url).json()["questions"]
+                if item["id"] == "issue.pain")
+    client.put(f"{url}/answers", json={"id": "issue.pain", "value": None})
+    step = next_of()
+    assert step is not None and step["label"] == "問いに答える"
+    assert step["path"] == f"/problems/{problem_id}?section=1"
+    client.put(f"{url}/answers",
+               json={"id": "issue.pain", "value": pain["value"]})
+
+    # 書き出すと, 流れで問う問いが残っていても次にすることは無い
+    assert client.post(f"{url}/project", json={
+        "path": str(tmp_path / "project")
+    }).status_code == 200
+    assert asked_left()
+    assert next_of() is None
+
+    # 古くなると, 流れで問う問いより書き出し直すを先にする
+    client.put(f"{url}/answers",
+               json={"id": "issue.pain", "value": "別の悩み"})
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert progress["state"] == "stale"
+    assert progress["next"]["label"] == "書き出し直す"
+
+    # 古くても, 必須の問いが残れば問いを先にする
+    client.put(f"{url}/answers", json={"id": "issue.pain", "value": None})
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert progress["state"] == "stale"
+    assert progress["next"]["label"] == "問いに答える"
 
     # 流れで問う問いでない問いは「答えない」にできず, 無い問題は 404
     assert client.post(f"{url}/declined",
                        json={"id": "issue.pain"}).status_code == 400
     assert client.post("/api/problems/000000000000/declined",
-                       json={"id": unknown["id"]}).status_code == 404
+                       json={"id": asked[0]["id"]}).status_code == 404
 
-    # 他の問いを全て「答えない」にすると, 分からない列の 6 の節を指す
-    for item in asked:
-        if item["id"] != unknown["id"]:
-            assert client.post(f"{url}/declined",
-                               json={"id": item["id"]}).status_code == 200
-    assert next_of()["path"] == f"/problems/{problem_id}?section=6"
-
-    # 「答えない」を選ぶと, 画面にも記録が返り, 次にすることは書き出しへ進む.
-    # 同じ問いを 2 回選んでも 1 つだけ
+    # 「答えない」を選ぶと, 画面にも記録が返る. 同じ問いを 2 回選んでも 1 つ
+    # だけ
     for _ in range(2):
         response = client.post(f"{url}/declined",
-                               json={"id": unknown["id"]})
+                               json={"id": asked[0]["id"]})
         assert response.status_code == 200
-    declined = response.json()["declined"]
-    assert declined == [item["id"] for item in asked
-                        if item["id"] != unknown["id"]] + [unknown["id"]]
-    assert client.get(url).json()["declined"] == declined
-    assert next_of()["label"] == "書き出す"
+    assert response.json()["declined"] == [asked[0]["id"]]
+    assert client.get(url).json()["declined"] == [asked[0]["id"]]
+
+
+def test_progress_next_part_asked(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段に分けた問題でも, その段に流れで問う任意の問いだけが残るときは,
+    次にすることが書き出しになることを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本に 2 段目「傘」を足す (今までの答えは 1 段目)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.post(f"{url}/parts", json={"name": "傘"})
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.current", "value": {"type": "lag", "periods": 3}
+    })
+
+    # 1 段目には流れで問う任意の問いが残るが, 「答えない」を選ばなくても
+    # 書き出しへ進む
+    asked = [item["id"] for item in client.get(url).json()["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]
+             and item["id"].startswith("ml.parts.0.")]
+    assert asked
+    step = client.get("/api/progress", params={
+        "problem": view["id"], "part": "1 段目"}).json()["next"]
+    assert step["label"] == "書き出す"
 
 
 def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
