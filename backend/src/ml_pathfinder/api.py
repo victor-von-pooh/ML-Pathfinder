@@ -222,6 +222,10 @@ def get_store(request: Request) -> Store:
     return store
 
 
+# ML-Quest が既にあるファイルの文に添える, 上書きの引数の名前
+OVERWRITE_HINT = " (上書きするなら overwrite)"
+
+
 def user_error(error: Exception) -> HTTPException:
     """
     問題の設定のエラーを, 画面に出す 400 の例外にする関数
@@ -254,7 +258,11 @@ def user_error(error: Exception) -> HTTPException:
     elif isinstance(error, OSError):
         message = f"{name} を読み書きできません。"
     else:
-        message = str(error) or type(error).__name__
+        # ML-Quest の文に残る引数の名前 (上書きの指定) は外す. 画面に
+        # overwrite という欄は無く, どこで上書きを選ぶかは画面が添えるため
+        message = (str(error) or type(error).__name__).replace(
+            OVERWRITE_HINT, "。"
+        )
     exception = HTTPException(400, message)
 
     return exception

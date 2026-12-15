@@ -1564,6 +1564,9 @@ def test_example_handoff_and_project(
     assert view["project"] is None
     again = client.post(url, json={"path": str(target)})
     assert again.status_code == 400 and "既に" in again.json()["detail"]
+    # 画面に無い引数の名前 (overwrite) は文に出さない
+    assert "overwrite" not in again.json()["detail"]
+    assert again.json()["detail"].endswith("が既にあります。")
     assert client.post(url, json={"path": str(target),
                                   "overwrite": True}).status_code == 200
 

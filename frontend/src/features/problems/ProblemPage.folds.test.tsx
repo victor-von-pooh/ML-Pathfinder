@@ -265,7 +265,10 @@ describe('問題の画面の 3 つの欄', () => {
     expect(adjust).toHaveTextContent('読み方を 1 件決めた')
     fireEvent.click(adjust)
     const readings = screen.getByRole('heading', { name: 'データの読み方' }).parentElement!
-    expect(readings).toHaveTextContent('/data/sales.csv')
+    // ファイルの名前だけを出し, 全体のパスは title と, たたんだ「場所」の中に置く
+    expect(within(readings).getByTitle('/data/sales.csv')).toHaveTextContent(/^sales\.csv$/)
+    const place = within(readings).getByText('/data/sales.csv').closest('details')!
+    expect(place.open).toBe(false)
     expect(readings).toHaveTextContent('読み方を決めた')
     expect(within(readings).getByRole('button', { name: '読み方を変える' })).toBeEnabled()
   })
@@ -368,9 +371,9 @@ describe('問題の画面の 3 つの欄', () => {
     const rows = within(
       screen.getByRole('heading', { name: 'データの読み方' }).parentElement!,
     ).getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('「天気」の段: /data/part0.csv')
+    expect(rows[0]).toHaveTextContent('「天気」の段: part0.csv')
     expect(rows[0]).toHaveTextContent('読み方を決めた')
-    expect(rows[1]).toHaveTextContent('「傘」の段: /data/part1.csv')
+    expect(rows[1]).toHaveTextContent('「傘」の段: part1.csv')
     expect(rows[1]).toHaveTextContent('既定の読み方')
   })
 

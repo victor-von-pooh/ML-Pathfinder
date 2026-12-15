@@ -153,10 +153,7 @@ describe('ProjectDialog', () => {
 
   it('既にあるファイルで断られたら, 上書きの印を付けるよう案内する', async () => {
     const fetchMock = vi.fn(async () =>
-      Response.json(
-        { detail: 'train.py が既にあります (上書きするなら overwrite)' },
-        { status: 400 },
-      ),
+      Response.json({ detail: 'train.py が既にあります。' }, { status: 400 }),
     )
     vi.stubGlobal('fetch', fetchMock)
     renderDialog(problemWith([]))

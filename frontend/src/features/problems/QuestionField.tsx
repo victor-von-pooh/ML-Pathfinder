@@ -19,6 +19,7 @@ import {
   DoneMark,
   ErrorBox,
   FieldError,
+  PlaceDetails,
   type BadgeTone,
 } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
@@ -33,6 +34,7 @@ import {
   toLevers,
 } from '../../lib/draft'
 import { checkDuration, pickedCheck } from '../../lib/dataCheck'
+import { fileName } from '../../lib/format'
 import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 
@@ -1033,9 +1035,11 @@ function SourceInput({
           aria-labelledby={`t-${question.id}`}
           aria-describedby={nextId}
           tabIndex={-1}
-          className="font-mono text-sm break-all"
+          className="text-sm break-all"
+          // 全体のパスは慣れた人向けなので, 下の「場所」の中と title に置く
+          title={value || undefined}
         >
-          {value || (broken ? '場所が誤っています（下の確認）' : '-')}
+          {value ? fileName(value) : broken ? '場所が誤っています（下の確認）' : '-'}
         </span>
         {onAttach && (
           <Button icon={Database} disabled={saving} onClick={() => setPicking(true)}>
@@ -1057,6 +1061,7 @@ function SourceInput({
           </Button>
         )}
       </div>
+      {value && <PlaceDetails path={value} />}
       {saving && estimate?.seconds && estimate.seconds[1] >= ESTIMATE_SECONDS && (
         <p role="status" className="text-xs text-ink-2">
           データを保存先にコピーして読んでいます。目安は {checkDuration(estimate)}です。

@@ -35,6 +35,15 @@ export function shortPath(path: string, home?: string | null): string {
   return path
 }
 
+/**
+ * パスの最後の名前 (ファイルかフォルダの名前). 画面には名前だけを出し, 全体のパスは慣れた人が見る所に置く
+ * (末尾の区切りは見ない. 区切りは `/` と `\\`)
+ */
+export function fileName(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, '')
+  return trimmed.split(/[\\/]/).pop() || path
+}
+
 /** 文の終わりの句点 (ML-Quest の文は句点で終わらないことがある. 既にあれば重ねない) */
 export function withPeriod(text: string): string {
   return text.endsWith('.') || text.endsWith('。') ? text : `${text}。`

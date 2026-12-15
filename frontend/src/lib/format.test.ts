@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import type { Problem, Question } from '../api/types'
-import { nextSectionText, shortPath, typeCause } from './format'
+import { fileName, nextSectionText, shortPath, typeCause } from './format'
+
+describe('fileName', () => {
+  it('最後の名前を返す. 末尾の区切りは外し, \\ の区切りも分ける', () => {
+    expect(fileName('/data/sales.csv')).toBe('sales.csv')
+    expect(fileName('/data/images/')).toBe('images')
+    expect(fileName('C:\\data\\sales.csv')).toBe('sales.csv')
+    expect(fileName('sales.csv')).toBe('sales.csv')
+  })
+
+  it('空の文字と区切りだけのパスは, そのまま返す', () => {
+    expect(fileName('')).toBe('')
+    expect(fileName('/')).toBe('/')
+  })
+})
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {

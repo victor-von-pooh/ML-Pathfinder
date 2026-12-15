@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Question } from '../../api/types'
@@ -728,6 +728,39 @@ describe('QuestionField', () => {
     fireEvent.change(input, { target: { value: '傘を持っていくか' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(onAnswer).toHaveBeenLastCalledWith('傘を持っていくか')
+  })
+
+  it('手元のデータはファイルの名前だけを出し, 全体のパスはたたんだ「場所」の中に出す', () => {
+    const source: Question = {
+      id: 'data.source',
+      section: 5,
+      kind: 'source',
+      title: '手元のデータはどこにありますか',
+      help: '',
+      required: false,
+      choices: [],
+      value: '/work/data/sales.csv',
+      answered: true,
+      applies: true,
+      multiline: false,
+    }
+    render(
+      <QuestionField
+        question={source}
+        columns={[]}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={vi.fn()}
+        onAttach={vi.fn()}
+      />,
+    )
+    const place = screen.getByText('場所').closest('details')!
+    expect(place.open).toBe(false)
+    expect(within(place).getByText('/work/data/sales.csv')).toBeInTheDocument()
+    // 欄の本体はファイルの名前だけ (全体のパスは「場所」の中の 1 か所だけ)
+    expect(screen.getByText('sales.csv')).toBeInTheDocument()
+    expect(screen.getAllByText('/work/data/sales.csv')).toHaveLength(1)
   })
 
   it('手元のデータの場所が誤っている間も, 欄にエラーを出して外せる', () => {
