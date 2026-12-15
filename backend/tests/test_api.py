@@ -817,6 +817,142 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                       params={"problem": problem_id}).status_code == 422
 
 
+def test_progress_partial(client: TestClient, tmp_path: Path) -> None:
+    """
+    答えていない必須の問いを残したまま書き出すと, GET /progress が done で
+    なく partial を返し, 次にすることがその問いを指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 見本から必須の問いを 2 つ空にして, 残したまま書き出す
+    example = next(iter(ml_quest.EXAMPLES))
+    view = client.post("/api/problems", json={"example": example}).json()
+    problem_id = view["id"]
+    url = f"/api/problems/{problem_id}"
+    required = [item for item in view["questions"]
+                if item["applies"] and item["required"]
+                and item["answered"] and item["section"] <= 2]
+    for item in required[:2]:
+        client.put(f"{url}/answers", json={"id": item["id"], "value": None})
+    left = [item for item in client.get(url).json()["questions"]
+            if item["applies"] and item["required"]
+            and not item["answered"]]
+    assert left
+    written = client.post(f"{url}/project", json={
+        "path": str(tmp_path / "project"), "accept_errors": True
+    })
+    assert written.status_code == 200, written.text
+
+    # 答えは書き出したときと同じでも, 必須の問いが残るので partial
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert progress["state"] == "partial" and progress["back"] is None
+    assert progress["summary"] == (
+        "学習のプロジェクトは書き出しましたが、答えていない必須の問いが "
+        f"{len(left)} 件残っています。データの分析には進めます。")
+    assert progress["next"]["label"] == "問いに答える"
+    assert progress["next"]["path"] == (
+        f"/problems/{problem_id}?section={left[0]['section']}")
+
+    # 答えると答えが変わるので stale (書き出し直す)
+    for item in required[:2]:
+        client.put(f"{url}/answers",
+                   json={"id": item["id"], "value": item["value"]})
+    after = client.get("/api/progress",
+                       params={"problem": problem_id}).json()
+    assert after["state"] == "stale"
+
+
+def test_progress_partial_chained(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段に分けた問題で, 必須の問いを残して書き出した段が partial になり,
+    段を選ばないときは none, stale, partial の順に段を選ぶことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        書き出しの状態の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本に 2 段目「傘」を足す (今までの答えは 1 段目)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.post(f"{url}/parts", json={"name": "傘"})
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.current", "value": {"type": "lag", "periods": 3}
+    })
+    decline_asked(client, url)
+
+    def progress(part: Optional[str]) -> dict[str, Any]:
+        params = {"problem": view["id"]}
+        if part is not None:
+            params["part"] = part
+        response = client.get("/api/progress", params=params)
+        assert response.status_code == 200
+        return dict(response.json())
+
+    # (a) 1 段目の必須の問い (課題の悩み) を空にして, 残したまま 1 段目を
+    # 書き出すと, 1 段目を選んだ進捗は partial で, 次にすることはその問い
+    pain = next(item for item in client.get(url).json()["questions"]
+                if item["id"] == "issue.pain")
+    client.put(f"{url}/answers", json={"id": "issue.pain", "value": None})
+    written = client.post(f"{url}/project", json={
+        "path": str(tmp_path / "weather"), "part": 0, "accept_errors": True
+    })
+    assert written.status_code == 200, written.text
+    first = progress("1 段目")
+    assert first["state"] == "partial"
+    assert "答えていない必須の問いが" in first["summary"]
+    assert first["next"]["label"] == "問いに答える"
+    assert first["next"]["path"] == (
+        f"/problems/{view['id']}?section={pain['section']}&handoff=0")
+
+    # (b) 段を選ばなければ, まだ書き出していない 2 段目の none を先に採る
+    whole = progress(None)
+    assert whole["state"] == "none" and "「傘」の段" in whole["summary"]
+
+    # (c) 1 段目に答え直し, どちらの段も書き出しは新しいとみなすと, 必須の
+    # 問いが残る 2 段目の partial を採り, 文の頭に段の名前を付ける
+    client.put(f"{url}/answers",
+               json={"id": "issue.pain", "value": pain["value"]})
+    with monkeypatch.context() as patch:
+        patch.setattr(api, "progress_state", lambda *_: (
+            "done", "学習のプロジェクトを書き出し済みです。"))
+        assert progress("1 段目")["state"] == "done"
+        both = progress(None)
+    assert both["state"] == "partial"
+    assert both["summary"].startswith("「傘」の段: 学習のプロジェクトは書き出しました")
+    assert both["next"]["label"] == "問いに答える"
+
+
 def test_progress_next(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

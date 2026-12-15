@@ -1744,7 +1744,8 @@ def get_progress(
     ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
     書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
-    答えが変わったかから決める. 問題の設定の段階は全ての問題で要り, 前提の
+    答えが変わったかから決める. 書き出した答えのままでも, 答えていない必須の
+    問いが残れば partial にする (with_left). 問題の設定の段階は全ての問題で要り, 前提の
     物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
     機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
     答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ)
@@ -1762,7 +1763,7 @@ def get_progress(
     Returns
     ----------
     progress: dict[str, Any]
-        state (none, done, stale), summary (短い文), back (常に None.
+        state (none, partial, done, stale), summary (短い文), back (常に None.
         比べる物が自分の段階の答えで, 戻る先が無いため), next (次にすること.
         することが無ければ None)
 
@@ -1782,6 +1783,8 @@ def get_progress(
         progress = chained_progress(store, problem, current, part)
         return progress
     state, summary = progress_state(store, problem, current)
+    state, summary = with_left(state, summary,
+                               ml_quest.questions(current))
     record = project_of(current)
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
@@ -1789,6 +1792,46 @@ def get_progress(
                                   declined=declined)}
 
     return progress
+
+
+def with_left(
+    state: str, summary: str, items: list[dict[str, Any]]
+) -> tuple[str, str]:
+    """
+    書き出し済み (done) でも答えていない必須の問いが残れば, 途中 (partial) に
+    替える関数
+
+    「答えていない問いが残ったまま書き出す」で書き出すと, 答えは書き出した
+    ときと同じなので done になる. 済みの印を出すと, 次にすることの「問いに
+    答える」と食い違うので, 途中にする. 書き出した学習のプロジェクトはある
+    ので, データの分析には進める. stale と none は替えない (どちらも済みと
+    読めず, 書き出し直すか書き出すことを先に伝えるため)
+
+    Parameters
+    ----------
+    state: str
+        書き出しから決めた状態 (none, done, stale)
+    summary: str
+        その状態の短い文
+    items: list[dict[str, Any]]
+        数える問い (段に分けた問題では, その段で見る問い)
+
+    Returns
+    ----------
+    result: tuple[str, str]
+        状態と短い文
+    """
+    # 今要る必須の問いのうち, まだ答えていないもの
+    left = sum(1 for item in items
+               if item["applies"] and item["required"]
+               and not item["answered"])
+    if state != "done" or left == 0:
+        return state, summary
+    result = ("partial",
+              f"学習のプロジェクトは書き出しましたが、答えていない必須の問いが "
+              f"{left} 件残っています。データの分析には進めます。")
+
+    return result
 
 
 def finished_without_ml(
@@ -1875,7 +1918,9 @@ def chained_progress(
     段に分けた問題の, 問題の設定の段階の進みを返す関数
 
     書き出しは段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ
-    全ての段から決める (どれかが古ければ stale, 全て書き出し済みなら done).
+    全ての段から決める (書き出していない段があれば none, 次に古い段があれば
+    stale, 次に答えていない必須の問いが残る段があれば partial, 全て書き出し
+    済みで残る問いも無ければ done).
     次にすることは, 決めた段の問い, データ, 直すところ, 書き出しと, 段に関係のない
     問いから決める (他の段の答えていない問いとデータは, その段で出す)
 
@@ -1900,14 +1945,20 @@ def chained_progress(
              for entry in current["ml"]["parts"]]
     indexes = ([names.index(part)] if part is not None and part in names
                else list(range(len(names))))
+    every = ml_quest.questions(current)
+    declined = declined_of(store, problem_id)
     states = []
     for index in indexes:
         single = scoped(current, index)
         state, summary = progress_state(store, problem_id, single)
+        state, summary = with_left(
+            state, summary, part_items(current, every, index, declined)
+        )
         states.append((index, state, summary))
     first = next((item for item in states if item[1] == "none"), None)
     stale = next((item for item in states if item[1] == "stale"), None)
-    chosen = first or stale or states[0]
+    partial = next((item for item in states if item[1] == "partial"), None)
+    chosen = first or stale or partial or states[0]
     index, state, summary = chosen
     label = names[index] if isinstance(names[index], str) else None
     if label is not None and len(indexes) > 1:
@@ -1919,7 +1970,7 @@ def chained_progress(
     record = project_of(single)
     recorded = record["path"] if record is not None else None
     step = next_step(problem_id, current, state, recorded, part=index,
-                     declined=declined_of(store, problem_id))
+                     declined=declined)
     progress = {"state": state, "summary": summary, "back": None,
                 "next": step if step is None or step["path"] != base
                 else {**step, "path": f"{base}?handoff={index}"}}
@@ -2153,7 +2204,7 @@ def next_step(
     current: dict[str, Any]
         今の問題の設定
     state: str
-        進みの状態 (none, done, stale)
+        進みの状態 (none, partial, done, stale)
     recorded: Optional[str]
         書き出しの記録の場所 (記録が無いか場所が文字でなければ None)
     part: Optional[int] = None
@@ -2203,7 +2254,7 @@ def part_step(
     current: dict[str, Any]
         今の問題の設定
     state: str
-        進みの状態 (none, done, stale)
+        進みの状態 (none, partial, done, stale)
     recorded: Optional[str]
         書き出しの記録の場所 (記録が無いか場所が文字でなければ None.
         progress_state の文と合わせるため)

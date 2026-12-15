@@ -2074,6 +2074,15 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(greenButtons()).toBe(0)
   })
 
+  it('必須の問いを残して書き出した途中 (partial) でも, 書き出さずに次の段階へ移る', async () => {
+    const calls = stubExport('partial')
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('データの分析の段階へ'))
+    expect(onStageChange).toHaveBeenCalledWith('data')
+    expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
+  })
+
   it('名前を変える欄を開いても緑のボタンは出さない', async () => {
     stubExport('none')
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' })
