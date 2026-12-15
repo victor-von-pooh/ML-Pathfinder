@@ -4305,6 +4305,53 @@ def test_progress_next_asked_question(
     assert client.get(url).json()["declined"] == [asked[0]["id"]]
 
 
+def test_progress_next_part_asked(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段に分けた問題でも, その段に流れで問う任意の問いだけが残るときは,
+    次にすることが書き出しになることを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # データを入れた見本に 2 段目「傘」を足す (今までの答えは 1 段目)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    sales = tmp_path / "sales.csv"
+    pd.DataFrame({
+        "date": pd.date_range("2025-01-01", periods=60).strftime("%Y-%m-%d"),
+        "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+        "sales": range(60), "temperature_forecast": [20.0] * 60,
+        "promo": [0, 1] * 30, "customers": range(60),
+    }).to_csv(sales, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(sales)}).status_code == 200
+    client.post(f"{url}/parts", json={"name": "傘"})
+    client.put(f"{url}/answers", json={
+        "id": "ml.parts.0.current", "value": {"type": "lag", "periods": 3}
+    })
+
+    # 1 段目には流れで問う任意の問いが残るが, 「答えない」を選ばなくても
+    # 書き出しへ進む
+    asked = [item["id"] for item in client.get(url).json()["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]
+             and item["id"].startswith("ml.parts.0.")]
+    assert asked
+    step = client.get("/api/progress", params={
+        "problem": view["id"], "part": "1 段目"}).json()["next"]
+    assert step["label"] == "書き出す"
+
+
 def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     """
     段に分けた問題の次にすること (next) が, 選んだ段の問い, データ,
