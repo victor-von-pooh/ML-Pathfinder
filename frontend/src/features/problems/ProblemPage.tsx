@@ -488,7 +488,7 @@ function FindingsCard({
             {`ほかに、見直すところや参考の項目が ${noteCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
           </p>
           {onOpenNotes && (
-            <Button variant="ghost" aria-describedby="notes-count" onClick={onOpenNotes}>
+            <Button aria-describedby="notes-count" onClick={onOpenNotes}>
               注意と参考を開く
             </Button>
           )}
@@ -2064,7 +2064,6 @@ export function ProblemPage() {
                     {`この節には、答えなくても書き出せる任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
                   </p>
                   <Button
-                    variant="ghost"
                     onClick={() =>
                       withPane('adjust', () =>
                         document
