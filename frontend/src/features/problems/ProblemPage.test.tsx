@@ -846,6 +846,14 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^2\b/ })).toHaveTextContent('回答済み')
   })
 
+  it('1 問も答えていなければ, 要点の確認は「まだ答えがありません」と出し, 食い違いなしと言わない', async () => {
+    renderMixed(PROBLEM)
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(await within(summary).findByText('まだ答えがありません')).toBeInTheDocument()
+    expect(summary).not.toHaveTextContent('食い違いなし')
+    expect(summary).not.toHaveTextContent('直すところなし')
+  })
+
   /** 6 の節に任意の問いだけが出る問題 (8 の節は今は問いなし) */
   function optionalOnly(questions: Question[]): Problem {
     return {

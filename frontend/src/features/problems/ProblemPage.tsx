@@ -1840,6 +1840,9 @@ export function ProblemPage() {
                     <span className="text-label-fail-text">直す {errorCount} 件</span>
                   ) : warningCount > 0 ? (
                     <span className="text-label-warn-text">見直す {warningCount} 件</span>
+                  ) : // 1 問も答えていないうちは, 確認した結果のように読める「食い違いなし」にしない
+                  answered === 0 ? (
+                    'まだ答えがありません'
                   ) : // 答えていない問いが残るうちは, 済んだと読める「直すところなし」にしない
                   todo.length > 0 ? (
                     '食い違いなし'
