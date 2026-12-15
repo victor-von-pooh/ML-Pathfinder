@@ -532,13 +532,16 @@ def test_decline_through(client: TestClient) -> None:
     client: TestClient
         API を呼ぶクライアント
     """
-    # 見本の 5 の節に残る任意の問い 3 問を, 1 問ずつ「答えない」にする
+    # 見本の 5 の節に残る任意の問い 3 問と, 7 の節の今のやり方をデータで
+    # 書く問い (時系列の予測なので流れで問う) を, 1 問ずつ「答えない」にする
     view = client.post("/api/problems",
                        json={"example": "総菜を作る量"}).json()
     url = f"/api/problems/{view['id']}"
-    ids = [item["id"] for item in view["questions"]
-           if item["applies"] and item["ask"] and not item["answered"]]
-    assert len(ids) == 3
+    asked = [item for item in view["questions"]
+             if item["applies"] and item["ask"] and not item["answered"]]
+    assert [item["section"] for item in asked] == [5, 5, 5, 7]
+    assert asked[-1]["id"] == "action.current"
+    ids = [item["id"] for item in asked]
     for count, question_id in enumerate(ids, start=1):
         declined = client.post(f"{url}/declined", json={"id": question_id})
         assert declined.status_code == 200
