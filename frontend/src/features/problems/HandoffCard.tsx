@@ -3,6 +3,7 @@ import { createContext, Fragment, useContext, useState, type ReactNode } from 'r
 import type { Choice, Decision, Handoff, Problem } from '../../api/types'
 import { Badge, Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
+import { useKindName } from '../../lib/useNames'
 
 /** 欄の「詳しく」を開いているか (答えで欄の形が替わっても, 開いたままにするため) */
 const OpenContext = createContext<{ open: boolean; setOpen: (open: boolean) => void }>({
@@ -167,13 +168,8 @@ function TrainingRow({ problem }: { problem: Problem }) {
   )
 }
 
-/** 列の予測の雛形の候補を出す入力の種類の順と言葉 */
-const INPUT_KINDS = [
-  ['table', '表'],
-  ['image', '画像'],
-  ['text', '文'],
-  ['pointcloud', '点群'],
-] as const
+/** 列の予測の雛形の候補を出す入力の種類の順 (名前は ML-EDA の KIND_NAMES を /api/names で受け取る) */
+const INPUT_KINDS = ['table', 'image', 'text', 'pointcloud'] as const
 
 /**
  * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習する列の
@@ -182,6 +178,7 @@ const INPUT_KINDS = [
  * 一から学習するときだけ渡る)
  */
 function ModelExample({ problem }: { problem: Problem }) {
+  const kindName = useKindName()
   const handoff = problem.handoff
   if (!handoff) return null
   const example = handoff.model.example
@@ -191,9 +188,9 @@ function ModelExample({ problem }: { problem: Problem }) {
         モデルの作成・選定の雛形: <Code>{example}</Code> (モデルの作成・選定の段階で開ける例)
       </span>
     )
-  const candidates = INPUT_KINDS.flatMap(([kind, label]) => {
+  const candidates = INPUT_KINDS.flatMap((kind) => {
     const name = problem.column_examples?.[kind]
-    return name ? [{ kind, label, name }] : []
+    return name ? [{ kind, label: kindName(kind), name }] : []
   })
   const table = candidates.find((item) => item.kind === 'table')
   const text = candidates.find((item) => item.kind === 'text')

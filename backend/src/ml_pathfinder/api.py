@@ -1375,11 +1375,12 @@ def get_names() -> dict[str, dict[str, str]]:
     Returns
     ----------
     names: dict[str, dict[str, str]]
-        steps (前処理の手順の名前. ML-EDA の STEP_NAMES)
+        steps (前処理の手順の名前. ML-EDA の STEP_NAMES), kinds (データの
+        種類の名前. ML-EDA の KIND_NAMES)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
-    names = {"steps": dict(eda.STEP_NAMES)}
+    names = {"steps": dict(eda.STEP_NAMES), "kinds": dict(eda.KIND_NAMES)}
 
     return names
 
