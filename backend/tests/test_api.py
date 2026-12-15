@@ -4200,8 +4200,8 @@ def test_progress_next_asked_question(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    流れで問う任意の問いは, 必須の問いかデータが残る間だけ次にすることに
-    なり, それ以外は書き出しと書き出し直しを先にすることを確認する関数
+    流れで問う任意の問いは次にすることにならず, 必須の問い, データ,
+    書き出しと書き出し直しの順に見ることを確認する関数
 
     Parameters
     ----------
@@ -4232,12 +4232,12 @@ def test_progress_next_asked_question(
                 if item["applies"] and item["ask"] and not item["answered"]
                 and item["id"] not in declined]
 
-    # データが残る間は, 流れで問う問いも残りの問いに数える (同じ節なので
-    # データを先に選び, 理由の文で残りの問いに触れる)
+    # 流れで問う問いが残っていても, 残りの問いには数えない (必須の問いは
+    # 答え済みで, データだけが足りない)
     assert asked_left()
     assert next_of() == {
         "label": "データを選ぶ",
-        "detail": "データを入れると、残りの問いの答えの候補が出ます。",
+        "detail": "課題は答え済みです。足りないのはデータだけです。",
         "path": f"/problems/{problem_id}?section=5",
     }
 
@@ -4261,6 +4261,20 @@ def test_progress_next_asked_question(
                    "書き出した後に次の段階へ進めます。"),
         "path": f"/problems/{problem_id}?export=0",
     }
+
+    # 前の節 (5 の節) に流れで問う問いが残っていても, 後の節に残る必須の
+    # 問いを指す (問題の画面の要点の進み具合と確認の欄と同じ節)
+    assert any(item["id"] == "ml.parts.0.group_column" for item in asked)
+    method = next(item for item in client.get(url).json()["questions"]
+                  if item["id"] == "verification.method")
+    client.put(f"{url}/answers",
+               json={"id": "verification.method", "value": None})
+    step = next_of()
+    assert step is not None and step["label"] == "問いに答える"
+    assert step["path"] == f"/problems/{problem_id}?section=9"
+    client.put(f"{url}/answers", json={
+        "id": "verification.method", "value": method["value"]
+    })
 
     # 必須の問いが残れば, その問いを先にする
     pain = next(item for item in client.get(url).json()["questions"]
@@ -4651,22 +4665,11 @@ def test_progress_next_other_part_first(
         "part": "傘",
     }
 
-    # 1 段目の 6 の節に流れで問う問いが残れば, 傘の段の次にすることもその
-    # 問いを指す. 節の一覧と同じく, 必須でなくてもまだ答えていない問いに数える.
-    # 「答えない」を選ぶと, 傘の段の 7 の節へ戻る
+    # 1 段目の 6 の節に流れで問う任意の問いが残っても, 傘の段の次にすることは
+    # 7 の節の必須の問いを指したまま (問題の画面の要点と確認の欄と同じ節)
     client.put(f"{url}/answers", json={
         "id": "ml.parts.0.information.unknown", "value": None
     })
-    assert next_of("傘") == {
-        "label": "問いに答える",
-        "detail": ("「1 段目」の段の「6. 予測の時点で使える情報」に、答えて"
-                   "いない問いがあります。先にこの問いに答えてください。"),
-        "path": f"{base}?section=6&handoff=0",
-        "part": "1 段目",
-    }
-    assert client.post(f"{url}/declined", json={
-        "id": "ml.parts.0.information.unknown"
-    }).status_code == 200
     assert next_of("傘")["path"] == f"{base}?section=7&handoff=1"
 
 

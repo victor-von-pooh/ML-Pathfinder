@@ -74,11 +74,12 @@ export function nextInPart(
 
 /**
  * 次に答える問いの候補 (pending. 答えていない必須の問いと, 答えておらず「答えない」も選んでいない
- * 流れで問う任意の問いなど. 画面の pendingOf) の数と, 最初の節で次に答える問い. 右の確認の欄が, 節の
- * 一覧と ML-Studio の「次にすること」と同じ問いを数えて指すようにするため (必須の問いだけを数えると,
- * 流れで問う問いが残る節を飛ばして次の節を指してしまう). 数は全ての段の合計. 次に答える問いは, 候補が
- * 残る最初の節で nextIn (節の画面と同じ求め方. 開いている段の問いと, 先に入れる手元のデータの欄を
- * 先にする) から求める
+ * 流れで問う任意の問いなど. 画面の pendingOf) の数と, 次に答える問い. 数は全ての段の合計. 次に答える
+ * 問いは, 書き出しに要る問い (必須の問いと, 印を付けている途中の列を選ぶ問い. 節の一覧の「残り」と同じ)
+ * が残る最初の節で, nextIn (節の画面と同じ求め方. 開いている段の問いと, 先に入れる手元のデータの欄を
+ * 先にする) から求める. 前の節に流れで問う任意の問いが残っていても, そちらは指さない. 右の確認の欄が,
+ * 要点の進み具合, 書き出すダイアログの一覧, ML-Studio の「次にすること」と同じ節を指すようにするため.
+ * 書き出しに要る問いが残らなければ, 流れで問う問いが残る最初の節で求める (節の一覧の「任意」と同じ節)
  */
 export function pendingSummary(
   questions: Question[],
@@ -86,7 +87,8 @@ export function pendingSummary(
   nextIn: (section: number) => Question | undefined,
 ): { count: number; next: Question | undefined } {
   const left = questions.filter((q) => q.applies && pending.has(q.id))
-  const first = left.reduce<Question | undefined>(
+  const needed = left.filter((q) => q.required || q.answered)
+  const first = (needed.length > 0 ? needed : left).reduce<Question | undefined>(
     (low, q) => (low === undefined || q.section < low.section ? q : low),
     undefined,
   )

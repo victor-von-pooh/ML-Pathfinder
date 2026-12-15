@@ -775,6 +775,36 @@ describe('まだ答えていない問いと直すところ', () => {
     )
   })
 
+  it('前の節に流れで問う任意の問いが残っても, 確認の欄の「次は」は要点と同じ必須の問いを指す', async () => {
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const decision = questionOf('action.decision', 3, '行動の損得と制約は何ですか')
+    renderMixed({
+      ...MIXED,
+      uses_ml: true,
+      exportable: true,
+      questions: [pain, MIXED.questions[1]!, ASKED, decision],
+      progress: {
+        answered: 2,
+        required: 3,
+        sections: [
+          ...MIXED.progress.sections.map((s) => ({ ...s, answered: s.required })),
+          { number: 3, title: '損得と制約', answered: 0, required: 1 },
+        ],
+      },
+      findings: [{ level: 'error', id: 'action.decision', message: '答えてください。' }],
+      open_errors: [{ level: 'error', id: 'action.decision', message: '答えてください。' }],
+      through: 2,
+      left: 1,
+    })
+    const checks = await screen.findByRole('region', { name: '確認' })
+    expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent(
+      /次は 3 の節\s*\(全体で残り 1 問\)/,
+    )
+    expect(checks).toHaveTextContent('まだ答えていない問いが 1 問あります。')
+    expect(checks).toHaveTextContent('次は 3 の節の「行動の損得と制約は何ですか」です。')
+    expect(checks).not.toHaveTextContent(ASKED.title)
+  })
+
   it('任意の問いを「答えない」にすると, 要点とダイアログは必須の問いの数だけを出す', async () => {
     renderMixed({
       ...MIXED,

@@ -65,11 +65,18 @@ describe('pendingSummary', () => {
     (section: number) =>
       nextInPart(questions, pending, section, isSource, part).next
 
-  it('流れで問う任意の問いが残る節を飛ばさずに, 次の問いとして指す', () => {
+  it('前の節に流れで問う任意の問いが残っていても, 必須の問いが残る最初の節の問いを指す', () => {
     const pending = new Set(['unknown', 'cost'])
     const { count, next } = pendingSummary(questions, pending, nextIn(pending))
     expect(count).toBe(2)
-    expect(next?.id).toBe('unknown')
+    expect(next?.id).toBe('cost')
+  })
+
+  it('必須の問いが残らなければ, 流れで問う任意の問いを指す', () => {
+    const answered = questions.map((q) => (q.id === 'cost' ? { ...q, answered: true } : q))
+    const pending = new Set(['unknown'])
+    const pick = (section: number) => nextInPart(answered, pending, section, isSource, null).next
+    expect(pendingSummary(answered, pending, pick).next?.id).toBe('unknown')
   })
 
   it('「答えない」を選んで候補から外れた問いは, 数えずに次の節を指す', () => {
