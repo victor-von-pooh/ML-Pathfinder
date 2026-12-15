@@ -219,24 +219,33 @@ export function PathPicker({
           onStop={() => stopFinder.mutate()}
         />
       )}
-      <div className="mb-2 flex items-center gap-2 text-xs text-ink-3">
+      {/* ボタンは文字を折り返さず縮めない. 狭いときはパスを省き, それでも入らなければ行を折り返す */}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-ink-3">
         <Button
           variant="ghost"
           icon={ArrowUp}
+          className="shrink-0 whitespace-nowrap"
           disabled={!listing.data?.parent}
           onClick={() => listing.data?.parent && setDir(listing.data.parent)}
         >
           上へ
         </Button>
-        <Button variant="ghost" icon={Home} onClick={() => setDir('~')}>
+        <Button
+          variant="ghost"
+          icon={Home}
+          className="shrink-0 whitespace-nowrap"
+          onClick={() => setDir('~')}
+        >
           ホーム
         </Button>
-        <span className="truncate font-mono">{listing.data?.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono" title={listing.data?.path}>
+          {listing.data?.path}
+        </span>
         {/* 移った先の一覧が届くまでは前のフォルダの一覧なので選べない (前のフォルダを選ばないため) */}
         {pickDirs && listing.data && (
           <Button
             variant="ghost"
-            className="ml-auto"
+            className="ml-auto shrink-0 whitespace-nowrap"
             disabled={listing.isPlaceholderData || moving}
             onClick={() => setPicked(listing.data.path)}
           >

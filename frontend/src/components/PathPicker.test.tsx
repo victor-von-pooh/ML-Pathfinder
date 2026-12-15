@@ -73,6 +73,18 @@ function renderPicker(props: { pickDirs?: boolean; pickFiles?: boolean } = {}) {
   return { onPick, ...view }
 }
 
+describe('PathPicker の上の行', () => {
+  it('「上へ」と「ホーム」は文字を折り返さず縮めない (狭い幅でも 1 文字ずつ折り返さない)', async () => {
+    stubFinder(false, chosen(null))
+    renderPicker()
+    for (const name of ['上へ', 'ホーム']) {
+      const button = await screen.findByRole('button', { name })
+      expect(button.className).toContain('whitespace-nowrap')
+      expect(button.className).toContain('shrink-0')
+    }
+  })
+})
+
 describe('PathPicker の Finder で選ぶ', () => {
   it('使えるときは種類ごとのボタンを出し, 選んだ場所をそのまま使う', async () => {
     const sent = stubFinder(true, chosen('/Users/u/data.csv'))
