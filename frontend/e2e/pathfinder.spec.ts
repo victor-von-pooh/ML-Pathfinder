@@ -995,7 +995,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
 
-  // 表の概要の代わりに, 件数と正解の種類を確認で知らせる
+  // 表の概要の代わりに, 件数と正解の種類を確認で通知する
   const checks = page.getByRole('list', { name: `${questionTitle('data.source')} の確認` })
   // 文は ML-Quest が決めるので写さず, 確認の項目が出たことと正解の種類を見る
   await expect(checks.getByRole('listitem').first()).toBeVisible({ timeout: 20_000 })

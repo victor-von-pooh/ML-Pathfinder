@@ -636,7 +636,7 @@ export interface Suggestion {
 
 /**
  * 入れたデータからの概要, 答えの候補, 確認 (ML-EDA のバージョン 2 のデータセットは表でないので,
- * 概要は null で, 件数と正解の種類, 合わない理由, 検証用の分割が無いことを確認で知らせる)
+ * 概要は null で, 件数と正解の種類, 合わない理由, 検証用の分割が無いことを確認で通知する)
  */
 export interface Insight {
   overview: {

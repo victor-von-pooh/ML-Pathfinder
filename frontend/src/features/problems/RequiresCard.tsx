@@ -65,7 +65,7 @@ function FeatureAction({ item }: { item: FeatureRequirement }) {
 }
 
 /**
- * 答えから要る機能を, 学習・評価の段階の準備として早めに知らせる (この画面では何も止めない).
+ * 答えから要る機能を, 学習・評価の段階の準備として早めに通知する (この画面では何も止めない).
  * pip で入らないツールは要るまで入れないので, 入れ方のコマンドか案内を添える
  */
 export function RequiresCard({ requires }: { requires: FeatureRequirement[] }) {

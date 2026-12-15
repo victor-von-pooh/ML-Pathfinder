@@ -581,7 +581,7 @@ describe('QuestionField', () => {
       expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')?.text).toBe('A の書きかけ')
     })
 
-    it('他の問いの保存の間と後も書きかけは残り, 外で答えが変わったら書きかけを残して知らせる', () => {
+    it('他の問いの保存の間と後も書きかけは残り, 外で答えが変わったら書きかけを残して通知する', () => {
       const { rerender } = render(<QuestionField question={pain} {...props} />)
       write('書きかけ')
       const box = screen.getByRole('textbox')
