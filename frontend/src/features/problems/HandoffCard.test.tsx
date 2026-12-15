@@ -3,14 +3,29 @@ import { act, fireEvent, render as plainRender, screen } from '@testing-library/
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { Choice, Handoff, Info, Problem, Question } from '../../api/types'
+import type { Choice, Handoff, Info, Names, Problem, Question } from '../../api/types'
 import { HandoffCard } from './HandoffCard'
 
-/** 場所の短い形のため, 問い合わせの結果 (/api/info の home) を入れた状態で描く */
+/** 名前の表 (/api/names. データの種類は ML-EDA の KIND_NAMES と同じ名前) */
+const NAMES: Names = {
+  steps: {},
+  kinds: { table: '表', image: '画像', text: '文', pointcloud: '点群' },
+}
+
+/**
+ * 場所の短い形と名前のため, 問い合わせの結果 (/api/info の home と /api/names) を入れた状態で
+ * 描く
+ */
 function render(ui: ReactElement, home = '/Users/alice') {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(['info'], { home } as Info)
-  return plainRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+  client.setQueryData(['names'], NAMES)
+  // rerender でも同じ問い合わせの部品で包む
+  return plainRender(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
 }
 
 /** 選択肢の問い (受け渡しの名前を引くためだけ) */
@@ -193,6 +208,7 @@ describe('HandoffCard の要点と詳しく', () => {
   it('開いた「詳しく」は, 答えで欄の形が替わっても開いたまま', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     client.setQueryData(['info'], { home: '/Users/alice' } as Info)
+    client.setQueryData(['names'], NAMES)
     const wrap = (problem: Problem) => (
       <QueryClientProvider client={client}>
         <HandoffCard problem={problem} />

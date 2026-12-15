@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 
 import { ApiContext, createApi } from '../api/client'
 import type { Names } from '../api/types'
-import { useQuotedStep } from './useNames'
+import { useKindName, useQuotedStep } from './useNames'
 
 /** /api/names の応答を差し替えた API の下で描く */
 function wrapperWith(names: () => Promise<Names>) {
@@ -22,7 +22,9 @@ function wrapperWith(names: () => Promise<Names>) {
 }
 
 it('手順の名前を読むまではキーのまま, 読んだらバックエンドの名前を「」で囲む', async () => {
-  const wrapper = wrapperWith(() => Promise.resolve({ steps: { lag: 'ラグと移動平均' } }))
+  const wrapper = wrapperWith(() =>
+    Promise.resolve({ steps: { lag: 'ラグと移動平均' }, kinds: {} }),
+  )
   const { result } = renderHook(() => useQuotedStep(), { wrapper })
   expect(result.current('lag')).toBe('「lag」')
   await waitFor(() => expect(result.current('lag')).toBe('「ラグと移動平均」'))
@@ -35,4 +37,15 @@ it('名前を読めなければキーのまま', async () => {
   const { result } = renderHook(() => useQuotedStep(), { wrapper: wrapperWith(names) })
   await waitFor(() => expect(names).toHaveBeenCalled())
   expect(result.current('one_hot')).toBe('「one_hot」')
+})
+
+it('データの種類の名前を読むまではキーのまま, 読んだらバックエンドの名前を出す', async () => {
+  const wrapper = wrapperWith(() =>
+    Promise.resolve({ steps: {}, kinds: { pointcloud: '点群', capture: '多視点の撮影' } }),
+  )
+  const { result } = renderHook(() => useKindName(), { wrapper })
+  expect(result.current('pointcloud')).toBe('pointcloud')
+  await waitFor(() => expect(result.current('pointcloud')).toBe('点群'))
+  expect(result.current('capture')).toBe('多視点の撮影')
+  expect(result.current('toString')).toBe('toString')
 })

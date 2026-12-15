@@ -617,6 +617,8 @@ export interface Info {
 export interface Names {
   /** 前処理の手順の名前 (ML-EDA の STEP_NAMES. キーは手順の op) */
   steps: Record<string, string>
+  /** データの種類の名前 (ML-EDA の KIND_NAMES. キーはデータの kind) */
+  kinds: Record<string, string>
 }
 
 /** 骨組みの書き出しの結果 */

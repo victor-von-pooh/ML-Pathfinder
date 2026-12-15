@@ -89,7 +89,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     """
-    /api/names が ML-EDA の手順の名前をそのまま返すことを確認する関数
+    /api/names が ML-EDA の手順とデータの種類の名前をそのまま返すことを確認する関数
 
     Parameters
     ----------
@@ -101,8 +101,10 @@ def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     None
     """
     names = client.get("/api/names").json()
-    assert names == {"steps": ml_eda.STEP_NAMES}
+    assert names == {"steps": ml_eda.STEP_NAMES, "kinds": ml_eda.KIND_NAMES}
     assert names["steps"]["one_hot"] == "ワンホットエンコード"
+    # 列の予測の雛形の候補を出す入力の種類は, 全て名前がある
+    assert {"table", "image", "text", "pointcloud"} <= set(names["kinds"])
 
 
 def test_info_home_is_the_server_home(
