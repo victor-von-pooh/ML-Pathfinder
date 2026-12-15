@@ -30,7 +30,8 @@ jobs_for() {
     # 文書
     docs/* | LICENSE) return ;;
     backend/*) echo backend e2e; return ;;
-    frontend/*) echo frontend e2e; return ;;
+    # backend のテストが frontend のファイル (names.json など) を読むので, backend も流す
+    frontend/*) echo backend frontend e2e; return ;;
   esac
   # 上の階の md (TODO.md, CLAUDE.md など) は文書
   if [[ $1 != */* && $1 == *.md ]]; then
