@@ -446,7 +446,7 @@ function FindingsCard({
           <p>
             {left > 0
               ? `まだ答えていない問いが ${left} 問あります。`
-              : '必須の問いには全て答えました。'}
+              : '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。'}
           </p>
           <p className="mt-1">
             {left > 0 || next.required

@@ -1796,7 +1796,9 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent('全ての節に答えた')
     // 確認の欄は, 必須の問いには答えたことと, 次の任意の問いを出す
     const checks = screen.getByRole('region', { name: '確認' })
-    expect(checks).toHaveTextContent('必須の問いには全て答えました。')
+    expect(checks).toHaveTextContent(
+      '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。',
+    )
     expect(checks).toHaveTextContent(
       '次は 1 の節の任意の問い「予測の時点では分からない列はどれですか」です。',
     )

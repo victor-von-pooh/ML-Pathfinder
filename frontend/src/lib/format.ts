@@ -69,5 +69,7 @@ export function typeCause(before: Problem, after: Problem): string {
   const filled = after.questions.filter(
     (q) => q.applies && q.answered && old.get(q.id)?.answered !== true,
   ).length
-  return filled > 0 ? `型で ${filled} 問に答えました。答えに合わせて、` : '型を選んだので、'
+  return filled > 0
+    ? `型を選んで ${filled} 問に答えが入りました。この答えによって、`
+    : '型を選んだので、'
 }
