@@ -595,10 +595,7 @@ describe('HandoffCard', () => {
       },
     }
     const score = choice('ml.parts.0.anomaly.score', 'autoencoder', [
-      [
-        'autoencoder',
-        '正常の行だけで学ぶオートエンコーダーの再構成の誤差 (行ごとの二乗誤差の平均)',
-      ],
+      ['autoencoder', '正常の行だけで学ぶオートエンコーダーの再構成誤差 (行ごとの二乗誤差の平均)'],
       ['distance', '学習用の正常の行の中心からの距離 (Mahalanobis 距離。学習しない)'],
     ])
     const questions = [
@@ -625,7 +622,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/分割は無作為/)).toHaveTextContent('学習用は正常の行だけ')
     expect(screen.getByText(/^異常スコアに使う列/)).toHaveTextContent(/temp\s*vibration/)
     expect(screen.getByText(/異常スコアの決め方:/)).toHaveTextContent(
-      '異常スコアの決め方: 正常の行だけで学ぶオートエンコーダーの再構成の誤差 (大きいほど異常)',
+      '異常スコアの決め方: 正常の行だけで学ぶオートエンコーダーの再構成誤差 (大きいほど異常)',
     )
     expect(screen.getByText(/件数の上限は 20 件/)).toHaveTextContent('K は 20')
     expect(screen.getByText(/Precision@K と PR-AUC/)).toBeInTheDocument()

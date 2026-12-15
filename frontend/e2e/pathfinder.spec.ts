@@ -1960,7 +1960,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   await expect(card.getByText(/^異常の正解の列/)).toHaveText(/is_anomaly/)
   await expect(card.getByText(/^異常スコアに使う列/)).toHaveText(/temp\s*vibration/)
   await expect(card.getByText(/異常スコアの決め方:/)).toContainText(
-    'オートエンコーダーの再構成の誤差',
+    'オートエンコーダーの再構成誤差',
   )
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
   await expect(card.getByText(/Precision@K と PR-AUC/)).toBeVisible()
