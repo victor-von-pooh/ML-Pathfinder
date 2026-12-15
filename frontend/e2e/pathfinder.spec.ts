@@ -681,17 +681,48 @@ test('今のやり方をデータで書くと, 損と指標の今の値の候補
 
   // 7 の節で「1 日前と同じ」と書くと, 曜日の差の分の損が出る
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  // 今のやり方は流れで問わない任意の問いなので, ② 調整する欄で答える
-  await openFold(page, '調整する')
-  await page.getByLabel(questionTitle('action.current')).selectOption('lag')
+  // 時系列の予測では, 今のやり方は流れで問う任意の問いなので, ① 次に答える問いで答える
+  // (② 調整する欄は開かない)
+  const next = page.locator('[data-next-question]')
+  await expect(next.getByLabel(questionTitle('action.current'))).toBeVisible()
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  await next.getByLabel(questionTitle('action.current')).selectOption('lag')
   // 期の数の欄の名前は ML-Quest の問いの欄から
   await page.getByLabel(/期の数 k/).fill('1')
   await page.getByRole('button', { name: '保存' }).last().click()
   await expect(page.getByText(/今のやり方の損は 39 日で/).first()).toBeVisible({ timeout: 20_000 })
 
-  // 2 の節の指標の今の値に, データからの候補が出る
+  // 2 の節の指標の今の値 (② 調整する欄) に, データからの候補が出る
   await nav.getByRole('button', { name: /^2\b/ }).click()
+  await openFold(page, '調整する')
   await expect(page.getByRole('group', { name: /今のやり方の損をデータで求めた値/ })).toBeVisible()
+})
+
+// 時系列の予測で 5 の節に書いた比べる相手を, 7 の節でデータの上の決まりで書くかを流れで問う.
+// 問われないと, 学習・評価は学習用のデータから作った常に同じ値を返すモデルとだけ比べるため
+test('時系列の予測では, 比べる相手をデータで書く問いが次に答える問いに出て, 「答えない」で進める', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, FORECAST_SAMPLE)
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^7\b/ })
+    .click()
+  const next = page.locator('[data-next-question]')
+  const title = questionTitle('action.current')
+  await expect(next.getByLabel(title)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^調整する/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
+  // 任意の問いなので「答えない」を選べ, 選ぶと次の問いへ移る
+  await next.getByRole('button', { name: '答えない' }).click()
+  await expect(page.getByText(new RegExp(`「${title}」は答えないことにしました。`))).toBeVisible()
+  await expect(page.locator('[data-next-question]').getByLabel(title)).toHaveCount(0)
 })
 
 test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい順に結論の表が出る', async ({ page }) => {
@@ -716,8 +747,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await dialog.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(page.getByText('40 行、7 列')).toBeVisible()
   await nav.getByRole('button', { name: /^7\b/ }).click()
-  // 今のやり方は流れで問わない任意の問いなので, ② 調整する欄で答える
-  await openFold(page, '調整する')
+  // 時系列の予測では, 今のやり方は流れで問う任意の問いなので, ① 次に答える問いで答える
   await page.getByLabel(questionTitle('action.current')).selectOption('lag')
   await page.getByLabel(/期の数 k/).fill('1')
   await page.getByRole('button', { name: '保存' }).last().click()
