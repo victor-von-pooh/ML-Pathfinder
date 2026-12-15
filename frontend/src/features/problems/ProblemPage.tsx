@@ -536,18 +536,18 @@ export function ProblemPage() {
   const client = useQueryClient()
   const query = useQuery({ queryKey: ['problem', id], queryFn: () => api.problem(id) })
   const { project, onProjectChange, onProjectsChange, onProgressChange } = useStage()
-  // ML-Studio での選択は知らせるかを決めるときだけ読む (ML-Studio が選びを替えたときに, 前の問題の設定を
-  // 知らせ直さないため)
+  // ML-Studio での選択は通知するかを決めるときだけ読む (ML-Studio が選びを替えたときに, 前の問題の設定を
+  // 通知し直さないため)
   const shell = useRef({ project, onProjectChange })
   useLayoutEffect(() => {
     shell.current = { project, onProjectChange }
   }, [project, onProjectChange])
   const opened = query.isSuccess
-  // 開けたら ML-Studio の画面に知らせる (ML-Studio での選択と同じなら知らせない. 通知が行き来し続けないため)
+  // 開けたら ML-Studio の画面に通知する (ML-Studio での選択と同じなら通知しない. 通知が行き来し続けないため)
   useEffect(() => {
     if (opened && shell.current.project !== id) shell.current.onProjectChange(id)
   }, [opened, id])
-  // 今の問題の設定の形のバージョン (ファイルが古いバージョンなら知らせるため. ML-Quest のバージョン)
+  // 今の問題の設定の形のバージョン (ファイルが古いバージョンなら通知するため. ML-Quest のバージョン)
   const info = useQuery({ queryKey: ['info'], queryFn: api.info })
   const short = useShortPath()
   const formatVersion = info.data?.format_version
@@ -1525,7 +1525,7 @@ export function ProblemPage() {
           // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
           // バックエンドが記録に対して行う)
           dropHere(null)
-          // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に知らせる
+          // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に通知する
           // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
           onProjectsChange()
           store(view, '段を変えたので、')

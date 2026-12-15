@@ -369,7 +369,7 @@ describe('ProblemPage のパス', () => {
         ...PROBLEM,
         findings: [
           { level: 'warning', id: 'issue.kpi.name', message: '指標の名前が空です。' },
-          { level: 'info', id: 'issue.kpi.name', message: '指標のお知らせです。' },
+          { level: 'info', id: 'issue.kpi.name', message: '指標の通知です。' },
         ],
       },
       '/problems/aaaaaaaaaaaa?section=1',
@@ -378,10 +378,10 @@ describe('ProblemPage のパス', () => {
     // 注意と参考は ③ 詳しく見る欄の「注意と参考」に並べる
     await openFold('詳しく見る')
     const findings = screen.getByRole('region', { name: '注意と参考' })
-    // 1 の節に答えている間は, 2 の節の見直すところを数えない (お知らせは出す)
+    // 1 の節に答えている間は, 2 の節の見直すところを数えない (通知は出す)
     expect(summary).not.toHaveTextContent('見直す')
     expect(findings).not.toHaveTextContent('指標の名前が空です。')
-    expect(findings).toHaveTextContent('指標のお知らせです。')
+    expect(findings).toHaveTextContent('指標の通知です。')
     // 2 の節を開くと出す
     fireEvent.click(screen.getByRole('button', { name: '次の節' }))
     expect(await within(summary).findByText('見直す 1 件')).toBeInTheDocument()
@@ -2564,7 +2564,7 @@ describe('段に分けた問題', () => {
         body: { name: '服' },
       }),
     )
-    // 段の増減は問題の一覧を変えるので, 答えの保存と違い一覧が変わったことも知らせる
+    // 段の増減は問題の一覧を変えるので, 答えの保存と違い一覧が変わったことも通知する
     await waitFor(() => expect(stage.onProjectsChange).toHaveBeenCalledTimes(1))
     expect(stage.onProgressChange).toHaveBeenCalled()
   })

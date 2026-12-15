@@ -157,7 +157,7 @@ describe('StageApp', () => {
     for (const url of urls) expect(url.startsWith('/api/problem/')).toBe(true)
   })
 
-  it('project を渡すと, 一覧を経ずにその問題の設定を開き, 同じ値なら知らせない', async () => {
+  it('project を渡すと, 一覧を経ずにその問題の設定を開き, 同じ値なら通知しない', async () => {
     stubApi()
     const { onProjectChange } = renderStage({ project: 'aaaaaaaaaaaa' })
     expect(await screen.findByRole('heading', { name: '総菜を作る量' })).toBeInTheDocument()
@@ -186,7 +186,7 @@ describe('StageApp', () => {
     expect(onProjectChange).not.toHaveBeenCalled()
   })
 
-  it('作ると一覧の変化と開いた問題の設定を知らせる', async () => {
+  it('作ると一覧の変化と開いた問題の設定を通知する', async () => {
     stubApi()
     const { onProjectChange, onProjectsChange, onProgressChange } = renderStage()
     fireEvent.change(await screen.findByLabelText(/問題の名前/), {
@@ -265,7 +265,7 @@ describe('StageApp', () => {
     })
   })
 
-  it('一覧から開くと, 開いた問題の設定を知らせる', async () => {
+  it('一覧から開くと, 開いた問題の設定を通知する', async () => {
     stubApi()
     const { onProjectChange } = renderStage()
     fireEvent.click(await screen.findByRole('link', { name: '総菜を作る量' }))
