@@ -225,15 +225,13 @@ describe('問題の画面の 3 つの欄', () => {
   })
 
   it('② の要約は, 今の節で変えた数を出し, 他の節にもあれば全体の数を添える', async () => {
-    const changed = problemOf({ shaped: true }, { value: '120', answered: true })
-    // 1 の節には変えた項目が無い (2 の節の任意の問いと 5 の節の読み方を変えた)
+    const changed = problemOf({}, { value: '120', answered: true })
+    // 1 の節には変えた項目が無い (2 の節の任意の問いを変えた)
     renderPage(changed)
-    expect(await foldButton('調整する')).toHaveTextContent('この節は既定のまま (全体で 2 項目)')
+    expect(await foldButton('調整する')).toHaveTextContent('この節は既定のまま (全体で 1 項目)')
     cleanup()
     renderPage(changed, '/problems/aaaaaaaaaaaa?section=2')
-    expect(await foldButton('調整する')).toHaveTextContent(
-      'この節で 1 項目を変えた (全体で 2 項目)',
-    )
+    expect(await foldButton('調整する')).toHaveTextContent('この節で 1 項目を変えた')
     cleanup()
     // 変えた項目が今の節だけなら全体の数は添えない
     renderPage(problemOf({}, { value: '120', answered: true }), '/problems/aaaaaaaaaaaa?section=2')
@@ -241,10 +239,30 @@ describe('問題の画面の 3 つの欄', () => {
     expect(await foldButton('調整する')).not.toHaveTextContent('全体で')
   })
 
+  it('読み方はどの節でも ② に出るので, 節の数に入れず要約に別に出す', async () => {
+    // 1 の節で読み方を決めたデータがあると, 要約にも ② にも読み方を決めたと出る
+    renderPage(problemOf({ shaped: true }))
+    const adjust = await foldButton('調整する')
+    expect(adjust).toHaveTextContent('読み方を 1 件決めた')
+    expect(adjust).not.toHaveTextContent('この節')
+    fireEvent.click(adjust)
+    const readings = screen.getByRole('heading', { name: 'データの読み方' }).parentElement!
+    expect(readings).toHaveTextContent('読み方を決めた')
+    cleanup()
+    // 任意の問いも変えていれば, 節の数の後ろに並べる
+    renderPage(
+      problemOf({ shaped: true }, { value: '120', answered: true }),
+      '/problems/aaaaaaaaaaaa?section=2',
+    )
+    expect(await foldButton('調整する')).toHaveTextContent(
+      'この節で 1 項目を変えた、読み方を 1 件決めた',
+    )
+  })
+
   it('② のデータの読み方に, 読み方を決めたかと読み方を変えるボタンを出す', async () => {
     renderPage(problemOf({ shaped: true }), '/problems/aaaaaaaaaaaa?section=5')
     const adjust = await foldButton('調整する')
-    expect(adjust).toHaveTextContent('この節で 1 項目を変えた')
+    expect(adjust).toHaveTextContent('読み方を 1 件決めた')
     fireEvent.click(adjust)
     const readings = screen.getByRole('heading', { name: 'データの読み方' }).parentElement!
     expect(readings).toHaveTextContent('/data/sales.csv')
@@ -345,7 +363,7 @@ describe('問題の画面の 3 つの欄', () => {
   it('段に分けた問題では, 読み方を決めたかを段ごとに数えて出す', async () => {
     renderPage(chainedOf(), '/problems/aaaaaaaaaaaa?section=5')
     const adjust = await foldButton('調整する')
-    expect(adjust).toHaveTextContent('この節で 1 項目を変えた')
+    expect(adjust).toHaveTextContent('読み方を 1 件決めた')
     fireEvent.click(adjust)
     const rows = within(
       screen.getByRole('heading', { name: 'データの読み方' }).parentElement!,

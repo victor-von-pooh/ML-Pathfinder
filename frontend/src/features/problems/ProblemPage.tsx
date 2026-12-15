@@ -1052,12 +1052,15 @@ export function ProblemPage() {
     afterOpen.current = null
   }, [forced])
   // ③ の「注意と参考」を開いて移り, focus を移す
-  const goNotes = () =>
+  const goNotes = () => {
+    // 前に移る先にした問いが残っていると, 欄を開いた後の effect がその問いへ focus を奪うので外す
+    jumping.current = null
     withPane('details', () => {
       const pane = document.getElementById('notes-pane')
       pane?.scrollIntoView({ block: 'start' })
       pane?.focus({ preventScroll: true })
     })
+  }
   // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある)
   const goParts = () => {
     const go = () => {
@@ -1492,20 +1495,25 @@ export function ProblemPage() {
         shaped: (part === null ? problem.shaped : problem.parts[part]?.shaped) === true,
       }
     })
-  // ② のたたんだ行の要約. 数えるのは, 答えた任意の問いと, 読み方を決めて入れたデータ (手元のデータの
-  // 問いの節に数える). ② に見えるのは今の節の問いなので, 今の節の数を出し, 他の節にもあれば全体の
-  // 数を添える
+  // ② のたたんだ行の要約. ② に見える任意の問いは今の節のものなので, 答えた問いは今の節の数を出し,
+  // 他の節にもあれば全体の数を添える. データの読み方は節に依らず ② に出るので, 節の数に入れず
+  // 「読み方を N 件決めた」と別に出す (開いたときに要約どおりの物が見えるように)
   const changedIn = (number: number | null) =>
-    adjustQuestions.filter((q) => q.answered && (number === null || q.section === number)).length +
-    readings.filter((r) => r.shaped && (number === null || r.question.section === number)).length
+    adjustQuestions.filter((q) => q.answered && (number === null || q.section === number)).length
   const changedHere = changedIn(section)
   const changedAll = changedIn(null)
+  const shapedCount = readings.filter((r) => r.shaped).length
   const adjustSummary =
-    changedAll === 0
-      ? '既定のまま'
-      : `${changedHere === 0 ? 'この節は既定のまま' : `この節で ${changedHere} 項目を変えた`}${
-          changedAll > changedHere ? ` (全体で ${changedAll} 項目)` : ''
-        }`
+    [
+      changedAll === 0
+        ? null
+        : `${changedHere === 0 ? 'この節は既定のまま' : `この節で ${changedHere} 項目を変えた`}${
+            changedAll > changedHere ? ` (全体で ${changedAll} 項目)` : ''
+          }`,
+      shapedCount === 0 ? null : `読み方を ${shapedCount} 件決めた`,
+    ]
+      .filter((part) => part !== null)
+      .join('、') || '既定のまま'
   // 段の欄 (段に分けた問題では ① の 5 の節の頭, 段が 1 つの問題では ② に置く)
   const partsPanel =
     problem.uses_ml === true ? (
