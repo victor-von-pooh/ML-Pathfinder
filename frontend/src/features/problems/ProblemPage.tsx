@@ -21,6 +21,7 @@ import {
   Fold,
   MoreMenu,
   PageHeader,
+  PlaceDetails,
   Spinner,
   StatTile,
   type BadgeTone,
@@ -2208,22 +2209,25 @@ export function ProblemPage() {
                   </p>
                   <ul className="flex flex-col gap-2">
                     {readings.map(({ question, part, path, shaped }) => (
-                      <li key={question.id} className="flex flex-wrap items-center gap-2 text-sm">
-                        {/* 全体のパスは title に置き, ファイルの名前だけを出す */}
-                        <span className="break-all" title={path}>
-                          {part === null
-                            ? fileName(path)
-                            : `「${problem.parts[part] ? partLabel(problem.parts[part]) : `${part + 1} 段目`}」の段: ${fileName(path)}`}
-                        </span>
-                        <Badge tone="todo" mark={false}>
-                          {shaped ? '読み方を決めた' : '既定の読み方'}
-                        </Badge>
-                        <Button
-                          disabled={reshape.isPending || attach.isPending}
-                          onClick={() => reshape.mutate({ path, part })}
-                        >
-                          読み方を変える
-                        </Button>
+                      <li key={question.id} className="flex flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-2 text-sm">
+                          {/* ファイルの名前だけを出し, 全体のパスは title と下の「場所」に置く */}
+                          <span className="break-all" title={path}>
+                            {part === null
+                              ? fileName(path)
+                              : `「${problem.parts[part] ? partLabel(problem.parts[part]) : `${part + 1} 段目`}」の段: ${fileName(path)}`}
+                          </span>
+                          <Badge tone="todo" mark={false}>
+                            {shaped ? '読み方を決めた' : '既定の読み方'}
+                          </Badge>
+                          <Button
+                            disabled={reshape.isPending || attach.isPending}
+                            onClick={() => reshape.mutate({ path, part })}
+                          >
+                            読み方を変える
+                          </Button>
+                        </div>
+                        <PlaceDetails path={path} />
                       </li>
                     ))}
                   </ul>

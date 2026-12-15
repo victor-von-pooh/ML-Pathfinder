@@ -19,6 +19,7 @@ import {
   DoneMark,
   ErrorBox,
   FieldError,
+  PlaceDetails,
   type BadgeTone,
 } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
@@ -1060,12 +1061,7 @@ function SourceInput({
           </Button>
         )}
       </div>
-      {value && (
-        <details className="text-xs text-ink-3">
-          <summary className="cursor-pointer">場所</summary>
-          <p className="mt-1 font-mono [overflow-wrap:anywhere]">{value}</p>
-        </details>
-      )}
+      {value && <PlaceDetails path={value} />}
       {saving && estimate?.seconds && estimate.seconds[1] >= ESTIMATE_SECONDS && (
         <p role="status" className="text-xs text-ink-2">
           データを保存先にコピーして読んでいます。目安は {checkDuration(estimate)}です。

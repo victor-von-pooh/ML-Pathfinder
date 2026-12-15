@@ -265,10 +265,10 @@ describe('問題の画面の 3 つの欄', () => {
     expect(adjust).toHaveTextContent('読み方を 1 件決めた')
     fireEvent.click(adjust)
     const readings = screen.getByRole('heading', { name: 'データの読み方' }).parentElement!
-    // ファイルの名前だけを出し, 全体のパスは title に置く
-    expect(readings).toHaveTextContent('sales.csv')
-    expect(readings).not.toHaveTextContent('/data/sales.csv')
-    expect(within(readings).getByTitle('/data/sales.csv')).toBeTruthy()
+    // ファイルの名前だけを出し, 全体のパスは title と, たたんだ「場所」の中に置く
+    expect(within(readings).getByTitle('/data/sales.csv')).toHaveTextContent(/^sales\.csv$/)
+    const place = within(readings).getByText('/data/sales.csv').closest('details')!
+    expect(place.open).toBe(false)
     expect(readings).toHaveTextContent('読み方を決めた')
     expect(within(readings).getByRole('button', { name: '読み方を変える' })).toBeEnabled()
   })
