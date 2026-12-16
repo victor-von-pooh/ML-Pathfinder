@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-import { errorText } from '../components/common-utils'
+import { errorText, fetchApi } from '../components/common-utils'
 
 import type {
   DataCheck,
@@ -29,15 +29,15 @@ export class ApiError extends Error {
   }
 }
 
-/** エラーの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
+/** エラーの応答から画面の文を作る (本文が JSON でなければ状態の番号と文. 500 以上は日本語の文) */
 async function readError(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => undefined)
   return errorText(response.status, response.statusText, body)
 }
 
-/** JSON の API を呼ぶ */
+/** JSON の API を呼ぶ (サーバーに接続できないときは日本語の文の Error) */
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetchApi(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
