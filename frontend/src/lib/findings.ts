@@ -95,3 +95,20 @@ export function pendingSummary(
   const next = first && (nextIn(first.section) ?? first)
   return { count: left.length, next }
 }
+
+/**
+ * 見直すところの問いが, 後の段階のどの文に使われるか (使われなければ null). 書き出す前に, 答えると
+ * 何が良くなるかを確認の欄に添えるため. 問題の言葉 (action.terms) は ML-Quest の handoff.py の
+ * terms_of で推論パッケージに渡り, ML-Provide が結論の文 (briefs.py の decision_headline と
+ * conclusion.ts の conclusionNote) に使う. 行動の言い方は数え方と両方あるときだけ使われる
+ */
+export function laterUse(id: string): string | null {
+  const key = /(?:^|\.)action\.terms\.(action|unit|loss_unit)$/.exec(id)?.[1]
+  if (key === 'action')
+    return '推論の結論の文に使います。数え方と合わせて答えると、「80 人のうち 20 人に連絡する」のように、誰に何をするかが結論に出ます。'
+  if (key === 'unit')
+    return '推論の結論の文に使います。「80 件のうち 20 件」の「件」が、この数え方になります。'
+  if (key === 'loss_unit')
+    return '推論の結論の文に使います。結論の下の費用や見込みの損得の数に、この単位が付きます。'
+  return null
+}

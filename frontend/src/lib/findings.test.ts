@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Finding, Question } from '../api/types'
-import { isTodo, nextInPart, nextInSection, pendingSummary, splitTodo } from './findings'
+import { isTodo, laterUse, nextInPart, nextInSection, pendingSummary, splitTodo } from './findings'
 
 function question(id: string, answered: boolean, applies = true, required = true): Question {
   return {
@@ -152,5 +152,15 @@ describe('nextInSection', () => {
   it('ほかの節の問いは見ない', () => {
     const other = { ...question('z', false), section: 2 }
     expect(nextInSection([other], new Set(['z']), 1, isSource).next).toBeUndefined()
+  })
+})
+
+describe('laterUse', () => {
+  it('結論の文に使う問題の言葉の問いだけに, 使い道を返す', () => {
+    expect(laterUse('action.terms.action')).toContain('誰に何をするか')
+    expect(laterUse('action.terms.unit')).toContain('数え方')
+    expect(laterUse('action.terms.loss_unit')).toContain('単位が付きます')
+    expect(laterUse('action.basis')).toBeNull()
+    expect(laterUse('operation.stop')).toBeNull()
   })
 })

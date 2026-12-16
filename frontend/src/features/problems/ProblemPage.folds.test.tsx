@@ -166,13 +166,13 @@ describe('問題の画面の 3 つの欄', () => {
         'この節には、答えなくても書き出せる任意の問いが 1 問あります。下の「調整する」の欄で答えられます。',
       ),
     ).toBeInTheDocument()
-    // 確認の欄はエラーだけ. 注意は数だけを出し, ③ に並べる
+    // 確認の欄はエラーと見直すところ. 参考は数だけを出し, ③ に並べる
     const checks = screen.getByRole('region', { name: '確認' })
     expect(checks).toHaveTextContent('困りごとの形が違います。')
-    expect(checks).not.toHaveTextContent('今の値を見直してください。')
-    expect(checks).toHaveTextContent(
-      'ほかに、見直すところや参考の項目が 1 件あります。下の「詳しく見る」の「注意と参考」で見られます。',
+    expect(within(checks).getByRole('list', { name: '見直すところ' })).toHaveTextContent(
+      '今の値を見直してください。',
     )
+    expect(checks).not.toHaveTextContent('ほかに、参考の項目')
     expect(screen.queryByRole('region', { name: '注意と参考' })).toBeNull()
     expect(screen.queryByRole('button', { name: '読み方を変える' })).toBeNull()
     expect(screen.queryByRole('button', { name: '値を決める手伝い' })).toBeNull()
@@ -302,15 +302,18 @@ describe('問題の画面の 3 つの欄', () => {
     await waitFor(() => expect(screen.getByLabelText('足す段の名前')).toHaveFocus())
   })
   it('① の「注意と参考を開く」で ③ を開き, 注意と参考に focus を移す', async () => {
-    renderPage(problemOf())
+    const problem = problemOf()
+    const info = { level: 'info' as const, id: 'issue.pain', message: '参考の文です。' }
+    renderPage({ ...problem, findings: [...problem.findings, info] })
+    expect(await screen.findByRole('region', { name: '確認' })).toHaveTextContent(
+      'ほかに、参考の項目が 1 件あります。下の「詳しく見る」の「注意と参考」で見られます。',
+    )
     const details = await foldButton('詳しく見る')
     expect(details).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(screen.getByRole('button', { name: '注意と参考を開く' }))
     await waitFor(() => expect(document.getElementById('notes-pane')).toHaveFocus())
     expect(await foldButton('詳しく見る')).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent(
-      '今の値を見直してください。',
-    )
+    expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent('参考の文です。')
   })
 
   it('段だけを指す行き先 (?handoff= だけ) で開くと, ③ を開いて始め, ② はたたんだまま', async () => {

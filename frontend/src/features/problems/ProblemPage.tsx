@@ -30,7 +30,7 @@ import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
-import { nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
+import { laterUse, nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
 import { fileName, formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -396,9 +396,11 @@ function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
 }
 
 /**
- * 全体の確認. 押すとその問いへ移る. ① の「確認」はエラー (直す) だけを並べ, まだ答えていない問いは
- * 確認に並べず, 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように).
- * ③ の「注意と参考」は注意 (見直す) と参考を並べる (段階を済みにさせないのはエラーだけのため. R32)
+ * 全体の確認. 押すとその問いへ移る. ① の「確認」はエラー (直す) と注意 (見直す) を並べ, まだ答えていない
+ * 問いは確認に並べず, 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように).
+ * 見直すところは書き出しを止めないことと, 後の段階で使う問いならその使い道を添える (要点の「見直す
+ * <数> 件」と同じものを, 書き出す前に何をすればよいか分かる形で出すため). ③ の「注意と参考」は注意と
+ * 参考を全て並べる (段階を済みにさせないのはエラーだけのため. R32)
  */
 function FindingsCard({
   problem,
@@ -432,17 +434,47 @@ function FindingsCard({
   // データからの確認も同じ並び (重大度の順) に
   const order = { error: 0, warning: 1, info: 2 }
   const { rest } = splitTodo(problem.questions, all)
-  const findings = [...rest]
-    .filter((f) => (f.level === 'error') !== notes)
-    .sort((a, b) => order[a.level] - order[b.level])
-  // ① で, ③ に分けた注意と参考の数 (① だけを見る人が, 見直す所の有無を知れるように)
-  const noteCount = notes ? 0 : rest.length - findings.length
+  const sorted = [...rest].sort((a, b) => order[a.level] - order[b.level])
+  // ① はエラー, ③ は注意と参考
+  const findings = sorted.filter((f) => (f.level === 'error') !== notes)
+  // ① に並べる見直すところ (要点の「見直す <数> 件」と同じ数)
+  const reviews = notes ? [] : sorted.filter((f) => f.level === 'warning')
+  // ① で, ③ にだけ置く参考の数
+  const infoCount = notes ? 0 : rest.filter((f) => f.level === 'info').length
+  // 後の段階で使う見直すところの数
+  const usedLater = reviews.filter((f) => laterUse(f.id) !== null).length
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   const { next } = notes ? { next: undefined } : pendingSummary(problem.questions, pending, nextIn)
   const name = notes ? '注意と参考' : '確認'
+  const item = (finding: Finding) => {
+    const target = findingQuestion(problem, finding.id)
+    const use = notes ? null : laterUse(finding.id)
+    return (
+      <li
+        key={`${finding.id}:${finding.message}`}
+        className="rounded-lg border border-line px-3 py-2 text-sm"
+      >
+        <span className="mr-1.5 align-middle">
+          <Badge tone={LEVEL_TONE[finding.level]}>{LEVEL_NAMES[finding.level]}</Badge>
+        </span>
+        {target && <span className="mr-1 text-xs text-ink-2">「{target.title}」</span>}
+        {finding.message}
+        {target && (
+          <button
+            type="button"
+            onClick={() => onJump(target.id)}
+            className="ml-1 text-xs text-accent-text underline"
+          >
+            {target.section}. {titles[target.section]} の問いへ
+          </button>
+        )}
+        {use && <p className="mt-1 text-xs text-ink-2">{use}</p>}
+      </li>
+    )
+  }
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない名前にする
-    <Card title={`${name} (${findings.length})`} name={name}>
+    <Card title={`${name} (${findings.length + reviews.length})`} name={name}>
       {next && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <p>
@@ -464,48 +496,46 @@ function FindingsCard({
           </p>
         </div>
       )}
-      {findings.length === 0 ? (
-        notes ? (
-          <p className="text-sm text-ink-3">見直すところも、参考の項目もありません。</p>
-        ) : (
-          <p className="text-sm text-good-text">
-            {next
-              ? '今のところ、直すところはありません。'
-              : '直すところも、まだ答えていない問いもありません。'}
-          </p>
-        )
-      ) : (
+      {findings.length > 0 ? (
         <ul aria-label={name} className="flex flex-col gap-2">
-          {findings.map((finding) => {
-            const target = findingQuestion(problem, finding.id)
-            return (
-              <li
-                key={`${finding.id}:${finding.message}`}
-                className="rounded-lg border border-line px-3 py-2 text-sm"
-              >
-                <span className="mr-1.5 align-middle">
-                  <Badge tone={LEVEL_TONE[finding.level]}>{LEVEL_NAMES[finding.level]}</Badge>
-                </span>
-                {target && <span className="mr-1 text-xs text-ink-2">「{target.title}」</span>}
-                {finding.message}
-                {target && (
-                  <button
-                    type="button"
-                    onClick={() => onJump(target.id)}
-                    className="ml-1 text-xs text-accent-text underline"
-                  >
-                    {target.section}. {titles[target.section]} の問いへ
-                  </button>
-                )}
-              </li>
-            )
-          })}
+          {findings.map(item)}
         </ul>
+      ) : notes ? (
+        <p className="text-sm text-ink-3">見直すところも、参考の項目もありません。</p>
+      ) : reviews.length === 0 ? (
+        <p className="text-sm text-good-text">
+          {next
+            ? '今のところ、直すところはありません。'
+            : '直すところも、まだ答えていない問いもありません。'}
+        </p>
+      ) : null}
+      {reviews.length > 0 && (
+        <section aria-labelledby="reviews-head" className={findings.length > 0 ? 'mt-4' : ''}>
+          {/* 書き出しを止めないことと, 答えると後の段階の何が良くなるかを, 一覧の前に出す */}
+          <div className="rounded-lg border border-label-warn-border bg-label-warn-bg px-3 py-2 text-sm">
+            <h3 id="reviews-head" className="font-bold text-label-warn-text">
+              {`見直す ${reviews.length} 件`}
+            </h3>
+            <p className="mt-1">
+              {findings.length > 0
+                ? '見直すところは、答えなくても書き出しを止めません。'
+                : '直すところはありません。見直すところは、答えなくても書き出しを止めません。'}
+            </p>
+            {usedLater > 0 && (
+              <p className="mt-1">
+                {`このうち ${usedLater} 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
+              </p>
+            )}
+          </div>
+          <ul aria-label="見直すところ" className="mt-2 flex flex-col gap-2">
+            {reviews.map(item)}
+          </ul>
+        </section>
       )}
-      {noteCount > 0 && (
+      {infoCount > 0 && (
         <div className="mt-3 flex flex-col items-start gap-2 text-xs text-ink-2">
           <p id="notes-count">
-            {`ほかに、見直すところや参考の項目が ${noteCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
+            {`ほかに、参考の項目が ${infoCount} 件あります。下の「詳しく見る」の「注意と参考」で見られます。`}
           </p>
           {onOpenNotes && (
             <Button aria-describedby="notes-count" onClick={onOpenNotes}>
