@@ -993,16 +993,16 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
 // 入れている間に時間の目安を出す下限の秒 (選んだときの確認と同じ)
 const ESTIMATE_SECONDS = 15
 
-/**
- * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
- * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
- */
 /** データの種類の名前 (ML-EDA の KIND_NAMES を /api/names から引く. 読むまではキーのまま) */
 function KindName({ kind }: { kind: string }) {
   const kindName = useKindName()
   return <>{kindName(kind)}</>
 }
 
+/**
+ * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
+ * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
+ */
 function SourceInput({
   question,
   saving,
