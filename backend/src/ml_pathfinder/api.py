@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
 from ml_pathfinder.store import ID_PATTERN, READ_ERRORS, Store
+from ml_pathfinder.unexpected import message_of
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -957,7 +958,8 @@ def part_view(
         )
         reason = None
     except ValueError as error:
-        handoff, reason = None, str(error)
+        handoff = None
+        reason = message_of(error, "受け渡しの確認に失敗しました")
     # 骨組みを組めない理由 (ML-Quest の make_project の文). 直すところが
     # 残っていても組めれば, 確かめた上で書き出せる
     export_error = ml_quest.project_error(single)
@@ -1320,7 +1322,10 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         "updated_at": None, "uses_ml": None,
         "progress": {"answered": 0, "required": 0, "sections": []},
         "ready": False, "finished": False, "errors": 0,
-        "broken": user_error(error).detail, "parts": [], "through": 0,
+        "broken": message_of(
+            error, "問題の読み込みに失敗しました", user_error(error).detail
+        ),
+        "parts": [], "through": 0,
         "left": 0,
     }
 
@@ -1721,11 +1726,13 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
         raise user_error(error) from error
     except (TypeError, KeyError, AttributeError) as error:
         # 例外の文が「。」で終わると, 括弧の中で「。)。」になるので,
-        # 末尾の「。」を外す
+        # 末尾の「。」を外す (組み込みの例外は文が理由にならないので,
+        # 固定の文にしてログに残す)
         reason = str(error).strip().rstrip("。")
-        raise HTTPException(
-            400, f"問題の形が崩れていて取り込めません ({reason})。"
-        ) from error
+        raise HTTPException(400, message_of(
+            error, "問題の取り込みに失敗しました",
+            f"問題の形が崩れていて取り込めません ({reason})。"
+        )) from error
     store = get_store(request)
     problem_id = store.create(problem)
     view = view_of(store, problem_id)
