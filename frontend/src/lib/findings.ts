@@ -1,5 +1,23 @@
-import type { Finding, Question } from '../api/types'
-import { localOf } from './parts'
+import type { Finding, Problem, Question } from '../api/types'
+import { localOf, partKey } from './parts'
+
+/**
+ * 確認の場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確認は,
+ * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い
+ */
+export function findingQuestion(
+  problem: Pick<Problem, 'questions'>,
+  id: string,
+): Question | undefined {
+  const { part, local } = localOf(id)
+  const target =
+    local === 'data' || local === 'data.origin'
+      ? part === null
+        ? 'data.source'
+        : partKey(part, 'data.source')
+      : id
+  return problem.questions.find((q) => q.id === target)
+}
 
 /**
  * まだ答えていない問いへの確認か. 今の答えで問う必須の問いのうち, 答えが空のものに付いたエラー

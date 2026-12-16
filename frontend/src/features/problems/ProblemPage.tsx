@@ -30,7 +30,14 @@ import { forgetDeclined, useDeclined } from '../../lib/declined'
 import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
-import { laterUse, nextInPart, nextInSection, pendingSummary, splitTodo } from '../../lib/findings'
+import {
+  findingQuestion,
+  laterUse,
+  nextInPart,
+  nextInSection,
+  pendingSummary,
+  splitTodo,
+} from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
 import { fileName, formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
 import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/parts'
@@ -190,21 +197,6 @@ const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
   error: 'fail',
   warning: 'warn',
   info: 'todo',
-}
-
-/**
- * 確認の場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確認は,
- * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い
- */
-function findingQuestion(problem: Problem, id: string) {
-  const { part, local } = localOf(id)
-  const target =
-    local === 'data' || local === 'data.origin'
-      ? part === null
-        ? 'data.source'
-        : partKey(part, 'data.source')
-      : id
-  return problem.questions.find((q) => q.id === target)
 }
 
 /** 問いが手元のデータの場所の問いか (段に分けた問題では段の場所) */
@@ -1493,7 +1485,10 @@ export function ProblemPage() {
     const target = f.level === 'warning' ? findingQuestion(problem, f.id) : undefined
     return target !== undefined && !target.answered && target.section > reached
   }
-  const warningCount = shownFindings.filter((f) => f.level === 'warning' && !ahead(f)).length
+  // 見直すところ (要点の「見直す <数> 件」, ① の一覧, 書き出すダイアログの一覧で同じものを使う.
+  // データからの確認も含める)
+  const reviews = shownFindings.filter((f) => f.level === 'warning' && !ahead(f))
+  const warningCount = reviews.length
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
   // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
@@ -2468,6 +2463,7 @@ export function ProblemPage() {
             onClose={() => setExporting(false)}
             onWritten={() => setExportMissed(null)}
             optionalLeft={optionalLeft}
+            reviews={reviews}
           />
         ))}
     </>

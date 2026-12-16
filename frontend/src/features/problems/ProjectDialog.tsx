@@ -4,7 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
-import { splitTodo } from '../../lib/findings'
+import { findingQuestion, laterUse, splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useQuotedStep } from '../../lib/useNames'
@@ -43,35 +43,75 @@ function decisionDropped(errors: Finding[]): boolean {
   return errors.some((f) => f.id === 'action.decision' || f.id.startsWith('action.decision.'))
 }
 
-/** 確認の項目の場所の問いの題 (下の項目の場所は, 持つ問いの題) */
+/**
+ * 確認の項目の場所の問いの題. 手元のデータの確認は 5 の節のデータの場所の問い (問題の画面の確認の欄と
+ * 同じ). それ以外で同じ id の問いが無ければ, 下の項目の場所を持つ問いの題
+ */
 function questionTitle(problem: Problem, finding: Finding): string | null {
-  const found = problem.questions.find(
-    (q) => finding.id === q.id || finding.id.startsWith(`${q.id}.`),
-  )
+  const found =
+    findingQuestion(problem, finding.id) ??
+    problem.questions.find((q) => finding.id.startsWith(`${q.id}.`))
   return found ? `${found.section}. ${found.title}` : null
+}
+
+/** 見直すところの項目 (節の番号と題, 確認の文, 後の段階で使う問いなら使い道) */
+function WarningItems({ problem, warnings }: { problem: Problem; warnings: Finding[] }) {
+  return warnings.map((finding) => {
+    const title = questionTitle(problem, finding)
+    const use = laterUse(finding.id)
+    return (
+      <li key={`${finding.id}:${finding.message}`} className="break-words">
+        {title ?? <span className="font-mono">{finding.id}</span>}:{' '}
+        <span className="whitespace-pre-line">{finding.message}</span>
+        {use && <p className="text-ink-2">{use}</p>}
+      </li>
+    )
+  })
 }
 
 /**
  * 書き出すダイアログの見直すところの一覧 (見出しと, 問いごとの節の番号, 題, 確認の文の一覧).
+ * 見出しの数と一覧は, 問題の画面の要点の「見直す <数> 件」と確認の欄と同じ. 問題の画面にまだ出して
+ * いない先の節の見直すところ (ahead) は, 数を混ぜずに別の見出しで後に並べる.
  * 見直すところは書き出しを止めないので, 失敗の色にしない
  */
-function WarningList({ problem, warnings }: { problem: Problem; warnings: Finding[] }) {
+function WarningList({
+  problem,
+  warnings,
+  ahead,
+}: {
+  problem: Problem
+  warnings: Finding[]
+  ahead: Finding[]
+}) {
+  const usedLater = warnings.filter((f) => laterUse(f.id) !== null).length
   return (
     <>
-      <h3 id="review-findings-title" className="mb-1 font-medium">
-        見直すところが {warnings.length} 件あります
-      </h3>
-      <ul aria-labelledby="review-findings-title" className="mb-2 list-disc pl-5 text-xs">
-        {warnings.map((finding) => {
-          const title = questionTitle(problem, finding)
-          return (
-            <li key={`${finding.id}:${finding.message}`} className="break-words">
-              {title ?? <span className="font-mono">{finding.id}</span>}:{' '}
-              <span className="whitespace-pre-line">{finding.message}</span>
-            </li>
-          )
-        })}
-      </ul>
+      {warnings.length > 0 && (
+        <>
+          <h3 id="review-findings-title" className="mb-1 font-medium">
+            見直すところが {warnings.length} 件あります
+          </h3>
+          {usedLater > 0 && (
+            <p className="mb-1 text-xs">
+              {`このうち ${usedLater} 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
+            </p>
+          )}
+          <ul aria-labelledby="review-findings-title" className="mb-2 list-disc pl-5 text-xs">
+            <WarningItems problem={problem} warnings={warnings} />
+          </ul>
+        </>
+      )}
+      {ahead.length > 0 && (
+        <>
+          <h3 id="review-ahead-title" className="mb-1 font-medium">
+            まだ開いていない先の節の見直すところが {ahead.length} 件あります
+          </h3>
+          <ul aria-labelledby="review-ahead-title" className="mb-2 list-disc pl-5 text-xs">
+            <WarningItems problem={problem} warnings={ahead} />
+          </ul>
+        </>
+      )}
     </>
   )
 }
@@ -83,6 +123,7 @@ export function ProjectDialog({
   onClose,
   onWritten,
   optionalLeft = false,
+  reviews,
 }: {
   problem: Problem
   /** 段に分けた問題で書き出す段の番号 (problem はその段だけを見る形. 段が 1 つなら省く) */
@@ -95,6 +136,11 @@ export function ProjectDialog({
    * 「まだ答えていない問い」の数より一覧が少ない理由が分かるように)
    */
   optionalLeft?: boolean
+  /**
+   * 見直すところ (問題の画面の要点の「見直す <数> 件」と確認の欄の一覧と同じもの. データからの確認も
+   * 含む). 省くと問題の確認の「見直す」を全て出す (段ごとに書き出すときなど)
+   */
+  reviews?: Finding[]
 }) {
   const api = useApi()
   const quoted = useQuotedStep()
@@ -129,10 +175,15 @@ export function ProjectDialog({
   // まだ答えていない問い (todo) は, 直すところ (rest) と分けて出す (答えていないだけのユーザーに
   // 「直すところ」と出すと, 間違えていないのに怒られているように読めるため)
   const { todo, rest } = splitTodo(problem.questions, errors)
-  // 見直すところ (問題の確認の「見直す」. データからの確認は含めない). 問題の画面は, まだたどり着いて
-  // いない節にある, 答えていない問いの「見直す」を出さないが, ここでは節にかかわらず全て出す (書き出す
-  // 前に一度は目に入るように). 書き出しは止めないので, 確認の印は要らない
-  const warnings = problem.findings.filter((f) => f.level === 'warning')
+  // 見直すところ. 問題の画面から渡されたら, 要点と確認の欄と同じ一覧と数を出す (数が食い違うと, どれかを
+  // 見落としたように読めるため). 問題の画面は, まだたどり着いていない節にある, 答えていない問いの
+  // 「見直す」を出さないが, ここではそれも別の見出しで出す (書き出す前に一度は目に入るように).
+  // 書き出しは止めないので, 確認の印は要らない
+  const own = problem.findings.filter((f) => f.level === 'warning')
+  const warnings = reviews ?? own
+  const shown = new Set(warnings.map((f) => `${f.id}\u0000${f.message}`))
+  const ahead = reviews ? own.filter((f) => !shown.has(`${f.id}\u0000${f.message}`)) : []
+  const reviewCount = warnings.length + ahead.length
   const heading =
     rest.length === 0
       ? `まだ答えていない問いが ${todo.length} 問あります`
@@ -367,7 +418,7 @@ export function ProjectDialog({
                 })}
               </ul>
             )}
-            {warnings.length > 0 && <WarningList problem={problem} warnings={warnings} />}
+            {reviewCount > 0 && <WarningList problem={problem} warnings={warnings} ahead={ahead} />}
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -382,12 +433,12 @@ export function ProjectDialog({
             </label>
           </section>
         )}
-        {errors.length === 0 && warnings.length > 0 && !write.data && (
+        {errors.length === 0 && reviewCount > 0 && !write.data && (
           <section
-            aria-labelledby="review-findings-title"
+            aria-labelledby={warnings.length > 0 ? 'review-findings-title' : 'review-ahead-title'}
             className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm"
           >
-            <WarningList problem={problem} warnings={warnings} />
+            <WarningList problem={problem} warnings={warnings} ahead={ahead} />
           </section>
         )}
         {write.error && <ErrorBox error={write.error} />}
