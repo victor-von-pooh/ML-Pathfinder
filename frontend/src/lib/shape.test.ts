@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import names from '../test/names.json'
 import { JMA_SHAPE } from '../test/shapeSample'
 import {
   draftOptions,
@@ -9,6 +10,9 @@ import {
   sampleValues,
   withHeaderRow,
 } from './shape'
+
+/** 作る列の欄の名前を引く関数 (画面と同じく /api/names の params から. 表に無いキーはキーのまま) */
+const paramName = (key: string): string => (names.params as Record<string, string>)[key] ?? key
 
 describe('initialDraft', () => {
   it('案の読み方から始め, 使わない列にも列の名前の行の名前を入れる', () => {
@@ -67,11 +71,30 @@ describe('draftProblems と draftOptions', () => {
     const draft = initialDraft(JMA_SHAPE, null)
     draft.names[1] = '年月日'
     draft.derive = [{ name: '', position: null, compare: '>=', value: '' }]
-    expect(draftProblems(draft)).toEqual([
+    expect(draftProblems(draft, paramName)).toEqual([
       '同じ名前の列があります: 年月日。',
       '1 番目の作る列に名前を付けてください。',
       '1 番目の作る列の元の列を、使う列から選んでください。',
       '1 番目の作る列の比べる値を書いてください。',
+    ])
+  })
+
+  it('作る列の名前の重なりも, 欄の名前を名前の表から引いて返す', () => {
+    const draft = initialDraft(JMA_SHAPE, null)
+    draft.names[0] = 'date'
+    draft.names[1] = 'rain'
+    draft.derive = [{ name: 'rain', position: 1, compare: '>=', value: '1' }]
+    expect(draftProblems(draft, paramName)).toEqual(['作る列の名前「rain」は、他の列と同じです。'])
+  })
+
+  it('名前の表を読めなかったときは, 欄の名前をキーのまま出す', () => {
+    const draft = initialDraft(JMA_SHAPE, null)
+    draft.names[0] = 'date'
+    draft.names[1] = 'rain'
+    draft.derive = [{ name: 'rain', position: 1, compare: '>=', value: '' }]
+    expect(draftProblems(draft, (key) => key)).toEqual([
+      'name「rain」は、他の列と同じです。',
+      '1 番目の作る列のvalueを書いてください。',
     ])
   })
 
@@ -80,7 +103,7 @@ describe('draftProblems と draftOptions', () => {
     draft.names[0] = 'date'
     draft.names[1] = ' rain '
     draft.derive = [{ name: 'umbrella', position: 1, compare: '>=', value: '1' }]
-    expect(draftProblems(draft)).toEqual([])
+    expect(draftProblems(draft, paramName)).toEqual([])
     expect(draftOptions(JMA_SHAPE, draft)).toEqual({
       header_row: 2,
       data_start: 4,
