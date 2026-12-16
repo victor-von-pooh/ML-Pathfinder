@@ -1381,7 +1381,9 @@ def get_names() -> dict[str, dict[str, Any]]:
         PARAM_NAMES), decision_fields (意思決定の欄の名前. ML-Quest の
         DECISION_FIELD_NAMES), decision_type_fields (意思決定の型ごとに
         名前の変わる欄. ML-Quest の DECISION_TYPE_FIELD_NAMES),
-        effect_units (効果の単位の名前. ML-Quest の EFFECT_UNIT_NAMES)
+        effect_units (効果の単位の名前. ML-Quest の EFFECT_UNIT_NAMES),
+        decision_types (意思決定の型の名前. ML-Quest の
+        DECISION_TYPE_NAMES)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
@@ -1396,6 +1398,7 @@ def get_names() -> dict[str, dict[str, Any]]:
             for kind, fields in ml_quest.DECISION_TYPE_FIELD_NAMES.items()
         },
         "effect_units": dict(ml_quest.EFFECT_UNIT_NAMES),
+        "decision_types": dict(ml_quest.DECISION_TYPE_NAMES),
     }
 
     return names

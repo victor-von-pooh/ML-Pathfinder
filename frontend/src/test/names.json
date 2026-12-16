@@ -131,5 +131,15 @@
   "effect_units": {
     "binary": "確率の差",
     "amount": "値の差"
+  },
+  "decision_types": {
+    "quantity": "量を決める",
+    "select": "対象を選ぶ",
+    "triage": "振り分ける",
+    "none": "意思決定しない",
+    "treat": "効果の上位から配る",
+    "price": "利益が最も大きい値段を選ぶ",
+    "order": "損の比で発注の数を決める",
+    "search": "近い順に上位 K 件を返す"
   }
 }

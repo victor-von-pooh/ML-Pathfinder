@@ -767,6 +767,7 @@ function PartHandoff({
 function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[] }) {
   const handoff = problem.handoff
   const anomaly = handoff?.anomaly
+  const typeName = useNameOf('decision_types')
   if (!handoff || !anomaly) return null
   const { data, model, inference } = handoff
   // 度合いの決め方は今の答えに合う選択肢の言葉 (問いが要るときだけ. 引けなければ値のまま)
@@ -779,10 +780,10 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
   const distance = anomaly.score === 'distance'
   const labeled = anomaly.label !== null
   const decision = inference.decision
-  // 型の名前は今の答えに合う選択肢から引き, 引けなければ振り分けの言葉 (異常の検知では 7 の型の
-  // 問いが出ず, ML-Quest が選択肢を列の予測の型に絞ると振り分けが無いため)
+  // 型の名前は今の答えに合う選択肢から引き, 引けなければ ML-Quest の型の名前の表から引く (異常の
+  // 検知では 7 の型の問いが出ず, ML-Quest が選択肢を列の予測の型に絞ると振り分けが無いため)
   const triage = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'triage')
-  const triageName = triage?.label.split(' (')[0] ?? '振り分ける'
+  const triageName = triage?.label.split(' (')[0] ?? typeName('triage')
   return (
     <HandoffShell>
       <div>

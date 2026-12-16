@@ -629,6 +629,8 @@ export interface Names {
   decision_type_fields: Record<string, Record<string, string>>
   /** 効果の単位の名前 (ML-Quest の EFFECT_UNIT_NAMES. キーは結果の種類 binary と amount) */
   effect_units: Record<string, string>
+  /** 意思決定の型の名前 (ML-Quest の DECISION_TYPE_NAMES. キーは action.decision.type) */
+  decision_types: Record<string, string>
 }
 
 /** 骨組みの書き出しの結果 */
