@@ -1677,16 +1677,23 @@ export function ProblemPage() {
                 jumping.current = { id: question.id, section }
                 setExpanded((now) => ({ ...now, [`${id}:${question.id}`]: true }))
               }}
-              className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
+              className="@container mt-2 w-full rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
             >
-              {/* 狭い幅では切れるので, 全文は title で読めるようにする */}
-              <span title={question.title} className="max-w-[50%] shrink-0 truncate text-ink-2">
-                {question.title}
+              {/* 行の幅が狭いときは, 1 段目に題, 2 段目に答えと「開いて直す」を置く (1 行に並べると, 問いの列が
+                  狭い画面で答えが 1 字しか見えないため). 幅に余裕があるときだけ 1 行に並べる.
+                  切れたところの全文は title で読めるようにする */}
+              <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @min-[30rem]:grid-cols-[minmax(0,50%)_minmax(0,1fr)_auto]">
+                <span
+                  title={question.title}
+                  className="col-span-2 truncate text-ink-2 @min-[30rem]:col-span-1"
+                >
+                  {question.title}
+                </span>
+                <span title={answerSummary(question)} className="min-w-0 truncate">
+                  {answerSummary(question)}
+                </span>
+                <span className="text-xs text-accent-text">開いて直す</span>
               </span>
-              <span title={answerSummary(question)} className="min-w-0 flex-1 truncate">
-                {answerSummary(question)}
-              </span>
-              <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
             </button>
           )}
           <div id={`answer-${question.id}`} hidden={collapsed}>
@@ -2206,7 +2213,9 @@ export function ProblemPage() {
           </div>
           {/* 確認のエラーは ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを
             直す」もここを指すため). 注意と参考は段階を止めないので ③ に分ける */}
-          <div className="flex min-w-0 flex-col gap-6 text-[15px] @min-[38rem]:col-start-2 @min-[38rem]:row-start-2">
+          {/* 2 列のときは, 問いを下へ送る間も確認のカードを右の列の上に残す (右の列が空にならないように.
+            高さの上限は節の一覧とそろえる) */}
+          <div className="flex min-w-0 flex-col gap-6 text-[15px] @min-[38rem]:sticky @min-[38rem]:top-0 @min-[38rem]:col-start-2 @min-[38rem]:row-start-2 @min-[38rem]:max-h-[calc(100vh-8rem)] @min-[38rem]:self-start @min-[38rem]:overflow-auto">
             <FindingsCard
               problem={problem}
               all={allFindings.filter((f) => !ahead(f))}
