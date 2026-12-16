@@ -67,6 +67,7 @@ def test_is_unexpected() -> None:
         ValueError("列がありません。"), ValueError("horizon は 1 以上です: 0"),
         IndexError("3 番目の件はありません。"),
         OSError("x"), FileNotFoundError("x"), ImportError("x"),
+        UnicodeDecodeError("utf-8", b"\x82", 0, 1, "invalid start byte"),
         ConfigKeyError("x"),
     ):
         assert not is_unexpected(error), repr(error)
@@ -117,13 +118,13 @@ def test_uncaught_error(
     None
     """
     api = create_api(data_dir=tmp_path)
-    secret = "price"
+    secret, refusal = "price", "列がありません。"
 
     def broken() -> None:
         raise KeyError(secret)
 
     def refused() -> None:
-        raise ValueError("列がありません。")
+        raise ValueError(refusal)
 
     api.add_api_route("/broken", broken)
     api.add_api_route("/refused", refused)
@@ -136,10 +137,14 @@ def test_uncaught_error(
     assert response.json() == {"detail": UNEXPECTED_MESSAGE}
     assert "KeyError" in caplog.text and "'price'" not in caplog.text
 
-    # 想定どおりは例外の文のまま
-    response = client.get("/refused")
+    # 想定どおりは例外の文のままで, ログには warning で種類が残る
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        response = client.get("/refused")
     assert response.status_code == 500
     assert response.json() == {"detail": "列がありません。"}
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+    assert "ValueError" in caplog.text and "列がありません" not in caplog.text
 
 
 def test_http_detail(tmp_path: Path) -> None:

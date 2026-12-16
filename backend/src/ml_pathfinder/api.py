@@ -958,7 +958,8 @@ def part_view(
         )
         reason = None
     except ValueError as error:
-        handoff, reason = None, str(error)
+        handoff = None
+        reason = message_of(error, "受け渡しの確認に失敗しました")
     # 骨組みを組めない理由 (ML-Quest の make_project の文). 直すところが
     # 残っていても組めれば, 確かめた上で書き出せる
     export_error = ml_quest.project_error(single)
