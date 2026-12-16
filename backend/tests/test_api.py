@@ -31,6 +31,7 @@ from samples import (
 from ml_pathfinder import api, finder
 from ml_pathfinder.app import cookie_name, create_api, create_app
 from ml_pathfinder.store import Store
+from ml_pathfinder.unexpected import UNEXPECTED_REASON
 
 # テストのトークン
 TOKEN = "test-token"
@@ -4856,6 +4857,17 @@ def test_import_broken_problem_closes_once(
     assert imported.status_code == 400
     assert imported.json()["detail"] == (
         "問題の形が崩れていて取り込めません (バージョンに使えない値です)。"
+    )
+
+    # 文が理由にならない組み込みの例外は, 英語の文を出さずに固定の文にする
+    def missing(*args: Any, **kwargs: Any) -> Any:
+        raise KeyError("sections")
+
+    monkeypatch.setattr(ml_quest, "load_problem", missing)
+    imported = client.post("/api/problems/import", json={"path": str(path)})
+    assert imported.status_code == 400
+    assert imported.json()["detail"] == (
+        f"問題の形が崩れていて取り込めませんでした。{UNEXPECTED_REASON}"
     )
 
 

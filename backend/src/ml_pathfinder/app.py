@@ -17,6 +17,7 @@ from ml_pathfinder import finder
 from ml_pathfinder.api import router
 from ml_pathfinder.settings import get_data_dir
 from ml_pathfinder.store import Store
+from ml_pathfinder.unexpected import UnexpectedErrors
 
 # ビルド済みの画面を置く場所 (パッケージの中)
 STATIC_DIR = (Path(__file__).parent / "static").resolve()
@@ -378,6 +379,10 @@ def create_api(
 
     # API の登録
     app.include_router(router)
+
+    # どこでも受けずに上がってきた例外は, 500 と固定の日本語の文にする
+    # (一番外に置くので最後に足す)
+    app.add_middleware(UnexpectedErrors)
 
     return app
 
