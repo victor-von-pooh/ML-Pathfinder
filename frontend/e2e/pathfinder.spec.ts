@@ -283,6 +283,33 @@ test('新しく作って課題に答え, 一覧に進み具合が出る', async 
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('試しの問題')
 })
 
+test('要点は右の列に置き, 最初の問いが要点の下でなく画面の上の方から始まる', async ({ page }) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('並びの問題')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '並びの問題' })).toBeVisible()
+  const summary = page.getByRole('region', { name: '要点' })
+  const first = page.locator('[id^="field-"]').first()
+  /** 要点が最初の問いの右にあり, 問いが要点の下から始まらないことを確かめる */
+  const expectBeside = async () => {
+    const box = await summary.boundingBox()
+    const question = await first.boundingBox()
+    expect(box && question).toBeTruthy()
+    expect(box!.x).toBeGreaterThanOrEqual(question!.x + question!.width)
+    // 問いは要点の下からでなく, 要点と並んだ高さから始まる
+    expect(question!.y).toBeLessThan(box!.y + box!.height)
+  }
+  await expectBeside()
+  await expect(page.getByRole('navigation', { name: '問いの節' })).toBeVisible()
+
+  // ML-Studio でチュートリアルの欄 (360px) を開いた幅 1280 の画面と同じ, 段階の画面が 920px の幅でも 2 列のまま.
+  // 節の一覧の代わりに節を選ぶ欄が出る
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.addStyleTag({ content: 'body { width: 920px !important; }' })
+  await expectBeside()
+  await expect(page.getByLabel('節', { exact: true })).toBeVisible()
+})
+
 test('長い文の欄は「確定」で保存して次の問いへ進み, 確定した答えは「修正」で直す', async ({
   page,
 }) => {

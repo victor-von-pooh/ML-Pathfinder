@@ -98,7 +98,8 @@ export function PartTypeCard({
   return (
     <section
       aria-label="型"
-      className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
+      // カードを 2 列にするかは画面でなく欄の幅で決める (問いの列が狭い画面でカードが細くならないように)
+      className="@container mt-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
     >
       <h4 className="font-medium">型</h4>
       {showCards ? (
@@ -107,7 +108,7 @@ export function PartTypeCard({
             近い型を選ぶと、この段の問いの答えがまとめて入ります。
           </p>
           {former && <p className="mt-1 text-xs text-ink-2">{FORMER_NOTE}</p>}
-          <ul aria-label="型の並び" className="mt-2 grid gap-2 sm:grid-cols-2">
+          <ul aria-label="型の並び" className="mt-2 grid gap-2 @min-[26rem]:grid-cols-2">
             {types.map((type: PartType) => (
               <li key={type.value}>
                 <button
