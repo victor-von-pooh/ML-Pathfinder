@@ -79,7 +79,7 @@ export function ShapeDialog({
   const [showAll, setShowAll] = useState(false)
   const base = useId()
   const width = widthOf(shape)
-  const problems = draftProblems(draft)
+  const problems = draftProblems(draft, paramName)
   const unused = draft.used.filter((on) => !on).length
   const usedPositions = draft.used.flatMap((on, p) => (on ? [p] : []))
   const shown = Array.from({ length: width }, (_, p) => p).filter((p) => showAll || draft.used[p])

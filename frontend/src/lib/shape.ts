@@ -180,8 +180,11 @@ export function withHeaderRow(
   return { ...draft, headerRow, dataStart, names }
 }
 
-/** 読み方の問題 (画面の文. 無ければ空) */
-export function draftProblems(draft: ShapeDraft): string[] {
+/**
+ * 読み方の問題 (画面の文. 無ければ空). 作る列の欄の名前は paramName で引く (ML-EDA の
+ * PARAM_NAMES. 画面は /api/names の params から引く関数を渡す)
+ */
+export function draftProblems(draft: ShapeDraft, paramName: (key: string) => string): string[] {
   const problems: string[] = []
   const used = draft.used.flatMap((on, p) => (on ? [p] : []))
   if (used.length === 0) problems.push('使う列を 1 つ以上選んでください。')
@@ -195,11 +198,11 @@ export function draftProblems(draft: ShapeDraft): string[] {
     const name = rule.name.trim()
     if (name === '') problems.push(`${label}に名前を付けてください。`)
     else if (names.includes(name) || made.has(name))
-      problems.push(`作る列の名前「${name}」は、他の列と同じです。`)
+      problems.push(`${paramName('name')}「${name}」は、他の列と同じです。`)
     made.add(name)
     if (rule.position === null || !draft.used[rule.position])
       problems.push(`${label}の元の列を、使う列から選んでください。`)
-    if (rule.value.trim() === '') problems.push(`${label}の比べる値を書いてください。`)
+    if (rule.value.trim() === '') problems.push(`${label}の${paramName('value')}を書いてください。`)
   })
   return problems
 }
