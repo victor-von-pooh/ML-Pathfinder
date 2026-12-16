@@ -3,6 +3,7 @@ import { createContext, Fragment, useContext, useState, type ReactNode } from 'r
 import type { Choice, Decision, Handoff, Problem } from '../../api/types'
 import { Badge, Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
+import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
 
 /** 欄の「詳しく」を開いているか (答えで欄の形が替わっても, 開いたままにするため) */
@@ -21,7 +22,9 @@ function HandoffShell({ children }: { children: ReactNode }) {
     <Card title="後続の段階に渡す値">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="done">渡せる</Badge>
-        <span className="text-sm text-ink-2">データの分析から推論までに渡す値です。</span>
+        <span className="text-sm text-ink-2">
+          {STAGE_NAMES.data}から{STAGE_NAMES.infer}までに渡す値です。
+        </span>
       </div>
       <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="mt-3">
         <summary className="cursor-pointer text-sm font-medium">詳しく</summary>
@@ -145,7 +148,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
         null)
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">学習・評価</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.train}</dt>
       <dd className="flex flex-col gap-1">
         <span className="flex flex-wrap items-center gap-1">
           監視する指標 <Code>{training.monitor}</Code>
@@ -185,7 +188,7 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (example)
     return (
       <span className="flex flex-wrap items-center gap-1">
-        モデルの作成・選定の雛形: <Code>{example}</Code> (モデルの作成・選定の段階で開ける例)
+        {STAGE_NAMES.model}の雛形: <Code>{example}</Code> ({STAGE_NAMES.model}の段階で開ける例)
       </span>
     )
   const candidates = INPUT_KINDS.flatMap((kind) => {
@@ -199,8 +202,8 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (problem.data_table && table)
     return (
       <span className="flex flex-wrap items-center gap-1">
-        モデルの作成・選定の雛形: <Code>{table.name}</Code>{' '}
-        (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます
+        {STAGE_NAMES.model}の雛形: <Code>{table.name}</Code> (入れたデータが表なので、
+        {STAGE_NAMES.model}の段階でこの例を開きます
         {text && (
           <>
             。文の列を文として読むときは <Code>{text.name}</Code>
@@ -212,7 +215,7 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (candidates.length > 0)
     return (
       <span>
-        モデルの作成・選定の雛形: データセットの入力の種類で決まります (
+        {STAGE_NAMES.model}の雛形: データセットの入力の種類で決まります (
         {candidates.map((item, index) => (
           <Fragment key={item.kind}>
             {index > 0 && '、'}
@@ -224,10 +227,10 @@ function ModelExample({ problem }: { problem: Problem }) {
     )
   return (
     <span>
-      モデルの作成・選定の雛形:{' '}
+      {STAGE_NAMES.model}の雛形:{' '}
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
-          ? '役割に合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)'
+          ? `役割に合う雛形はありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
           : '一から学習しないので、合う雛形はありません'}
       </span>
     </span>
@@ -276,7 +279,7 @@ function ReadyRow({ problem }: { problem: Problem }) {
   ]
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
       <dd className="flex flex-col gap-1">
         <span>既製のモデルをそのまま使います (学習しません)</span>
         {rows.map(([name, value]) => (
@@ -495,7 +498,7 @@ function GroupRow({ problem }: { problem: Problem }) {
       <dd className="flex flex-col gap-1">
         <span>
           {group.k !== null
-            ? `${group.k} つのグループに分ける (グループの数。学習・評価の段階で、数を変えた実験どうしのまとまりと安定性を比べられる)`
+            ? `${group.k} つのグループに分ける (グループの数。${STAGE_NAMES.train}の段階で、数を変えた実験どうしのまとまりと安定性を比べられる)`
             : 'グループの数はまだ答えていません'}
         </span>
         <span className="flex flex-wrap items-center gap-1">
@@ -568,11 +571,11 @@ function RequiresRow({ problem }: { problem: Problem }) {
   const labels = new Map(problem.requires.map((item) => [item.name, item.label]))
   return (
     <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">学習・評価の段階に必要な機能</dt>
+      <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.train}の段階に必要な機能</dt>
       <dd className="flex flex-col gap-1">
         <span>{names.map((name) => labels.get(name) ?? name).join('、')}</span>
         <span className="text-xs text-ink-2">
-          入れ方は、画面の上の「学習・評価の段階の準備」に出ます。
+          入れ方は、画面の上の「{STAGE_NAMES.train}の段階の準備」に出ます。
         </span>
       </dd>
     </div>
@@ -604,7 +607,8 @@ function ProjectRow({ problem }: { problem: Problem }) {
           </span>
         )}
         <span className="text-xs text-ink-2">
-          データの分析、モデルの作成・選定、学習・評価の段階は、この場所を使います。書き出し直すと、記録を書き換えます。
+          {STAGE_NAMES.data}、{STAGE_NAMES.model}、{STAGE_NAMES.train}
+          の段階は、この場所を使います。書き出し直すと、記録を書き換えます。
         </span>
       </dd>
     </div>
@@ -665,12 +669,12 @@ function PartHandoff({
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           {data.source ? (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           ) : (
             <Absent reason="データは入れていません" />
@@ -704,7 +708,7 @@ function PartHandoff({
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           {handoff.inference.ready ? (
             'モデルは作りません (既製のモデルを使うため)'
@@ -727,7 +731,7 @@ function PartHandoff({
         <ReadyRow problem={problem} />
       ) : (
         <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+          <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
           <dd className="flex flex-col gap-1">
             <span>意思決定の材料は作りません (列の予測だけ)</span>
             {handoff.rank && (
@@ -791,7 +795,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           {labeled ? (
             <span className="flex flex-wrap items-center gap-1">
@@ -821,8 +825,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           </span>
           {data.source ? (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           ) : (
             <Absent reason="データは入れていません" />
@@ -856,7 +860,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           {distance ? (
             'モデルは作りません (距離に基づく異常スコアは学習しないため)'
@@ -876,7 +880,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
       <RequiresRow problem={problem} />
       <ProjectRow problem={problem} />
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
           {decision && (
             <span className="flex flex-wrap items-center gap-1">
@@ -949,7 +953,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-1">
             処置の列 <Code>{uplift.treatment ?? ''}</Code> (配ったら 1、配らなければ
@@ -984,8 +988,8 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           {data.unlabeled === 'drop' && <span>結果の欠損のある行は削除する</span>}
           {data.source ? (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           ) : (
             <Absent reason="データは入れていません" />
@@ -1025,7 +1029,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           <ModelExample problem={problem} />
           {sLearner ? (
@@ -1047,7 +1051,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
       <RequiresRow problem={problem} />
       <ProjectRow problem={problem} />
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
           {decision ? (
             <span className="flex flex-wrap items-center gap-1">
@@ -1129,7 +1133,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-1">
             値段の列 <Code>{price.price ?? ''}</Code> (売ったときの値段。試しに値段を変えた記録
@@ -1182,8 +1186,8 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
           {data.unlabeled === 'drop' && <span>販売数の欠損のある行は削除する</span>}
           {data.source ? (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           ) : (
             <Absent reason="データは入れていません" />
@@ -1225,7 +1229,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           <ModelExample problem={problem} />
           <span>
@@ -1239,7 +1243,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
       <RequiresRow problem={problem} />
       <ProjectRow problem={problem} />
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
           {decision ? (
             <span className="flex flex-wrap items-center gap-1">
@@ -1339,14 +1343,14 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-1">
             商品の id の列 <Code>{demand.product ?? ''}</Code>{' '}
             (発注の数を決める単位。予測には使いません)。
           </span>
           <span className="flex flex-wrap items-center gap-1">
-            日付の列 <Code>{demand.date ?? ''}</Code> (日ごと。曜日はデータの分析で列にする)
+            日付の列 <Code>{demand.date ?? ''}</Code> (日ごと。曜日は{STAGE_NAMES.data}で列にする)
           </span>
           <span className="flex flex-wrap items-center gap-1">
             日ごとの販売数の列 <Code>{demand.units ?? ''}</Code>{' '}
@@ -1376,7 +1380,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           )}
           <span className="flex flex-wrap items-center gap-1">
             予測に使う商品の特徴の列 <Names names={demand.columns} />
-            (過去の販売数と曜日の列はデータの分析で足す)
+            (過去の販売数と曜日の列は{STAGE_NAMES.data}で足す)
           </span>
           <span className="flex flex-wrap items-center gap-1">
             除く列 <Names names={data.drop} />
@@ -1386,8 +1390,8 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           )}
           {data.source ? (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           ) : (
             <Absent reason="データは入れていません" />
@@ -1425,7 +1429,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           <ModelExample problem={problem} />
           <span>
@@ -1438,7 +1442,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
       <RequiresRow problem={problem} />
       <ProjectRow problem={problem} />
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
           {decision ? (
             <span className="flex flex-wrap items-center gap-1">
@@ -1518,7 +1522,7 @@ function HandoffBody({
   return (
     <HandoffShell>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">データの分析</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.data}</dt>
         <dd className="flex flex-col gap-1">
           <span>
             目的変数 <Code>{data.target ?? ''}</Code>、
@@ -1555,14 +1559,14 @@ function HandoffBody({
           </span>
           {data.source && (
             <span>
-              データ <PathCode path={data.source.source} />{' '}
-              (データの分析から推論までのアプリも、コピーしたこのファイルを同じ読み方で開く)
+              データ <PathCode path={data.source.source} /> ({STAGE_NAMES.data}から
+              {STAGE_NAMES.infer}までのアプリも、コピーしたこのファイルを同じ読み方で開く)
             </span>
           )}
         </dd>
       </div>
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">モデルの作成・選定</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
           <ModelExample problem={problem} />
           <span>
@@ -1579,7 +1583,7 @@ function HandoffBody({
       <PolicyRow problem={problem} />
       <ProjectRow problem={problem} />
       <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">推論</dt>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
           <span>
             意思決定: {decision ? (type?.label ?? decision.type) : noneText(problem, handoff)}

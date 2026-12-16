@@ -82,8 +82,7 @@ export function FinishNote({
   } else if (problem.uses_ml === false) {
     // 後ろの段階は全て要らず, 学習のプロジェクトも組めないので, 書き出さずに終える
     if (problem.finished) {
-      text =
-        '問いは全て済みました。機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。使わない理由は、この問題の答えに残っています。'
+      text = `問いは全て済みました。機械学習は使わないので、学習のプロジェクトは書き出しません。${STAGE_NAMES.problem}はこれで終わりです。使わない理由は、この問題の答えに残っています。`
       action = (
         <Link
           id={id}
@@ -96,8 +95,8 @@ export function FinishNote({
       )
     } else {
       text = errors
-        ? `問いは全て済みましたが、${errors}直すと、問題の設定を終えられます。${unlinked}`
-        : '問いは全て済みましたが、まだ終えられません。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'
+        ? `問いは全て済みましたが、${errors}直すと、${STAGE_NAMES.problem}を終えられます。${unlinked}`
+        : `問いは全て済みましたが、まだ終えられません。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`
       action = fix
     }
   } else if (problem.parts.length > 0) {

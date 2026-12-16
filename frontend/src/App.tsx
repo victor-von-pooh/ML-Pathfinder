@@ -6,7 +6,7 @@ import { EmptyState, PageHeader } from './components/common'
 
 import { ProblemPage } from './features/problems/ProblemPage'
 import { ProblemsPage } from './features/problems/ProblemsPage'
-import { useStage } from './lib/stage'
+import { STAGE_NAMES, useStage } from './lib/stage'
 import { useTheme } from './lib/themeContext'
 
 /** 左の欄の移動先 */
@@ -34,7 +34,7 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof Compass; 
 function NotFound() {
   return (
     <>
-      <PageHeader title="問題の設定" />
+      <PageHeader title={STAGE_NAMES.problem} />
       <EmptyState icon={SearchX} title="ページが見つかりません">
         <Link to="/" className="text-accent-text hover:underline">
           問題の一覧へ戻る
@@ -76,7 +76,7 @@ export function App() {
             </button>
           </div>
         )}
-        <NavItem to="/" icon={ListChecks} label="問題の設定" />
+        <NavItem to="/" icon={ListChecks} label={STAGE_NAMES.problem} />
       </nav>
       <main id="main" className="min-w-0 flex-1 overflow-auto px-4 py-4 md:px-8 md:py-6">
         {/* 狭い画面では左の欄の代わりに, 上に名前と一覧への移動 (ML-Studio に載せたときは一覧への移動だけ) */}
@@ -87,7 +87,7 @@ export function App() {
               className="flex items-center gap-2 text-sm font-medium text-accent-text"
             >
               <ListChecks size={16} aria-hidden />
-              問題の設定
+              {STAGE_NAMES.problem}
             </NavLink>
           </div>
         ) : (

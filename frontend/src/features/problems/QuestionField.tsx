@@ -37,6 +37,7 @@ import { checkDuration, pickedCheck } from '../../lib/dataCheck'
 import { fileName } from '../../lib/format'
 import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
@@ -1100,15 +1101,17 @@ function SourceInput({
                     に分けて付ける。ラベルを書いた表のファイルは使わない。
                   </li>
                   <li>
-                    データセットとは、データの分析の段階で「ファイルの組を書き出す」を使って書き出したフォルダ
-                    (dataset.yaml がある)。画像と領域の組か、撮影と点群の組。
+                    データセットとは、{STAGE_NAMES.data}
+                    の段階で「ファイルの組を書き出す」を使って書き出したフォルダ (dataset.yaml
+                    がある)。画像と領域の組か、撮影と点群の組。
                   </li>
                   <li>画像の領域の予測と、撮影から点群を作る予測には、このデータセットを使う。</li>
                   <li>
                     「学習用に書き出す」で書き出したデータセットは入れられない。書き出す前の、元の表のファイルか画像のフォルダを入れる。
-                    入れると、データの分析の段階がこのデータを読み、学習用のデータセットを書き出す。
+                    入れると、{STAGE_NAMES.data}
+                    の段階がこのデータを読み、学習用のデータセットを書き出す。
                   </li>
-                  <li>データの分析の段階と同じ読み方で読む。</li>
+                  <li>{STAGE_NAMES.data}の段階と同じ読み方で読む。</li>
                 </ul>
               </details>
             </>

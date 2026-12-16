@@ -16,7 +16,7 @@ import {
   Spinner,
 } from '../../components/common'
 import { formatTime, nextSectionText } from '../../lib/format'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 
 /** ML-Studio のチュートリアル (初めて触る人が問題を作って 5 つの段階を通す手順) */
 const TUTORIAL_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md'
@@ -63,7 +63,10 @@ export function ProblemsPage() {
   })
   return (
     <>
-      <PageHeader title="問題の設定" subtitle="課題から始めて、機械学習に任せる所を決める。" />
+      <PageHeader
+        title={STAGE_NAMES.problem}
+        subtitle="課題から始めて、機械学習に任せる所を決める。"
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Card title="問題の一覧" padded={false}>
           {items.isPending && <Spinner />}
@@ -87,13 +90,13 @@ export function ProblemsPage() {
                     </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>
-                        問題の設定:
+                        {STAGE_NAMES.problem}:
                         問題を作り、手元のデータを入れて問いに答える。答えがそろったら「書き出す」を押す。
                       </li>
-                      <li>データの分析</li>
-                      <li>モデルの作成・選定</li>
-                      <li>学習・評価</li>
-                      <li>推論</li>
+                      <li>{STAGE_NAMES.data}</li>
+                      <li>{STAGE_NAMES.model}</li>
+                      <li>{STAGE_NAMES.train}</li>
+                      <li>{STAGE_NAMES.infer}</li>
                     </ol>
                     <p>自分の課題なら、右の欄で名前を書いて作ります。</p>
                   </div>
