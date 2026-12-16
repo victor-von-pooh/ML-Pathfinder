@@ -3147,8 +3147,8 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.json()
 
     # 学ぶ水準は画面がカンマで区切った文で送り, 数の並びで保存する. 末尾の
-    # カンマ, 続いたカンマ, 読点はエラーで, 答えは変えない. 読点のエラーは
-    # 半角のカンマで区切ることを伝える. 空白だけなら消す
+    # カンマ, 続いたカンマ, 読点はエラーで, 答えは変えない. 読点のときは
+    # 半角のカンマで区切るよう伝える. 空白だけなら消す
     levels = f"{part}.demand.levels"
     response = client.put(f"{url}/answers",
                           json={"id": levels, "value": "0.1, 0.9"})
