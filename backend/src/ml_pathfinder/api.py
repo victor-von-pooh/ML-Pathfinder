@@ -1322,7 +1322,7 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         "progress": {"answered": 0, "required": 0, "sections": []},
         "ready": False, "finished": False, "errors": 0,
         "broken": message_of(
-            error, "問題を読めませんでした", user_error(error).detail
+            error, "問題の読み込みに失敗しました", user_error(error).detail
         ),
         "parts": [], "through": 0,
         "left": 0,
@@ -1729,7 +1729,7 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
         # 固定の文にしてログに残す)
         reason = str(error).strip().rstrip("。")
         raise HTTPException(400, message_of(
-            error, "問題の形が崩れていて取り込めませんでした",
+            error, "問題の取り込みに失敗しました",
             f"問題の形が崩れていて取り込めません ({reason})。"
         )) from error
     store = get_store(request)

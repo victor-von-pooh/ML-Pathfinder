@@ -1,6 +1,9 @@
+import json
 import logging
+from pathlib import Path
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from ml_pathfinder.app import create_api
@@ -11,10 +14,13 @@ from ml_pathfinder.unexpected import (
     message_of,
 )
 
+# ML-Studio の parts/unexpected-messages.json のコピー
+MESSAGES = Path(__file__).parent / "unexpected_messages.json"
 
-def test_is_unexpected() -> None:
+
+def test_messages_match_copy() -> None:
     """
-    不具合を示す組み込みの例外だけを想定外にすることを確かめる関数
+    固定の文が, ML-Studio の正のコピーと同じことを確かめる関数
 
     Parameters
     ----------
@@ -24,28 +30,51 @@ def test_is_unexpected() -> None:
     ----------
     None
     """
-    # 組み込みの不具合の例外は想定外, 理由を言う例外は想定どおり
-    for error in (KeyError("x"), IndexError(), TypeError(), AttributeError()):
-        assert is_unexpected(error)
-    for error in (ValueError("理由"), OSError("x"), RuntimeError("x")):
-        assert not is_unexpected(error)
+    messages = json.loads(MESSAGES.read_text(encoding="utf-8"))
+    assert messages == {
+        "reason": UNEXPECTED_REASON, "message": UNEXPECTED_MESSAGE
+    }
 
-    # ライブラリが作った子のクラスは, ユーザーの設定などを指すので想定どおり
+
+def test_is_unexpected() -> None:
+    """
+    想定外の分け方を確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 組み込みの例外で, 日本語の理由でも環境のエラーでもないものは想定外
+    # (pandas などの英語の ValueError も)
+    for error in (
+        KeyError("x"), IndexError(), TypeError(), AttributeError(),
+        ValueError("could not convert string to float: 'a'"),
+        RuntimeError("x"), KeyError("降水量の合計"),
+    ):
+        assert is_unexpected(error), repr(error)
+
+    # 日本語の理由 (仮名を含む), 環境のエラー, ライブラリのクラスは
+    # 想定どおり
     class ConfigKeyError(KeyError):
         pass
 
-    assert not is_unexpected(ConfigKeyError("x"))
-
-    # 文が「。」で終わる例外は, ライブラリが日本語で書いた理由なので想定どおり.
-    # KeyError は文が引用符で囲まれるので, 日本語の列の名前でも想定外
-    assert not is_unexpected(IndexError("3 番目の件はありません。"))
-    assert is_unexpected(KeyError("降水量の合計。"))
+    for error in (
+        ValueError("列がありません。"), ValueError("horizon は 1 以上です: 0"),
+        IndexError("3 番目の件はありません。"),
+        OSError("x"), FileNotFoundError("x"), ImportError("x"),
+        ConfigKeyError("x"),
+    ):
+        assert not is_unexpected(error), repr(error)
 
 
 def test_message_of(caplog: pytest.LogCaptureFixture) -> None:
     """
-    想定外の例外は固定の文になってログに残り, 想定どおりの例外は文のまま
-    になることを確かめる関数
+    想定外の例外は固定の文になって種類と場所だけがログに残り, 想定どおりの
+    例外は文のままになることを確かめる関数
 
     Parameters
     ----------
@@ -57,10 +86,10 @@ def test_message_of(caplog: pytest.LogCaptureFixture) -> None:
     None
     """
     with caplog.at_level(logging.WARNING):
-        message = message_of(KeyError("price"), "前処理を試せませんでした")
-    assert message == f"前処理を試せませんでした。{UNEXPECTED_REASON}"
-    assert "price" not in message
-    assert "KeyError" in caplog.text and "price" in caplog.text
+        message = message_of(KeyError("price"), "前処理の試しに失敗しました")
+    assert message == f"前処理の試しに失敗しました。{UNEXPECTED_REASON}"
+    assert caplog.records[0].levelno == logging.ERROR
+    assert "KeyError" in caplog.text and "price" not in caplog.text
 
     assert message_of(ValueError("列が無い。"), "x") == "列が無い。"
     assert message_of(OSError("壊れた"), "x", "読めません: 壊れた") == (
@@ -68,13 +97,17 @@ def test_message_of(caplog: pytest.LogCaptureFixture) -> None:
     )
 
 
-def test_uncaught_error(caplog: pytest.LogCaptureFixture) -> None:
+def test_uncaught_error(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     """
-    どこでも受けずに上がってきた例外が, 500 と固定の文の JSON になる
-    ことを確かめる関数
+    どこでも受けずに上がってきた例外が, 500 と文の JSON になることを
+    確かめる関数
 
     Parameters
     ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ (アプリの保存場所)
     caplog: pytest.LogCaptureFixture
         ログを集める pytest の fixture
 
@@ -82,15 +115,74 @@ def test_uncaught_error(caplog: pytest.LogCaptureFixture) -> None:
     ----------
     None
     """
-    api = create_api()
+    api = create_api(data_dir=tmp_path)
+    secret = "price"
 
     def broken() -> None:
-        raise KeyError("price")
+        raise KeyError(secret)
+
+    def refused() -> None:
+        raise ValueError("列がありません。")
 
     api.add_api_route("/broken", broken)
+    api.add_api_route("/refused", refused)
     client = TestClient(api)
+
+    # 想定外は固定の文で, ログに種類が残り, 例外の文 (データの値) は残らない
     with caplog.at_level(logging.WARNING):
         response = client.get("/broken")
     assert response.status_code == 500
     assert response.json() == {"detail": UNEXPECTED_MESSAGE}
-    assert "KeyError" in caplog.text
+    assert "KeyError" in caplog.text and "'price'" not in caplog.text
+
+    # 想定どおりは例外の文のまま
+    response = client.get("/refused")
+    assert response.status_code == 500
+    assert response.json() == {"detail": "列がありません。"}
+
+
+def test_http_detail(tmp_path: Path) -> None:
+    """
+    想定外の例外の文を入れた HTTPException の文が固定の文に替わり, 他の
+    HTTPException は文のままになることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ (アプリの保存場所)
+
+    Returns
+    ----------
+    None
+    """
+    api = create_api(data_dir=tmp_path)
+
+    def leaked() -> None:
+        try:
+            {}["price"]
+        except KeyError as error:
+            raise HTTPException(422, f"読めません: {error}") from error
+
+    def named() -> None:
+        try:
+            {}["price"]
+        except KeyError as error:
+            raise HTTPException(404, "問題 x が見つかりません。") from error
+
+    def refused() -> None:
+        try:
+            raise ValueError("列がありません。")
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    api.add_api_route("/leaked", leaked)
+    api.add_api_route("/named", named)
+    api.add_api_route("/refused", refused)
+    client = TestClient(api)
+    response = client.get("/leaked")
+    assert response.status_code == 422
+    assert response.json() == {"detail": UNEXPECTED_MESSAGE}
+    assert client.get("/named").json() == {
+        "detail": "問題 x が見つかりません。"
+    }
+    assert client.get("/refused").json() == {"detail": "列がありません。"}

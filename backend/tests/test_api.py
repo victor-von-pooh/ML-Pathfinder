@@ -4867,7 +4867,7 @@ def test_import_broken_problem_closes_once(
     imported = client.post("/api/problems/import", json={"path": str(path)})
     assert imported.status_code == 400
     assert imported.json()["detail"] == (
-        f"問題の形が崩れていて取り込めませんでした。{UNEXPECTED_REASON}"
+        f"問題の取り込みに失敗しました。{UNEXPECTED_REASON}"
     )
 
 

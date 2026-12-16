@@ -1,34 +1,43 @@
 """
 想定外の例外を, 画面に出す固定の日本語の文に替える関数とミドルウェア
 
-決まりは ML-Studio の docs/DESIGN.md の 9 の節の「想定外のエラー」. 5 つの
-アプリが同じ文と形を持つ
+決まりは ML-Studio の docs/DESIGN.md の 9 の節の「想定外のエラー」. 固定の
+文の正は ML-Studio の parts/unexpected-messages.json で, そのコピーを
+tests/unexpected_messages.json に置く. 5 つのアプリが同じ文と形を持つ
 """
 import logging
-from typing import Any, Optional
+import re
+import traceback
+from typing import Optional
 
-from starlette.responses import JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOGGER = logging.getLogger(__name__)
 
-# 想定外の理由と直し方, どこでも受けずに上がってきた例外の文
+# 想定外の理由と直し方 (reason), どこでも受けずに上がってきた例外の文
+# (message)
 UNEXPECTED_REASON = (
-    "アプリが想定していないエラーです。入力を見直して再実行し、直らないとき"
-    "はアプリを起動した端末のログを確認してください。"
+    "想定していないエラーが起きたためで、不具合の可能性があります。入力を"
+    "見直して再実行してください。直らないときは、サーバーを起動した端末に"
+    "出ているログを確認してください。"
 )
-UNEXPECTED_MESSAGE = "処理を最後まで進められませんでした。" + UNEXPECTED_REASON
+UNEXPECTED_MESSAGE = "処理に失敗しました。" + UNEXPECTED_REASON
 
-# 不具合を示す組み込みの例外 (文が理由にならない)
-BUG_ERRORS = (
-    LookupError, TypeError, AttributeError, NameError, AssertionError,
-    ArithmeticError, RecursionError
-)
+# 組み込みの例外のうち, ユーザーの環境 (ファイル, 権限, 足りないライブラリ)
+# を指すので想定どおりとするもの
+ENVIRONMENT_ERRORS = (OSError, ImportError)
+
+# 日本語の理由の目印 (ひらがなとカタカナ)
+KANA = re.compile("[\u3041-\u309f\u30a1-\u30ff]")
 
 
 def is_unexpected(error: BaseException) -> bool:
     """
-    例外が想定外 (不具合を示す組み込みの例外) かを返す関数
+    例外が想定外かを返す関数
 
     Parameters
     ----------
@@ -38,31 +47,60 @@ def is_unexpected(error: BaseException) -> bool:
     Returns
     ----------
     unexpected: bool
-        組み込みのクラスそのもので不具合を示す例外なら True. ライブラリが
-        作った子のクラスは, ユーザーの設定などを指すので False. 文が「。」で
-        終わる例外も, ライブラリが日本語で理由を書いたものなので False
+        組み込みのクラスそのものの例外で, OSError と ImportError (子の
+        クラスを含む) でなく, 文が日本語の理由 (仮名を含む) でなければ
+        True. KeyError の文はキーそのものなので, 仮名を含んでも True.
+        ライブラリが作ったクラスの例外は False
     """
+    japanese = (
+        not isinstance(error, KeyError)
+        and KANA.search(str(error)) is not None
+    )
     unexpected = (
         type(error).__module__ == "builtins"
-        and isinstance(error, BUG_ERRORS)
-        and not str(error).rstrip().endswith("。")
+        and not isinstance(error, ENVIRONMENT_ERRORS)
+        and not japanese
     )
 
     return unexpected
+
+
+def log_unexpected(error: BaseException, where: str) -> None:
+    """
+    想定外の例外を, 種類と traceback の場所だけでログに残す関数
+
+    例外の文はユーザーのデータの値 (列の名前など) を含みうるので残さない
+
+    Parameters
+    ----------
+    error: BaseException
+        起きた例外
+    where: str
+        起きた所の説明
+
+    Returns
+    ----------
+    None
+    """
+    frames = "".join(traceback.format_tb(error.__traceback__))
+    LOGGER.error(
+        "%s で想定外のエラー (%s)\n%s", where, type(error).__name__,
+        frames.rstrip()
+    )
 
 
 def message_of(
     error: BaseException, failed: str, text: Optional[str] = None
 ) -> str:
     """
-    例外を画面に出す文にする関数 (想定外ならログに残して固定の文)
+    広く受けた例外を画面に出す文にする関数 (想定外ならログに残して固定の文)
 
     Parameters
     ----------
     error: BaseException
         起きた例外
     failed: str
-        起きたことの文 (「前処理を試せませんでした」. 「。」は付けない)
+        起きたことの文 (「前処理の試しに失敗しました」. 「。」は付けない)
     text: Optional[str] = None
         想定どおりの例外のときの文, None の場合は例外の文
 
@@ -72,7 +110,7 @@ def message_of(
         想定外なら「<failed>。<理由と直し方>」, それ以外は text か例外の文
     """
     if is_unexpected(error):
-        LOGGER.warning("%s (想定外のエラー)", failed, exc_info=error)
+        log_unexpected(error, failed)
         message = f"{failed}。{UNEXPECTED_REASON}"
     elif text is not None:
         message = text
@@ -82,13 +120,87 @@ def message_of(
     return message
 
 
+def leaks(detail: str, error: BaseException) -> bool:
+    """
+    応答の文に, 原因の例外の文か種類の名前が入っているかを返す関数
+
+    Parameters
+    ----------
+    detail: str
+        応答の文
+    error: BaseException
+        原因の例外
+
+    Returns
+    ----------
+    leaked: bool
+        固定の文でなく, 例外の文 (空でない) か種類の名前が入っていれば True
+    """
+    if UNEXPECTED_REASON in detail:
+        return False
+    text = str(error).strip()
+    leaked = bool(text) and text in detail or type(error).__name__ in detail
+
+    return leaked
+
+
+async def unexpected_http(request: Request, exc: Exception) -> Response:
+    """
+    原因が想定外の例外で, その文を入れた HTTPException の文を固定の文に
+    替える関数 (他は FastAPI の既定の扱い)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    exc: Exception
+        HTTPException
+
+    Returns
+    ----------
+    response: Response
+        JSON の応答
+    """
+    assert isinstance(exc, HTTPException)
+    cause = exc.__cause__
+    if (
+        isinstance(exc.detail, str) and cause is not None
+        and is_unexpected(cause) and leaks(exc.detail, cause)
+    ):
+        log_unexpected(cause, f"{request.method} {request.url.path}")
+        exc = HTTPException(
+            exc.status_code, UNEXPECTED_MESSAGE, headers=exc.headers
+        )
+    response = await http_exception_handler(request, exc)
+
+    return response
+
+
+def install(app: FastAPI) -> None:
+    """
+    アプリに想定外の例外の扱いを入れる関数 (create_api の最後に呼ぶ)
+
+    Parameters
+    ----------
+    app: FastAPI
+        create_api が作るアプリ
+
+    Returns
+    ----------
+    None
+    """
+    # HTTPException の文の確かめと, 一番外のミドルウェア (最後に足す)
+    app.add_exception_handler(HTTPException, unexpected_http)
+    app.add_middleware(UnexpectedErrors)
+
+
 class UnexpectedErrors:
     """
-    どこでも受けずに上がってきた例外を, 500 と固定の文の JSON にする
-    ミドルウェア
+    どこでも受けずに上がってきた例外を, 500 と文の JSON にするミドルウェア
 
-    create_api の一番外に置く. 中身はログに残す. 応答を送り始めた後の
-    例外は, そのまま外へ投げる
+    create_api の一番外に置く (CORS のミドルウェアを置くなら, その内側).
+    想定外の例外は固定の文にしてログに残し, 想定どおりの例外は例外の文を
+    返す. 応答を送り始めた後の例外は, ログに残してから外へ投げる
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -110,7 +222,7 @@ class UnexpectedErrors:
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
         """
-        リクエストを流し, 上がってきた例外を固定の文の応答にする関数
+        リクエストを流し, 上がってきた例外を文の応答にする関数
 
         Parameters
         ----------
@@ -139,12 +251,15 @@ class UnexpectedErrors:
         try:
             await self.app(scope, receive, sending)
         except Exception as error:
+            where = f"{scope.get('method')} {scope.get('path')}"
             if started:
+                log_unexpected(error, where)
                 raise
-            LOGGER.warning(
-                "%s %s で想定外のエラー", scope.get("method"),
-                scope.get("path"), exc_info=error
-            )
-            content: dict[str, Any] = {"detail": UNEXPECTED_MESSAGE}
-            response = JSONResponse(content, status_code=500)
+            # 想定どおりでも文が空なら, 理由を言えないので固定の文
+            if is_unexpected(error) or not str(error).strip():
+                log_unexpected(error, where)
+                detail = UNEXPECTED_MESSAGE
+            else:
+                detail = str(error)
+            response = JSONResponse({"detail": detail}, status_code=500)
             await response(scope, receive, send)
