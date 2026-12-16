@@ -40,3 +40,40 @@ export function useKindName(): (kind: string) => string {
   const kinds = useNames()?.kinds
   return useCallback((kind: string) => lookup(kinds, kind), [kinds])
 }
+
+/** キーから名前への表 (/api/names のうち, 入れ子でないもの) */
+type FlatTable = 'steps' | 'kinds' | 'options' | 'params' | 'decision_fields' | 'effect_units'
+
+/**
+ * 名前の表の 1 つからキーの名前を引く関数を返すフック
+ *
+ * 名前は画面に持たず, バックエンドの `/api/names` から 1 回だけ読む (options と params は ML-EDA の
+ * OPTION_NAMES と PARAM_NAMES, decision_fields と effect_units は ML-Quest の DECISION_FIELD_NAMES と
+ * EFFECT_UNIT_NAMES). 名前を読み込むまでと, 表に無いキーのときは, キーのまま
+ */
+export function useNameOf(table: FlatTable): (key: string) => string {
+  const names = useNames()?.[table]
+  return useCallback((key: string) => lookup(names, key), [names])
+}
+
+/**
+ * 意思決定の欄の名前を引く関数を返すフック
+ *
+ * 型を渡せば, 型ごとに名前の変わる欄 (ML-Quest の DECISION_TYPE_FIELD_NAMES) を先に引き, 無ければ
+ * DECISION_FIELD_NAMES から引く. 名前を読み込むまでと, 表に無い欄のときは, 欄の key のまま
+ */
+export function useDecisionFieldName(): (key: string, type?: string) => string {
+  const names = useNames()
+  const fields = names?.decision_fields
+  const typeFields = names?.decision_type_fields
+  return useCallback(
+    (key: string, type?: string) => {
+      const own =
+        type !== undefined && typeFields && Object.hasOwn(typeFields, type)
+          ? typeFields[type]
+          : undefined
+      return own && Object.hasOwn(own, key) ? own[key]! : lookup(fields, key)
+    },
+    [fields, typeFields],
+  )
+}

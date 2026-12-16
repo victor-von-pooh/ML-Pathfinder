@@ -765,7 +765,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await page.getByRole('button', { name: '求める' }).click()
   const sections = page.getByRole('group', { name: /の幅$/ })
   await expect(sections).toHaveCount(2, { timeout: 20_000 })
-  await expect(sections.first()).toHaveAccessibleName('足りないときの損の幅')
+  await expect(sections.first()).toHaveAccessibleName('1 単位足りないときの損の幅')
   await expect(sections.first()).toContainText('決め手')
   await expect(sections.first()).toContainText('今のやり方の損（30 日あたり）')
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
@@ -813,14 +813,14 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   await openSample(page, CLASSIFICATION_SAMPLE)
   // 節の一覧のボタンは Pathfinder 自身の短い名前 (ML-Quest の題ではない)
   await page.getByRole('button', { name: /損得と制約/ }).click()
-  await expect(page.getByLabel(/当たりをどうしたいか/)).toHaveCount(0)
+  await expect(page.getByLabel(/効果の向き/)).toHaveCount(0)
   await page.getByLabel(/効果の渡し方/).selectOption('uplift')
-  await page.getByLabel(/^効果 \(/).fill('-0.1')
+  await page.getByLabel(/^行動の効果 \(/).fill('-0.1')
   await page.getByRole('button', { name: '保存' }).first().click()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
     '向き (effect_goal',
   )
-  await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
+  await page.getByLabel(/効果の向き/).selectOption('reduce')
   await page.getByRole('button', { name: '保存' }).first().click()
   await expect(page.getByRole('region', { name: '確認' })).not.toContainText('effect_goal')
   // 無作為に割り当てて確かめる案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
@@ -879,7 +879,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
   await expect(page.getByText(/予測の使い道: 後段の仕組みに渡す/)).toBeVisible()
 })
 
-test('相手をまとめる列を選ぶと, 分割が相手ごとになって後ろの段階に渡る', async ({ page }) => {
+test('相手をまとめる列を選ぶと, 分割がグループごとになって後ろの段階に渡る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
   await page.getByRole('button', { name: /機械学習の役割/ }).click()
@@ -888,7 +888,7 @@ test('相手をまとめる列を選ぶと, 分割が相手ごとになって後
   await page
     .getByLabel(contains(questionTitle('ml.parts.0.group_column')))
     .selectOption('member_id')
-  const handoff = page.getByText(/分割は\s*相手ごと/)
+  const handoff = page.getByText(/分割は\s*グループごと/)
   await expect(handoff).toBeVisible()
   await expect(page.getByText(/相手をまとめる列\s*member_id/)).toBeVisible()
 })
@@ -2171,7 +2171,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   await expect(card.getByText(/^結果の列/)).toHaveText(/purchased\s*\(起きたか\)/)
   await expect(card.getByText(/^見積もりに使う列/)).toHaveText(/age\s*visits/)
   await expect(card.getByText(/^除く列/)).toHaveText(/used/)
-  await expect(card.getByText(/分割は層別/)).toBeVisible()
+  await expect(card.getByText(/分割は層化/)).toBeVisible()
   await expect(card.getByText(/^効果は処置したとき/)).toContainText('確率の差')
   await expect(card.getByText(/見るか\) は 0\.3/)).toContainText('配る数の上限は 50')
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText(
@@ -2380,7 +2380,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card.getByText(/^商品の id の列/)).toHaveText(/product_id/)
   await expect(card.getByText(/^予測に使う列/)).toHaveText(/category\s*weekday/)
   await expect(card.getByText(/^除く列/)).toHaveText(/left/)
-  await expect(card.getByText(/分割は層別/)).toBeVisible()
+  await expect(card.getByText(/分割は層化/)).toBeVisible()
   await expect(card.getByText(/^今の値段は/)).toContainText('中央値')
   await expect(card.getByText(/^値段の候補 \(/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
   await expect(card.getByText(/^値段を変える幅の上限 \(/)).toContainText('は 10 %')
@@ -2541,8 +2541,8 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   // 7 の節で, 損の比で発注の数を決める判断と, 2 つの損と上限を答える
   await nav.getByRole('button', { name: /^7\b/ }).click()
   await page.getByLabel(questionTitle('action.decision'), { exact: true }).selectOption('order')
-  await page.getByLabel(/^1 つ足りないときの損 \(/).fill('3')
-  await page.getByLabel(/^1 つ余ったときの損 \(/).fill('1')
+  await page.getByLabel(/^品切れの損 \(/).fill('3')
+  await page.getByLabel(/^売れ残りの損 \(/).fill('1')
   await page.getByLabel(/^発注の数の上限 \(/).fill('60')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(

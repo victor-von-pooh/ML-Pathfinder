@@ -89,7 +89,8 @@ def client(tmp_path: Path) -> TestClient:
 
 def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     """
-    /api/names が ML-EDA の手順とデータの種類の名前をそのまま返すことを確認する関数
+    /api/names が ML-EDA と ML-Quest の名前の表をそのまま返すことを確認する
+    関数
 
     Parameters
     ----------
@@ -101,7 +102,18 @@ def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     None
     """
     names = client.get("/api/names").json()
-    assert names == {"steps": ml_eda.STEP_NAMES, "kinds": ml_eda.KIND_NAMES}
+    assert names == {
+        "steps": ml_eda.STEP_NAMES,
+        "kinds": ml_eda.KIND_NAMES,
+        "options": ml_eda.OPTION_NAMES,
+        "params": ml_eda.PARAM_NAMES,
+        "decision_fields": ml_quest.DECISION_FIELD_NAMES,
+        "decision_type_fields": ml_quest.DECISION_TYPE_FIELD_NAMES,
+        "effect_units": ml_quest.EFFECT_UNIT_NAMES,
+    }
+    # 画面のテストが使う写しも同じ中身
+    copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
+    assert json.loads(copy.read_text(encoding="utf-8")) == names
     assert names["steps"]["one_hot"] == "ワンホットエンコード"
     # 列の予測の雛形の候補を出す入力の種類は, 全て名前がある
     assert {"table", "image", "text", "pointcloud"} <= set(names["kinds"])
@@ -4150,7 +4162,8 @@ def test_sensitivity(client: TestClient, tmp_path: Path) -> None:
     flipped = client.post(f"{url}/sensitivity",
                           json={"ranges": {"under_cost": [300, 100]}})
     assert flipped.json()["detail"] == (
-        "足りないときの損 (under_cost) の幅は下を上以下にしてください。"
+        "1 単位足りないときの損 (under_cost) の幅は下を上以下にして"
+        "ください。"
     )
     # 点の数は ML-Quest の下限と上限の外 (エラーメッセージは欄の名前 points を
     # 含む)

@@ -38,6 +38,7 @@ import { fileName } from '../../lib/format'
 import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
+import { useKindName } from '../../lib/useNames'
 
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
@@ -992,6 +993,12 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
 // 入れている間に時間の目安を出す下限の秒 (選んだときの確認と同じ)
 const ESTIMATE_SECONDS = 15
 
+/** データの種類の名前 (ML-EDA の KIND_NAMES を /api/names から引く. 読むまではキーのまま) */
+function KindName({ kind }: { kind: string }) {
+  const kindName = useKindName()
+  return <>{kindName(kind)}</>
+}
+
 /**
  * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
  * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
@@ -1071,7 +1078,7 @@ function SourceInput({
       {overview && (
         <p className="text-xs text-ink-2">
           {overview.rows.toLocaleString()} 行、{overview.columns} 列（
-          {overview.kind === 'timeseries' ? '時系列' : '表'}
+          <KindName kind={overview.kind === 'timeseries' ? 'timeseries' : 'table'} />
           {overview.start && overview.end
             ? `、${overview.start.slice(0, 10)} から ${overview.end.slice(0, 10)}`
             : ''}
