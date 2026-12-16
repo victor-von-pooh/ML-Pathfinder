@@ -109,6 +109,6 @@ export function laterUse(id: string): string | null {
   if (key === 'unit')
     return '推論の結論の文に使います。「80 件のうち 20 件」の「件」が、この数え方になります。'
   if (key === 'loss_unit')
-    return '推論の結論の文に使います。結論の下の費用や見込みの損得の数に、この単位が付きます。'
+    return '推論の結論の文に使います。結論の下に出る費用や見込みの損得に、この単位が付きます。'
   return null
 }
