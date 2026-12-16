@@ -44,7 +44,8 @@ function serverErrorText(status: number): string {
  */
 export async function fetchApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   try {
-    return await fetch(input, init)
+    // init が無ければ fetch にも渡さない (呼び出しの形を fetch を直に呼んだときと同じにする)
+    return await (init === undefined ? fetch(input) : fetch(input, init))
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new Error(FETCH_FAILED_TEXT)
