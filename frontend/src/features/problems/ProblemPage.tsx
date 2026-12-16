@@ -298,7 +298,7 @@ function SectionList({
     )
   return (
     <>
-      <div className="xl:hidden">
+      <div className="@min-[36rem]/main:hidden">
         <label htmlFor="section-select" className="mb-1 block text-xs text-ink-2">
           節
         </label>
@@ -326,7 +326,7 @@ function SectionList({
       </div>
       <nav
         aria-label="問いの節"
-        className="hidden xl:sticky xl:top-0 xl:block xl:max-h-[calc(100vh-8rem)] xl:overflow-auto"
+        className="hidden @min-[36rem]/main:sticky @min-[36rem]/main:top-0 @min-[36rem]/main:block @min-[36rem]/main:max-h-[calc(100vh-8rem)] @min-[36rem]/main:overflow-auto"
       >
         <ol className="flex flex-col gap-1">
           {problem.progress.sections.map((section) => {
@@ -1677,16 +1677,23 @@ export function ProblemPage() {
                 jumping.current = { id: question.id, section }
                 setExpanded((now) => ({ ...now, [`${id}:${question.id}`]: true }))
               }}
-              className="mt-2 flex w-full items-baseline gap-3 rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
+              className="@container mt-2 w-full rounded-md border border-line px-3 py-1.5 text-left text-sm hover:bg-surface-2"
             >
-              {/* 狭い幅では切れるので, 全文は title で読めるようにする */}
-              <span title={question.title} className="max-w-[50%] shrink-0 truncate text-ink-2">
-                {question.title}
+              {/* 行の幅が狭いときは, 1 段目に題, 2 段目に答えと「開いて直す」を置く (1 行に並べると, 問いの列が
+                  狭い画面で答えが 1 字しか見えないため). 幅に余裕があるときだけ 1 行に並べる.
+                  切れたところの全文は title で読めるようにする */}
+              <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @min-[30rem]:grid-cols-[minmax(0,50%)_minmax(0,1fr)_auto]">
+                <span
+                  title={question.title}
+                  className="col-span-2 truncate text-ink-2 @min-[30rem]:col-span-1"
+                >
+                  {question.title}
+                </span>
+                <span title={answerSummary(question)} className="min-w-0 truncate">
+                  {answerSummary(question)}
+                </span>
+                <span className="text-xs text-accent-text">開いて直す</span>
               </span>
-              <span title={answerSummary(question)} className="min-w-0 flex-1 truncate">
-                {answerSummary(question)}
-              </span>
-              <span className="shrink-0 text-xs text-accent-text">開いて直す</span>
             </button>
           )}
           <div id={`answer-${question.id}`} hidden={collapsed}>
@@ -1854,357 +1861,371 @@ export function ProblemPage() {
         title={problem.name}
         subtitle="問いに答え、機械学習に任せる所を決める。"
       />
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          <Card title="要点">
-            {/* 進み具合, 確認, 学習のプロジェクトを同じ形の数字の枠で並べる (3 つを一目で読み比べられるように) */}
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
-              {/* 答えで問いが増えても下がらない節の単位で, 問題の一覧の行と同じ言い方で出す.
+      {/* ① 決める欄. 幅が足りれば, 左の列に節の問い, 右の列 (20rem) に要点と確認を置く (要点が問いを
+          押し下げず, 問いの続く間も右の列を使うため). 幅が足りなければ要点, 節の問い, 確認の順に縦に並べる.
+          境目は画面の幅でなく, この並びの幅で決める (ML-Studio でチュートリアルの欄を開くと, 段階の画面が
+          画面の幅より狭くなるため) */}
+      <div className="@container">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @min-[38rem]:grid-cols-[minmax(0,1fr)_20rem] @min-[38rem]:grid-rows-[auto_1fr]">
+          <div className="flex min-w-0 flex-col gap-4 @min-[38rem]:col-start-2 @min-[38rem]:row-start-1">
+            <Card title="要点">
+              {/* 進み具合, 確認, 学習のプロジェクトを同じ形の数字の枠で並べる (3 つを一目で読み比べられるように) */}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3">
+                {/* 答えで問いが増えても下がらない節の単位で, 問題の一覧の行と同じ言い方で出す.
                   狭い枠で折り返さないよう, 大きい字は括弧の前までにし, 括弧の中は枠の下に小さく添える */}
-              <StatTile label="進み具合" value={progressHead} hint={progressRest || undefined} />
-              <StatTile
-                label="確認"
-                value={
-                  errorCount > 0 ? (
-                    <span className="text-label-fail-text">直す {errorCount} 件</span>
-                  ) : warningCount > 0 ? (
-                    <span className="text-label-warn-text">見直す {warningCount} 件</span>
-                  ) : // 1 問も答えていないうちは, 確認した結果のように読める「食い違いなし」にしない
-                  answered === 0 ? (
-                    'まだ答えがありません'
-                  ) : // 答えていない問いが残るうちは, 済んだと読める「直すところなし」にしない
-                  todo.length > 0 ? (
-                    '食い違いなし'
-                  ) : (
-                    '直すところなし'
-                  )
-                }
-                hint={errorCount > 0 && warningCount > 0 ? `見直す ${warningCount} 件` : undefined}
-              />
-              <StatTile label="学習のプロジェクト" value={projectState} />
-            </div>
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-2 text-[13px] text-ink-2 empty:hidden"
-            >
-              {requiredNote}
-            </p>
-            {!chained && !withoutMl && (
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                {go ? (
-                  <>
-                    {/* ML-Studio の下では, 塗りの緑は次にすることの帯のボタンだけにする (緑を 2 つ並べないため) */}
-                    <Button
-                      icon={go.writes || go.choose ? ArrowRight : FolderOutput}
-                      disabled={go.busy}
-                      aria-describedby="export-reason"
-                      onClick={go.run}
-                    >
-                      {go.label}
-                    </Button>
-                    {go.choose && (
-                      <Button
-                        icon={FolderOutput}
-                        onClick={() => {
-                          // ダイアログで書き出すので, 押して出たエラーは消す
-                          goWrite.reset()
-                          setExporting(true)
-                        }}
-                      >
-                        場所を選んで書き出す
-                      </Button>
-                    )}
-                  </>
-                ) : (
-                  <Button
-                    variant="primary"
-                    icon={FolderOutput}
-                    // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
-                    disabled={!problem.exportable}
-                    aria-describedby={
-                      !problem.exportable || problem.open_errors.length > 0
-                        ? 'export-reason'
-                        : undefined
-                    }
-                    onClick={() => setExporting(true)}
-                  >
-                    学習のプロジェクトを書き出す
-                  </Button>
-                )}
-              </div>
-            )}
-            {chained && !withoutMl && (
-              <p className="mt-4 text-[13px] text-ink-2">
-                段に分けた問題です。学習のプロジェクトは、5 の節の「段」の欄で段ごとに書き出します。
-              </p>
-            )}
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-2 text-[13px] text-warning-text empty:hidden"
-            >
-              {exportMissed === problem.id
-                ? chained
-                  ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
-                  : // ボタンが押せない (雛形を組めない) ときは押すように促さず, 理由の文を案内する
-                    problem.exportable
-                    ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
-                    : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
-                : ''}
-            </p>
-            {!chained && !problem.exportable && !withoutMl && (
-              <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
-                {!problem.export_error
-                  ? '機械学習を使うと決めて答えがそろうと、書き出せます。'
-                  : missingOnly(problem.export_error)
-                    ? // 答えても消えない理由 (型を書き出せないなど) は, 催促が消えた後で ML-Quest が
-                      // 返すので, 書き出せると約束しない
-                      'まだ答えていない問いに答えると、書き出せるかが分かります。'
-                    : withPeriod(problem.export_error)}
-                {problem.ready &&
-                  '渡す値は「詳しく見る」の「後続の段階に渡す値」の欄で見られます。'}
-              </p>
-            )}
-            {!chained && problem.exportable && problem.open_errors.length > 0 && (
-              <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
-                {/* 必須の問いが残らなければ, 任意の問いが残っても書き出す前の一覧と同じ文にする */}
-                {openErrors.length === 0
-                  ? `まだ答えていない問いが ${neededCount} 問あります。`
-                  : neededCount > 0
-                    ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${neededCount} 問あります。`
-                    : `直すところが ${openErrors.length} 件残っています。`}
-                書き出すときに一覧を見て、続けるかを選べます。
-              </p>
-            )}
-            {!chained && go && problem.open_errors.length === 0 && (
-              <p
-                id="export-reason"
-                className="mt-3 text-[13px] text-ink-2"
-                title={go.writes ? go.path : undefined}
-              >
-                {go.writes
-                  ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
-                  : go.choose
-                    ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
-                    : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
-              </p>
-            )}
-            {goWrite.error && (
-              <div className="mt-3">
-                <ErrorBox error={goWrite.error}>
-                  <p className="mt-1 text-xs text-ink-2">
-                    「場所を選んで書き出す」で、場所や上書きを選べます。
-                  </p>
-                </ErrorBox>
-              </div>
-            )}
-            {problem.finished && (
-              <p className="mt-4 text-[15px]">
-                機械学習を使わないと決めて終えました。続けるときは、5
-                の「機械学習を使いますか」を変えます。
-              </p>
-            )}
-            {/* 機械学習を使わないがまだ終えていない問題は, 書き出すボタンの代わりに残りへ案内する
-                (答え終えたときの案内と同じ形) */}
-            {withoutMl && !problem.finished && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
-                <p className="flex-1">
-                  {firstLeft
-                    ? `機械学習を使わないと決めました。${
-                        firstLeft.section === section
-                          ? 'この節に、まだ答えていない問いがあります。'
-                          : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
-                      }答えると、${STAGE_NAMES.problem}を終えられます。`
-                    : errorCount > 0
-                      ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
-                          firstErrorQuestion === undefined
-                            ? '直すところは、確認の欄の一覧から開けます。'
-                            : ''
-                        }`
-                      : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
-                        `機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
-                </p>
-                {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
-                {firstLeft ? (
-                  <Button icon={ArrowRight} onClick={() => jump(firstLeft.id)}>
-                    答えていない問いへ
-                  </Button>
-                ) : (
-                  errorCount > 0 &&
-                  firstErrorQuestion !== undefined && (
-                    <Button icon={ArrowRight} onClick={() => jump(firstErrorQuestion)}>
-                      直すところを開く
-                    </Button>
-                  )
-                )}
-              </div>
-            )}
-          </Card>
-          {formatVersion !== undefined &&
-            problem.file_version !== null &&
-            problem.file_version < formatVersion && (
-              <p
-                role="note"
-                className="rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
-              >
-                {`バージョン ${problem.file_version} のファイルを、今のバージョン ${formatVersion} に移して開きました。`}
-                {`次に変えると、バージョン ${formatVersion} で書きます。`}
-              </p>
-            )}
-          {/* 狭い幅でも 1 列の幅を画面に収める (既定の列は中身の幅まで広がり, ページの横幅を広げるため) */}
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[15rem_minmax(0,1fr)]">
-            <SectionList
-              problem={problem}
-              findings={allFindings}
-              pending={todoIds}
-              declined={declined}
-              current={section}
-              onSelect={select}
-            />
-            <Card
-              title={`${section}. ${title}`}
-              // 見出しは節で変わるので, 区域の名前は変わらない「節の問い」にする
-              name="節の問い"
-              actions={
-                <div className="flex gap-2">
-                  <Button disabled={section <= 1} onClick={() => select(section - 1)}>
-                    前の節
-                  </Button>
-                  <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
-                    次の節
-                  </Button>
-                </div>
-              }
-            >
-              {columns.error && <ErrorBox error={columns.error} />}
-              {pick.error && <ErrorBox error={pick.error} />}
-              {detach.error && <ErrorBox error={detach.error} />}
-              {insight.isFetching && (
-                <p role="status" className="mb-2 text-xs text-ink-3">
-                  入れたデータから答えの候補を出しています…
-                </p>
-              )}
-              {here.length === 0 && (
-                <p className="text-sm text-ink-3">
-                  {problem.uses_ml === false
-                    ? '機械学習を使わないので、この節の問いはありません。'
-                    : problem.uses_ml === null
-                      ? '5 の「機械学習を使いますか」に答えると、この節の問いが出ます。'
-                      : 'この節の問いは、前の節の答え（タスクなど）で必要なくなりました。'}
-                </p>
-              )}
-              {/* 段に分けた問題では, 段ごとの書き出すボタンが主な操作なので段の欄を ① に出す. 段が 1 つの
-                  問題では ② に置く (段を足さなくても書き出せるため) */}
-              {section === 5 && chained && partsPanel}
-              {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
-              {visible
-                .filter((q) => !adjustable(q))
-                .map((question, index, list) => questionBlock(question, index, list, false))}
-              {/* ② に置いた任意の問いの数と, ② を開くボタン (① だけを見る人が, 他にも答えられる問いが
-                  あると分かるように) */}
-              {adjustHere.length > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                  <p className="flex-1">
-                    {`この節には、答えなくても書き出せる任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
-                  </p>
-                  <Button
-                    onClick={() =>
-                      withPane('adjust', () =>
-                        document
-                          .getElementById('adjust-questions')
-                          ?.scrollIntoView({ block: 'start' }),
-                      )
-                    }
-                  >
-                    任意の問いを開く
-                  </Button>
-                </div>
-              )}
-              {/* 畳んだ問いの数と全て出すボタンは, 次に答える問いが替わっても消えないよう, 節の問いの
-                  後に 1 つだけ置く (キーボードで答えたときに focus が外れないように) */}
-              {folded.size > 0 && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-2">
-                  <p className="flex-1">
-                    {`この節には、ほかに ${folded.size} 問あります。「次に答える問い」に答えると、順に出ます。`}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    onClick={() => setRevealed((now) => ({ ...now, [`${id}:${section}`]: true }))}
-                  >
-                    この節の問いを全て出す
-                  </Button>
-                </div>
-              )}
-              {here.length > 0 && !todoHere && nextSection && (
-                <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
-                  <p className="flex-1 text-ink-2">
-                    {`この節の問いは全て済みました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
-                  </p>
-                  <Button
-                    id="field-section-forward"
-                    icon={ArrowRight}
-                    onClick={() => select(nextSection.number)}
-                  >
-                    先へ進む
-                  </Button>
-                </div>
-              )}
-              {here.length > 0 && !todoHere && !nextSection && (
-                <FinishNote
-                  problem={problem}
-                  pending={
-                    pendingQuestion
-                      ? {
-                          id: pendingQuestion.id,
-                          section: pendingQuestion.section,
-                          title:
-                            problem.progress.sections.find(
-                              (s) => s.number === pendingQuestion.section,
-                            )?.title ?? '',
-                        }
-                      : null
+                <StatTile label="進み具合" value={progressHead} hint={progressRest || undefined} />
+                <StatTile
+                  label="確認"
+                  value={
+                    errorCount > 0 ? (
+                      <span className="text-label-fail-text">直す {errorCount} 件</span>
+                    ) : warningCount > 0 ? (
+                      <span className="text-label-warn-text">見直す {warningCount} 件</span>
+                    ) : // 1 問も答えていないうちは, 確認した結果のように読める「食い違いなし」にしない
+                    answered === 0 ? (
+                      'まだ答えがありません'
+                    ) : // 答えていない問いが残るうちは, 済んだと読める「直すところなし」にしない
+                    todo.length > 0 ? (
+                      '食い違いなし'
+                    ) : (
+                      '直すところなし'
+                    )
                   }
-                  errorCount={errorCount}
-                  openErrorCount={openErrors.length}
-                  firstError={firstErrorQuestion ?? null}
-                  go={go}
-                  onJump={jump}
-                  onSection={select}
-                  onExport={(index) => {
-                    // ダイアログで書き出すので, 主なボタンで出たエラーは消す
-                    goWrite.reset()
-                    setExporting(index)
-                  }}
+                  hint={
+                    errorCount > 0 && warningCount > 0 ? `見直す ${warningCount} 件` : undefined
+                  }
                 />
-              )}
-              <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
-                {skipNote ||
-                  (saved?.title && !answer.isPending && !columns.isPending
-                    ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
-                    : '')}
+                <StatTile label="学習のプロジェクト" value={projectState} />
+              </div>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-2 text-[13px] text-ink-2 empty:hidden"
+              >
+                {requiredNote}
               </p>
-              <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
-                {reloaded
-                  ? '問題のファイルが他の段階で書き換えられたので、読み込み直しました。'
+              {!chained && !withoutMl && (
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  {go ? (
+                    <>
+                      {/* ML-Studio の下では, 塗りの緑は次にすることの帯のボタンだけにする (緑を 2 つ並べないため) */}
+                      <Button
+                        icon={go.writes || go.choose ? ArrowRight : FolderOutput}
+                        disabled={go.busy}
+                        aria-describedby="export-reason"
+                        onClick={go.run}
+                      >
+                        {go.label}
+                      </Button>
+                      {go.choose && (
+                        <Button
+                          icon={FolderOutput}
+                          onClick={() => {
+                            // ダイアログで書き出すので, 押して出たエラーは消す
+                            goWrite.reset()
+                            setExporting(true)
+                          }}
+                        >
+                          場所を選んで書き出す
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      icon={FolderOutput}
+                      // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
+                      disabled={!problem.exportable}
+                      aria-describedby={
+                        !problem.exportable || problem.open_errors.length > 0
+                          ? 'export-reason'
+                          : undefined
+                      }
+                      onClick={() => setExporting(true)}
+                    >
+                      学習のプロジェクトを書き出す
+                    </Button>
+                  )}
+                </div>
+              )}
+              {chained && !withoutMl && (
+                <p className="mt-4 text-[13px] text-ink-2">
+                  段に分けた問題です。学習のプロジェクトは、5
+                  の節の「段」の欄で段ごとに書き出します。
+                </p>
+              )}
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-2 text-[13px] text-warning-text empty:hidden"
+              >
+                {exportMissed === problem.id
+                  ? chained
+                    ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
+                    : // ボタンが押せない (雛形を組めない) ときは押すように促さず, 理由の文を案内する
+                      problem.exportable
+                      ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
+                      : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
                   : ''}
               </p>
+              {!chained && !problem.exportable && !withoutMl && (
+                <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
+                  {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
+                  {!problem.export_error
+                    ? '機械学習を使うと決めて答えがそろうと、書き出せます。'
+                    : missingOnly(problem.export_error)
+                      ? // 答えても消えない理由 (型を書き出せないなど) は, 催促が消えた後で ML-Quest が
+                        // 返すので, 書き出せると約束しない
+                        'まだ答えていない問いに答えると、書き出せるかが分かります。'
+                      : withPeriod(problem.export_error)}
+                  {problem.ready &&
+                    '渡す値は「詳しく見る」の「後続の段階に渡す値」の欄で見られます。'}
+                </p>
+              )}
+              {!chained && problem.exportable && problem.open_errors.length > 0 && (
+                <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
+                  {/* 必須の問いが残らなければ, 任意の問いが残っても書き出す前の一覧と同じ文にする */}
+                  {openErrors.length === 0
+                    ? `まだ答えていない問いが ${neededCount} 問あります。`
+                    : neededCount > 0
+                      ? `直すところが ${openErrors.length} 件、まだ答えていない問いが ${neededCount} 問あります。`
+                      : `直すところが ${openErrors.length} 件残っています。`}
+                  書き出すときに一覧を見て、続けるかを選べます。
+                </p>
+              )}
+              {!chained && go && problem.open_errors.length === 0 && (
+                <p
+                  id="export-reason"
+                  className="mt-3 text-[13px] text-ink-2"
+                  title={go.writes ? go.path : undefined}
+                >
+                  {go.writes
+                    ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
+                    : go.choose
+                      ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
+                      : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
+                </p>
+              )}
+              {goWrite.error && (
+                <div className="mt-3">
+                  <ErrorBox error={goWrite.error}>
+                    <p className="mt-1 text-xs text-ink-2">
+                      「場所を選んで書き出す」で、場所や上書きを選べます。
+                    </p>
+                  </ErrorBox>
+                </div>
+              )}
+              {problem.finished && (
+                <p className="mt-4 text-[15px]">
+                  機械学習を使わないと決めて終えました。続けるときは、5
+                  の「機械学習を使いますか」を変えます。
+                </p>
+              )}
+              {/* 機械学習を使わないがまだ終えていない問題は, 書き出すボタンの代わりに残りへ案内する
+                (答え終えたときの案内と同じ形) */}
+              {withoutMl && !problem.finished && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
+                  <p className="flex-1">
+                    {firstLeft
+                      ? `機械学習を使わないと決めました。${
+                          firstLeft.section === section
+                            ? 'この節に、まだ答えていない問いがあります。'
+                            : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
+                        }答えると、${STAGE_NAMES.problem}を終えられます。`
+                      : errorCount > 0
+                        ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
+                            firstErrorQuestion === undefined
+                              ? '直すところは、確認の欄の一覧から開けます。'
+                              : ''
+                          }`
+                        : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
+                          `機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
+                  </p>
+                  {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
+                  {firstLeft ? (
+                    <Button icon={ArrowRight} onClick={() => jump(firstLeft.id)}>
+                      答えていない問いへ
+                    </Button>
+                  ) : (
+                    errorCount > 0 &&
+                    firstErrorQuestion !== undefined && (
+                      <Button icon={ArrowRight} onClick={() => jump(firstErrorQuestion)}>
+                        直すところを開く
+                      </Button>
+                    )
+                  )}
+                </div>
+              )}
             </Card>
+            {formatVersion !== undefined &&
+              problem.file_version !== null &&
+              problem.file_version < formatVersion && (
+                <p
+                  role="note"
+                  className="rounded-lg border border-line bg-surface-2 px-4 py-2 text-xs"
+                >
+                  {`バージョン ${problem.file_version} のファイルを、今のバージョン ${formatVersion} に移して開きました。`}
+                  {`次に変えると、バージョン ${formatVersion} で書きます。`}
+                </p>
+              )}
           </div>
-        </div>
-        {/* 確認のエラーは ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを
+          {/* 節の一覧を左に並べるかも, 節の問いの列の幅で決める (2 列にして狭くなった列で, 問いが細くならないように) */}
+          <div className="@container/main min-w-0 @min-[38rem]:col-start-1 @min-[38rem]:row-span-2 @min-[38rem]:row-start-1">
+            {/* 狭い幅でも 1 列の幅を画面に収める (既定の列は中身の幅まで広がり, ページの横幅を広げるため) */}
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @min-[36rem]/main:grid-cols-[15rem_minmax(0,1fr)]">
+              <SectionList
+                problem={problem}
+                findings={allFindings}
+                pending={todoIds}
+                declined={declined}
+                current={section}
+                onSelect={select}
+              />
+              <Card
+                title={`${section}. ${title}`}
+                // 見出しは節で変わるので, 区域の名前は変わらない「節の問い」にする
+                name="節の問い"
+                actions={
+                  <div className="flex gap-2">
+                    <Button disabled={section <= 1} onClick={() => select(section - 1)}>
+                      前の節
+                    </Button>
+                    <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
+                      次の節
+                    </Button>
+                  </div>
+                }
+              >
+                {columns.error && <ErrorBox error={columns.error} />}
+                {pick.error && <ErrorBox error={pick.error} />}
+                {detach.error && <ErrorBox error={detach.error} />}
+                {insight.isFetching && (
+                  <p role="status" className="mb-2 text-xs text-ink-3">
+                    入れたデータから答えの候補を出しています…
+                  </p>
+                )}
+                {here.length === 0 && (
+                  <p className="text-sm text-ink-3">
+                    {problem.uses_ml === false
+                      ? '機械学習を使わないので、この節の問いはありません。'
+                      : problem.uses_ml === null
+                        ? '5 の「機械学習を使いますか」に答えると、この節の問いが出ます。'
+                        : 'この節の問いは、前の節の答え（タスクなど）で必要なくなりました。'}
+                  </p>
+                )}
+                {/* 段に分けた問題では, 段ごとの書き出すボタンが主な操作なので段の欄を ① に出す. 段が 1 つの
+                  問題では ② に置く (段を足さなくても書き出せるため) */}
+                {section === 5 && chained && partsPanel}
+                {/* 書きかけが節を移っても消えないように, 全ての節の問いを置いて今の節だけを見せる */}
+                {visible
+                  .filter((q) => !adjustable(q))
+                  .map((question, index, list) => questionBlock(question, index, list, false))}
+                {/* ② に置いた任意の問いの数と, ② を開くボタン (① だけを見る人が, 他にも答えられる問いが
+                  あると分かるように) */}
+                {adjustHere.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                    <p className="flex-1">
+                      {`この節には、答えなくても書き出せる任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
+                    </p>
+                    <Button
+                      onClick={() =>
+                        withPane('adjust', () =>
+                          document
+                            .getElementById('adjust-questions')
+                            ?.scrollIntoView({ block: 'start' }),
+                        )
+                      }
+                    >
+                      任意の問いを開く
+                    </Button>
+                  </div>
+                )}
+                {/* 畳んだ問いの数と全て出すボタンは, 次に答える問いが替わっても消えないよう, 節の問いの
+                  後に 1 つだけ置く (キーボードで答えたときに focus が外れないように) */}
+                {folded.size > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-line px-3 py-2 text-sm text-ink-2">
+                    <p className="flex-1">
+                      {`この節には、ほかに ${folded.size} 問あります。「次に答える問い」に答えると、順に出ます。`}
+                    </p>
+                    <Button
+                      variant="ghost"
+                      onClick={() => setRevealed((now) => ({ ...now, [`${id}:${section}`]: true }))}
+                    >
+                      この節の問いを全て出す
+                    </Button>
+                  </div>
+                )}
+                {here.length > 0 && !todoHere && nextSection && (
+                  <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm">
+                    <p className="flex-1 text-ink-2">
+                      {`この節の問いは全て済みました。${errorsHere > 0 ? `直すところが ${errorsHere} 件残っています。` : ''}次は「${nextSection.title}」の節です。`}
+                    </p>
+                    <Button
+                      id="field-section-forward"
+                      icon={ArrowRight}
+                      onClick={() => select(nextSection.number)}
+                    >
+                      先へ進む
+                    </Button>
+                  </div>
+                )}
+                {here.length > 0 && !todoHere && !nextSection && (
+                  <FinishNote
+                    problem={problem}
+                    pending={
+                      pendingQuestion
+                        ? {
+                            id: pendingQuestion.id,
+                            section: pendingQuestion.section,
+                            title:
+                              problem.progress.sections.find(
+                                (s) => s.number === pendingQuestion.section,
+                              )?.title ?? '',
+                          }
+                        : null
+                    }
+                    errorCount={errorCount}
+                    openErrorCount={openErrors.length}
+                    firstError={firstErrorQuestion ?? null}
+                    go={go}
+                    onJump={jump}
+                    onSection={select}
+                    onExport={(index) => {
+                      // ダイアログで書き出すので, 主なボタンで出たエラーは消す
+                      goWrite.reset()
+                      setExporting(index)
+                    }}
+                  />
+                )}
+                <p role="status" aria-live="polite" className="mt-2 text-xs text-ink-3">
+                  {skipNote ||
+                    (saved?.title && !answer.isPending && !columns.isPending
+                      ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
+                      : '')}
+                </p>
+                <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
+                  {reloaded
+                    ? '問題のファイルが他の段階で書き換えられたので、読み込み直しました。'
+                    : ''}
+                </p>
+              </Card>
+            </div>
+          </div>
+          {/* 確認のエラーは ① に置く (直すところは段階を済みにさせず, 次にすることのバーの「直すところを
             直す」もここを指すため). 注意と参考は段階を止めないので ③ に分ける */}
-        <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6 text-[15px]">
-          <FindingsCard
-            problem={problem}
-            all={allFindings.filter((f) => !ahead(f))}
-            pending={todoIds}
-            left={leftTotal}
-            nextIn={(number) => focused(visible, todoIds, number).next}
-            onJump={jump}
-            onOpenNotes={goNotes}
-          />
+          {/* 2 列のときは, 問いを下へ送る間も確認のカードを右の列の上に残す (右の列が空にならないように.
+            高さの上限は節の一覧とそろえる) */}
+          <div className="flex min-w-0 flex-col gap-6 text-[15px] @min-[38rem]:sticky @min-[38rem]:top-0 @min-[38rem]:col-start-2 @min-[38rem]:row-start-2 @min-[38rem]:max-h-[calc(100vh-8rem)] @min-[38rem]:self-start @min-[38rem]:overflow-auto">
+            <FindingsCard
+              problem={problem}
+              all={allFindings.filter((f) => !ahead(f))}
+              pending={todoIds}
+              left={leftTotal}
+              nextIn={(number) => focused(visible, todoIds, number).next}
+              onJump={jump}
+              onOpenNotes={goNotes}
+            />
+          </div>
         </div>
       </div>
       <div className="mt-6 flex flex-col gap-6">

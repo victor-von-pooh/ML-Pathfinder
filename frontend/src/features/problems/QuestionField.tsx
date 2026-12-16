@@ -822,15 +822,19 @@ function LinksInput({
         前の段の目的変数に答えると、その出力の列をこの段の入力につなげます。
       </p>
     )
+  // 2 列にするかは画面でなく欄の幅で決める (問いの列が狭い画面でラベルが潰れないように)
   return (
-    <div className="flex flex-col gap-2">
+    <div className="@container flex flex-col gap-2">
       <ul className="flex flex-col gap-2">
         {outputs.map((choice) => {
           const key = keyOf(choice.part, choice.output)
           const id = `q-${question.id}-${choice.part}-${choice.output}`
           const value = draft[key] ?? ''
           return (
-            <li key={key} className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_14rem]">
+            <li
+              key={key}
+              className="grid items-center gap-2 @min-[26rem]:grid-cols-[minmax(0,1fr)_14rem]"
+            >
               <label htmlFor={id} className="text-sm break-words">
                 「{choice.part}」の段の <span className="font-mono">{choice.output}</span>{' '}
                 を入れる列
@@ -906,8 +910,9 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
   const draft = kind && known ? decisionDraft(kind, all, values) : null
   // 知らない型は保存できない (選び直すまで, 保存した答えをそのまま残す)
   const dirty = kind && !known ? false : draft ? !sameDecision(draft, saved) : saved !== null
+  // 欄を 2 列にするかは画面でなく欄の幅で決める (問いの列が狭い画面で欄が細くならないように)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <select
         id={`q-${question.id}`}
         value={kind}
@@ -927,7 +932,7 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
         ))}
       </select>
       {fields.length > 0 && (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2 @min-[26rem]:grid-cols-2">
           {fields.map((field) => (
             <div key={field.key}>
               <label
