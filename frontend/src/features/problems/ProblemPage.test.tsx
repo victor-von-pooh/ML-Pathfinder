@@ -319,15 +319,17 @@ describe('ProblemPage のパス', () => {
   })
 
   /** 決まった問題を返す API で, パスを見ながら開く */
-  function renderProblem(problem: Problem, entry: string) {
+  function renderProblem(problem: Problem, entry: string, dataFindings: Finding[] = []) {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
         const url = String(input)
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
-        if (url.endsWith('/insight'))
-          return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+        if (url.includes('/insight'))
+          return Promise.resolve(
+            Response.json({ overview: null, suggestions: [], findings: dataFindings }),
+          )
         return Promise.resolve(Response.json(problem))
       }),
     )
@@ -529,6 +531,34 @@ describe('ProblemPage のパス', () => {
       await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
     ).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+  })
+
+  it('書き出すダイアログの見直すところは, データからの確認も含めて要点と同じ数にする', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true
+    }
+    const kpi = { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true }
+    // データからの確認は, 手元のデータを入れたときだけ読む
+    const source = dataQuestion('/data/churn.csv')
+    renderProblem(
+      {
+        ...PROBLEM,
+        uses_ml: true,
+        exportable: true,
+        questions: [PROBLEM.questions[0]!, kpi, source],
+        findings: [{ level: 'warning', id: 'issue.kpi.name', message: '指標が食い違います。' }],
+      },
+      '/problems/aaaaaaaaaaaa?section=2&export=0',
+      [{ level: 'warning', id: 'data', message: 'データが 80 行と少ないです。' }],
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(await within(summary).findByText('見直す 2 件')).toBeInTheDocument()
+    const dialog = await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' })
+    expect(
+      within(dialog).getByRole('heading', { name: '見直すところが 2 件あります' }),
+    ).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('データが 80 行と少ないです。')
+    expect(dialog).toHaveTextContent('指標が食い違います。')
   })
 
   it('機械学習を使わない問題で答えていない問いも直すところも無いのに終えていなければ, 確認の欄へ案内する', async () => {

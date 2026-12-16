@@ -64,11 +64,11 @@ function exportInit(fetchMock: ReturnType<typeof vi.fn>): RequestInit {
 }
 
 /** ダイアログを描く (問い合わせの部品で包む) */
-function renderDialog(problem: Problem) {
+function renderDialog(problem: Problem, reviews?: Finding[]) {
   const client = new QueryClient()
   return render(
     <QueryClientProvider client={client}>
-      <ProjectDialog problem={problem} onClose={() => undefined} />
+      <ProjectDialog problem={problem} onClose={() => undefined} reviews={reviews} />
     </QueryClientProvider>,
   )
 }
@@ -1103,6 +1103,49 @@ describe('ProjectDialog', () => {
     expect(
       screen.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }),
     ).toBeEnabled()
+  })
+
+  it('問題の画面から渡された見直すところを, 要点と同じ数で出し, 先の節の分は別の見出しに分ける', () => {
+    const SOURCE: Question = { ...KIND, id: 'data.source', title: '手元のデータはどこにありますか' }
+    const UNIT: Question = { ...KIND, id: 'action.terms.unit', section: 3, title: '数え方' }
+    // データからの確認と, 推論の結論の文に使う問いの見直すところ (要点と確認の欄の 2 件)
+    const small: Finding = { level: 'warning', id: 'data', message: 'データが 80 行と少ないです。' }
+    const unit: Finding = { level: 'warning', id: 'action.terms.unit', message: '数え方が空です。' }
+    renderDialog(
+      {
+        ...problemWith([]),
+        questions: [KIND, OWNER, SOURCE, UNIT, STOP],
+        findings: [unit, REVIEW],
+      },
+      [small, unit],
+    )
+    expect(screen.getByRole('heading', { name: '見直すところが 2 件あります' })).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: '見直すところが 2 件あります' })
+    // データからの確認は 5 の節のデータの場所の問いの題で出す
+    expect(list).toHaveTextContent(
+      '5. 手元のデータはどこにありますか: データが 80 行と少ないです。',
+    )
+    expect(list).toHaveTextContent('3. 数え方: 数え方が空です。')
+    expect(list).toHaveTextContent('「80 件のうち 20 件」の「件」が、この数え方になります。')
+    expect(
+      screen.getByText(
+        'このうち 1 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。',
+      ),
+    ).toBeInTheDocument()
+    expect(list).not.toHaveTextContent('止める条件')
+    // 問題の画面にまだ出していない先の節の見直すところは, 数を混ぜずに別の一覧に出す
+    expect(
+      screen.getByRole('list', { name: 'まだ開いていない先の節の見直すところが 1 件あります' }),
+    ).toHaveTextContent('6. 止める条件: 止める条件が空です。')
+    expect(screen.getByRole('region', { name: '見直すところが 2 件あります' })).toBeInTheDocument()
+  })
+
+  it('先の節の見直すところだけなら, その見出しで枠に名前を付ける', () => {
+    renderDialog({ ...problemWith([]), questions: [KIND, OWNER, STOP], findings: [REVIEW] }, [])
+    expect(screen.queryByRole('heading', { name: /^見直すところが/ })).toBeNull()
+    expect(
+      screen.getByRole('region', { name: 'まだ開いていない先の節の見直すところが 1 件あります' }),
+    ).toBeInTheDocument()
   })
 
   it('見直すところだけの枠は見出しで名前を付ける', () => {
