@@ -459,6 +459,64 @@ describe('ProblemPage のパス', () => {
     expect(screen.getByRole('region', { name: '注意と参考' })).toHaveTextContent('単位が空です。')
   })
 
+  it('答え終えて見直すところだけが残れば, 確認の欄に並べ, 書き出しを止めないことと後の段階の使い道を出す', async () => {
+    const optional = { ...questionOf('issue.kpi.unit', 2, '単位は何ですか'), required: false }
+    const unit = {
+      ...questionOf('action.terms.unit', 2, '行動の対象を、何で数えますか'),
+      required: false,
+    }
+    renderProblem(
+      {
+        ...PROBLEM,
+        questions: [
+          { ...PROBLEM.questions[0]!, value: '廃棄が多い', answered: true },
+          { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true },
+          optional,
+          unit,
+        ],
+        progress: {
+          answered: 2,
+          required: 2,
+          sections: PROBLEM.progress.sections.map((s) => ({ ...s, answered: 1 })),
+        },
+        findings: [
+          { level: 'warning', id: 'issue.kpi.unit', message: '単位が空です。' },
+          { level: 'warning', id: 'action.terms.unit', message: '数え方が空です。' },
+          { level: 'info', id: 'issue.kpi.unit', message: '参考の文です。' },
+        ],
+        through: 2,
+        left: 0,
+      },
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(within(summary).getByText('見直す 2 件')).toBeInTheDocument()
+    // 確認の欄も同じ数を同じ言い方で出し, 直すところが無いという緑の文だけを出さない
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(within(checks).getByRole('heading', { name: '確認 (2)' })).toBeInTheDocument()
+    expect(within(checks).getByRole('heading', { name: '見直す 2 件' })).toBeInTheDocument()
+    expect(checks).toHaveTextContent(
+      '直すところはありません。見直すところは、答えなくても書き出しを止めません。',
+    )
+    expect(checks).not.toHaveTextContent('まだ答えていない問いもありません')
+    expect(checks).toHaveTextContent('このうち 1 件は、推論の段階で結論の文に使います。')
+    const items = within(within(checks).getByRole('list', { name: '見直すところ' })).getAllByRole(
+      'listitem',
+    )
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('単位が空です。')
+    expect(items[0]).not.toHaveTextContent('推論の結論')
+    expect(items[1]).toHaveTextContent('「80 件のうち 20 件」の「件」が、この数え方になります。')
+    // 参考は数だけを出し, ③ に並べる
+    expect(checks).toHaveTextContent('ほかに、参考の項目が 1 件あります。')
+    expect(checks).not.toHaveTextContent('参考の文です。')
+    // 各項目から, その問いへ移れる (jsdom は scrollIntoView を持たない)
+    Element.prototype.scrollIntoView = () => undefined
+    fireEvent.click(within(items[1]!).getByRole('button', { name: /の問いへ$/ }))
+    expect((await screen.findAllByRole('heading', { name: /^2\. / })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('heading', { name: /^1\. / })).toBeNull()
+  })
+
   it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
