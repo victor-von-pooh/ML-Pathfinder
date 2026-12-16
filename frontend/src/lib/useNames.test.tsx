@@ -16,6 +16,7 @@ const EMPTY: Names = {
   decision_fields: {},
   decision_type_fields: {},
   effect_units: {},
+  decision_types: {},
 }
 
 /** /api/names の応答を差し替えた API の下で描く */
@@ -74,6 +75,15 @@ it('表を選んで名前を引き, 読むまでと表に無いキーはキー�
   await waitFor(() => expect(result.current[0]('header')).toBe('列の名前の行'))
   expect(result.current[1]('time')).toBe('時刻の列')
   expect(result.current[1]('toString')).toBe('toString')
+})
+
+it('意思決定の型の名前を読むまではキーのまま, 読んだら ML-Quest の名前を出す', async () => {
+  const wrapper = wrapperWith(() =>
+    Promise.resolve({ ...EMPTY, decision_types: { triage: '振り分ける' } }),
+  )
+  const { result } = renderHook(() => useNameOf('decision_types'), { wrapper })
+  expect(result.current('triage')).toBe('triage')
+  await waitFor(() => expect(result.current('triage')).toBe('振り分ける'))
 })
 
 it('意思決定の欄の名前は, 型ごとの名前を先に引き, 無ければ欄の名前を引く', async () => {
