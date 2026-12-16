@@ -2,6 +2,7 @@ import { ExternalLink, Wrench } from 'lucide-react'
 
 import type { FeatureRequirement } from '../../api/types'
 import { Card } from '../../components/common'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /** 外の案内として開いてよい URL (http か https だけ) */
 function safeUrl(url: string | null): string | null {
@@ -77,7 +78,7 @@ export function RequiresCard({ requires }: { requires: FeatureRequirement[] }) {
       title={
         <span className="flex items-center gap-1.5">
           <Wrench className="size-4" aria-hidden />
-          学習・評価の段階の準備: この問題には次の機能が必要です
+          {STAGE_NAMES.train}の段階の準備: この問題には次の機能が必要です
         </span>
       }
     >

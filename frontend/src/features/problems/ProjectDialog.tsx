@@ -325,8 +325,8 @@ export function ProjectDialog({
               <p className="mt-1">
                 {checked
                   ? rest.length > 0
-                    ? '問題の確認の直すところが残ります。推論の段階に渡す値を作れず、直すまで問題につなげません。'
-                    : '推論の段階に渡す値を作れず、答えるまで問題につなげません。'
+                    ? `問題の確認の直すところが残ります。${STAGE_NAMES.infer}の段階に渡す値を作れず、直すまで問題につなげません。`
+                    : `${STAGE_NAMES.infer}の段階に渡す値を作れず、答えるまで問題につなげません。`
                   : '入れたデータの確認の直すところだけです。渡す値は作れますが、直すまで問題にはつながりません。'}
               </p>
               {dropped && (
@@ -438,8 +438,8 @@ export function ProjectDialog({
                   <li>グループに分ける写真のフォルダを config の data.photos の場所に置きます。</li>
                   <li>
                     推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision])
-                    を入れ、データの分析、モデルの作成・選定、学習・評価の段階は通らずに bundle.py
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
+                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
                     を動かします。写真を既製のモデルで埋め込み、k-means
                     でグループに分けてグループの安定性とグループの要約を outputs/groups
                     に残し、outputs/inference に既製の埋め込みのグループ分けの推論パッケージを作る
@@ -450,7 +450,8 @@ export function ProjectDialog({
                     ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
                   </li>
                   <li>
-                    作った推論パッケージを推論の段階で登録し、写真を渡して、写真ごとのグループとグループの要約を見ます。
+                    作った推論パッケージを{STAGE_NAMES.infer}
+                    の段階で登録し、写真を渡して、写真ごとのグループとグループの要約を見ます。
                     {write.variables?.accept &&
                       '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                   </li>
@@ -464,8 +465,8 @@ export function ProjectDialog({
                   </li>
                   <li>
                     推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision])
-                    を入れ、データの分析、モデルの作成・選定、学習・評価の段階は通らずに bundle.py
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
+                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
                     を動かします。写真を既製のモデルで埋め込み、索引と検証用のクエリに分けて
                     Recall@K と NDCG@K を数え、outputs/inference に検索の推論パッケージを作ります
                     (重みは推論パッケージにコピーせず、使うときに出どころから読みます)。
@@ -475,8 +476,9 @@ export function ProjectDialog({
                     ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
                   </li>
                   <li>
-                    作った推論パッケージを推論の段階で登録し、クエリの写真を渡して、見た目の近い順の写真と
-                    1 件のクエリの待ち時間を見ます。
+                    作った推論パッケージを{STAGE_NAMES.infer}
+                    の段階で登録し、クエリの写真を渡して、見た目の近い順の写真と 1
+                    件のクエリの待ち時間を見ます。
                     {write.variables?.accept &&
                       '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                   </li>
@@ -485,8 +487,8 @@ export function ProjectDialog({
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision])
-                    を入れ、データの分析、モデルの作成・選定、学習・評価の段階は通らずに bundle.py
+                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
+                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
                     を動かします。config (configs/default/bundle.yaml) の ready
                     の値で、outputs/inference に推論パッケージを作ります
                     (重みは推論パッケージにコピーせず、使うときに出どころから読みます)。
@@ -496,7 +498,8 @@ export function ProjectDialog({
                     ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
                   </li>
                   <li>
-                    作った推論パッケージを推論の段階で登録し、画像を渡して種類の名前と信頼度を返します。当たり具合は比べる正解が無いので、別の方法で確認します。
+                    作った推論パッケージを{STAGE_NAMES.infer}
+                    の段階で登録し、画像を渡して種類の名前と信頼度を返します。当たり具合は比べる正解が無いので、別の方法で確認します。
                     {write.variables?.accept &&
                       '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                   </li>
@@ -514,8 +517,8 @@ export function ProjectDialog({
                     を観測と行動の空間に合わせた数で書きます。範囲と方策を使ってよいかは決める人が決めます。
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かして学習する (方策のモデルは model.py の
-                    PolicyNet)。
+                    {STAGE_NAMES.train}の段階で train.py を動かして学習する (方策のモデルは model.py
+                    の PolicyNet)。
                   </li>
                   <li>
                     学習の後に、実験の中の policy/
@@ -528,23 +531,24 @@ export function ProjectDialog({
               ) : type === 'generate' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    データの分析の段階で画像のフォルダを読み、目的変数の無いレシピで検証用の分割を作って
+                    {STAGE_NAMES.data}
+                    の段階で画像のフォルダを読み、目的変数の無いレシピで検証用の分割を作って
                     outputs/dataset に書き出します (画像のフォルダを入れていれば data/
                     にコピーしてあります)。
                   </li>
                   <li>
-                    モデルの作成・選定の段階で組んだ定義
+                    {STAGE_NAMES.model}の段階で組んだ定義
                     (入力はノイズを加えた画像と時刻、出力は加えたノイズ) を models/model.yaml
                     に保存する。定義が無いうちは仮のモデルで学習します。
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かして学習します。loss と、作った画像の見本
-                    (samples/) で見ます。
+                    {STAGE_NAMES.train}の段階で train.py を動かして学習します。loss
+                    と、作った画像の見本 (samples/) で見ます。
                   </li>
                   <li>
                     定義を置いて学習すると、train.py が実験の中の inference/
-                    に件数と種で画像を作る推論パッケージを作るので、推論の段階で登録します
-                    (仮のモデルでは作りません)。
+                    に件数と種で画像を作る推論パッケージを作るので、{STAGE_NAMES.infer}
+                    の段階で登録します (仮のモデルでは作りません)。
                     {write.variables?.accept &&
                       'inference/ は登録できますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                   </li>
@@ -552,25 +556,25 @@ export function ProjectDialog({
               ) : type === 'table' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    データの分析の段階で表を読み、目的変数の無いレシピで検証用の分割を作って
+                    {STAGE_NAMES.data}の段階で表を読み、目的変数の無いレシピで検証用の分割を作って
                     outputs/dataset に書き出します。書き出した列を全て作るので、ID
                     のような列と作らない列は削除し、欠損は埋めるか行を削除します (表を入れていれば
                     data/ にコピーしてあります)。
                   </li>
                   <li>
-                    モデルの作成・選定の段階で表の行を作るモデルを組み、models/model.yaml
-                    に保存する。モデルの作成・選定の段階で開ける例 diffusion_denoiser
+                    {STAGE_NAMES.model}の段階で表の行を作るモデルを組み、models/model.yaml
+                    に保存する。{STAGE_NAMES.model}の段階で開ける例 diffusion_denoiser
                     を、表の列の数と種類の値の数に 合わせて使えます (合わせる数は学習の記録
                     train.log の初めの行に出ます)。定義が無いうちは仮のモデルで学習します。
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かして学習します。列ごとの分布の近さ
+                    {STAGE_NAMES.train}の段階で train.py を動かして学習します。列ごとの分布の近さ
                     (小さいほど良い) と、作った表の見本 (samples/) で見ます。
                   </li>
                   <li>
                     定義を置いて学習すると、train.py が実験の中の inference/
-                    に行の数と種で表を作る推論パッケージを作るので、推論の段階で登録します
-                    (仮のモデルでは作りません)。
+                    に行の数と種で表を作る推論パッケージを作るので、{STAGE_NAMES.infer}
+                    の段階で登録します (仮のモデルでは作りません)。
                     {write.variables?.accept &&
                       'inference/ は登録できますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                   </li>
@@ -583,21 +587,22 @@ export function ProjectDialog({
                     にコピーしてあり、そのまま読みます)。
                   </li>
                   <li>
-                    モデルの作成・選定の段階でユーザーとアイテムの点数を出すモデルを組み、models/model.yaml
-                    に保存します。モデルの作成・選定の段階で開ける例 two_tower_retrieval を、
+                    {STAGE_NAMES.model}
+                    の段階でユーザーとアイテムの点数を出すモデルを組み、models/model.yaml
+                    に保存します。{STAGE_NAMES.model}の段階で開ける例 two_tower_retrieval を、
                     {
                       'ユーザーとアイテムの数に合わせて使えます。合わせる数は、学習の記録 train.log の初めの行に出ます。'
                     }
                     定義が無いうちは仮のモデルで学習します。
                   </li>
                   <li>
-                    学習・評価の段階で train.py
+                    {STAGE_NAMES.train}の段階で train.py
                     を動かして学習します。反応を時刻の順に分け、ユーザーごとに上位 K 件を並べて
                     Recall@K と NDCG (大きいほど良い) を数え、人気順と比べます。
                   </li>
                   <li>
-                    学習の後に、推論パッケージを実験の inference/
-                    に作るので、推論の段階の実験の一覧から登録して推論します。作れない定義のときは、その理由を
+                    学習の後に、推論パッケージを実験の inference/ に作るので、{STAGE_NAMES.infer}
+                    の段階の実験の一覧から登録して推論します。作れない定義のときは、その理由を
                     train.log に書きます。
                     {write.variables?.accept &&
                       'README.md の最後の一覧を直すまで問題にはつながりません。'}
@@ -612,15 +617,16 @@ export function ProjectDialog({
                     行を見分ける列だけ。
                   </li>
                   <li>
-                    モデルの作成・選定の段階で行の特徴から埋め込みを作るモデルを組み、models/model.yaml
-                    に保存します。モデルの作成・選定の段階で開ける例 contrastive_encoder を、
+                    {STAGE_NAMES.model}
+                    の段階で行の特徴から埋め込みを作るモデルを組み、models/model.yaml に保存します。
+                    {STAGE_NAMES.model}の段階で開ける例 contrastive_encoder を、
                     {
                       'エンコード後の列数に合わせて使えます。幅は、学習の記録 train.log の初めの行に出ます。'
                     }
                     定義が無いうちは仮のモデルで学習します。
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かし、シルエット係数 (大きいほど良い)
+                    {STAGE_NAMES.train}の段階で train.py を動かし、シルエット係数 (大きいほど良い)
                     で最も良いモデルを選びます。学習の後にグループの安定性とグループの要約を
                     evaluations/ に書き、列をそのままグループに分けたものと比べます。
                   </li>
@@ -633,17 +639,15 @@ export function ProjectDialog({
               ) : type === 'anomaly' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {
-                      'データの分析の段階で、異常の検知の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。学習用は正常の行だけで、異常の行は検証用とテスト用に入ります。欠損値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)。'
-                    }
+                    {`${STAGE_NAMES.data}の段階で、異常の検知の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。学習用は正常の行だけで、異常の行は検証用とテスト用に入ります。欠損値と種類の列は前処理で無くします (表を入れていれば data/ にコピーしてあります)。`}
                   </li>
                   <li>
                     {distance
                       ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
-                      : 'モデルの作成・選定の段階で行を縮めて戻すオートエンコーダーを組み、models/model.yaml に保存します。その段階で開ける例 tabular_autoencoder を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'}
+                      : `${STAGE_NAMES.model}の段階で行を縮めて戻すオートエンコーダーを組み、models/model.yaml に保存します。その段階で開ける例 tabular_autoencoder を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かします。
+                    {STAGE_NAMES.train}の段階で train.py を動かします。
                     {labeled
                       ? '異常の行のある分割で、Precision@K と PR-AUC を evaluations/ に書きます。'
                       : '正解が無いので、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) を evaluations/ に書きます。'}
@@ -653,27 +657,28 @@ export function ProjectDialog({
                     {!distance && ' (仮のモデルでは作りません)'}。推論の 1
                     回で、異常スコアの高い順に、人が確認できる件数の上限まで行を確認に回します。
                     {write.variables?.accept &&
-                      '推論パッケージは推論の段階で登録して使えます。件数の上限などは、README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。'}
+                      `推論パッケージは${STAGE_NAMES.infer}の段階で登録して使えます。件数の上限などは、README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。`}
                   </li>
                 </ol>
               ) : type === 'uplift' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {`データの分析の段階で、介入の記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は処置で層を作り、全ての分割に処置群と対照群が入ります。処置は無作為に配った記録を前提にするので、処置群と対照群のバランスと、配った後に決まる列を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
+                    {`${STAGE_NAMES.data}の段階で、介入の記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は処置で層を作り、全ての分割に処置群と対照群が入ります。処置は無作為に配った記録を前提にするので、処置群と対照群のバランスと、配った後に決まる列を、${STAGE_NAMES.data}の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
                     {sLearner
-                      ? 'モデルの作成・選定の段階で、行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift_s を、列の数 + 1 (処置の列の分) に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'
-                      : 'モデルの作成・選定の段階で、行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'}
+                      ? `${STAGE_NAMES.model}の段階で、行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift_s を、列の数 + 1 (処置の列の分) に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`
+                      : `${STAGE_NAMES.model}の段階で、行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かします。検証用とテスト用の分割で、Qini 係数
+                    {STAGE_NAMES.train}の段階で train.py
+                    を動かします。検証用とテスト用の分割で、Qini 係数
                     (効果の大きい順に配ったときに、でたらめに配るよりどれだけ良いか) と上位 K
                     割の効果の差 (処置群と対照群の結果の平均の差) と Qini 曲線を evaluations/
                     に書き、行ごとの効果 (uplift_effects.csv) を実験に残します。
                   </li>
                   <li>
-                    {`学習の後に、推論の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し、効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。' : ''}仮のモデルでは作りません)。推論の 1 回で、効果の高い順に上限の数まで配ります`}
+                    {`学習の後に、${STAGE_NAMES.infer}の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し、効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。' : ''}仮のモデルでは作りません)。推論の 1 回で、効果の高い順に上限の数まで配ります`}
                     。配った効果は、配る相手を無作為に分けて試して確認します。
                     {write.variables?.accept &&
                       'README.md の最後の一覧を直すまで問題にはつながりません。'}
@@ -684,15 +689,13 @@ export function ProjectDialog({
               ) : type === 'price' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {`データの分析の段階で、値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は値段の段 (値段の高さで行を分けた組) で層を作ります。値段は試しに変えた記録 (無作為に近い) を前提にするので、商品ごとの試した値段と、値段と他の列の偏りを、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
+                    {`${STAGE_NAMES.data}の段階で、値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は値段の段 (値段の高さで行を分けた組) で層を作ります。値段は試しに変えた記録 (無作為に近い) を前提にするので、商品ごとの試した値段と、値段と他の列の偏りを、${STAGE_NAMES.data}の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
-                    {
-                      'モデルの作成・選定の段階で、行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_price を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'
-                    }
+                    {`${STAGE_NAMES.model}の段階で、行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_price を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
-                    学習・評価の段階で train.py
+                    {STAGE_NAMES.train}の段階で train.py
                     を動かします。学習の後に、今の値段に候補の割合をかけた値段で販売数を予測し、変える幅の上限を超えない候補の中で見込みの利益
                     ((値段 − 原価) × 予測した数)
                     が最も大きい値段を商品ごとに選びます。検証用とテスト用の分割で、販売数の誤差、弾力性
@@ -700,7 +703,7 @@ export function ProjectDialog({
                     evaluations/ に書き、商品ごとの選んだ値段 (price_choices.csv) を実験に残します。
                   </li>
                   <li>
-                    学習の後に、推論の段階が読む値段の決め方 (price_estimator.json)
+                    学習の後に、{STAGE_NAMES.infer}の段階が読む値段の決め方 (price_estimator.json)
                     と前処理のレシピのコピーを実験に残し、値段の推論パッケージを実験の inference/
                     に作ります (config の data.source
                     の元の表があれば、推論パッケージが選んだ値段を実験と比べます。仮のモデルでは作りません)。選ぶ値段は見積もりで、値段を変えた効果は値段を試して確認します。
@@ -713,24 +716,22 @@ export function ProjectDialog({
               ) : type === 'demand' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {`データの分析の段階で、需要の記録の表 (1 行が商品と発注を決める日。正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は発注を決める日の順。過去の販売数は${quoted('lag')}の手順でずらした列に、曜日は${quoted('datetime_parts')}の手順で列にします。商品ごとの記録の日数、欠損の日、在庫が 0 の日を、データの分析の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
+                    {`${STAGE_NAMES.data}の段階で、需要の記録の表 (1 行が商品と発注を決める日。正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は発注を決める日の順。過去の販売数は${quoted('lag')}の手順でずらした列に、曜日は${quoted('datetime_parts')}の手順で列にします。商品ごとの記録の日数、欠損の日、在庫が 0 の日を、${STAGE_NAMES.data}の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
-                    {
-                      'モデルの作成・選定の段階で、行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_demand を、列の数と学ぶ水準の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。'
-                    }
+                    {`${STAGE_NAMES.model}の段階で、行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_demand を、列の数と学ぶ水準の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
-                    学習・評価の段階で train.py を動かします。学ぶ水準 (0.5 と水準 τ を含む) の
-                    pinball loss で学び、学習の後に、発注を決める日の行ごとに τ (品切れの損 /
-                    (品切れの損 + 売れ残りの損))
+                    {STAGE_NAMES.train}の段階で train.py を動かします。学ぶ水準 (0.5 と水準 τ
+                    を含む) の pinball loss で学び、学習の後に、発注を決める日の行ごとに τ
+                    (品切れの損 / (品切れの損 + 売れ残りの損))
                     の分位点から在庫の数を引いた数の切り捨てと切り上げのうち、見込みの損の小さい方を上限で切って発注の数を決めます。検証用とテスト用の分割で、0.5
                     の分位点の誤差、pinball loss
                     と、実際の需要での発注の数の損を前の期間と同じ数の発注の損と比べた結果を
                     evaluations/ に書き、発注の数 (demand_orders.csv) を実験に残します。
                   </li>
                   <li>
-                    学習の後に、推論の段階が読む需要の決め方 (demand_estimator.json)
+                    学習の後に、{STAGE_NAMES.infer}の段階が読む需要の決め方 (demand_estimator.json)
                     と前処理のレシピのコピーを実験に残し、需要の推論パッケージを実験の inference/
                     に作ります (config の data.source
                     の元の表があれば、推論パッケージが出す発注の数を実験と比べます。仮のモデルでは作りません)。発注の数は見積もりで、品切れの多い商品は需要を少なめに見積もるので、実際の損は発注の後の販売数で確認します。
@@ -747,13 +748,13 @@ export function ProjectDialog({
                     にあるデータセットの書き出しの関数で、outputs/dataset に書き出します。
                   </li>
                   <li>
-                    モデルの作成・選定の段階で組んだ定義を models/model.yaml (config の model.spec
+                    {STAGE_NAMES.model}の段階で組んだ定義を models/model.yaml (config の model.spec
                     の場所) に保存します。定義が無いうちは仮のモデルで学習します。
                   </li>
-                  <li>学習・評価の段階で train.py を動かして学習します。</li>
+                  <li>{STAGE_NAMES.train}の段階で train.py を動かして学習します。</li>
                   <li>
                     定義を置いて学習すると、train.py が実験の中の inference/
-                    に推論パッケージを作るので、推論の段階で登録して推論する
+                    に推論パッケージを作るので、{STAGE_NAMES.infer}の段階で登録して推論する
                     (仮のモデルでは作りません)。
                     {write.variables?.accept &&
                       'inference/ は登録できますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
@@ -762,17 +763,17 @@ export function ProjectDialog({
               ) : (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    データの分析の段階でデータを読み、右の「データの分析」の値でデータセットを
-                    outputs/dataset に書き出します。
+                    {STAGE_NAMES.data}の段階でデータを読み、右の「{STAGE_NAMES.data}
+                    」の値でデータセットを outputs/dataset に書き出します。
                   </li>
-                  <li>モデルの作成・選定の段階でモデルを組み、models/model.yaml に置きます。</li>
+                  <li>{STAGE_NAMES.model}の段階でモデルを組み、models/model.yaml に置きます。</li>
                   <li>
-                    学習・評価の段階の「学習の準備」で必要なもの (config の requires)
+                    {STAGE_NAMES.train}の段階の「学習の準備」で必要なもの (config の requires)
                     を入れ、train.py
                     を動かして学習します。今のやり方をデータで書いていれば、検証用とテスト用で今のやり方と比べた評価も残ります。
                   </li>
                   <li>
-                    実験の中の inference/ を推論の段階で登録して推論します。
+                    実験の中の inference/ を{STAGE_NAMES.infer}の段階で登録して推論します。
                     {write.variables?.accept &&
                       'inference/ は登録できますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
                     {write.variables?.dropped &&

@@ -1173,7 +1173,7 @@ export function ProblemPage() {
     return (
       <>
         <PageHeader
-          breadcrumb={<Link to="/">問題の設定</Link>}
+          breadcrumb={<Link to="/">{STAGE_NAMES.problem}</Link>}
           title={
             <>
               <span
@@ -1191,7 +1191,10 @@ export function ProblemPage() {
   if (query.error)
     return (
       <>
-        <PageHeader breadcrumb={<Link to="/">問題の設定</Link>} title="問題を開けません" />
+        <PageHeader
+          breadcrumb={<Link to="/">{STAGE_NAMES.problem}</Link>}
+          title="問題を開けません"
+        />
         <ErrorBox error={query.error} live={false} />
       </>
     )
@@ -1822,7 +1825,7 @@ export function ProblemPage() {
   return (
     <>
       <PageHeader
-        breadcrumb={<Link to="/">問題の設定</Link>}
+        breadcrumb={<Link to="/">{STAGE_NAMES.problem}</Link>}
         title={problem.name}
         subtitle="問いに答え、機械学習に任せる所を決める。"
       />
@@ -1988,15 +1991,15 @@ export function ProblemPage() {
                         firstLeft.section === section
                           ? 'この節に、まだ答えていない問いがあります。'
                           : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
-                      }答えると、問題の設定を終えられます。`
+                      }答えると、${STAGE_NAMES.problem}を終えられます。`
                     : errorCount > 0
-                      ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、問題の設定を終えられます。${
+                      ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
                           firstErrorQuestion === undefined
                             ? '直すところは、確認の欄の一覧から開けます。'
                             : ''
                         }`
                       : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
-                        '機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、問題の設定を終えられます。'}
+                        `機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
                 </p>
                 {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
                 {firstLeft ? (
