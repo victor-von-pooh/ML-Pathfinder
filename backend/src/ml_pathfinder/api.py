@@ -1364,7 +1364,7 @@ def get_info() -> dict[str, Any]:
 
 
 @router.get("/names")
-def get_names() -> dict[str, dict[str, str]]:
+def get_names() -> dict[str, dict[str, Any]]:
     """
     画面に出す名前の表を返す関数 (画面は名前の表を持たず, ここから読む)
 
@@ -1374,13 +1374,29 @@ def get_names() -> dict[str, dict[str, str]]:
 
     Returns
     ----------
-    names: dict[str, dict[str, str]]
+    names: dict[str, dict[str, Any]]
         steps (前処理の手順の名前. ML-EDA の STEP_NAMES), kinds (データの
-        種類の名前. ML-EDA の KIND_NAMES)
+        種類の名前. ML-EDA の KIND_NAMES), options (読み込みの設定の名前.
+        ML-EDA の OPTION_NAMES), params (手順の引数の名前. ML-EDA の
+        PARAM_NAMES), decision_fields (意思決定の欄の名前. ML-Quest の
+        DECISION_FIELD_NAMES), decision_type_fields (意思決定の型ごとに
+        名前の変わる欄. ML-Quest の DECISION_TYPE_FIELD_NAMES),
+        effect_units (効果の単位の名前. ML-Quest の EFFECT_UNIT_NAMES)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
-    names = {"steps": dict(eda.STEP_NAMES), "kinds": dict(eda.KIND_NAMES)}
+    names: dict[str, dict[str, Any]] = {
+        "steps": dict(eda.STEP_NAMES),
+        "kinds": dict(eda.KIND_NAMES),
+        "options": dict(eda.OPTION_NAMES),
+        "params": dict(eda.PARAM_NAMES),
+        "decision_fields": dict(ml_quest.DECISION_FIELD_NAMES),
+        "decision_type_fields": {
+            kind: dict(fields)
+            for kind, fields in ml_quest.DECISION_TYPE_FIELD_NAMES.items()
+        },
+        "effect_units": dict(ml_quest.EFFECT_UNIT_NAMES),
+    }
 
     return names
 

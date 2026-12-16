@@ -619,6 +619,16 @@ export interface Names {
   steps: Record<string, string>
   /** データの種類の名前 (ML-EDA の KIND_NAMES. キーはデータの kind) */
   kinds: Record<string, string>
+  /** 読み込みの設定の名前 (ML-EDA の OPTION_NAMES. キーは読み込みに渡す options の名前) */
+  options: Record<string, string>
+  /** 手順の引数の名前 (ML-EDA の PARAM_NAMES. キーは引数の名前) */
+  params: Record<string, string>
+  /** 意思決定の欄の名前 (ML-Quest の DECISION_FIELD_NAMES. キーは欄の key) */
+  decision_fields: Record<string, string>
+  /** 意思決定の型ごとに名前の変わる欄 (ML-Quest の DECISION_TYPE_FIELD_NAMES. 型ごとの辞書) */
+  decision_type_fields: Record<string, Record<string, string>>
+  /** 効果の単位の名前 (ML-Quest の EFFECT_UNIT_NAMES. キーは結果の種類 binary と amount) */
+  effect_units: Record<string, string>
 }
 
 /** 骨組みの書き出しの結果 */

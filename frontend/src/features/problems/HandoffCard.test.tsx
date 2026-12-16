@@ -4,13 +4,11 @@ import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Choice, Handoff, Info, Names, Problem, Question } from '../../api/types'
+import names from '../../test/names.json'
 import { HandoffCard } from './HandoffCard'
 
-/** 名前の表 (/api/names. データの種類は ML-EDA の KIND_NAMES と同じ名前) */
-const NAMES: Names = {
-  steps: {},
-  kinds: { table: '表', image: '画像', text: '文', pointcloud: '点群' },
-}
+/** 名前の表 (/api/names. バックエンドのテストが /api/names と同じ中身かを確かめる) */
+const NAMES: Names = names
 
 /**
  * 場所の短い形と名前のため, 問い合わせの結果 (/api/info の home と /api/names) を入れた状態で

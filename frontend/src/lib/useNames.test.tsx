@@ -5,7 +5,18 @@ import { expect, it, vi } from 'vitest'
 
 import { ApiContext, createApi } from '../api/client'
 import type { Names } from '../api/types'
-import { useKindName, useQuotedStep } from './useNames'
+import { useDecisionFieldName, useKindName, useNameOf, useQuotedStep } from './useNames'
+
+/** 空の名前の表 (テストごとに使う表だけを入れる) */
+const EMPTY: Names = {
+  steps: {},
+  kinds: {},
+  options: {},
+  params: {},
+  decision_fields: {},
+  decision_type_fields: {},
+  effect_units: {},
+}
 
 /** /api/names の応答を差し替えた API の下で描く */
 function wrapperWith(names: () => Promise<Names>) {
@@ -22,9 +33,7 @@ function wrapperWith(names: () => Promise<Names>) {
 }
 
 it('手順の名前を読むまではキーのまま, 読んだらバックエンドの名前を「」で囲む', async () => {
-  const wrapper = wrapperWith(() =>
-    Promise.resolve({ steps: { lag: 'ラグと移動平均' }, kinds: {} }),
-  )
+  const wrapper = wrapperWith(() => Promise.resolve({ ...EMPTY, steps: { lag: 'ラグと移動平均' } }))
   const { result } = renderHook(() => useQuotedStep(), { wrapper })
   expect(result.current('lag')).toBe('「lag」')
   await waitFor(() => expect(result.current('lag')).toBe('「ラグと移動平均」'))
@@ -41,11 +50,44 @@ it('名前を読めなければキーのまま', async () => {
 
 it('データの種類の名前を読むまではキーのまま, 読んだらバックエンドの名前を出す', async () => {
   const wrapper = wrapperWith(() =>
-    Promise.resolve({ steps: {}, kinds: { pointcloud: '点群', capture: '多視点の撮影' } }),
+    Promise.resolve({ ...EMPTY, kinds: { pointcloud: '点群', capture: '多視点の撮影' } }),
   )
   const { result } = renderHook(() => useKindName(), { wrapper })
   expect(result.current('pointcloud')).toBe('pointcloud')
   await waitFor(() => expect(result.current('pointcloud')).toBe('点群'))
   expect(result.current('capture')).toBe('多視点の撮影')
   expect(result.current('toString')).toBe('toString')
+})
+
+it('表を選んで名前を引き, 読むまでと表に無いキーはキーのまま', async () => {
+  const wrapper = wrapperWith(() =>
+    Promise.resolve({
+      ...EMPTY,
+      options: { header: '列の名前の行' },
+      params: { time: '時刻の列' },
+    }),
+  )
+  const { result } = renderHook(() => [useNameOf('options'), useNameOf('params')] as const, {
+    wrapper,
+  })
+  expect(result.current[0]('header')).toBe('header')
+  await waitFor(() => expect(result.current[0]('header')).toBe('列の名前の行'))
+  expect(result.current[1]('time')).toBe('時刻の列')
+  expect(result.current[1]('toString')).toBe('toString')
+})
+
+it('意思決定の欄の名前は, 型ごとの名前を先に引き, 無ければ欄の名前を引く', async () => {
+  const wrapper = wrapperWith(() =>
+    Promise.resolve({
+      ...EMPTY,
+      decision_fields: { budget: '行動する件数の上限', positive: '当たりのクラス' },
+      decision_type_fields: { treat: { budget: '配る数の上限' } },
+    }),
+  )
+  const { result } = renderHook(() => useDecisionFieldName(), { wrapper })
+  expect(result.current('budget', 'treat')).toBe('budget')
+  await waitFor(() => expect(result.current('budget', 'treat')).toBe('配る数の上限'))
+  expect(result.current('budget')).toBe('行動する件数の上限')
+  expect(result.current('positive', 'treat')).toBe('当たりのクラス')
+  expect(result.current('toString', 'toString')).toBe('toString')
 })

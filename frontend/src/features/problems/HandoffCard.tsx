@@ -4,7 +4,7 @@ import type { Choice, Decision, Handoff, Problem } from '../../api/types'
 import { Badge, Card } from '../../components/common'
 import { useShortPath } from '../../lib/useShortPath'
 import { STAGE_NAMES } from '../../lib/stage'
-import { useKindName } from '../../lib/useNames'
+import { useDecisionFieldName, useKindName, useNameOf } from '../../lib/useNames'
 
 /** 欄の「詳しく」を開いているか (答えで欄の形が替わっても, 開いたままにするため) */
 const OpenContext = createContext<{ open: boolean; setOpen: (open: boolean) => void }>({
@@ -242,6 +242,7 @@ function ModelExample({ problem }: { problem: Problem }) {
  * (ランキングで既製のモデル) は, 検索の判断 (返す件数) と評価の正解の出どころも添える
  */
 function ReadyRow({ problem }: { problem: Problem }) {
+  const fieldName = useDecisionFieldName()
   const ready = problem.handoff?.inference.ready
   const decision = problem.handoff?.inference.decision
   if (!ready) return null
@@ -317,9 +318,9 @@ function ReadyRow({ problem }: { problem: Problem }) {
           <>
             <span className="flex flex-wrap items-center gap-1">
               意思決定: {searchLabel}
-              <Code>{`返す件数: ${String(decision.k)}`}</Code>
+              <Code>{`${fieldName('k')}: ${String(decision.k)}`}</Code>
               {typeof limit === 'number' && (
-                <Code>{`待ち時間の上限: ${String(limit)} ms (ガードレール指標)`}</Code>
+                <Code>{`${fieldName('max_latency_ms')}: ${String(limit)} ms (ガードレール指標)`}</Code>
               )}
             </span>
             <span className="text-xs text-ink-2">
@@ -910,6 +911,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
  * 言葉で出す (顧客ごとの正解の効果は見えず, 当たり具合を行ごとに数える型と違うため)
  */
 function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[] }) {
+  const fieldName = useDecisionFieldName()
+  const unitName = useNameOf('effect_units')
   const handoff = problem.handoff
   const uplift = handoff?.uplift
   if (!handoff || !uplift) return null
@@ -932,7 +935,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
   const decision = inference.decision
   const treat = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'treat')
   const budget = treat?.fields?.find((field) => field.key === 'budget')
-  const budgetName = budget?.label.split(' (')[0] ?? '配る数の上限'
+  const budgetName = budget?.label.split(' (')[0] ?? fieldName('budget', 'treat')
   const rows: [string, string | null][] = [
     ['役割', partLabel(problem, 'role', part.role)],
     ['出力の形', partLabel(problem, 'output', part.output)],
@@ -1005,9 +1008,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             効果は処置したときの結果 − しないときの結果 (
             {uplift.outcome_kind === null
               ? '結果の種類はまだ答えていません'
-              : amount
-                ? '値の差'
-                : '確率の差'}
+              : unitName(amount ? 'amount' : 'binary')}
             )
           </span>
           <span>効果の決め方は {learner}</span>
@@ -1100,17 +1101,18 @@ function limitText(ratio: number): string {
  * 比べで数える評価と, 利益が最も大きい値段を選ぶ判断を言葉で出す (配る判断の型と違う言葉のため)
  */
 function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] }) {
+  const fieldName = useDecisionFieldName()
   const handoff = problem.handoff
   const price = handoff?.price
   if (!handoff || !price) return null
   const { part, data, model, inference } = handoff
   const decision = inference.decision
   const choice = choicesOf(problem, 'action.decision').find((item) => item.value === 'price')
-  // 欄の名前は ML-Quest の欄の言葉の括弧の前まで (引けなければ ML-Quest の名前と同じ言葉)
+  // 欄の名前は ML-Quest の欄の言葉の括弧の前まで (引けなければ ML-Quest の DECISION_FIELD_NAMES の名前)
   const nameOf = (key: string, fallback: string) =>
     choice?.fields?.find((field) => field.key === key)?.label.split(' (')[0] ?? fallback
-  const candidatesName = nameOf('candidates', '値段の候補')
-  const maxName = nameOf('max_change', '値段を変える幅の上限')
+  const candidatesName = nameOf('candidates', fieldName('candidates'))
+  const maxName = nameOf('max_change', fieldName('max_change'))
   const candidates = Array.isArray(decision?.candidates) ? decision.candidates : null
   const max = typeof decision?.max_change === 'number' ? decision.max_change : null
   const rows: [string, string | null][] = [
@@ -1303,18 +1305,19 @@ function orderLevel(decision: Decision | null): number | null {
  * 言葉のため)
  */
 function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[] }) {
+  const fieldName = useDecisionFieldName()
   const handoff = problem.handoff
   const demand = handoff?.demand
   if (!handoff || !demand) return null
   const { part, data, model, inference } = handoff
   const decision = inference.decision?.type === 'order' ? inference.decision : null
   const choice = choicesOf(problem, 'action.decision').find((item) => item.value === 'order')
-  // 欄の名前は ML-Quest の欄の言葉の括弧の前まで (引けなければ ML-Quest の名前と同じ言葉)
+  // 欄の名前は ML-Quest の欄の言葉の括弧の前まで (引けなければ ML-Quest の DECISION_FIELD_NAMES の名前)
   const nameOf = (key: string, fallback: string) =>
     choice?.fields?.find((field) => field.key === key)?.label.split(' (')[0] ?? fallback
-  const shortageName = nameOf('shortage_cost', '品切れの損')
-  const holdingName = nameOf('holding_cost', '売れ残りの損')
-  const maxName = nameOf('max_order', '発注の数の上限')
+  const shortageName = nameOf('shortage_cost', fieldName('shortage_cost'))
+  const holdingName = nameOf('holding_cost', fieldName('holding_cost'))
+  const maxName = nameOf('max_order', fieldName('max_order'))
   const tau = orderLevel(decision)
   const values: [string, unknown][] = decision
     ? [
@@ -1487,6 +1490,8 @@ function HandoffBody({
   /** 問いへ移る (環境の登録名の問いへのリンク) */
   onJump?: (questionId: string) => void
 }) {
+  const paramName = useNameOf('params')
+  const fieldName = useDecisionFieldName()
   const handoff = problem.handoff
   if (!handoff)
     return (
@@ -1537,7 +1542,7 @@ function HandoffBody({
           )}
           {data.time_column && (
             <span>
-              時刻の列 <Code>{data.time_column}</Code> (読み込みで日時の列に指定)
+              {paramName('time')} <Code>{data.time_column}</Code> (読み込みで日時の列に指定)
             </span>
           )}
           {data.min_lag !== null && data.min_lag !== undefined && (
@@ -1548,7 +1553,7 @@ function HandoffBody({
           )}
           {data.series_by.length > 0 && (
             <span className="flex flex-wrap items-center gap-1">
-              系列を分ける列 <Names names={data.series_by} />
+              {paramName('by')} <Names names={data.series_by} />
             </span>
           )}
           <span className="flex flex-wrap items-center gap-1">
@@ -1596,7 +1601,7 @@ function HandoffBody({
                   <Code key={key}>{`${
                     fields.find((f) => f.key === key)?.label ??
                     (key === 'positive'
-                      ? '当たりのクラス'
+                      ? fieldName('positive')
                       : key === 'current'
                         ? '今のやり方の列 (バックテストで比べる)'
                         : key)

@@ -1,6 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import names from '../../test/names.json'
 import { JMA_SHAPE } from '../../test/shapeSample'
 import { ShapeDialog } from './ShapeDialog'
 
@@ -10,20 +12,25 @@ function open(props: Partial<Parameters<typeof ShapeDialog>[0]> = {}) {
     this.open = true
   }
   const onSubmit = vi.fn()
+  // 欄の名前は /api/names から引くので, 名前の表 (/api/names と同じ中身) を入れておく
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(['names'], names)
   render(
-    <ShapeDialog
-      fileName="jma.csv"
-      shape={JMA_SHAPE}
-      current={null}
-      fromPart={null}
-      changing={false}
-      reason={null}
-      busy={false}
-      error={null}
-      onClose={vi.fn()}
-      onSubmit={onSubmit}
-      {...props}
-    />,
+    <QueryClientProvider client={client}>
+      <ShapeDialog
+        fileName="jma.csv"
+        shape={JMA_SHAPE}
+        current={null}
+        fromPart={null}
+        changing={false}
+        reason={null}
+        busy={false}
+        error={null}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+        {...props}
+      />
+    </QueryClientProvider>,
   )
   return onSubmit
 }
