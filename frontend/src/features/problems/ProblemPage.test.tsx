@@ -2067,7 +2067,11 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
   function stubExport(
     state: string | { value: string },
-    opts: { errors?: Finding[] | { value: Finding[] }; fail?: boolean | 409 } = {},
+    opts: {
+      errors?: Finding[] | { value: Finding[] }
+      fail?: boolean | 409
+      info?: Info
+    } = {},
   ) {
     const holder = typeof state === 'string' ? { value: state } : state
     const errors = Array.isArray(opts.errors)
@@ -2080,7 +2084,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
         const url = String(input)
         const method = init?.method ?? 'GET'
         calls.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
-        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(opts.info ?? INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.includes('/progress'))
           return Promise.resolve(
@@ -2196,6 +2200,16 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(screen.getByText(/データの分析の段階へ移ります/)).toHaveTextContent(
       '~/ml-projects/総菜を作る量 に書き出し',
     )
+  })
+
+  it('書き出し先の既定の親を変えていれば, その下に書き出す', async () => {
+    const calls = stubExport('none', { info: { ...INFO, projects_dir: '/Volumes/work/projects' } })
+    const onStageChange = vi.fn()
+    renderWith({ onStageChange, nextStage: 'data' })
+    fireEvent.click(await enabled('書き出して次の段階へ'))
+    await waitFor(() => expect(onStageChange).toHaveBeenCalledWith('data'))
+    const post = calls.find((call) => call.url.endsWith('/project'))
+    expect(post?.body).toEqual({ path: '/Volumes/work/projects/総菜を作る量' })
   })
 
   it('書き出し済みで新しければ, 書き出さずに次の段階へ移る', async () => {
