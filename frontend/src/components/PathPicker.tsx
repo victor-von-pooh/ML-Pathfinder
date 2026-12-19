@@ -6,7 +6,6 @@ import {
   Database,
   File,
   Folder,
-  FolderSearch,
   Home,
   Info,
   Package,
@@ -19,64 +18,7 @@ import type { FinderKind } from '../api/types'
 import type { PickedCheck } from '../lib/dataCheck'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
-
-/** Finder のダイアログのボタンの文 (ファイルとディレクトリのどちらも選べるときは種類を添える) */
-function finderLabel(kind: FinderKind, both: boolean): string {
-  if (!both) return 'Finder で選ぶ'
-  return kind === 'file' ? 'Finder で選ぶ (ファイル)' : 'Finder で選ぶ (フォルダ)'
-}
-
-/**
- * macOS の Finder のダイアログで選ぶボタン (使えるときだけ出す). 待っている間はボタンを押せなくし
- * (focus は残す), 「やめる」でダイアログを閉じる
- */
-function FinderButtons({
-  kinds,
-  waiting,
-  error,
-  onChoose,
-  onStop,
-}: {
-  kinds: FinderKind[]
-  waiting: boolean
-  error: unknown
-  onChoose: (kind: FinderKind) => void
-  onStop: () => void
-}) {
-  return (
-    <div className="mb-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {kinds.map((kind) => (
-          <Button
-            key={kind}
-            icon={FolderSearch}
-            aria-disabled={waiting}
-            className={clsx(waiting && 'cursor-not-allowed opacity-50')}
-            onClick={() => {
-              if (waiting) return
-              onChoose(kind)
-            }}
-          >
-            {finderLabel(kind, kinds.length > 1)}
-          </Button>
-        ))}
-        {waiting && (
-          <Button variant="ghost" onClick={onStop}>
-            やめる
-          </Button>
-        )}
-        <span role="status" className="text-xs text-ink-3">
-          {waiting ? 'Finder のダイアログが開いています。選ぶか閉じてください。' : ''}
-        </span>
-      </div>
-      {error !== null && error !== undefined && (
-        <div className="mt-2">
-          <ErrorBox error={error} />
-        </div>
-      )}
-    </div>
-  )
-}
+import { FinderButtons } from './finder-buttons'
 
 /**
  * 手元のファイルかディレクトリを選ぶダイアログ (ML-Found のプロジェクトと, ML-EDA のデータセットの
