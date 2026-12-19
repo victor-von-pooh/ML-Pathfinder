@@ -26,3 +26,33 @@ def get_data_dir() -> Path:
         data_dir = Path.home() / ".ml-pathfinder"
 
     return data_dir
+
+
+# 学習のプロジェクトの書き出し先の既定を変える環境変数
+PROJECTS_ENV = "ML_PATHFINDER_PROJECTS"
+
+
+def get_projects_dir() -> Path:
+    """
+    学習のプロジェクトを書き出す既定のディレクトリを取得する関数
+
+    画面は, このディレクトリの下に問題の名前から作ったフォルダ名を足した
+    場所を, 書き出す場所の既定にする
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    projects_dir: Path
+        書き出し先の既定の親 (実パス. 書き出すときに作成)
+    """
+    # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
+    value = os.environ.get(PROJECTS_ENV)
+    if value:
+        projects_dir = Path(value).expanduser().resolve()
+    else:
+        projects_dir = Path.home().resolve() / "ml-projects"
+
+    return projects_dir

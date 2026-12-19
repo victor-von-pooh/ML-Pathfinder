@@ -24,18 +24,25 @@ export function hasReplacedSymbols(name: string): boolean {
   return /[^\p{L}\p{N}_ -]/u.test(plain)
 }
 
-/** 書き出し先の既定の保存場所 (ホームの下. 後続の段階は問題の記録から読むので, 入力し直す必要はない) */
+/**
+ * 書き出し先の既定の親の既定 (`/api/info` の `projects_dir` を読めないときに使う. 後続の段階は問題の記録から
+ * 読むので, 入力し直す必要はない)
+ */
 export const DEFAULT_PROJECTS_DIR = '~/ml-projects'
 
 /**
  * 書き出す場所の既定. 書き出し済みなら記録の場所 (書き出し直しで別の場所を作らない). 記録が
- * 空か相対パス (壊れている) なら, 問題の名前から作った既定の場所
+ * 空か相対パス (壊れている) なら, 書き出し先の既定の親 (`/api/info` の `projects_dir`) の下に, 問題の名前から
+ * 作ったフォルダ名を足した場所
  */
-export function defaultProjectPath(problem: {
-  name: string
-  project?: { path: string | null } | null
-}): string {
+export function defaultProjectPath(
+  problem: {
+    name: string
+    project?: { path: string | null } | null
+  },
+  projectsDir: string = DEFAULT_PROJECTS_DIR,
+): string {
   const recorded = problem.project?.path
   if (typeof recorded === 'string' && recorded.startsWith('/')) return recorded
-  return `${DEFAULT_PROJECTS_DIR}/${projectFolderName(problem.name)}`
+  return `${projectsDir}/${projectFolderName(problem.name)}`
 }

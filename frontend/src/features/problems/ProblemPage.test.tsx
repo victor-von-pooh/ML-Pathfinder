@@ -103,6 +103,7 @@ const INFO: Info = {
     { number: 2, title: '解けたと言える指標' },
   ],
   home: '/Users/alice',
+  projects_dir: '/Users/alice/ml-projects',
   splits: [],
   sensitivity_fields: {},
 }

@@ -20,6 +20,7 @@ from ml_quest.questions import HORIZON_MODES, QUESTIONS
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
+from ml_pathfinder.settings import get_projects_dir
 from ml_pathfinder.store import ID_PATTERN, READ_ERRORS, Store
 from ml_pathfinder.unexpected import message_of
 
@@ -1345,7 +1346,8 @@ def get_info() -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        sections, home (動かしているユーザーのホーム), format_version, splits (受け渡しの分割の値と
+        sections, home (動かしているユーザーのホーム), projects_dir (学習の
+        プロジェクトの書き出し先の既定の親), format_version, splits (受け渡しの分割の値と
         説明とグループを使うか. ML-Quest の SPLITS), sensitivity_fields
         (意思決定の型ごとの, 幅を渡せる損得と制約の項目. ML-Quest の
         SENSITIVITY_FIELDS)
@@ -1358,6 +1360,9 @@ def get_info() -> dict[str, Any]:
         # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~ から書くため. 記録や表示の
         # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
         "home": str(Path.home().resolve()),
+        # 学習のプロジェクトの書き出し先の既定の親 (環境変数 ML_PATHFINDER_PROJECTS か
+        # ホームの下. 画面が書き出す場所の既定に使う)
+        "projects_dir": str(get_projects_dir()),
         "splits": [{"value": item["value"], "label": item["label"],
                     "grouped": item["grouped"]}
                    for item in ml_quest.SPLITS],

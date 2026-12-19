@@ -65,6 +65,7 @@ const INFO: Info = {
   format_version: 2,
   sections: [{ number: 1, title: '課題' }],
   home: '/Users/alice',
+  projects_dir: '/Users/alice/ml-projects',
   splits: [],
   sensitivity_fields: {},
 }

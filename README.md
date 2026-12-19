@@ -65,7 +65,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8770 で起動 (使う�
 
 起動すると `ML-Pathfinder を開く: http://127.0.0.1:8770/api/auth?token=...` の行が出るので, その URL をブラウザで開く. トークンは起動ごとに変わる. 毎回同じトークンにする場合は, 環境変数 `ML_PATHFINDER_TOKEN` で指定する. ポートは `make serve PORT=8800` のように変えられる.
 
-初めて試すときは, [ML-Studio のチュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md)の順に問題を作る. 問題の設定の保存場所は `~/.ml-pathfinder/` で, 環境変数 `ML_PATHFINDER_HOME` で変えられる.
+初めて試すときは, [ML-Studio のチュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md)の順に問題を作る. 問題の設定の保存場所は `~/.ml-pathfinder/` で, 環境変数 `ML_PATHFINDER_HOME` で変えられる. 学習のプロジェクトを書き出す場所の既定は `~/ml-projects/` の下で, 環境変数 `ML_PATHFINDER_PROJECTS` で変えられる.
 
 ## 文書
 

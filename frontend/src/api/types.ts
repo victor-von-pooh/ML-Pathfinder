@@ -607,6 +607,8 @@ export interface Info {
   sections: { number: number; title: string }[]
   /** このアプリを動かしているユーザーのホーム (場所を ~ から書くため) */
   home: string
+  /** 学習のプロジェクトの書き出し先の既定の親 (環境変数 ML_PATHFINDER_PROJECTS か ~/ml-projects の実パス) */
+  projects_dir: string
   /** 受け渡しの分割の値と説明 (ML-Quest の SPLITS) */
   splits: Choice[]
   /** 意思決定の型ごとの, 幅を渡せる損得と制約の項目 (ML-Quest の SENSITIVITY_FIELDS) */
