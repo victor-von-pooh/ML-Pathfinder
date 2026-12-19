@@ -1,5 +1,7 @@
 {
   "steps": {
+    "aggregate_rows": "行の集計",
+    "fill_dates": "記録の無い日の 0 埋め",
     "drop_columns": "列の削除",
     "drop_missing": "欠損のある行の削除",
     "drop_duplicates": "重複した行の削除",
@@ -71,6 +73,7 @@
     "freq": "ずらす間隔",
     "gap": "移動平均の始まり",
     "horizon": "何期先",
+    "how": "集計の仕方",
     "indicator": "欠損を示す列を加える",
     "lags": "ラグ幅",
     "windows": "移動平均の幅",
@@ -85,6 +88,7 @@
     "strategy": "埋め方",
     "time": "時刻の列",
     "to": "変換後の型",
+    "until": "埋める範囲の終わり",
     "width": "幅",
     "height": "高さ",
     "points": "点の数",
