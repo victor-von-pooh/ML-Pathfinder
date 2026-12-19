@@ -3594,17 +3594,18 @@ def test_check_data(client: TestClient, tmp_path: Path) -> None:
     body = client.post("/api/data/check", json={"path": str(wide)}).json()
     assert body["readable"] is True, body["reason"]
 
-    # 画像のフォルダに置いた表は使わないと通知し, 目安はファイルの数から
+    # 画像のフォルダに置いた, ラベルの列を持たない表は使わないと通知し,
+    # 目安はファイルの数から (ファイルとラベルの列を持つ表は, ML-EDA の
+    # バージョンによってはラベルに使われるため, このテストでは置かない)
     photos = tmp_path / "photos"
     photos.mkdir()
     for index in range(3):
         (photos / f"{index}.png").write_bytes(b"\x89PNG\r\n\x1a\n")
-    (photos / "labels.csv").write_text("file,label\n0.png,a\n",
-                                       encoding="utf-8")
+    (photos / "memo.csv").write_text("a,b\n1,2\n", encoding="utf-8")
     body = client.post("/api/data/check", json={"path": str(photos)}).json()
     assert body["readable"] is True and body["memory"] is None
     assert body["notes"][0].startswith(
-        "表のファイル 1 個 (labels.csv) は使っていません。"
+        "表のファイル 1 個 (memo.csv) は使っていません。"
     )
     assert body["seconds"] == [
         max(4 * each, body["bytes"] / rate)
