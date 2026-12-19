@@ -55,10 +55,10 @@ function problemWith(errors: Finding[]): Problem {
   }
 }
 
-/** 書き出しの API に送った内容 (/api/names への呼び出しは除く. まだ呼ばれていなければエラーを投げる) */
+/** 書き出しの API に送った内容 (/api/names と /api/info への呼び出しは除く. まだ呼ばれていなければエラーを投げる) */
 function exportInit(fetchMock: ReturnType<typeof vi.fn>): RequestInit {
   const calls = fetchMock.mock.calls as unknown as [string, RequestInit][]
-  const call = calls.find(([url]) => !url.endsWith('/names'))
+  const call = calls.find(([url]) => !url.endsWith('/names') && !url.endsWith('/info'))
   if (!call) throw new Error('書き出しをまだ呼んでいません')
   return call[1]
 }
@@ -85,6 +85,42 @@ afterEach(() => {
 })
 
 describe('ProjectDialog', () => {
+  it('書き出す場所の既定は /api/info の projects_dir の下にし, 読むまでは書き出せない', async () => {
+    // 環境変数で変えた書き出し先 (ホームの下とホームの外)
+    let resolveInfo: (value: Response) => void = () => undefined
+    const fetchMock = vi.fn((url: string) =>
+      url.endsWith('/info')
+        ? new Promise<Response>((resolve) => {
+            resolveInfo = resolve
+          })
+        : Promise.resolve(Response.json({ steps: {} })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const problem = { ...problemWith([]), name: '解約' }
+    const { unmount } = renderDialog(problem)
+    const path = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
+    const submit = screen.getByRole('button', { name: /^書き出す$/ })
+    // 読んでいる間は押せない (ホームの下の既定に書き出さないため)
+    expect(submit).toBeDisabled()
+    resolveInfo(Response.json({ home: '/home/me', projects_dir: '/home/me/work/projects' }))
+    await waitFor(() => expect(path.value).toBe('~/work/projects/解約'))
+    expect(submit).toBeEnabled()
+    unmount()
+
+    // ホームの外はそのままのパス
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/info')
+          ? Response.json({ home: '/home/me', projects_dir: '/data/projects' })
+          : Response.json({ steps: {} }),
+      ),
+    )
+    renderDialog(problem)
+    const other = screen.getByLabelText(/書き出すフォルダ/) as HTMLInputElement
+    await waitFor(() => expect(other.value).toBe('/data/projects/解約'))
+  })
+
   it('書き出すディレクトリの既定の場所と, その意味の一文を出す', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -186,6 +222,8 @@ describe('ProjectDialog', () => {
     expect(defaultProjectPath({ name: 'a', project: { path: '' } })).toBe('~/ml-projects/a')
     expect(defaultProjectPath({ name: 'a', project: { path: 'rel/x' } })).toBe('~/ml-projects/a')
     expect(defaultProjectPath({ name: 'a', project: null })).toBe('~/ml-projects/a')
+    expect(defaultProjectPath({ name: 'a', project: null }, '/data/p')).toBe('/data/p/a')
+    expect(defaultProjectPath({ name: 'a', project: { path: '/x' } }, '/data/p')).toBe('/x')
   })
 
   it('開くと書き出すディレクトリの欄に focus を置き, 書き出す途中は閉じない', async () => {

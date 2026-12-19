@@ -4,6 +4,7 @@ import { ApiError, useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
 import { defaultProjectPath } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage, type StageKey } from '../../lib/stage'
+import { useProjectsDir } from '../../lib/useProjectsDir'
 
 /**
  * 書き出して次の段階へ移るボタンの文 (進捗の next.label は, 押すとダイアログが開くだけなので「書き出す」)
@@ -19,7 +20,7 @@ export interface ExportAction {
   label: string
   /** 押したときの動き */
   run: () => void
-  /** 押せないか (進捗を読んでいる間と書き出している間) */
+  /** 押せないか (進捗と書き出し先の既定を読んでいる間と, 書き出している間) */
   busy: boolean
   /** 押したときに移る段階 (書き出さずに移るときと, 書き出してから移るとき) */
   stage: StageKey
@@ -47,6 +48,8 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
   const next = onStageChange && nextStage ? nextStage : null
   const enabled = next !== null && problem !== undefined && problem.exportable
   const id = problem?.id ?? ''
+  // 書き出し先の既定の親 (読んでいる間は押せない)
+  const projectsDir = useProjectsDir()
   // 書き出しの有無と新しさは進捗の API が決める (決まりを 1 か所に置くため). 問題が変わると
   // 目印 (version) も変わるので読み直す
   const progress = useQuery({
@@ -79,10 +82,10 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
     write.reset()
     openDialog()
   }
-  const path = defaultProjectPath(problem)
+  const path = defaultProjectPath(problem, projectsDir ?? undefined)
   // 読めないときは書き出していないものとして書き出す (上書きしないので, 既にあればエラーで止まる)
   const state = progress.isError ? 'none' : progress.data?.state
-  const busy = (progress.isPending && !progress.isError) || write.isPending
+  const busy = (progress.isPending && !progress.isError) || write.isPending || projectsDir === null
   let action: ExportAction
   if (state === 'done' || state === 'partial') {
     action = {

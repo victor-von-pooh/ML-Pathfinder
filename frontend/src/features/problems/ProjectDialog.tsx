@@ -8,6 +8,7 @@ import { findingQuestion, laterUse, splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useQuotedStep } from '../../lib/useNames'
+import { useProjectsDir } from '../../lib/useProjectsDir'
 import { PathField } from '../../components/PathPicker'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
 import { EXPORT_AND_GO } from './exportAndGo'
@@ -155,13 +156,16 @@ export function ProjectDialog({
   const sLearner = answerOf(problem, 'ml.parts.0.uplift.learner') === 's_learner'
   // 方策の環境の登録名 (次にすることの環境の手順の出し分け)
   const envId = answerOf(problem, 'ml.parts.0.env_id')?.trim() || null
-  // 書き出し済みなら記録の場所 (書き出し直しで別の場所を作らない)
-  const [path, setPath] = useState(() => defaultProjectPath(problem))
+  // 欄に打つまでは既定の場所を出す. 書き出し済みなら記録の場所 (書き出し直しで別の場所を作らない),
+  // 無ければ書き出し先の既定の親 (読んでいる間は null) の下
+  const projectsDir = useProjectsDir()
+  const [typed, setPath] = useState<string | null>(null)
+  const path = typed ?? defaultProjectPath(problem, projectsDir ?? undefined)
   // 名前とフォルダ名が違う理由を欄の下に出すか. 出すのは, 欄の値が名前から作った既定の場所のままで,
   // 名前にフォルダ名で替える記号があるとき
   const named =
     !problem.project?.path?.startsWith('/') &&
-    path === defaultProjectPath({ name: problem.name }) &&
+    path === defaultProjectPath({ name: problem.name }, projectsDir ?? undefined) &&
     hasReplacedSymbols(problem.name)
   // 開いたら書き出すディレクトリの欄に focus を置く (最初に打つ欄のため)
   const pathInput = useRef<HTMLInputElement>(null)
@@ -847,7 +851,11 @@ export function ProjectDialog({
             // 直すところが残っていれば, 「それでも書き出す」を確かめるまで押せない. 書き出した後は,
             // 場所, 名前, 上書きを変えるまで押せない (同じ場所の書き出し直しは上書きのエラーになるため)
             disabled={
-              !path.trim() || write.isPending || write.isSuccess || (errors.length > 0 && !accepted)
+              (typed === null && projectsDir === null) ||
+              !path.trim() ||
+              write.isPending ||
+              write.isSuccess ||
+              (errors.length > 0 && !accepted)
             }
             aria-describedby={errors.length > 0 && !accepted ? 'open-errors-title' : undefined}
             onClick={() => write.mutate({ accept: accepted, dropped: accepted && dropped })}

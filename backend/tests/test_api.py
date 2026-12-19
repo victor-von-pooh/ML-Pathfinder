@@ -153,6 +153,50 @@ def test_info_home_is_the_server_home(
     assert listing["path"] == str(real.resolve())
 
 
+def test_info_projects_dir(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    /api/info が, 学習のプロジェクトの書き出し先の既定の親を返すことを
+    確かめる関数
+
+    環境変数 ML_PATHFINDER_PROJECTS が無ければホームの下の ml-projects,
+    あればその実パスを返す
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+    monkeypatch: pytest.MonkeyPatch
+        環境変数の差し替え
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 環境変数が無ければ, ホームの実パスの下
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("ML_PATHFINDER_PROJECTS", raising=False)
+    info = client.get("/api/info").json()
+    assert info["projects_dir"] == str(home.resolve() / "ml-projects")
+
+    # 環境変数があれば, その実パス (リンクを通る場所と ~ も解決する)
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    monkeypatch.setenv("ML_PATHFINDER_PROJECTS", str(link))
+    info = client.get("/api/info").json()
+    assert info["projects_dir"] == str(real.resolve())
+    monkeypatch.setenv("ML_PATHFINDER_PROJECTS", "~/elsewhere")
+    info = client.get("/api/info").json()
+    assert info["projects_dir"] == str(home.resolve() / "elsewhere")
+
+
 def test_token_required(tmp_path: Path) -> None:
     """
     トークンの無い API の呼び出しを断ることを確かめる関数
