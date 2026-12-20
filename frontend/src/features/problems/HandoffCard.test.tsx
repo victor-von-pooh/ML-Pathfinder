@@ -107,6 +107,7 @@ const POINT_CLOUD: Handoff = {
     metric: 'chamfer',
     monitor: 'valid/chamfer',
     mode: 'min',
+    other: null,
     role: 'predict',
     target_kind: 'point_cloud',
   },
@@ -293,6 +294,7 @@ describe('HandoffCard', () => {
         metric: 'column_distance',
         monitor: 'valid/column_distance',
         mode: 'min',
+        other: null,
         role: 'generate',
         target_kind: 'table',
       },
@@ -368,6 +370,7 @@ describe('HandoffCard', () => {
         metric: 'ndcg',
         monitor: 'valid/ndcg',
         mode: 'max',
+        other: null,
         role: 'rank',
         target_kind: null,
       },
@@ -482,6 +485,7 @@ describe('HandoffCard', () => {
         metric: 'silhouette',
         monitor: 'valid/silhouette',
         mode: 'max',
+        other: null,
         role: 'group',
         target_kind: null,
       },
@@ -589,6 +593,7 @@ describe('HandoffCard', () => {
         metric: 'average_precision',
         monitor: 'valid/average_precision',
         mode: 'max',
+        other: null,
         role: 'predict',
         target_kind: 'anomaly',
       },
@@ -718,6 +723,7 @@ describe('HandoffCard', () => {
         metric: 'qini',
         monitor: 'valid/qini',
         mode: 'max',
+        other: null,
         role: 'effect',
         target_kind: null,
       },
@@ -898,6 +904,7 @@ describe('HandoffCard', () => {
         metric: 'mae',
         monitor: 'valid/mae',
         mode: 'min',
+        other: null,
         role: 'effect',
         target_kind: null,
       },
@@ -1055,6 +1062,7 @@ describe('HandoffCard', () => {
         metric: 'loss',
         monitor: 'valid/loss',
         mode: 'min',
+        other: null,
         role: 'predict',
         target_kind: 'demand',
       },
@@ -1333,7 +1341,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/グループ 2 種類, 3 件/)).toBeInTheDocument()
   })
 
-  it('列の予測は目的の列とタスクを出し, その他の指標は記録を頼む', () => {
+  it('列の予測は目的の列とタスクを出し, その他の指標は置き換えた指標と記録しないことを出す', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,
       part: { ...POINT_CLOUD.part, target_kind: 'column', target_process: null },
@@ -1345,16 +1353,28 @@ describe('HandoffCard', () => {
         target_kind: 'column',
         example: null,
       },
-      training: { ...POINT_CLOUD.training, metric: 'wape', monitor: 'valid/wape' },
+      training: {
+        ...POINT_CLOUD.training,
+        metric: 'mae',
+        monitor: 'valid/mae',
+        other: { name: 'wape', better: 'lower' },
+      },
     }
     const questions = [
       choice('ml.parts.0.task', 'regression', [['regression', '回帰 (値)']]),
-      choice('ml.parts.0.evaluation.metric', 'other', [['other', 'その他']]),
+      choice('ml.parts.0.evaluation.metric', 'other', [
+        ['mae', 'MAE (小さいほど良い)'],
+        ['other', 'その他'],
+      ]),
     ]
     const { rerender } = render(<HandoffCard problem={problemWith(handoff, questions)} />)
     expect(screen.getByText('sales')).toBeInTheDocument()
     expect(screen.getByText(/回帰、分割は/)).toBeInTheDocument()
-    expect(screen.getByText(/その他の指標です/)).toBeInTheDocument()
+    // 監視するのは代わりの指標で, その他の指標は記録しないと添える
+    expect(screen.getByText(/監視する指標/)).toHaveTextContent('監視する指標 valid/mae (MAE)')
+    expect(screen.getByText(/記録しないので/)).toHaveTextContent(
+      'その他の指標 wape は書き出す学習のスクリプトが記録しないので、候補の指標 valid/mae に置き換えて渡します。',
+    )
     expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
     // 入力の種類ごとの候補も無ければ, 合う雛形が無い (一から学習)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
@@ -1392,7 +1412,14 @@ describe('HandoffCard', () => {
         target_process: null,
         method: 'pretrained',
       },
-      training: { metric: null, monitor: null, mode: null, role: 'predict', target_kind: 'column' },
+      training: {
+        metric: null,
+        monitor: null,
+        mode: null,
+        other: null,
+        role: 'predict',
+        target_kind: 'column',
+      },
       inference: {
         decision: null,
         conclusion: {},
@@ -1432,7 +1459,14 @@ describe('HandoffCard', () => {
         target_process: null,
         method: 'pretrained',
       },
-      training: { metric: null, monitor: null, mode: null, role: 'rank', target_kind: null },
+      training: {
+        metric: null,
+        monitor: null,
+        mode: null,
+        other: null,
+        role: 'rank',
+        target_kind: null,
+      },
       inference: {
         decision: { type: 'search', k: 5 },
         conclusion: {},
@@ -1468,7 +1502,14 @@ describe('HandoffCard', () => {
         target_process: null,
         method: 'pretrained',
       },
-      training: { metric: null, monitor: null, mode: null, role: 'group', target_kind: null },
+      training: {
+        metric: null,
+        monitor: null,
+        mode: null,
+        other: null,
+        role: 'group',
+        target_kind: null,
+      },
       inference: {
         decision: null,
         conclusion: {},
@@ -1503,7 +1544,14 @@ describe('HandoffCard', () => {
   it('既製のモデルで hash が無ければ固定しないことを添える', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,
-      training: { metric: null, monitor: null, mode: null, role: 'predict', target_kind: null },
+      training: {
+        metric: null,
+        monitor: null,
+        mode: null,
+        other: null,
+        role: 'predict',
+        target_kind: null,
+      },
       inference: {
         decision: null,
         conclusion: {},

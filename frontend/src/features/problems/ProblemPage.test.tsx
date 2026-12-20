@@ -1075,8 +1075,8 @@ describe('まだ答えていない問いと直すところ', () => {
   })
 
   it('全てに答えた後も, 書き出せない理由の問いへの案内を出し, 文の末尾の「。」の違いでは外れない', async () => {
-    // 確認の項目は「。」で閉じ, export_error は閉じない (その他の指標の理由など)
-    const reason = 'その指標は学習のスクリプトに足して記録してください'
+    // 確認の項目は「。」で閉じ, export_error は閉じない (ML-Quest の project_error の文)
+    const reason = '出力の形を「クラス」「値」「分布」のどれかにしてください'
     renderMixed({
       ...MIXED,
       questions: [

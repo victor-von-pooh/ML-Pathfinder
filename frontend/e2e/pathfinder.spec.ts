@@ -1075,7 +1075,9 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   expect(readFileSync(`${target}/configs/default/train.yaml`, 'utf8')).toContain('data/clouds')
 })
 
-test('最良を選ぶ指標をその他にすると, 名前と向きを問い, 監視する指標に渡す', async ({ page }) => {
+test('最良を選ぶ指標をその他にすると, 名前と向きを問い, 候補の指標に置き換えて書き出す', async ({
+  page,
+}) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /学習で見る指標/ }).click()
@@ -1096,24 +1098,42 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
     questionTitle('ml.parts.0.evaluation.better'),
     choiceLabel('issue.kpi.better', 'lower'),
   )
-  // その他の指標では書き出せないので, 確認の欄にその理由が 1 つだけ出る
-  // (答えの組み合わせで決まる理由. 食い違いや足りない答えは無い)
+  // その他の指標は書き出しを止めず, 確認の欄に見直すところが 1 つだけ出る. 記録しないこと,
+  // 置き換える指標, 成功の基準を判定できないことを書く
   await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
-  await expect(checks).toContainText('その他')
+  await expect(checks).toContainText('その他の指標 wape は書き出す学習のスクリプトが記録しないので')
+  await expect(checks).toContainText('候補の「MAE」で選びます')
+  await expect(checks).toContainText('その基準を満たしたかを判定できません')
 
-  // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
+  // 列の予測の値は今までどおりで, 監視する指標は代わりの指標になる
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
-  await expect(card.getByText(/監視する指標\s*valid\/wape/)).toBeVisible()
+  await expect(card.getByText(/監視する指標\s*valid\/mae/)).toBeVisible()
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
   // 時系列の予測は, データセットが表なら mlp の雛形になる
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toContainText(
     'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp)',
   )
-  await expect(card.getByText(/その他の指標です/)).toBeVisible()
-  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
-  await expect(page.locator('#export-reason')).toContainText('その他')
+  await expect(card.getByText(/に置き換えて渡します/)).toContainText('wape')
+
+  // 書き出すダイアログの見直すところにも同じ文が出て, 書き出すと README と config に名前が残る
+  const button = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })
+  await expect(button).toBeEnabled()
+  await button.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(/見直すところが \d+ 件あります/)
+  await expect(dialog).toContainText('その他の指標 wape は書き出す学習のスクリプトが記録しないので')
+  const target = `${process.cwd()}/e2e/.work/other-metric-project`
+  await dialog.getByLabel('書き出すフォルダ (無ければ作る)').fill(target)
+  await dialog.getByRole('button', { name: '書き出す' }).click()
+  await expect(dialog.getByRole('status')).toContainText('train.py')
+  const readme = readFileSync(`${target}/README.md`, 'utf8')
+  expect(readme).toContain('## その他の指標')
+  expect(readme).toContain('`wape` (小さいほど良い)')
+  const config = readFileSync(`${target}/configs/default/train.yaml`, 'utf8')
+  expect(config).toContain('monitor: valid/mae')
+  expect(config).toContain('その他の指標 wape (小さいほど良い) は記録しないので')
 })
 
 test('バージョン 1 のファイルを開くと今のバージョンに移して描き, 保存すると今のバージョンで書く', async ({
