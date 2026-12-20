@@ -438,6 +438,12 @@ function FindingsCard({
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   const { next } = notes ? { next: undefined } : pendingSummary(problem.questions, pending, nextIn)
   const name = notes ? '注意と参考' : '確認'
+  // 答えの組み合わせで書き出せない理由 (文が export_error と同じ error). あれば「次は」は答えていない
+  // 問いでなく, 理由を直すために変える問いを指す (答えを進めても書き出せないため)
+  const blocking = notes
+    ? undefined
+    : findings.find((f) => f.level === 'error' && f.message === problem.export_error)
+  const blockingTarget = blocking ? findingQuestion(problem, blocking.id) : undefined
   const item = (finding: Finding) => {
     const target = findingQuestion(problem, finding.id)
     const use = notes ? null : laterUse(finding.id)
@@ -474,18 +480,31 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。'}
           </p>
-          <p className="mt-1">
-            {left > 0 || next.required
-              ? `次は ${next.section} の節の「${next.title}」です。`
-              : `次は ${next.section} の節の任意の問い「${next.title}」です。`}
-            <button
-              type="button"
-              onClick={() => onJump(next.id)}
-              className="ml-1 text-xs text-accent-text underline"
-            >
-              この問いへ移る
-            </button>
-          </p>
+          {blockingTarget ? (
+            <p className="mt-1">
+              {`今の答えの組み合わせでは書き出せないので、先に ${blockingTarget.section} の節の「${blockingTarget.title}」を見直してください。`}
+              <button
+                type="button"
+                onClick={() => onJump(blockingTarget.id)}
+                className="ml-1 text-xs text-accent-text underline"
+              >
+                この問いへ移る
+              </button>
+            </p>
+          ) : (
+            <p className="mt-1">
+              {left > 0 || next.required
+                ? `次は ${next.section} の節の「${next.title}」です。`
+                : `次は ${next.section} の節の任意の問い「${next.title}」です。`}
+              <button
+                type="button"
+                onClick={() => onJump(next.id)}
+                className="ml-1 text-xs text-accent-text underline"
+              >
+                この問いへ移る
+              </button>
+            </p>
+          )}
         </div>
       )}
       {findings.length > 0 ? (

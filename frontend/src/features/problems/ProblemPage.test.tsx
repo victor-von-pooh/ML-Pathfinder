@@ -1068,6 +1068,10 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       screen.queryByText('まだ答えていない問いに答えると、書き出せるかが分かります。'),
     ).toBeNull()
+    // 確認の欄の「次は」は, 答えていない問いでなく, 理由を直すために変える問いを指す
+    const checks = screen.getByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent(/今の答えの組み合わせでは書き出せないので、先に 2 の節の「/)
+    expect(checks).not.toHaveTextContent(/次は 1 の節/)
   })
 
   it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
