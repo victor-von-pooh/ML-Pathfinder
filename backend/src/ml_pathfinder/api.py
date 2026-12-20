@@ -2398,7 +2398,9 @@ def part_step(
     データで, その段ですることが隠れないように). ただし, その段で最初に答えて
     いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
     問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
-    節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
+    節の問いを残して次の節へ進ませないため). データの分析の段階が要らない
+    問題 (ML-Quest の stage_needs. 段に分けた問題ではその段) では, データを
+    指さない. 書き出しと直すところは段ごとに
     できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) は指さない
     (問題の画面の要点の進み具合, 確認の欄の「次は」, 書き出すダイアログの一覧と
     同じく, 必須の問いの残りだけを見る. 任意の問いは書き出しを止めないため)
@@ -2442,9 +2444,16 @@ def part_step(
     items = (every if part is None
              else part_items(current, every, part, declined))
     left = next((item for item in items if waiting(item)), None)
+    # データの分析の段階が要らない問題 (シミュレータで集める方策など. ML-Quest
+    # の stage_needs) では, 手元のデータが空でも指さない (要らないデータを
+    # 探させないため). 段に分けた問題では, その段で要るかを見る
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
+    if data is not None and not ml_quest.stage_needs(
+        current, part=part
+    )["data"]["needed"]:
+        data = None
 
     def answer_step(
         item: dict[str, Any], at: Optional[int] = part

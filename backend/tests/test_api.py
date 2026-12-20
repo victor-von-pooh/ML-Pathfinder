@@ -4963,6 +4963,110 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     }
 
 
+# シミュレータで集める方策の答え (段の中の場所と値. データの分析の段階が
+# 要らない問題を作るため)
+POLICY_ANSWERS: list[tuple[str, Any]] = [
+    ("role", "effect"), ("collect", "simulator"), ("simulator", "mujoco"),
+    ("unit", "row"), ("output", "effect"),
+    ("target.source", "intervention"), ("method", "scratch"),
+    ("what", "試しの出力"), ("item", "1 件"), ("baseline", "今のやり方"),
+    ("evaluation.metric", "reward"),
+    ("evaluation.link", "良くなると損が減る"), ("autonomous", True),
+    ("policy.action_limits", "行動の下限: -0.5\n行動の上限: 0.5"),
+    ("policy.stop", "観測の上限: 0.3"), ("policy.fallback", "handover"),
+    ("policy.approver", "設備の責任者"),
+]
+
+
+def test_progress_next_without_data(client: TestClient) -> None:
+    """
+    データの分析の段階が要らない問題では, 手元のデータが空でも次にすること
+    (next) がデータを選ぶことにならず, 必須の問いか書き出しを指すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    def next_of(
+        identifier: str, part: Optional[str] = None
+    ) -> Optional[dict[str, Any]]:
+        params = {"problem": identifier}
+        if part is not None:
+            params["part"] = part
+        step: Optional[dict[str, Any]] = client.get(
+            "/api/progress", params=params
+        ).json()["next"]
+        return step
+
+    # シミュレータで集める方策は, データが無くても書き出す
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    base = f"/problems/{view['id']}"
+    for key, value in POLICY_ANSWERS:
+        response = client.put(f"{url}/answers", json={
+            "id": f"{ml_quest.PART}.{key}", "value": value})
+        assert response.status_code == 200, (key, response.json())
+    decline_asked(client, url)
+    view = client.get(url).json()
+    source = {item["id"]: item for item in view["questions"]}["data.source"]
+    assert source["applies"] and not source["answered"]
+    assert next_of(view["id"]) == {
+        "label": "書き出す",
+        "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
+                   "書き出した後に次の段階へ進めます。"),
+        "path": f"{base}?export=0",
+    }
+
+    # 必須の問いが残れば, データでなくその問いを指す
+    approver = {item["id"]: item for item in view["questions"]}[
+        f"{ml_quest.PART}.policy.approver"]
+    client.put(f"{url}/answers", json={"id": approver["id"], "value": None})
+    left = next_of(view["id"])
+    assert left is not None and left["label"] == "問いに答える"
+    assert left["path"] == f"{base}?section={approver['section']}"
+
+    # データの分析が要る問題は, 今までどおりデータを選ぶ
+    plain = client.post("/api/problems",
+                        json={"example": CLASSIFICATION_SAMPLE}).json()
+    decline_asked(client, f"/api/problems/{plain['id']}")
+    plain_next = next_of(plain["id"])
+    assert plain_next is not None and plain_next["label"] == "データを選ぶ"
+
+    # 段に分けた問題では段ごとに決める. 予測の段はデータを選び, 方策の段は
+    # データが無くても書き出す
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    base = f"/problems/{view['id']}"
+    client.post(f"{url}/parts", json={"name": "制御"})
+    for key, value in [
+        *POLICY_ANSWERS,
+        ("from", [{"part": "1 段目", "output": "sales",
+                   "column": "sales_forecast"}]),
+    ]:
+        response = client.put(f"{url}/answers", json={
+            "id": f"ml.parts.1.{key}", "value": value})
+        assert response.status_code == 200, (key, response.json())
+    client.put(f"{url}/answers", json={"id": "action.part", "value": "制御"})
+    decline_asked(client, url)
+    first = next_of(view["id"], "1 段目")
+    assert first is not None and first["label"] == "この段のデータを選ぶ"
+    assert next_of(view["id"], "制御") == {
+        "label": "書き出す",
+        "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
+                   "書き出した後に次の段階へ進めます。"),
+        "path": f"{base}?section=5&handoff=1&export=1",
+        "part": "制御",
+    }
+
+
 def test_progress_next_other_part_first(
     client: TestClient, tmp_path: Path
 ) -> None:
