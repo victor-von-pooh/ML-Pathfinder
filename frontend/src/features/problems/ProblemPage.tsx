@@ -11,7 +11,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Insight, Problem, Question, Shape } from '../../api/types'
+import type { Finding, Insight, Problem, ProblemPart, Question, Shape } from '../../api/types'
 import {
   Badge,
   Button,
@@ -60,6 +60,12 @@ const SECTION_COUNT = 10
 
 /** ③ 詳しく見る欄の筋道で, 開く前に出す頭の文の数 (筋道は左の列の答えと同じ内容なので, 長く出さない) */
 const PATH_HEAD = 4
+
+/**
+ * 段に分けた問題の確認の文の頭に付ける段の名前 (ML-Quest の part_name と同じ. 名前が空なら
+ * 「<段の順> 段目」)
+ */
+const partNameOf = (part: ProblemPart) => part.name?.trim() || `${part.index + 1} 段目`
 
 /** 検索の引数 section の節 (無いか範囲の外なら null) */
 function askedSection(text: string | null): number | null {
@@ -440,11 +446,25 @@ function FindingsCard({
   const name = notes ? '注意と参考' : '確認'
   // 答えの組み合わせで書き出せない理由 (文が export_error と同じ error. 確認の文は末尾を「。」で
   // 閉じるので, そろえて比べる). あれば「次は」は答えていない問いでなく, 理由を直すために変える問いを
-  // 指す (答えを進めても書き出せないため)
-  const exportError = problem.export_error ? withPeriod(problem.export_error) : null
+  // 指す (答えを進めても書き出せないため). 段に分けた問題は, 段の順に, 頭に「「<段の名前>」の段: 」を
+  // 付けたその段の export_error と同じ文の項目を探し, 最初に当たった段の理由を指す. 次にすることの
+  // バーも同じ段を指す
+  const reasons = (
+    problem.parts.length > 0
+      ? problem.parts.map((part) =>
+          part.export_error
+            ? `「${partNameOf(part)}」の段: ${withPeriod(part.export_error)}`
+            : null,
+        )
+      : [problem.export_error ? withPeriod(problem.export_error) : null]
+  ).filter((reason): reason is string => reason !== null)
   const blocking = notes
     ? undefined
-    : findings.find((f) => f.level === 'error' && withPeriod(f.message) === exportError)
+    : reasons
+        .map((reason) =>
+          findings.find((f) => f.level === 'error' && withPeriod(f.message) === reason),
+        )
+        .find((f) => f !== undefined)
   const blockingTarget = blocking ? findingQuestion(problem, blocking.id) : undefined
   const item = (finding: Finding) => {
     const target = findingQuestion(problem, finding.id)
