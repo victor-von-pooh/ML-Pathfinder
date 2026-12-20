@@ -174,6 +174,9 @@ function TrainingRow({ problem }: { problem: Problem }) {
 /** 列の予測の雛形の候補を出す入力の種類の順 (名前は ML-EDA の KIND_NAMES を /api/names で受け取る) */
 const INPUT_KINDS = ['table', 'image', 'text', 'pointcloud'] as const
 
+/** 既製の重みを元に学ぶ作り方 (ML-Quest の BASED_METHODS) */
+const BASED_METHODS = new Set(['head', 'partial', 'finetune'])
+
 /**
  * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
  * 既製の重みを元に学ぶ列の予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の
@@ -248,7 +251,9 @@ function ModelExample({ problem }: { problem: Problem }) {
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
           ? `役割に合う雛形はありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
-          : `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`}
+          : BASED_METHODS.has(handoff.part.method ?? '')
+            ? `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`
+            : '一から学習しないので、合う雛形はありません'}
       </span>
     </span>
   )

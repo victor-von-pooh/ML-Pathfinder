@@ -1282,6 +1282,13 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).not.toHaveTextContent('定義を選ぶ')
 
+    // 規則の作り方は, 既製の重みの部品を案内しない
+    const rule: Handoff = { ...none, part: { ...none.part, method: 'rule' } }
+    rerender(<HandoffCard problem={problemWith(rule, [])} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      'モデルの作成・選定の雛形: 一から学習しないので、合う雛形はありません',
+    )
+
     // 既製の重みの雛形が画像だけで, 入れたデータが表なら, 表には合わないと出す
     const based = {
       ...problemWith(tuned, []),
