@@ -105,7 +105,7 @@ export interface Lever {
 
 /** 意思決定の型と損得と制約 (ML-Inference の形. 値は数か列の名前か, 値段の候補の数の並び) */
 export interface Decision {
-  type: 'quantity' | 'select' | 'triage' | 'treat' | 'price' | 'order' | 'search' | 'none'
+  type: 'quantity' | 'select' | 'triage' | 'treat' | 'price' | 'order' | 'search' | 'move' | 'none'
   [field: string]: string | number | number[] | undefined
 }
 
@@ -631,6 +631,8 @@ export interface Names {
   effect_units: Record<string, string>
   /** 意思決定の型の名前 (ML-Quest の DECISION_TYPE_NAMES. キーは action.decision.type) */
   decision_types: Record<string, string>
+  /** 指標の名前 (ML-Quest の METRIC_NAMES. キーは evaluation.metric と学習の記録の名前) */
+  metrics: Record<string, string>
 }
 
 /** 骨組みの書き出しの結果 */

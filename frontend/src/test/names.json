@@ -125,7 +125,9 @@
     "holding_cost": "売れ残りの損",
     "max_order": "発注の数の上限",
     "k": "返す件数",
-    "max_latency_ms": "待ち時間の上限"
+    "max_latency_ms": "待ち時間の上限",
+    "tolerance": "成功とみなすずれの上限",
+    "failure_cost": "失敗したときの損"
   },
   "decision_type_fields": {
     "treat": {
@@ -140,10 +142,44 @@
     "quantity": "量を決める",
     "select": "対象を選ぶ",
     "triage": "振り分ける",
+    "move": "位置を決めて動かす",
     "none": "意思決定しない",
     "treat": "効果の上位から配る",
     "price": "利益が最も大きい値段を選ぶ",
     "order": "損の比で発注の数を決める",
     "search": "近い順に上位 K 件を返す"
+  },
+  "metrics": {
+    "accuracy": "accuracy",
+    "acc": "accuracy",
+    "loss": "loss",
+    "mae": "MAE",
+    "rmse": "RMSE",
+    "reward": "報酬",
+    "iou": "IoU",
+    "chamfer": "Chamfer 距離",
+    "cer": "CER",
+    "bleu": "BLEU",
+    "chrf": "chrF",
+    "pass_rate": "要件を満たした割合",
+    "miou": "mIoU",
+    "map": "mAP",
+    "position_error": "平均位置誤差",
+    "within_tolerance": "許容範囲に入った割合",
+    "success_rate": "成功率",
+    "fid": "FID",
+    "column_distance": "作った表と本物の表の列ごとの分布の近さ",
+    "average_precision": "PR-AUC",
+    "precision_at_k": "Precision@K",
+    "recall_at_k": "Recall@K",
+    "ndcg": "NDCG",
+    "ndcg_at_k": "NDCG@K",
+    "silhouette": "シルエット係数",
+    "ari": "調整ランド指数 (ARI) の平均",
+    "ari_min": "調整ランド指数 (ARI) の最も低い値",
+    "qini": "Qini 係数",
+    "uplift_at_k": "上位 K 割の効果の差",
+    "presentation_auc": "AUC (選んだ物を表示だけの物より上に並べた割合)",
+    "order_cost": "発注の損"
   }
 }

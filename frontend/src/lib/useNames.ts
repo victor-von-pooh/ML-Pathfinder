@@ -43,15 +43,22 @@ export function useKindName(): (kind: string) => string {
 
 /** キーから名前への表 (/api/names のうち, 入れ子でないもの) */
 type FlatTable =
-  'steps' | 'kinds' | 'options' | 'params' | 'decision_fields' | 'effect_units' | 'decision_types'
+  | 'steps'
+  | 'kinds'
+  | 'options'
+  | 'params'
+  | 'decision_fields'
+  | 'effect_units'
+  | 'decision_types'
+  | 'metrics'
 
 /**
  * 名前の表の 1 つからキーの名前を引く関数を返すフック
  *
  * 名前は画面に持たず, バックエンドの `/api/names` から 1 回だけ読む (options と params は ML-EDA の
- * OPTION_NAMES と PARAM_NAMES, decision_fields, effect_units, decision_types は ML-Quest の
- * DECISION_FIELD_NAMES, EFFECT_UNIT_NAMES, DECISION_TYPE_NAMES). 名前を読み込むまでと, 表に無い
- * キーのときは, キーのまま
+ * OPTION_NAMES と PARAM_NAMES, decision_fields, effect_units, decision_types, metrics は ML-Quest の
+ * DECISION_FIELD_NAMES, EFFECT_UNIT_NAMES, DECISION_TYPE_NAMES, METRIC_NAMES). 名前を読み込むまでと,
+ * 表に無いキーのときは, キーのまま
  */
 export function useNameOf(table: FlatTable): (key: string) => string {
   const names = useNames()?.[table]
