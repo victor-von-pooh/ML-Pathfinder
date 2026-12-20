@@ -1076,6 +1076,89 @@ def test_pair_reason_everywhere(client: TestClient) -> None:
     assert next_of()["label"] != "直すところを直す"
 
 
+def test_pair_reason_in_chained(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段に分けた問題で, 2 段目を答えの組で書き出せないとき, 確認の欄, 次に
+    することのバー, 段の欄の書き出せない理由が, 同じ理由と同じ段の問いを
+    指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        書き出しの状態の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 見本に 2 段目「傘」を足し, 1 段目と同じ答えを入れてから, 作り方だけを
+    # 「既製のモデルをそのまま使う」にする (出力の形が値なので書き出せない)
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    problem_id = view["id"]
+    url = f"/api/problems/{problem_id}"
+    client.post(f"{url}/parts", json={"name": "傘"})
+    for key, value in EXAMPLES[FORECAST_SAMPLE]:
+        if key.startswith("ml.parts.0."):
+            moved = "ml.parts.1." + key[len("ml.parts.0."):]
+            client.put(f"{url}/answers", json={"id": moved, "value": value})
+    view = client.put(f"{url}/answers", json={
+        "id": "ml.parts.1.method", "value": "pretrained"
+    }).json()
+
+    # 確認の欄に 2 段目の問いを指す理由が 1 件出て, 段の欄の文と同じ
+    target = "ml.parts.1.output"
+    found = [f for f in view["findings"] if f["id"] == target
+             and f["level"] == "error"]
+    assert len(found) == 1
+    assert found[0]["message"] == (
+        f"「傘」の段: {view['parts'][1]['export_error']}。")
+    assert not any(f["id"].startswith("ml.parts.0.")
+                   and f["message"] == found[0]["message"]
+                   for f in view["findings"])
+
+    # バーは段を選んでも選ばなくても, その理由で 2 段目の問いの節を指す
+    section = next(q["section"] for q in view["questions"]
+                   if q["id"] == target)
+    expected = {"label": "直すところを直す", "detail": found[0]["message"],
+                "path": f"/problems/{problem_id}?section={section}&handoff=1",
+                "part": "傘"}
+    for params in ({"problem": problem_id},
+                   {"problem": problem_id, "part": "傘"}):
+        response = client.get("/api/progress", params=params)
+        assert response.status_code == 200
+        assert response.json()["next"] == expected
+
+    # 2 段目は書き出した後に作り方を変えて古く, 1 段目はまだ書き出して
+    # いないとき, 状態と要約は書き出していない 1 段目から決め, 次にする
+    # ことだけ書き出せない 2 段目を指す
+    def written(_store: Any, _id: str,
+                single: dict[str, Any]) -> tuple[str, str]:
+        if single["ml"]["parts"][0].get("id") == "傘":
+            return ("stale", "学習のプロジェクトを書き出した後に問題の答えが"
+                    "変わりました。")
+        return "none", "学習のプロジェクトをまだ書き出していません。"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(api, "progress_state", written)
+        whole = client.get("/api/progress",
+                           params={"problem": problem_id}).json()
+    assert whole["state"] == "none"
+    assert whole["summary"].startswith("「1 段目」の段: ")
+    assert whole["next"] == expected
+
+    # 作り方を一から学習に戻すと理由は消える
+    view = client.put(f"{url}/answers", json={
+        "id": "ml.parts.1.method", "value": "scratch"
+    }).json()
+    assert not any(f["id"] == target and f["level"] == "error"
+                   for f in view["findings"])
+
+
 def test_progress_next(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

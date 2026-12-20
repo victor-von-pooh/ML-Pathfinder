@@ -1106,6 +1106,51 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(await screen.findByRole('textbox', { name: '指標の名前は何ですか' })).toBeInTheDocument()
   })
 
+  it('段に分けた問題では, 段の名前と書き出せない理由が同じ文の項目の問いを「次は」で指す', async () => {
+    // 2 段目だけが答えの組で書き出せず, API はその理由を, 頭に段の名前を付けて 2 段目の問いの
+    // error として足す. 段の名前に「」」が入っても, その段の export_error と照らして当てる.
+    // 1 段目に同じ理由の文の項目があっても, 1 段目は書き出せるので指さない
+    const reason = '既製のモデルをそのまま使う雛形は出力の形が「クラス」の場合だけです'
+    const umbrella = '傘」と雨'
+    const stage = (index: number, name: string, error: string | null) => ({
+      index,
+      name,
+      final: index === 1,
+      handoff: null,
+      handoff_error: null,
+      exportable: error === null,
+      export_error: error,
+      skeleton_type: null,
+      data_table: false,
+      open_errors: [],
+      project: null,
+      requires: [],
+    })
+    const output: Question = {
+      ...MIXED.questions[1]!,
+      id: 'ml.parts.1.output',
+      title: '出力の形は何ですか',
+      part: 1,
+    }
+    renderMixed({
+      ...MIXED,
+      questions: [...MIXED.questions, output],
+      parts: [stage(0, '天気', null), stage(1, umbrella, reason)],
+      findings: [
+        MIXED.findings[0]!,
+        { level: 'error', id: 'ml.parts.0.output', message: `「天気」の段: ${reason}。` },
+        { level: 'error', id: 'ml.parts.1.output', message: `「${umbrella}」の段: ${reason}。` },
+      ],
+      export_error: '段に分けた問題です。学習のプロジェクトは段ごとに書き出します。',
+    })
+    const checks = await screen.findByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent(`「${umbrella}」の段: ${reason}。`)
+    expect(checks).toHaveTextContent(
+      '今の答えの組み合わせでは書き出せないので、2 の節の「出力の形は何ですか」を見直してください。',
+    )
+    expect(checks).not.toHaveTextContent(/次は 1 の節/)
+  })
+
   it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
     // 1 の節に答えると, 2 の節の問いが 2 つ増える
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }

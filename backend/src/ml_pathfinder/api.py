@@ -1874,7 +1874,8 @@ def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     理由 (project_finding) を足す. 理由は直すために変える問いに付くので, 確認
     の欄から押すとその問いの節が開く. 次にすることのバーと書き出すボタンの
     下の文も, 同じ理由を出す. ML-Quest の check に入れないのは, 書き出せる
-    かを決める関数が check を呼ぶため
+    かを決める関数が check を呼ぶため. 段に分けた問題は段ごとに書き出す
+    ので, 段ごとの理由を段の順に足す (場所は段の問い)
 
     Parameters
     ----------
@@ -1884,13 +1885,17 @@ def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     findings: list[dict[str, Any]]
-        check の結果と, 書き出せない理由 (あれば最後に 1 件)
+        check の結果と, 書き出せない理由 (あれば最後に. 段に分けた問題では
+        段ごとに 1 件まで)
     """
-    # 段に分けた問題では, 段ごとに書き出すので ML-Quest が返さない
+    # 段が 1 つの問題は check の結果を使い回す
     findings: list[dict[str, Any]] = ml_quest.check(problem)
-    found = ml_quest.project_finding(problem, findings)
-    if found is not None:
-        findings = [*findings, found]
+    if ml_quest.is_chained(problem):
+        found = [ml_quest.project_finding(problem, part=index)
+                 for index in range(len(problem["ml"]["parts"]))]
+    else:
+        found = [ml_quest.project_finding(problem, findings)]
+    findings = [*findings, *(item for item in found if item is not None)]
 
     return findings
 
@@ -1982,8 +1987,10 @@ def chained_progress(
     全ての段から決める (書き出していない段があれば none, 次に古い段があれば
     stale, 次に答えていない必須の問いが残る段があれば partial, 全て書き出し
     済みで残る問いも無ければ done).
-    次にすることは, 決めた段の問い, データ, 直すところ, 書き出しと, 段に関係のない
-    問いから決める (他の段の答えていない問いとデータは, その段で出す)
+    次にすることは, 状態を決めた段の問い, データ, 直すところ, 書き出しと, 段に
+    関係のない問いから決める (他の段の答えていない問いとデータは, その段で出す).
+    ただし段を選んでいなければ, 答えの組で書き出せない段があるとき, 次にする
+    ことだけはその段で決める (答えを進めても書き出せないため)
 
     Parameters
     ----------
@@ -2019,22 +2026,26 @@ def chained_progress(
     first = next((item for item in states if item[1] == "none"), None)
     stale = next((item for item in states if item[1] == "stale"), None)
     partial = next((item for item in states if item[1] == "partial"), None)
-    chosen = first or stale or partial or states[0]
-    index, state, summary = chosen
+    index, state, summary = first or stale or partial or states[0]
     label = names[index] if isinstance(names[index], str) else None
     if label is not None and len(indexes) > 1:
         summary = f"「{label}」の段: {summary}"
 
-    # 次にすることは, 選んだ段の問い, データ, 書き出しと, 段に関係のない問いから
+    # 次にすることは, 答えの組で書き出せない段があればその段 (確認の欄の
+    # 「次は」も, 理由のある最初の段を指す). 無ければ状態を決めた段
+    blocked = next((item for item in states if item[1] != "done"
+                    and ml_quest.project_finding(current, part=item[0])
+                    is not None), None)
+    at, at_state = (index, state) if blocked is None else blocked[:2]
     base = f"/problems/{problem_id}"
-    single = scoped(current, index)
+    single = scoped(current, at)
     record = project_of(single)
     recorded = record["path"] if record is not None else None
-    step = next_step(problem_id, current, state, recorded, part=index,
+    step = next_step(problem_id, current, at_state, recorded, part=at,
                      declined=declined)
     progress = {"state": state, "summary": summary, "back": None,
                 "next": step if step is None or step["path"] != base
-                else {**step, "path": f"{base}?handoff={index}"}}
+                else {**step, "path": f"{base}?handoff={at}"}}
 
     return progress
 
@@ -2384,15 +2395,14 @@ def part_step(
 
     # 答えの組で書き出せないなら, 答えていない問いとデータより先に, 変える
     # 問いを指す (答えを進めても書き出せないため). 文と行き先は確認の欄の
-    # 項目と同じ
-    if part is None:
-        found = ml_quest.project_finding(current)
-        if found is not None:
-            sections = {item["id"]: item["section"] for item in items}
-            section = sections.get(found["id"])
-            return {"label": "直すところを直す", "detail": found["message"],
-                    "path": (base if section is None
-                             else section_path(base, section, None))}
+    # 項目と同じ. 段に分けた問題では, その段の理由と段の問い
+    found = ml_quest.project_finding(current, part=part)
+    if found is not None:
+        sections = {item["id"]: item["section"] for item in every}
+        section = sections.get(found["id"])
+        return {"label": "直すところを直す", "detail": found["message"],
+                "path": (base if section is None
+                         else section_path(base, section, part))}
 
     # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
     # 問いのどちらかより前の節に残る, 他の段のまだ答えていない必須の問い
