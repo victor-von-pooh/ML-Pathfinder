@@ -1103,9 +1103,7 @@ describe('まだ答えていない問いと直すところ', () => {
       '今の答えの組み合わせでは書き出せないので、2 の節の「指標の名前は何ですか」を見直してください。',
     )
     fireEvent.click(within(checks).getByRole('button', { name: 'この問いへ移る' }))
-    expect(
-      await screen.findByRole('textbox', { name: '指標の名前は何ですか', exact: true }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('textbox', { name: '指標の名前は何ですか' })).toBeInTheDocument()
   })
 
   it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
