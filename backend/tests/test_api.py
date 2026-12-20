@@ -1739,6 +1739,9 @@ def test_progress_retired_method(client: TestClient, tmp_path: Path) -> None:
                               params={"problem": problem_id}).json()
         assert progress["state"] == "none"
         assert progress["summary"] == (
+            "作り方の「規則」は選べなくなりました。規則で足りるなら「機械学習"
+            "を使いますか」を「使わない」にし、学習するなら作り方を選び直して"
+            "ください。" if method == "rule" else
             f"作り方の「{name}」は選べなくなりました。作り方を選び直すと、"
             "後ろの段階へ進めます。"
         )

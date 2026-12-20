@@ -184,7 +184,7 @@ describe('FinishNote', () => {
   it('機械学習を使わないで終えれば, データで確かめていないことと確かめ方を添えて一覧へのリンクを出す', () => {
     show({ problem: { ...PROBLEM, uses_ml: false, exportable: false, finished: true } })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '使わない判断は、データでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「使う」に戻し、今のやり方を比べる相手に入れます。',
+      '使わない判断は、データでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「使う」に戻し、「機械学習を使わない比べる相手は何ですか」に今のやり方を書いてください。',
     )
     expect(screen.getByRole('link', { name: '問題の一覧へ' })).toBeInTheDocument()
   })
