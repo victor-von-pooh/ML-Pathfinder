@@ -1274,13 +1274,24 @@ describe('HandoffCard', () => {
     )
     expect(screen.queryByText('point_cloud_predictor')).not.toBeInTheDocument()
 
-    // 一から学習しない (既製の重みから学習する) 役割
+    // 既製の重みから学習するが, 合う既製の重みの雛形が無い役割
     const tuned: Handoff = { ...none, part: { ...none.part, method: 'finetune' } }
     rerender(<HandoffCard problem={problemWith(tuned, [])} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 一から学習しないので、合う雛形はありません',
+      'モデルの作成・選定の雛形: この作り方と役割に合う既製の重みの雛形はありません (モデルの作成・選定の段階で既製の重みを読む部品を置く)',
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).not.toHaveTextContent('定義を選ぶ')
+
+    // 既製の重みの雛形が画像だけで, 入れたデータが表なら, 表には合わないと出す
+    const based = {
+      ...problemWith(tuned, []),
+      column_examples: { image: 'pretrained_image_classifier' },
+      data_table: true,
+    }
+    rerender(<HandoffCard problem={based} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      'モデルの作成・選定の雛形: 入れたデータが表なので、この作り方に合う雛形はありません (画像なら pretrained_image_classifier)',
+    )
   })
 
   it('監視の向きが無ければ, 向きの行を出さない', () => {

@@ -175,10 +175,9 @@ function TrainingRow({ problem }: { problem: Problem }) {
 const INPUT_KINDS = ['table', 'image', 'text', 'pointcloud'] as const
 
 /**
- * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習する列の
- * 予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の段階が書き出した
- * データセットから選ぶため). 無ければ理由を言葉で出す (雛形は学習前の定義なので,
- * 一から学習するときだけ渡る)
+ * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
+ * 既製の重みを元に学ぶ列の予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の
+ * 段階が書き出したデータセットから選ぶため). 無ければ理由を言葉で出す
  */
 function ModelExample({ problem }: { problem: Problem }) {
   const kindName = useKindName()
@@ -212,6 +211,24 @@ function ModelExample({ problem }: { problem: Problem }) {
         )。
       </span>
     )
+  // 表のファイルなのに表の雛形が無い (既製の重みを読む雛形は画像だけなど) なら, 他の入力の
+  // 雛形を選ぶ雛形のように見せない
+  if (problem.data_table && candidates.length > 0)
+    return (
+      <span>
+        {STAGE_NAMES.model}の雛形:{' '}
+        <span className="text-ink-3">
+          入れたデータが表なので、この作り方に合う雛形はありません (
+          {candidates.map((item, index) => (
+            <Fragment key={item.kind}>
+              {index > 0 && '、'}
+              {item.label}なら <Code>{item.name}</Code>
+            </Fragment>
+          ))}
+          )
+        </span>
+      </span>
+    )
   if (candidates.length > 0)
     return (
       <span>
@@ -231,7 +248,7 @@ function ModelExample({ problem }: { problem: Problem }) {
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
           ? `役割に合う雛形はありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
-          : '一から学習しないので、合う雛形はありません'}
+          : `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`}
       </span>
     </span>
   )
