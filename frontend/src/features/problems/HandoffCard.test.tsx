@@ -1392,6 +1392,31 @@ describe('HandoffCard', () => {
     expect(screen.queryByText('cnn_classifier')).not.toBeInTheDocument()
   })
 
+  it('雛形が記録しない表の指標は, 値でなく指標の名前で置き換えたことを出す', () => {
+    const handoff: Handoff = {
+      ...POINT_CLOUD,
+      training: {
+        ...POINT_CLOUD.training,
+        metric: 'loss',
+        monitor: 'valid/loss',
+        mode: 'min',
+        other: { name: 'miou', better: 'higher' },
+      },
+    }
+    const questions = [
+      choice('ml.parts.0.evaluation.metric', 'miou', [
+        ['loss', 'loss (小さいほど良い)'],
+        ['miou', 'mIoU (大きいほど良い)'],
+      ]),
+    ]
+    render(<HandoffCard problem={problemWith(handoff, questions)} />)
+    // 表の値 (miou) でなく名前 (mIoU) で出し, その他の指標とは呼ばない
+    expect(screen.getByText(/記録しないので/)).toHaveTextContent(
+      '選んだ指標 mIoU は書き出す学習のスクリプトが記録しないので、候補の指標 valid/loss に置き換えて渡します。',
+    )
+    expect(screen.getByText(/監視する指標/)).toHaveTextContent('監視する指標 valid/loss (loss)')
+  })
+
   it('方策の守りと, 人が決めることと実機はツールの外であることを出す', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,

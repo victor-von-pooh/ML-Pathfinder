@@ -17,6 +17,7 @@ const EMPTY: Names = {
   decision_type_fields: {},
   effect_units: {},
   decision_types: {},
+  metrics: {},
 }
 
 /** /api/names の応答を差し替えた API の下で描く */

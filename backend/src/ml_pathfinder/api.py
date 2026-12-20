@@ -1391,7 +1391,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         名前の変わる欄. ML-Quest の DECISION_TYPE_FIELD_NAMES),
         effect_units (効果の単位の名前. ML-Quest の EFFECT_UNIT_NAMES),
         decision_types (意思決定の型の名前. ML-Quest の
-        DECISION_TYPE_NAMES)
+        DECISION_TYPE_NAMES), metrics (指標の名前. ML-Quest の
+        METRIC_NAMES)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
@@ -1407,6 +1408,7 @@ def get_names() -> dict[str, dict[str, Any]]:
         },
         "effect_units": dict(ml_quest.EFFECT_UNIT_NAMES),
         "decision_types": dict(ml_quest.DECISION_TYPE_NAMES),
+        "metrics": dict(ml_quest.METRIC_NAMES),
     }
 
     return names

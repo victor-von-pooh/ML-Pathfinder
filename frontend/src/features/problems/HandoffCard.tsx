@@ -131,14 +131,21 @@ function Names({ names }: { names: string[] }) {
   )
 }
 
-/** 学習・評価の段階に渡す, 監視する指標と向き (その他の指標は置き換えた指標と, 記録しないこと) */
+/**
+ * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, 雛形が記録しない表の指標は, 置き換えた
+ * 指標と記録しないこと)
+ */
 function TrainingRow({ problem }: { problem: Problem }) {
+  const metricName = useNameOf('metrics')
   const training = problem.handoff?.training
   // 距離に基づく異常スコアは学習しない (監視する指標が無い)
   if (!training || training.monitor === null) return null
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
-  // その他の指標は雛形が記録しないので, 受け渡しは代わりの指標 (ML-Quest の stand_in_metric)
+  // その他の指標と, 雛形が記録しない表の指標 (mIoU など) は, 受け渡しは代わりの指標 (ML-Quest の
+  // stand_in_metric). 表の指標は値 (miou など) で来るので, 名前を引く. その他は書いた名前のまま
   const other = training.other
+  const otherLabel = metric?.value === 'other' ? 'その他の指標' : '選んだ指標'
+  const otherName = !other ? '' : metric?.value === 'other' ? other.name : metricName(other.name)
   // 指標の名前を言葉でも添える (選択肢の説明の括弧の前まで). 同じ値 (loss など) でも役割ごとに
   // 説明が違うので, 今の答えに合う選択肢 (ML-Quest の choices_of が絞ったもの) から, 問いが要り,
   // 答えが渡す指標と同じか, その他で置き換えたときだけ探す
@@ -163,7 +170,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
         )}
         {other && (
           <span className="text-xs text-ink-2">
-            その他の指標 <Code>{other.name}</Code>{' '}
+            {otherLabel} <Code>{otherName}</Code>{' '}
             {'は書き出す学習のスクリプトが記録しないので、候補の指標 '}
             <Code>{training.monitor}</Code>
             {' に置き換えて渡します。'}

@@ -147,6 +147,7 @@ def test_names_are_read_from_ml_eda(client: TestClient) -> None:
         "decision_type_fields": ml_quest.DECISION_TYPE_FIELD_NAMES,
         "effect_units": ml_quest.EFFECT_UNIT_NAMES,
         "decision_types": ml_quest.DECISION_TYPE_NAMES,
+        "metrics": ml_quest.METRIC_NAMES,
     }
     # 画面のテストが使う写しも同じ中身
     copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
@@ -3716,7 +3717,7 @@ def test_requires_and_policy(
     answers: list[tuple[str, Any]] = [("unit", "row"), ("output", "effect"),
                ("target.source", "intervention"), ("method", "scratch"),
                ("what", "試しの出力"), ("item", "1 件"),
-               ("baseline", "今のやり方"), ("evaluation.metric", "qini"),
+               ("baseline", "今のやり方"), ("evaluation.metric", "reward"),
                ("evaluation.link", "良くなると損が減る"),
                ("autonomous", True),
                ("policy.action_limits", limits),
@@ -3769,11 +3770,12 @@ def test_requires_and_policy(
     assert items["mujoco"]["note"] == "公式の手順で入れる"
     assert items["ros2"]["source"] == "ml_quest"
 
-    # 方策でなくすると守りは渡さない
+    # 方策でなくすると守りは渡さない. シミュレータで試して集める効果の
+    # 見積もりは方策でないと雛形が無いので, 受け渡しごと作らない
     view = client.put(f"{url}/answers",
                       json={"id": f"{part}.autonomous",
                             "value": False}).json()
-    assert view["handoff"]["policy"] is None
+    assert view["handoff"] is None
     assert [item["name"] for item in view["requires"]] == ["rl", "mujoco"]
 
 
