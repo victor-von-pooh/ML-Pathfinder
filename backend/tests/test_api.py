@@ -86,7 +86,7 @@ def retire_method(
     part: int
         段の番号
     method: str
-        作り方 (rule か pretrained)
+        作り方 (rule か pretrained. 知らない値も書ける)
 
     Returns
     ----------
@@ -1759,6 +1759,34 @@ def test_progress_retired_method(client: TestClient, tmp_path: Path) -> None:
         progress = client.get("/api/progress",
                               params={"problem": problem_id}).json()
         assert progress["state"] == "stale"
+
+
+def test_progress_unknown_method(client: TestClient, tmp_path: Path) -> None:
+    """
+    作り方の答えが知らない値なら, 選べなくなった作り方の文と次にすることを
+    出さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 手で書いた知らない値 (選べなくなった作り方の組に無い)
+    problem_id = client.post(
+        "/api/problems", json={"example": FORECAST_SAMPLE}
+    ).json()["id"]
+    retire_method(tmp_path, problem_id, 0, "foo")
+    assert client.get(f"/api/problems/{problem_id}").status_code == 200
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert "選べなくなりました" not in progress["summary"]
+    assert (progress["next"] or {}).get("label") != "作り方を選び直す"
 
 
 def test_progress_retired_method_chained(

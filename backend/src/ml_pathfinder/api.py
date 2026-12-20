@@ -2271,8 +2271,8 @@ def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
     選べなくなった作り方 (規則, 既製のモデルをそのまま) の答えが残った古い
     問題は, 前に書き出した学習のプロジェクトがあっても後ろの段階へ渡せない.
     ML-Studio のバーが問題の設定の段階を済みと読んで飛ばさないよう, 進捗の
-    状態を決める前に見る. 選べるかは ML-Quest の作り方の選択肢 (METHODS)
-    で決める
+    状態を決める前に見る. 選べなくなった作り方の組は ML-Quest の
+    RETIRED_METHODS
 
     Parameters
     ----------
@@ -2282,12 +2282,12 @@ def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
     Returns
     ----------
     summary: Optional[str]
-        短い文 (選べる作り方か, 答えていなければ None)
+        短い文 (選べなくなった作り方でなければ None)
     """
-    # 機械学習を使い, 作り方の答えが選択肢に無い文字のときだけ
+    # 機械学習を使い, 作り方の答えが選べなくなった作り方のときだけ (知らない
+    # 値は ML-Quest の確認が別の文で伝える)
     method = ml_quest.active_value(problem, f"{ml_quest.PART}.method")
-    selectable = {choice["value"] for choice in ml_quest.METHODS}
-    if not isinstance(method, str) or method in selectable:
+    if method not in ml_quest.RETIRED_METHODS:
         return None
     # 規則で足りる人の行き先は「使わない」なので, 規則ではそれも伝える
     name = ml_quest.METHOD_NAMES.get(method, method)
