@@ -1373,7 +1373,7 @@ describe('HandoffCard', () => {
     // 監視するのは代わりの指標で, その他の指標は記録しないと添える
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('監視する指標 valid/mae (MAE)')
     expect(screen.getByText(/記録しないので/)).toHaveTextContent(
-      'その他の指標 wape は書き出す学習のスクリプトが記録しないので、候補の指標に置き換えて渡します。',
+      'その他の指標 wape は書き出す学習のスクリプトが記録しないので、候補の指標 valid/mae に置き換えて渡します。',
     )
     expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
     // 入力の種類ごとの候補も無ければ, 合う雛形が無い (一から学習)

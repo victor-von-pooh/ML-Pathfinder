@@ -164,7 +164,9 @@ function TrainingRow({ problem }: { problem: Problem }) {
         {other && (
           <span className="text-xs text-ink-2">
             その他の指標 <Code>{other.name}</Code>{' '}
-            {'は書き出す学習のスクリプトが記録しないので、候補の指標に置き換えて渡します。'}
+            {'は書き出す学習のスクリプトが記録しないので、候補の指標 '}
+            <Code>{training.monitor}</Code>
+            {' に置き換えて渡します。'}
           </span>
         )}
       </dd>

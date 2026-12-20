@@ -1115,7 +1115,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(card.getByText(/モデルの作成・選定の雛形/)).toContainText(
     'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp)',
   )
-  await expect(card.getByText(/候補の指標に置き換えて渡します/)).toContainText('wape')
+  await expect(card.getByText(/に置き換えて渡します/)).toContainText('wape')
 
   // 書き出すダイアログの見直すところにも同じ文が出て, 書き出すと README と config に名前が残る
   const button = page.getByRole('button', { name: '学習のプロジェクトを書き出す' })

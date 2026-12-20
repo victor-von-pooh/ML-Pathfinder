@@ -2385,7 +2385,8 @@ def cloud_answers() -> dict[str, Any]:
 def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     """
     列の予測でない役割と, 最良を選ぶ指標のその他を受け渡せ, 点群の
-    骨組みは書き出せ, 作るとその他の指標は書き出せないことを確かめる関数
+    骨組みは書き出せ, その他の指標でも書き出せて README に名前が残ることを
+    確かめる関数
 
     Parameters
     ----------
