@@ -1096,7 +1096,10 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
     questionTitle('ml.parts.0.evaluation.better'),
     choiceLabel('issue.kpi.better', 'lower'),
   )
-  await expectOnlyNotice(page, FORECAST_NOTICE)
+  // その他の指標では書き出せないので, 確認の欄にその理由が 1 つだけ出る
+  // (答えの組み合わせで決まる理由. 食い違いや足りない答えは無い)
+  await expect(checks.getByRole('heading', { name: '確認 (1)' })).toBeVisible()
+  await expect(checks).toContainText('その他')
 
   // 列の予測の値は今までどおりで, 監視する指標が書いた名前になる
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })

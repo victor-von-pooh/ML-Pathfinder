@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ml_eda import synthetic
 from ml_quest import sensitivity
+from ml_quest.examples import EXAMPLES
 from samples import (
     CLASSIFICATION_SAMPLE,
     FORECAST_SAMPLE,
@@ -1011,6 +1012,68 @@ def test_progress_partial_chained(
     assert both["state"] == "partial"
     assert both["summary"].startswith("「傘」の段: 学習のプロジェクトは書き出しました")
     assert both["next"]["label"] == "問いに答える"
+
+
+def test_pair_reason_everywhere(client: TestClient) -> None:
+    """
+    答えの組で書き出せないと決まった時点で, 確認の欄, 次にすることのバー,
+    書き出すボタンの下の文が, 同じ理由と同じ問いを指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 効果の見積もりの見本の答えを, 作り方だけ「頭だけ学習」にして順に入れる
+    name = "クーポンを配る相手 (効果の見積もり)"
+    method = "ml.parts.0.method"
+    problem_id = client.post("/api/problems", json={"name": name}).json()["id"]
+    url = f"/api/problems/{problem_id}"
+
+    def answer_until(last: str) -> dict[str, Any]:
+        view: dict[str, Any] = {}
+        for key, value in EXAMPLES[name]:
+            view = client.put(f"{url}/answers", json={
+                "id": key, "value": "head" if key == method else value,
+            }).json()
+            if key == last:
+                break
+        return view
+
+    def next_of() -> dict[str, Any]:
+        response = client.get("/api/progress", params={"problem": problem_id})
+        assert response.status_code == 200
+        return dict(response.json()["next"])
+
+    # 集め方まで答えても, 変えるもの (効果か値段か) が残るうちは型が決まら
+    # ず, 催促だけなので出さない
+    view = answer_until("ml.parts.0.collect")
+    assert not any(f["id"] == method for f in view["findings"])
+    assert next_of()["label"] != "直すところを直す"
+
+    # 変えるものに答えると型が決まり, 3 か所が同じ理由で作り方の問いを指す
+    view = answer_until("ml.parts.0.varied")
+    found = [f for f in view["findings"] if f["id"] == method]
+    assert len(found) == 1 and found[0]["level"] == "error"
+    assert found[0]["message"].startswith("作り方が「")
+    assert view["exportable"] is False
+    assert view["export_error"] == found[0]["message"]
+    section = next(q["section"] for q in view["questions"]
+                   if q["id"] == method)
+    assert next_of() == {"label": "直すところを直す",
+                         "detail": found[0]["message"],
+                         "path": f"/problems/{problem_id}?section={section}"}
+
+    # 作り方を一から学習に戻すと, 理由は消え, バーも直すところを指さない
+    view = client.put(f"{url}/answers",
+                      json={"id": method, "value": "scratch"}).json()
+    assert not any(f["id"] == method and f["level"] == "error"
+                   for f in view["findings"])
+    assert next_of()["label"] != "直すところを直す"
 
 
 def test_progress_next(
@@ -2509,8 +2572,9 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     assert config["data"]["dataset"] == "data/reactions.csv"
     assert config["experiment"]["name"] == "item_id_rank"
 
-    # 書き出せるかは ML-Quest の project_error のまま (表でないデータを
-    # 入れると, 答えた列が使えるデータの列から外れる)
+    # 書き出せるかは ML-Quest の project_error のまま. 表でないデータを
+    # 入れると, 答えた列が使えるデータの列から外れる確認より先に, データ
+    # を入れ直す理由を出し, 確認の欄では手元のデータの問いに付ける
     (tmp_path / "lines.txt").write_text("一\n二\n", encoding="utf-8")
     view = client.post(f"{url}/data",
                        json={"path": str(tmp_path / "lines.txt")}).json()
@@ -2518,7 +2582,12 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
                                     / view["id"] / "problem.yaml")
     assert view["exportable"] is False
     assert view["export_error"] == ml_quest.project_error(problem)
-    assert "使えるデータの列にありません" in view["export_error"]
+    assert "表として読んでいません" in view["export_error"]
+    errors = [f for f in view["findings"] if f["level"] == "error"]
+    assert any("使えるデータの列にありません" in f["message"]
+               for f in errors)
+    assert errors[-1] == {"level": "error", "id": "data.source",
+                          "message": view["export_error"] + "。"}
 
     # 既製のモデルをそのまま使うと列と件数の問いは要らなくなり, 渡さない
     view = client.put(f"{url}/answers", json={"id": f"{part}.method",

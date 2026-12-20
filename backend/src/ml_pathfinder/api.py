@@ -738,7 +738,7 @@ def problem_view(
     # 段に分けた問題の受け渡しと書き出しは段ごと (parts)
     items = [{**item, "gate": is_gate(item["id"])}
              for item in ml_quest.questions(problem)]
-    findings = ml_quest.check(problem)
+    findings = findings_of(problem)
     uses = ml_quest.get_value(problem, "ml.use")
     chained = ml_quest.is_chained(problem)
     parts = ([part_view(problem_id, problem, index, with_requires)
@@ -1866,6 +1866,35 @@ def with_left(
     return result
 
 
+def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    確認の欄の項目を返す関数
+
+    ML-Quest の確認 (check) に, 答えの組で学習のプロジェクトを書き出せない
+    理由 (project_finding) を足す. 理由は直すために変える問いに付くので, 確認
+    の欄から押すとその問いの節が開く. 次にすることのバーと書き出すボタンの
+    下の文も, 同じ理由を出す. ML-Quest の check に入れないのは, 書き出せる
+    かを決める関数が check を呼ぶため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    findings: list[dict[str, Any]]
+        check の結果と, 書き出せない理由 (あれば最後に 1 件)
+    """
+    # 段に分けた問題では, 段ごとに書き出すので ML-Quest が返さない
+    findings: list[dict[str, Any]] = ml_quest.check(problem)
+    found = ml_quest.project_finding(problem, findings)
+    if found is not None:
+        findings = [*findings, found]
+
+    return findings
+
+
 def finished_without_ml(
     problem: dict[str, Any],
     findings: Optional[list[dict[str, Any]]] = None
@@ -2352,6 +2381,18 @@ def part_step(
                    for entry in part_items(current, every, index, declined)):
                 return index
         return None
+
+    # 答えの組で書き出せないなら, 答えていない問いとデータより先に, 変える
+    # 問いを指す (答えを進めても書き出せないため). 文と行き先は確認の欄の
+    # 項目と同じ
+    if part is None:
+        found = ml_quest.project_finding(current)
+        if found is not None:
+            sections = {item["id"]: item["section"] for item in items}
+            section = sections.get(found["id"])
+            return {"label": "直すところを直す", "detail": found["message"],
+                    "path": (base if section is None
+                             else section_path(base, section, None))}
 
     # 段に分けた問題で, その段で最初に答えていない問いか, データを入れる
     # 問いのどちらかより前の節に残る, 他の段のまだ答えていない必須の問い
