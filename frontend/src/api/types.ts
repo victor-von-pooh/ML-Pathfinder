@@ -477,6 +477,11 @@ export interface Problem {
   /** 入れたデータが列を読める表のファイルか (ディレクトリのデータセットは false) */
   data_table: boolean
   /**
+   * データの分析の段階が要るか (ML-Quest の stage_needs. シミュレータで集める方策では false).
+   * 段に分けた問題では段ごとの parts の値を見る. 古いバックエンドでは無い
+   */
+  data_needed?: boolean
+  /**
    * 一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の種類 (table, image, text,
    * pointcloud) ごとのモデルの作成・選定の雛形 (ML-Quest の column_model_example. 当たらなければ空).
    * 雛形はモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
@@ -566,6 +571,8 @@ export interface ProblemPart {
   export_error: string | null
   skeleton_type: SkeletonType | null
   data_table: boolean
+  /** データの分析の段階が要るか (ML-Quest の stage_needs). 古いバックエンドでは無い */
+  data_needed?: boolean
   column_examples?: Record<string, string>
   open_errors: Finding[]
   project?: ProjectRecord | null

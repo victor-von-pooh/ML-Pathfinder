@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Finding, Question } from '../api/types'
-import { isTodo, laterUse, nextInPart, nextInSection, pendingSummary, splitTodo } from './findings'
+import type { Finding, Problem, Question } from '../api/types'
+import {
+  isTodo,
+  laterUse,
+  nextInPart,
+  nextInSection,
+  pendingSummary,
+  sourceFirst,
+  splitTodo,
+} from './findings'
 
 function question(id: string, answered: boolean, applies = true, required = true): Question {
   return {
@@ -152,6 +160,30 @@ describe('nextInSection', () => {
   it('ほかの節の問いは見ない', () => {
     const other = { ...question('z', false), section: 2 }
     expect(nextInSection([other], new Set(['z']), 1, isSource).next).toBeUndefined()
+  })
+})
+
+describe('sourceFirst', () => {
+  const part = (data_needed?: boolean) => ({ data_needed }) as Problem['parts'][number]
+
+  it('データの分析が要らない問題では, 手元のデータの欄を先にしない', () => {
+    const isFirst = sourceFirst({ data_needed: false, parts: [] })
+    const questions = [question('data.source', false, true, false), question('baseline', false)]
+    const { first, next } = nextInSection(questions, new Set(['baseline']), 1, isFirst)
+    expect(first?.id).toBe('baseline')
+    expect(next?.id).toBe('baseline')
+  })
+
+  it('データの分析が要る問題と値の無い古いバックエンドでは, 手元のデータの欄を先にする', () => {
+    expect(sourceFirst({ data_needed: true, parts: [] })('data.source')).toBe(true)
+    expect(sourceFirst({ parts: [] })('data.source')).toBe(true)
+    expect(sourceFirst({ data_needed: true, parts: [] })('baseline')).toBe(false)
+  })
+
+  it('段に分けた問題では, その段の値で決める', () => {
+    const isFirst = sourceFirst({ data_needed: true, parts: [part(true), part(false)] })
+    expect(isFirst('ml.parts.0.data.source')).toBe(true)
+    expect(isFirst('ml.parts.1.data.source')).toBe(false)
   })
 })
 

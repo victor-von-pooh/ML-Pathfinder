@@ -5017,6 +5017,8 @@ def test_progress_next_without_data(client: TestClient) -> None:
     view = client.get(url).json()
     source = {item["id"]: item for item in view["questions"]}["data.source"]
     assert source["applies"] and not source["answered"]
+    # 画面も, データの欄を次に答える問いにしないよう, この値を読む
+    assert view["data_needed"] is False
     assert next_of(view["id"]) == {
         "label": "書き出す",
         "detail": ("答えがそろったので、学習のプロジェクトを書き出します。"
@@ -5027,7 +5029,8 @@ def test_progress_next_without_data(client: TestClient) -> None:
     # 必須の問いが残れば, データでなくその問いを指す
     approver = {item["id"]: item for item in view["questions"]}[
         f"{ml_quest.PART}.policy.approver"]
-    client.put(f"{url}/answers", json={"id": approver["id"], "value": None})
+    assert client.put(f"{url}/answers", json={
+        "id": approver["id"], "value": None}).status_code == 200
     left = next_of(view["id"])
     assert left is not None and left["label"] == "問いに答える"
     assert left["path"] == f"{base}?section={approver['section']}"
@@ -5035,6 +5038,7 @@ def test_progress_next_without_data(client: TestClient) -> None:
     # データの分析が要る問題は, 今までどおりデータを選ぶ
     plain = client.post("/api/problems",
                         json={"example": CLASSIFICATION_SAMPLE}).json()
+    assert plain["data_needed"] is True
     decline_asked(client, f"/api/problems/{plain['id']}")
     plain_next = next_of(plain["id"])
     assert plain_next is not None and plain_next["label"] == "データを選ぶ"
@@ -5064,6 +5068,27 @@ def test_progress_next_without_data(client: TestClient) -> None:
                    "書き出した後に次の段階へ進めます。"),
         "path": f"{base}?section=5&handoff=1&export=1",
         "part": "制御",
+    }
+    assert [item["data_needed"]
+            for item in client.get(url).json()["parts"]] == [True, False]
+
+    # 方策の段に後の節の答え残しがあれば, データを待たずに, その節より前に
+    # 残る他の段の必須の問いを指す (データを数えると, 境が 5 の節になり
+    # この段のデータを選ぶことになっていた)
+    for key in ["ml.parts.1.policy.approver", "ml.parts.0.evaluation.metric"]:
+        assert client.put(f"{url}/answers", json={
+            "id": key, "value": None}).status_code == 200
+    sections = {item["id"]: item["section"]
+                for item in client.get(url).json()["questions"]}
+    metric = sections["ml.parts.0.evaluation.metric"]
+    assert 5 < metric < sections["ml.parts.1.policy.approver"]
+    assert next_of(view["id"], "制御") == {
+        "label": "問いに答える",
+        "detail": (f"「1 段目」の段の「{metric}. "
+                   f"{ml_quest.SECTIONS[metric]}」に、答えていない問いが"
+                   "あります。先にこの問いに答えてください。"),
+        "path": f"{base}?section={metric}&handoff=0",
+        "part": "1 段目",
     }
 
 

@@ -36,6 +36,7 @@ import {
   nextInPart,
   nextInSection,
   pendingSummary,
+  sourceFirst,
   splitTodo,
 } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
@@ -751,7 +752,7 @@ export function ProblemPage() {
   const nextOf = (view: Problem) => {
     const part = isChained(view) ? askedHandoff(params.get('handoff'), view.parts.length) : null
     return (questions: Question[], todoIds: Set<string>, number: number) =>
-      nextInPart(questions, todoIds, number, isSource, part)
+      nextInPart(questions, todoIds, number, sourceFirst(view), part)
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
@@ -1419,7 +1420,7 @@ export function ProblemPage() {
     )
   }
   const { next: nextHere } = focused(visible, todoIds, section)
-  const { first: todoHere } = nextInSection(visible, todoIds, section, isSource)
+  const { first: todoHere } = nextInSection(visible, todoIds, section, sourceFirst(problem))
   const folded = foldedIn(section)
   // 節を初めて描いたときに, 次に答える問いがあれば, その節では答えた問いを畳む (描く間に覚える)
   if (!(`${id}:${section}` in stepping))
