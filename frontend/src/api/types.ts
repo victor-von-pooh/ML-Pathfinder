@@ -486,7 +486,7 @@ export interface Problem {
   /** 入れたデータが列を読める表のファイルか (ディレクトリのデータセットは false) */
   data_table: boolean
   /**
-   * 一から学習する列の予測 (分類か回帰) で, データセットの入力の種類 (table, image, text,
+   * 一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の種類 (table, image, text,
    * pointcloud) ごとのモデルの作成・選定の雛形 (ML-Quest の column_model_example. 当たらなければ空).
    * 雛形はモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
    */
