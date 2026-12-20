@@ -1053,6 +1053,23 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
+  it('答えの組で書き出せない理由は, 答えていない問いが残っても確認の欄とボタンの下に同じ文で出す', async () => {
+    // API は理由を, 変える問い (ここでは答えた 2 の節の問い) の error として確認に足す
+    const reason = '作り方を「一から学習」に変えると書き出せます。'
+    renderMixed({
+      ...MIXED,
+      findings: [MIXED.findings[0]!, { level: 'error', id: 'issue.kpi.name', message: reason }],
+      export_error: reason,
+    })
+    const shown = await screen.findAllByText(reason)
+    // 確認の欄の項目と, 書き出すボタンの下の文
+    expect(shown.length).toBeGreaterThanOrEqual(2)
+    expect(document.getElementById('export-reason')).toHaveTextContent(reason)
+    expect(
+      screen.queryByText('まだ答えていない問いに答えると、書き出せるかが分かります。'),
+    ).toBeNull()
+  })
+
   it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
     // 1 の節に答えると, 2 の節の問いが 2 つ増える
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
