@@ -381,11 +381,15 @@ export interface Handoff {
     /** 書き出したプロジェクトのモデルの定義の保存場所 (絶対パス. 書き出していなければ null) */
     project_model_spec?: string | null
   }
-  /** metric は最良を選ぶ指標 (その他なら書いた名前). 既製のモデルをそのまま使う (学習しない) なら 3 つとも null */
+  /**
+   * metric は最良を選ぶ指標 (その他なら, 書き出す雛形が記録する代わりの指標). other はその他の指標の
+   * 名前と向き (その他でなければ null). 既製のモデルをそのまま使う (学習しない) なら 4 つとも null
+   */
   training: {
     metric: string | null
     monitor: string | null
     mode: string | null
+    other: { name: string; better: 'lower' | 'higher' } | null
     role: string | null
     target_kind: string | null
   }

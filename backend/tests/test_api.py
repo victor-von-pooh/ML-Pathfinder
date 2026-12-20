@@ -2451,7 +2451,8 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     assert refused.status_code == 400
     assert refused.json()["detail"] == view["export_error"]
 
-    # その他の指標は名前と向きで監視する. 骨組みは書き出せない
+    # その他の指標は代わりの指標で監視し, 名前と向きを残して書き出せる.
+    # 確認は指標の問いの見直すところ
     examples = list(ml_quest.EXAMPLES)
     view = client.post("/api/problems",
                        json={"example": examples[0]}).json()
@@ -2463,10 +2464,19 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
         view = client.put(f"{url}/answers",
                           json={"id": key, "value": value}).json()
     assert view["handoff"]["training"] == {
-        "metric": "wape", "monitor": "valid/wape", "mode": "min",
+        "metric": "mae", "monitor": "valid/mae", "mode": "min",
+        "other": {"name": "wape", "better": "lower"},
         "role": "predict", "target_kind": "column",
     }
-    assert view["exportable"] is False and "その他" in view["export_error"]
+    assert view["exportable"] is True and view["export_error"] is None
+    assert any(item["id"] == f"{part}.evaluation.metric"
+               and item["level"] == "warning" and "wape" in item["message"]
+               for item in view["findings"])
+    written = client.post(f"{url}/project",
+                          json={"path": str(tmp_path / "w")})
+    assert written.status_code == 200, written.text
+    readme = (tmp_path / "w" / "README.md").read_text(encoding="utf-8")
+    assert "## その他の指標" in readme and "`wape`" in readme
 
 
 def test_table_generate(client: TestClient, tmp_path: Path) -> None:

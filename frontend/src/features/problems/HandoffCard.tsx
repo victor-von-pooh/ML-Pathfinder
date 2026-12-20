@@ -131,18 +131,19 @@ function Names({ names }: { names: string[] }) {
   )
 }
 
-/** 学習・評価の段階に渡す, 監視する指標と向き (その他の指標は記録の頼み) */
+/** 学習・評価の段階に渡す, 監視する指標と向き (その他の指標は置き換えた指標と, 記録しないこと) */
 function TrainingRow({ problem }: { problem: Problem }) {
   const training = problem.handoff?.training
   // 既製のモデルをそのまま使うと学習しない (監視する指標が無い)
   if (!training || training.monitor === null) return null
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
-  const other = metric?.value === 'other'
-  // 指標の名前を言葉でも添える (選択肢の説明の括弧の前まで. その他は書いた名前なので添えない).
-  // 同じ値 (loss など) でも役割ごとに説明が違うので, 今の答えに合う選択肢 (ML-Quest の
-  // choices_of が絞ったもの) から, 問いが要り, 答えが渡す指標と同じときだけ探す
+  // その他の指標は雛形が記録しないので, 受け渡しは代わりの指標 (ML-Quest の stand_in_metric)
+  const other = training.other
+  // 指標の名前を言葉でも添える (選択肢の説明の括弧の前まで). 同じ値 (loss など) でも役割ごとに
+  // 説明が違うので, 今の答えに合う選択肢 (ML-Quest の choices_of が絞ったもの) から, 問いが要り,
+  // 答えが渡す指標と同じか, その他で置き換えたときだけ探す
   const words =
-    other || !metric?.applies || metric.value !== training.metric
+    !metric?.applies || (metric.value !== training.metric && !other)
       ? null
       : (metric.choices.find((choice) => choice.value === training.metric)?.label.split(' (')[0] ??
         null)
@@ -162,8 +163,8 @@ function TrainingRow({ problem }: { problem: Problem }) {
         )}
         {other && (
           <span className="text-xs text-ink-2">
-            その他の指標です。学習で、検証用の分割の <Code>{training.monitor}</Code>{' '}
-            を記録してください。
+            その他の指標 <Code>{other.name}</Code>{' '}
+            {'は書き出す学習のスクリプトが記録しないので、候補の指標に置き換えて渡します。'}
           </span>
         )}
       </dd>
