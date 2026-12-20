@@ -905,16 +905,12 @@ def add_part_error(problem: dict[str, Any]) -> Optional[str]:
     if role != "predict":
         what = f"役割が「{short_label(ml_quest.ROLES, role)}」なので"
         fix = "役割を「予測する」に変えてください。"
-    elif kind != "column":
+    else:
         label = short_label(ml_quest.TARGET_KINDS, kind)
         what = f"{label}を予測するので"
         fix = (f"正解の種類を「{short_label(ml_quest.TARGET_KINDS, 'column')}"
                f"」に変えてください。{label}を予測する段は、最後の段にだけ"
                "置けます。")
-    else:
-        what = "既製のモデルをそのまま使うので"
-        fix = ("作り方を、既製のモデルをそのまま使う以外のものに変えて"
-               "ください。")
 
     return f"{prefix}{what}、後ろに段を足せません。{rule}足したいときは、{fix}"
 
@@ -1538,7 +1534,9 @@ def browse(path: str = "~") -> dict[str, Any]:
 
 
 # 骨組みの書き出しが必ず書く, 学習のプロジェクトの目印のファイル
-# (学習する問題は train.yaml, 既製のモデルをそのまま使う問題は bundle.yaml)
+# (train.yaml. bundle.yaml は, 選べなくなった「既製のモデルをそのまま」の
+# 作り方で前に書き出したプロジェクトの目印. 古い問題の書き出しの記録を,
+# 書き出していないと読まないため)
 PROJECT_FILES = ("configs/default/train.yaml",
                  "configs/default/bundle.yaml")
 
@@ -1942,8 +1940,9 @@ def declined_progress(
 
     学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 直すところ
     (確認の error) が無ければ, 問題の設定はここで終わるので done にする.
-    後ろの 4 つの段階は不要 (skip) になるので, ML-Studio は全ての段階が
-    済んだと出す
+    後ろの 4 つの段階は不要 (skip) になる. done の短い文は, 使わない判断を
+    データで確かめていないことを伝える. next は返さない (考えて決めた人に,
+    問題を開くたびに戻る案内を出し続けないため)
 
     Parameters
     ----------
@@ -1963,7 +1962,8 @@ def declined_progress(
     progress: dict[str, Any]
     if finished_without_ml(current):
         progress = {"state": "done",
-                    "summary": "機械学習を使わないと決めて終えました。",
+                    "summary": ("機械学習を使わないと決めました (データでは"
+                                "確かめていません)。"),
                     "back": None, "next": None}
         return progress
     progress = {"state": "none",
@@ -2232,6 +2232,11 @@ def progress_state(
     HTTPException
         記録の場所を調べられなければ 422
     """
+    # 選べなくなった作り方の答えが残っていれば, 書き出したファイルがあっても
+    # none (後ろの段階は作り方を選び直すまで進めないため)
+    retired = retired_method_summary(current)
+    if retired is not None:
+        return "none", retired
     # 記録が無い, 壊れている, 記録の場所に学習のプロジェクトが無い場合は
     # none
     record = project_of(current)
@@ -2256,6 +2261,85 @@ def progress_state(
     result = copy_state(store, problem_id, current, Path(path))
 
     return result
+
+
+def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
+    """
+    作り方の答えが選べなくなった作り方なら, 選び直すよう伝える短い文を返す
+    関数
+
+    選べなくなった作り方 (規則, 既製のモデルをそのまま) の答えが残った古い
+    問題は, 前に書き出した学習のプロジェクトがあっても後ろの段階へ渡せない.
+    ML-Studio のバーが問題の設定の段階を済みと読んで飛ばさないよう, 進捗の
+    状態を決める前に見る. 選べなくなった作り方の組は ML-Quest の
+    RETIRED_METHODS
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分けた問題は段を取り出したもの)
+
+    Returns
+    ----------
+    summary: Optional[str]
+        短い文 (選べなくなった作り方でなければ None)
+    """
+    # 機械学習を使い, 作り方の答えが選べなくなった作り方のときだけ (知らない
+    # 値は ML-Quest の確認が別の文で伝える)
+    method = ml_quest.active_value(problem, f"{ml_quest.PART}.method")
+    if method not in ml_quest.RETIRED_METHODS:
+        return None
+    # 規則で足りる人の行き先は「使わない」なので, 規則ではそれも伝える
+    name = ml_quest.METHOD_NAMES.get(method, method)
+    summary = (f"作り方の「{name}」は選べなくなりました。作り方を選び直すと"
+               "、後ろの段階へ進めます。")
+    if method == "rule":
+        summary = (f"作り方の「{name}」は選べなくなりました。規則で足りるなら"
+                   "「機械学習を使いますか」を「使わない」にし、学習するなら"
+                   "作り方を選び直してください。")
+
+    return summary
+
+
+def retired_step(
+    current: dict[str, Any], every: list[dict[str, Any]],
+    part: Optional[int]
+) -> Optional[dict[str, Any]]:
+    """
+    選べなくなった作り方の答えが残っていれば, 作り方を選び直す「次に
+    すること」を返す関数
+
+    Parameters
+    ----------
+    current: dict[str, Any]
+        今の問題の設定
+    every: list[dict[str, Any]]
+        問いの並び (ml_quest.questions の結果)
+    part: Optional[int]
+        段に分けた問題で見る段の番号 (段が 1 つの問題は None)
+
+    Returns
+    ----------
+    step: Optional[dict[str, Any]]
+        label, detail, path (問題の画面からの引数の部分. 先頭は「?」).
+        選べる作り方なら None
+    """
+    # 段を取り出して見る. 文は取り出した段の確認の作り方の error
+    single = current if part is None else scoped(current, part)
+    summary = retired_method_summary(single)
+    if summary is None:
+        return None
+    key = f"{ml_quest.PART}.method"
+    detail = next((item["message"] for item in ml_quest.check(single)
+                   if item["id"] == key and item["level"] == "error"),
+                  summary)
+    asked = key if part is None else f"ml.parts.{part}.method"
+    section = next((item["section"] for item in every
+                    if item["id"] == asked), 5)
+    step = {"label": "作り方を選び直す", "detail": detail,
+            "path": section_path("", section, part)}
+
+    return step
 
 
 def next_step(
@@ -2392,6 +2476,12 @@ def part_step(
                    for entry in part_items(current, every, index, declined)):
                 return index
         return None
+
+    # 選べなくなった作り方の答えが残っていれば, 何より先に作り方の問いを
+    # 指す (選び直すまで後ろの段階へ渡せないため). 文は ML-Quest の確認の文
+    retired = retired_step(current, every, part)
+    if retired is not None:
+        return {**retired, "path": base + retired["path"]}
 
     # 答えの組で書き出せないなら, 答えていない問いとデータより先に, 変える
     # 問いを指す (答えを進めても書き出せないため). 文と行き先は確認の欄の

@@ -22,11 +22,9 @@ from ml_quest import sensitivity
 from ml_quest.examples import EXAMPLES
 from samples import (
     CLASSIFICATION_SAMPLE,
+    EFFECT_SAMPLE,
     FORECAST_SAMPLE,
-    GROUP_SAMPLE,
     NO_ML_SAMPLE,
-    RANK_SAMPLE,
-    READY_SAMPLE,
 )
 
 from ml_pathfinder import api, finder
@@ -36,6 +34,10 @@ from ml_pathfinder.unexpected import UNEXPECTED_REASON
 
 # テストのトークン
 TOKEN = "test-token"
+
+# 機械学習を使わないと決めて終えた問題の, 問題の設定の段階の短い文
+# (データで確かめていないことを伝える)
+DECLINED_SUMMARY = "機械学習を使わないと決めました (データでは確かめていません)。"
 
 
 def decline_asked(client: TestClient, url: str) -> list[str]:
@@ -64,6 +66,38 @@ def decline_asked(client: TestClient, url: str) -> list[str]:
                            json={"id": question_id}).status_code == 200
 
     return ids
+
+
+def retire_method(
+    tmp_path: Path, problem_id: str, part: int, method: str
+) -> None:
+    """
+    保存した問題の設定の作り方の答えを, 選べなくなった作り方にする関数
+
+    選べなくなった作り方は API では答えられないので, 前に保存した古い問題
+    の設定と同じ形をファイルに直接書く
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ (保存場所)
+    problem_id: str
+        識別子
+    part: int
+        段の番号
+    method: str
+        作り方 (rule か pretrained. 知らない値も書ける)
+
+    Returns
+    ----------
+    None
+    """
+    # 段の作り方の答えだけを書き換える
+    file = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    problem["ml"]["parts"][part]["method"] = method
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
 
 
 @pytest.fixture
@@ -507,7 +541,7 @@ def test_example_copy_names(client: TestClient, tmp_path: Path) -> None:
     assert imported.status_code == 201 and imported.json()["name"] == example
 
     # 括弧を含む見本の名前にも, 後ろに番号を付ける
-    photo = READY_SAMPLE
+    photo = EFFECT_SAMPLE
     first = client.post("/api/problems", json={"example": photo}).json()
     second = client.post("/api/problems", json={"example": photo}).json()
     assert [first["name"], second["name"]] == [photo, f"{photo} (2)"]
@@ -1095,8 +1129,9 @@ def test_pair_reason_in_chained(
     ----------
     None
     """
-    # 見本に 2 段目「傘」を足し, 1 段目と同じ答えを入れてから, 作り方だけを
-    # 「既製のモデルをそのまま使う」にする (出力の形が値なので書き出せない)
+    # 見本に 2 段目「傘」を足し, 1 段目と同じ答えを入れてから, 正解の
+    # 出どころだけを「無い」にする (予測するモデルを学習できないので書き
+    # 出せない)
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
     problem_id = view["id"]
@@ -1107,16 +1142,16 @@ def test_pair_reason_in_chained(
             moved = "ml.parts.1." + key[len("ml.parts.0."):]
             client.put(f"{url}/answers", json={"id": moved, "value": value})
     view = client.put(f"{url}/answers", json={
-        "id": "ml.parts.1.method", "value": "pretrained"
+        "id": "ml.parts.1.target.source", "value": "none"
     }).json()
 
     # 確認の欄に 2 段目の問いを指す理由が 1 件出て, 段の欄の文と同じ
-    target = "ml.parts.1.output"
+    target = "ml.parts.1.target.source"
     found = [f for f in view["findings"] if f["id"] == target
              and f["level"] == "error"]
     assert len(found) == 1
-    assert found[0]["message"] == (
-        f"「傘」の段: {view['parts'][1]['export_error']}。")
+    reason = str(view["parts"][1]["export_error"]).rstrip("。")
+    assert found[0]["message"] == f"「傘」の段: {reason}。"
     assert not any(f["id"].startswith("ml.parts.0.")
                    and f["message"] == found[0]["message"]
                    for f in view["findings"])
@@ -1151,9 +1186,10 @@ def test_pair_reason_in_chained(
     assert whole["summary"].startswith("「1 段目」の段: ")
     assert whole["next"] == expected
 
-    # 作り方を一から学習に戻すと理由は消える
+    # 正解の出どころを見本の答えに戻すと理由は消える
+    source = dict(EXAMPLES[FORECAST_SAMPLE])["ml.parts.0.target.source"]
     view = client.put(f"{url}/answers", json={
-        "id": "ml.parts.1.method", "value": "scratch"
+        "id": "ml.parts.1.target.source", "value": source
     }).json()
     assert not any(f["id"] == target and f["level"] == "error"
                    for f in view["findings"])
@@ -1324,7 +1360,7 @@ def test_progress_declined(client: TestClient) -> None:
         "example": NO_ML_SAMPLE}).json()
     assert plain["finished"] is True
     assert progress(plain["id"]) == {
-        "state": "done", "summary": "機械学習を使わないと決めて終えました。",
+        "state": "done", "summary": DECLINED_SUMMARY,
         "back": None, "next": None,
     }
 
@@ -1381,7 +1417,7 @@ def test_progress_declined_chained(client: TestClient) -> None:
         assert response.status_code == 200
         assert response.json() == {
             "state": "done",
-            "summary": "機械学習を使わないと決めて終えました。",
+            "summary": DECLINED_SUMMARY,
             "back": None, "next": None,
         }
 
@@ -1653,11 +1689,11 @@ def test_finder_stopped_on_shutdown(
     assert stops == [True]
 
 
-def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
+def test_progress_retired_method(client: TestClient, tmp_path: Path) -> None:
     """
-    学習が要らない既製のモデルの問題でも, 書き出すと done, 答えを替えると
-    stale になり, 書き出したディレクトリが一覧でプロジェクトの目印を持つ
-    ことを確かめる関数
+    選べなくなった作り方の答えが残った古い問題は, 開けて確認に選び直す文が
+    出て, 書き出したファイルがあっても問題の設定の段階を済みにせず, 選び
+    直すと書き出し直す状態になることを確かめる関数
 
     Parameters
     ----------
@@ -1670,81 +1706,127 @@ def test_progress_pretrained(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の全ての既製のモデルの問題 (学習の要らない問題) で確かめる
-    examples = [name for name in ml_quest.EXAMPLES
-                if not ml_quest.stage_needs(
-                    ml_quest.example_problem(name))["train"]["needed"]
-                and ml_quest.project_error(
-                    ml_quest.example_problem(name)) is None]
-    assert sorted(examples) == sorted([
-        READY_SAMPLE, GROUP_SAMPLE, RANK_SAMPLE,
-    ])
-    for index, example in enumerate(examples):
-        problem_id = client.post("/api/problems",
-                                 json={"example": example}).json()["id"]
+    # 規則と既製のモデルの両方で, 書き出した後に古い答えにする. 既製の
+    # モデルは, 前に書き出した推論パッケージの骨組み (bundle.yaml) の形
+    names = {"rule": "規則", "pretrained": "既製のモデルをそのまま"}
+    for index, (method, name) in enumerate(names.items()):
+        problem_id = client.post(
+            "/api/problems", json={"example": FORECAST_SAMPLE}
+        ).json()["id"]
         url = f"/api/problems/{problem_id}"
-
-        def progress(identifier: str = problem_id) -> dict[str, Any]:
-            response = client.get("/api/progress",
-                                  params={"problem": identifier})
-            assert response.status_code == 200
-            return dict(response.json())
-
-        assert progress()["state"] == "none"
-        target = tmp_path / f"project{index}"
+        target = tmp_path / f"retired{index}"
         assert client.post(f"{url}/project",
                            json={"path": str(target)}).status_code == 200
-        assert not (target / "configs" / "default" / "train.yaml").exists()
-        assert (target / "configs" / "default" / "bundle.yaml").is_file()
-        done = progress()
-        assert done["state"] == "done" and "分かりません" not in done["summary"]
-        listing = client.get("/api/browse",
-                             params={"path": str(tmp_path)}).json()
-        marks = {item["name"]: item["project"] for item in listing["entries"]}
-        assert marks[target.name] is True
-        changed = client.put(f"{url}/answers",
-                             json={"id": "issue.pain", "value": "別の悩み"})
-        assert changed.status_code == 200
-        assert progress()["state"] == "stale"
+        if method == "pretrained":
+            config = target / "configs" / "default"
+            (config / "train.yaml").rename(config / "bundle.yaml")
+        retire_method(tmp_path, problem_id, 0, method)
 
-        # 目印のファイルが無ければ none
-        (target / "configs" / "default" / "bundle.yaml").unlink()
-        assert progress()["state"] == "none"
+        # 画面は開け, 確認に作り方を選び直す文が出て, 受け渡しと書き出しは
+        # 止まる
+        response = client.get(url)
+        assert response.status_code == 200
+        view = response.json()
+        found = [item for item in view["findings"]
+                 if item["id"] == f"{ml_quest.PART}.method"
+                 and item["level"] == "error"]
+        assert len(found) == 1
+        assert f"作り方の「{name}」は選べなくなりました" in found[0]["message"]
+        assert view["handoff"] is None and view["exportable"] is False
 
+        # 書き出したファイルがあっても済みにせず, 作り方の問いの節を指す
+        progress = client.get("/api/progress",
+                              params={"problem": problem_id}).json()
+        assert progress["state"] == "none"
+        assert progress["summary"] == (
+            "作り方の「規則」は選べなくなりました。規則で足りるなら「機械学習"
+            "を使いますか」を「使わない」にし、学習するなら作り方を選び直して"
+            "ください。" if method == "rule" else
+            f"作り方の「{name}」は選べなくなりました。作り方を選び直すと、"
+            "後ろの段階へ進めます。"
+        )
+        section = next(q["section"] for q in view["questions"]
+                       if q["id"] == f"{ml_quest.PART}.method")
+        assert progress["next"] == {
+            "label": "作り方を選び直す", "detail": found[0]["message"],
+            "path": f"/problems/{problem_id}?section={section}"}
 
-def test_progress_kind_changed(client: TestClient, tmp_path: Path) -> None:
-    """
-    書き出した後に問題の種類 (既製のモデルか学習するか) を替えると, none
-    でなく stale になることを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        ユーザー
-    tmp_path: Path
-        一時ディレクトリ
-
-    Returns
-    ----------
-    None
-    """
-    # 既製の書き出し -> 学習する答え, 学習の書き出し -> 既製の答え
-    cases = [(READY_SAMPLE, "scratch", "bundle.yaml"),
-             (FORECAST_SAMPLE, "pretrained", "train.yaml")]
-    for index, (example, method, name) in enumerate(cases):
-        problem_id = client.post("/api/problems",
-                                 json={"example": example}).json()["id"]
-        url = f"/api/problems/{problem_id}"
-        target = tmp_path / f"kind{index}"
-        assert client.post(f"{url}/project",
-                           json={"path": str(target)}).status_code == 200
-        assert (target / "configs" / "default" / name).is_file()
+        # 書き出したときと違う作り方を選び直すと, 書き出した後に答えが
+        # 変わった状態になる
         changed = client.put(f"{url}/answers", json={
-            "id": f"{ml_quest.PART}.method", "value": method})
+            "id": f"{ml_quest.PART}.method", "value": "finetune"})
         assert changed.status_code == 200
-        result = client.get("/api/progress",
-                            params={"problem": problem_id}).json()
-        assert result["state"] == "stale"
+        progress = client.get("/api/progress",
+                              params={"problem": problem_id}).json()
+        assert progress["state"] == "stale"
+
+
+def test_progress_unknown_method(client: TestClient, tmp_path: Path) -> None:
+    """
+    作り方の答えが知らない値なら, 選べなくなった作り方の文と次にすることを
+    出さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 手で書いた知らない値 (選べなくなった作り方の組に無い)
+    problem_id = client.post(
+        "/api/problems", json={"example": FORECAST_SAMPLE}
+    ).json()["id"]
+    retire_method(tmp_path, problem_id, 0, "foo")
+    assert client.get(f"/api/problems/{problem_id}").status_code == 200
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id}).json()
+    assert "選べなくなりました" not in progress["summary"]
+    assert (progress["next"] or {}).get("label") != "作り方を選び直す"
+
+
+def test_progress_retired_method_chained(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    段に分けた問題で, 1 つの段に選べなくなった作り方の答えが残っていれば,
+    その段の状態を済みにしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 2 段目に 1 段目と同じ答えを入れ, 2 段目の作り方だけを古い答えにする
+    problem_id = client.post(
+        "/api/problems", json={"example": FORECAST_SAMPLE}
+    ).json()["id"]
+    url = f"/api/problems/{problem_id}"
+    client.post(f"{url}/parts", json={"name": "傘"})
+    for key, value in EXAMPLES[FORECAST_SAMPLE]:
+        if key.startswith("ml.parts.0."):
+            moved = "ml.parts.1." + key[len("ml.parts.0."):]
+            client.put(f"{url}/answers", json={"id": moved, "value": value})
+    retire_method(tmp_path, problem_id, 1, "pretrained")
+    assert client.get(url).status_code == 200
+    progress = client.get("/api/progress",
+                          params={"problem": problem_id,
+                                  "part": "傘"}).json()
+    assert progress["state"] == "none"
+    assert "選べなくなりました" in progress["summary"]
+    assert progress["next"]["label"] == "作り方を選び直す"
+    assert progress["next"]["path"].endswith("&handoff=1")
+    assert progress["next"]["part"] == "傘"
 
 
 def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
@@ -2683,14 +2765,6 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     assert errors[-1] == {"level": "error", "id": "data.source",
                           "message": view["export_error"] + "。"}
 
-    # 既製のモデルをそのまま使うと列と件数の問いは要らなくなり, 渡さない
-    view = client.put(f"{url}/answers", json={"id": f"{part}.method",
-                                             "value": "pretrained"}).json()
-    applies = {q["id"]: q["applies"] for q in view["questions"]}
-    assert not any(applies[f"{part}.rank.{key}"]
-                   for key in ("user", "item", "time", "reaction", "k"))
-    assert view["handoff"] is None or view["handoff"]["rank"] is None
-
 
 def test_group(client: TestClient, tmp_path: Path) -> None:
     """
@@ -2825,16 +2899,6 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
                                              "value": "1"}).json()
     assert f"{part}.group.k" in [f["id"] for f in view["findings"]
                                  if f["level"] == "error"]
-
-    # 既製のモデルをそのまま使う場合の, 要らなくなる群を作る列と行を
-    # 見分ける列 (群の数と安定性の数え方は残る) と, 渡らない受け渡しの群
-    view = client.put(f"{url}/answers", json={"id": f"{part}.method",
-                                             "value": "pretrained"}).json()
-    applies = {q["id"]: q["applies"] for q in view["questions"]}
-    assert not any(applies[f"{part}.group.{key}"]
-                   for key in ("columns", "id"))
-    assert all(applies[f"{part}.group.{key}"] for key in ("k", "stability"))
-    assert view["handoff"] is None or view["handoff"]["group"] is None
 
 
 def test_anomaly(client: TestClient, tmp_path: Path) -> None:
@@ -5356,8 +5420,10 @@ def test_add_part_refused(client: TestClient) -> None:
       "horizon_mode": "point"}, False),
     # 正解の無い異常の検知は, 表の列の予測でないので足せない
     ({"role": "predict", "target.kind": "anomaly"}, True),
+    # 選べなくなった作り方の古い答えでも, 表の列の予測なら前の段の決まり
+    # には当たらない (作り方は確認で選び直すよう伝える)
     ({"role": "predict", "target.kind": "column",
-      "method": "pretrained"}, True),
+      "method": "pretrained"}, False),
     ({"role": "predict", "target.kind": "column",
       "horizon_mode": "range"}, True),
     *[({"role": role}, True) for role in
@@ -5443,7 +5509,7 @@ def test_part_type(client: TestClient) -> None:
 
     # 答えを 1 つ直すと, 型から外れた問いに出る
     edited = client.put(f"{url}/answers", json={
-        "id": "ml.parts.0.method", "value": "pretrained"}).json()
+        "id": "ml.parts.0.method", "value": "finetune"}).json()
     assert edited["part_types"][0]["state"]["changed"] == [
         "ml.parts.0.method"]
 

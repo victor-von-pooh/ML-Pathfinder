@@ -134,7 +134,7 @@ function Names({ names }: { names: string[] }) {
 /** 学習・評価の段階に渡す, 監視する指標と向き (その他の指標は置き換えた指標と, 記録しないこと) */
 function TrainingRow({ problem }: { problem: Problem }) {
   const training = problem.handoff?.training
-  // 既製のモデルをそのまま使うと学習しない (監視する指標が無い)
+  // 距離に基づく異常スコアは学習しない (監視する指標が無い)
   if (!training || training.monitor === null) return null
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
   // その他の指標は雛形が記録しないので, 受け渡しは代わりの指標 (ML-Quest の stand_in_metric)
@@ -176,9 +176,6 @@ function TrainingRow({ problem }: { problem: Problem }) {
 
 /** 列の予測の雛形の候補を出す入力の種類の順 (名前は ML-EDA の KIND_NAMES を /api/names で受け取る) */
 const INPUT_KINDS = ['table', 'image', 'text', 'pointcloud'] as const
-
-/** 既製の重みを元に学ぶ作り方 (ML-Quest の BASED_METHODS) */
-const BASED_METHODS = new Set(['head', 'partial', 'finetune'])
 
 /**
  * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
@@ -254,110 +251,9 @@ function ModelExample({ problem }: { problem: Problem }) {
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
           ? `役割に合う雛形はありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
-          : BASED_METHODS.has(handoff.part.method ?? '')
-            ? `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`
-            : '一から学習しないので、合う雛形はありません'}
+          : `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`}
       </span>
     </span>
-  )
-}
-
-/**
- * 既製のモデルをそのまま使う予測の推論の欄 (出どころ, モデル, 重み, hash). 似た写真を探す
- * (ランキングで既製のモデル) は, 検索の判断 (返す件数) と評価の正解の出どころも添える
- */
-function ReadyRow({ problem }: { problem: Problem }) {
-  const fieldName = useDecisionFieldName()
-  const ready = problem.handoff?.inference.ready
-  const decision = problem.handoff?.inference.decision
-  if (!ready) return null
-  // 判断の言葉は問いの選択肢から (引けなければ型の名前のまま). 待ち時間の上限は問いの答えから
-  // (受け渡しの判断は件数だけで, 上限は骨組みの config で推論パッケージに渡すため)
-  const search = decision?.type === 'search'
-  // 既製の埋め込みの群分け (クラスタリングで既製のモデル) は, 群の数と数え方を問いの答えから読む
-  // (受け渡しの group は空. 骨組みが問題の設定の答えを config に書くため)
-  const groupK = problem.questions.find((q) => q.id === `${PART}.group.k`)
-  const stabilityQuestion = problem.questions.find((q) => q.id === `${PART}.group.stability`)
-  // 型の決まりは ML-Quest の skeleton_type だけが持つ
-  const readyGroup = problem.skeleton_type === 'group_ready'
-  const stabilityLabel =
-    stabilityQuestion?.applies && typeof stabilityQuestion.value === 'string'
-      ? (stabilityQuestion.choices.find((choice) => choice.value === stabilityQuestion.value)
-          ?.label ?? null)
-      : null
-  const searchLabel =
-    choicesOf(problem, 'action.decision')
-      .find((choice) => choice.value === 'search')
-      ?.label.split(' (')[0] ?? 'search'
-  const answered = problem.questions.find((q) => q.id === 'action.decision')?.value
-  const limit =
-    answered && typeof answered === 'object' && !Array.isArray(answered)
-      ? (answered as Record<string, unknown>).max_latency_ms
-      : undefined
-  const library = ready.library
-    ? shortLabel(choicesOf(problem, `${PART}.ready.library`), ready.library)
-    : null
-  const rows: [string, string | null][] = [
-    ['出どころ', library],
-    ['モデル', ready.model],
-    ['重み', ready.weights],
-    ['重みの hash', ready.sha256],
-  ]
-  return (
-    <div>
-      <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
-      <dd className="flex flex-col gap-1">
-        <span>既製のモデルをそのまま使います (学習しません)</span>
-        {rows.map(([name, value]) => (
-          <span key={name} className="flex flex-wrap items-center gap-1">
-            {name}
-            {value ? <Code>{value}</Code> : <Absent reason="決めていません" />}
-          </span>
-        ))}
-        {!ready.sha256 && (
-          <span className="text-xs text-ink-2">
-            {'hash (重みのファイルの指紋) が無いので、重みのバージョンを固定していません。'}
-            {'推論パッケージを作ると hash が出るので、問題に書くと固定できます。'}
-          </span>
-        )}
-        {readyGroup && (
-          <>
-            <span>
-              グループ分け:{' '}
-              {groupK?.applies &&
-              Number.isFinite(Number(groupK.value)) &&
-              groupK.value !== null &&
-              groupK.value !== ''
-                ? `写真を既製のモデルの埋め込みで ${Number(groupK.value)} つのグループに分ける`
-                : 'グループの数はまだ答えていません'}
-              {stabilityLabel && ` (グループの安定性: ${stabilityLabel})`}
-            </span>
-            <span className="text-xs text-ink-2">
-              {'写真を既製のモデルの埋め込みにし、k-means でグループに分けます。'}
-              {'グループの安定性と要約 (写真の幅と高さ) を残し、推論パッケージを作ります。'}
-              {'写真を縮めた画素をそのまま分けたグループと比べます。'}
-            </span>
-          </>
-        )}
-        {search && (
-          <>
-            <span className="flex flex-wrap items-center gap-1">
-              意思決定: {searchLabel}
-              <Code>{`${fieldName('k')}: ${String(decision.k)}`}</Code>
-              {typeof limit === 'number' && (
-                <Code>{`${fieldName('max_latency_ms')}: ${String(limit)} ms (ガードレール指標)`}</Code>
-              )}
-            </span>
-            <span className="text-xs text-ink-2">
-              写真を既製のモデルの埋め込みにし、クエリの写真に近い写真を返します。近さはコサイン類似度で、登録した写真
-              (索引) から上位 {String(decision.k)} 件です。写真が &lt;種類&gt;/&lt;写真&gt;
-              の形なら、種類を評価の正解に使います (Recall@K と
-              NDCG@K)。そうでなければ、評価は近さと見本だけです。
-            </span>
-          </>
-        )}
-      </dd>
-    </div>
   )
 }
 
@@ -736,14 +632,8 @@ function PartHandoff({
       <div>
         <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
         <dd className="flex flex-col gap-1">
-          {handoff.inference.ready ? (
-            'モデルは作りません (既製のモデルを使うため)'
-          ) : (
-            <>
-              <ModelExample problem={problem} />
-              <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
-            </>
-          )}
+          <ModelExample problem={problem} />
+          <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
         </dd>
       </div>
       <RankRow problem={problem} />
@@ -753,33 +643,29 @@ function PartHandoff({
       <EnvRow problem={problem} onJump={onJump} />
       <PolicyRow problem={problem} />
       <ProjectRow problem={problem} />
-      {handoff.inference.ready ? (
-        <ReadyRow problem={problem} />
-      ) : (
-        <div>
-          <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
-          <dd className="flex flex-col gap-1">
-            <span>意思決定の材料は作りません (列の予測だけ)</span>
-            {handoff.rank && (
+      <div>
+        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
+        <dd className="flex flex-col gap-1">
+          <span>意思決定の材料は作りません (列の予測だけ)</span>
+          {handoff.rank && (
+            <span>
+              学習の後に、推論パッケージを実験の inference/
+              に作ります。作れない定義のときは、その理由を train.log に書きます。
+            </span>
+          )}
+          {handoff.group && (
+            <>
               <span>
-                学習の後に、推論パッケージを実験の inference/
-                に作ります。作れない定義のときは、その理由を train.log に書きます。
+                推論パッケージは作りません。実験には重み、グループの割り当て、列のエンコードとグループの中心が残ります。その実験で、新しい行をグループに割り当てられます。
               </span>
-            )}
-            {handoff.group && (
-              <>
-                <span>
-                  推論パッケージは作りません。実験には重み、グループの割り当て、列のエンコードとグループの中心が残ります。その実験で、新しい行をグループに割り当てられます。
-                </span>
-                <span className="text-xs text-ink-2">
-                  クラスタリングではガードレール指標を問いません
-                  (グループは人が解釈して使い、使われたかは運用の後に見るため)
-                </span>
-              </>
-            )}
-          </dd>
-        </div>
-      )}
+              <span className="text-xs text-ink-2">
+                クラスタリングではガードレール指標を問いません
+                (グループは人が解釈して使い、使われたかは運用の後に見るため)
+              </span>
+            </>
+          )}
+        </dd>
+      </div>
     </HandoffShell>
   )
 }

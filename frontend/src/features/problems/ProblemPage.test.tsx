@@ -1110,7 +1110,7 @@ describe('まだ答えていない問いと直すところ', () => {
     // 2 段目だけが答えの組で書き出せず, API はその理由を, 頭に段の名前を付けて 2 段目の問いの
     // error として足す. 段の名前に「」」が入っても, その段の export_error と照らして当てる.
     // 1 段目に同じ理由の文の項目があっても, 1 段目は書き出せるので指さない
-    const reason = '既製のモデルをそのまま使う雛形は出力の形が「クラス」の場合だけです'
+    const reason = '正解の出どころが「無い」なので、予測するモデルを学習できません'
     const umbrella = '傘」と雨'
     const stage = (index: number, name: string, error: string | null) => ({
       index,
@@ -1126,27 +1126,31 @@ describe('まだ答えていない問いと直すところ', () => {
       project: null,
       requires: [],
     })
-    const output: Question = {
+    const source: Question = {
       ...MIXED.questions[1]!,
-      id: 'ml.parts.1.output',
-      title: '出力の形は何ですか',
+      id: 'ml.parts.1.target.source',
+      title: '正解は誰が、いつ、どう確定させますか (正解の出どころ)',
       part: 1,
     }
     renderMixed({
       ...MIXED,
-      questions: [...MIXED.questions, output],
+      questions: [...MIXED.questions, source],
       parts: [stage(0, '天気', null), stage(1, umbrella, reason)],
       findings: [
         MIXED.findings[0]!,
-        { level: 'error', id: 'ml.parts.0.output', message: `「天気」の段: ${reason}。` },
-        { level: 'error', id: 'ml.parts.1.output', message: `「${umbrella}」の段: ${reason}。` },
+        { level: 'error', id: 'ml.parts.0.target.source', message: `「天気」の段: ${reason}。` },
+        {
+          level: 'error',
+          id: 'ml.parts.1.target.source',
+          message: `「${umbrella}」の段: ${reason}。`,
+        },
       ],
       export_error: '段に分けた問題です。学習のプロジェクトは段ごとに書き出します。',
     })
     const checks = await screen.findByRole('region', { name: '確認' })
     expect(checks).toHaveTextContent(`「${umbrella}」の段: ${reason}。`)
     expect(checks).toHaveTextContent(
-      '今の答えの組み合わせでは書き出せないので、2 の節の「出力の形は何ですか」を見直してください。',
+      '今の答えの組み合わせでは書き出せないので、2 の節の「正解は誰が、いつ、どう確定させますか (正解の出どころ)」を見直してください。',
     )
     expect(checks).not.toHaveTextContent(/次は 1 の節/)
   })

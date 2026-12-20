@@ -111,7 +111,7 @@ const POINT_CLOUD: Handoff = {
     role: 'predict',
     target_kind: 'point_cloud',
   },
-  inference: { decision: null, conclusion: {}, horizon: null, ready: null },
+  inference: { decision: null, conclusion: {}, horizon: null },
   requires: [],
   policy: null,
 }
@@ -602,7 +602,6 @@ describe('HandoffCard', () => {
         conclusion: {},
         horizon: null,
         guard: null,
-        ready: null,
       },
       anomaly: {
         score: 'autoencoder',
@@ -732,7 +731,6 @@ describe('HandoffCard', () => {
         conclusion: {},
         horizon: null,
         guard: null,
-        ready: null,
       },
       uplift: {
         treatment: 'coupon',
@@ -913,7 +911,6 @@ describe('HandoffCard', () => {
         conclusion: {},
         horizon: null,
         guard: null,
-        ready: null,
       },
       price: {
         price: 'price',
@@ -1071,7 +1068,6 @@ describe('HandoffCard', () => {
         conclusion: {},
         horizon: null,
         guard: null,
-        ready: null,
       },
       demand: {
         product: 'product_id',
@@ -1290,13 +1286,6 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/モデルの作成・選定の雛形/)).not.toHaveTextContent('定義を選ぶ')
 
-    // 規則の作り方は, 既製の重みの部品を案内しない
-    const rule: Handoff = { ...none, part: { ...none.part, method: 'rule' } }
-    rerender(<HandoffCard problem={problemWith(rule, [])} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 一から学習しないので、合う雛形はありません',
-    )
-
     // 既製の重みの雛形が画像だけで, 入れたデータが表なら, 表には合わないと出す
     const based = {
       ...problemWith(tuned, []),
@@ -1401,172 +1390,6 @@ describe('HandoffCard', () => {
       'モデルの作成・選定の雛形: mlp (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます。文の列を文として読むときは lstm_classifier)。',
     )
     expect(screen.queryByText('cnn_classifier')).not.toBeInTheDocument()
-  })
-
-  it('既製のモデルは学習の欄を出さず, 推論に出どころとモデルと重みと hash を出す', () => {
-    const handoff: Handoff = {
-      ...POINT_CLOUD,
-      part: {
-        ...POINT_CLOUD.part,
-        target_kind: 'column',
-        target_process: null,
-        method: 'pretrained',
-      },
-      training: {
-        metric: null,
-        monitor: null,
-        mode: null,
-        other: null,
-        role: 'predict',
-        target_kind: 'column',
-      },
-      inference: {
-        decision: null,
-        conclusion: {},
-        horizon: null,
-        ready: {
-          library: 'torchvision',
-          model: 'resnet18',
-          weights: 'IMAGENET1K_V1',
-          sha256: 'ab12cd',
-        },
-      },
-    }
-    const questions = [
-      choice('ml.parts.0.ready.library', 'torchvision', [
-        ['torchvision', 'torchvision (画像の分類の学習済みの重み)'],
-      ]),
-    ]
-    render(<HandoffCard problem={problemWith(handoff, questions)} />)
-    expect(screen.queryByText(/学習 \(ML-Found/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/監視する指標/)).not.toBeInTheDocument()
-    expect(screen.getByText(/学習しません/)).toBeInTheDocument()
-    expect(screen.queryByText(/モデルの作成・選定の雛形/)).not.toBeInTheDocument()
-    expect(screen.getByText('torchvision')).toBeInTheDocument()
-    expect(screen.getByText('resnet18')).toBeInTheDocument()
-    expect(screen.getByText('IMAGENET1K_V1')).toBeInTheDocument()
-    expect(screen.getByText('ab12cd')).toBeInTheDocument()
-    expect(screen.queryByText(/重みのバージョンを固定していません/)).not.toBeInTheDocument()
-  })
-
-  it('似た写真を探すは, 推論に検索の判断の件数と待ち時間の上限と評価の正解を出す', () => {
-    const handoff: Handoff = {
-      ...POINT_CLOUD,
-      part: {
-        ...POINT_CLOUD.part,
-        role: 'rank',
-        target_kind: null,
-        target_process: null,
-        method: 'pretrained',
-      },
-      training: {
-        metric: null,
-        monitor: null,
-        mode: null,
-        other: null,
-        role: 'rank',
-        target_kind: null,
-      },
-      inference: {
-        decision: { type: 'search', k: 5 },
-        conclusion: {},
-        horizon: null,
-        ready: {
-          library: 'torchvision',
-          model: 'resnet18',
-          weights: 'IMAGENET1K_V1',
-          sha256: 'ab12cd',
-        },
-      },
-    }
-    const questions = [
-      choice('action.decision', { type: 'search', k: 5, max_latency_ms: 200 }, [
-        ['search', '近い順に上位 K 件を返す (クエリの写真に似た写真)'],
-      ]),
-    ]
-    render(<HandoffCard problem={problemWith(handoff, questions)} />)
-    expect(screen.getByText(/意思決定: 近い順に上位 K 件を返す/)).toBeInTheDocument()
-    expect(screen.getByText('返す件数: 5')).toBeInTheDocument()
-    expect(screen.getByText('待ち時間の上限: 200 ms (ガードレール指標)')).toBeInTheDocument()
-    expect(screen.getByText(/種類を評価の正解に使い/)).toBeInTheDocument()
-    expect(screen.queryByText(/学習 \(ML-Found/)).not.toBeInTheDocument()
-  })
-
-  it('既製の埋め込みの群分けは, 推論に群の数と安定性の数え方のまとめ方を出す', () => {
-    const handoff: Handoff = {
-      ...POINT_CLOUD,
-      part: {
-        ...POINT_CLOUD.part,
-        role: 'group',
-        target_kind: null,
-        target_process: null,
-        method: 'pretrained',
-      },
-      training: {
-        metric: null,
-        monitor: null,
-        mode: null,
-        other: null,
-        role: 'group',
-        target_kind: null,
-      },
-      inference: {
-        decision: null,
-        conclusion: {},
-        horizon: null,
-        ready: {
-          library: 'torchvision',
-          model: 'resnet18',
-          weights: 'IMAGENET1K_V1',
-          sha256: 'ab12cd',
-        },
-      },
-    }
-    const questions = [
-      choice('ml.parts.0.role', 'group', [['group', 'クラスタリング']]),
-      { ...choice('ml.parts.0.group.k', 4, []), kind: 'number' as const },
-      choice('ml.parts.0.group.stability', 'seed', [['seed', '種を変えて作り直す']]),
-    ]
-    render(
-      <HandoffCard
-        problem={{ ...problemWith(handoff, questions), skeleton_type: 'group_ready' }}
-      />,
-    )
-    expect(
-      screen.getByText(
-        /写真を既製のモデルの埋め込みで 4 つのグループに分ける \(グループの安定性: 種を変えて作り直す\)/,
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByText('resnet18')).toBeInTheDocument()
-    expect(screen.queryByText(/学習 \(ML-Found/)).not.toBeInTheDocument()
-  })
-
-  it('既製のモデルで hash が無ければ固定しないことを添える', () => {
-    const handoff: Handoff = {
-      ...POINT_CLOUD,
-      training: {
-        metric: null,
-        monitor: null,
-        mode: null,
-        other: null,
-        role: 'predict',
-        target_kind: null,
-      },
-      inference: {
-        decision: null,
-        conclusion: {},
-        horizon: null,
-        ready: {
-          library: 'torchvision',
-          model: 'resnet18',
-          weights: 'IMAGENET1K_V1',
-          sha256: null,
-        },
-      },
-    }
-    render(<HandoffCard problem={problemWith(handoff, [])} />)
-    expect(screen.getByText('(決めていません)')).toBeInTheDocument()
-    expect(screen.getByText(/重みのバージョンを固定していません/)).toBeInTheDocument()
   })
 
   it('方策の守りと, 人が決めることと実機はツールの外であることを出す', () => {

@@ -33,10 +33,6 @@ const DEFAULT_NAMES = {
   demand: '日ごとの販売数の列と役割',
   // 英字の後は空けて読む
   policy: '環境の登録名か env ',
-  // 推論パッケージの名前は, 省略するとモデルと重みの名前から
-  ready: 'モデルと重みの名前',
-  search: 'モデルの名前と返す件数',
-  group_ready: 'モデルの名前とグループの数',
 } as const
 
 /** 損得と制約 (action.decision) に直すところが残るか (残れば推論パッケージに意思決定の既定値を付けない) */
@@ -261,15 +257,9 @@ export function ProjectDialog({
     >
       <div className="mb-3 flex flex-col gap-1 text-xs text-ink-2">
         <p>
-          {type === 'group_ready'
-            ? '既製のモデルの埋め込みで写真をグループに分ける雛形を書き出します。学習はしません。'
-            : type === 'search'
-              ? '既製のモデルの埋め込みで、似た写真を探す推論パッケージを作る雛形を書き出します。学習はしません。'
-              : type === 'ready'
-                ? '既製のモデルの推論パッケージを作る雛形を書き出します。学習はしません。'
-                : type === 'anomaly' && distance
-                  ? '正常の行の中心と散らばりから異常スコアを数える雛形を書き出します。学習はしません。'
-                  : '学習のプロジェクトの雛形を書き出します。'}
+          {type === 'anomaly' && distance
+            ? '正常の行の中心と散らばりから異常スコアを数える雛形を書き出します。学習はしません。'
+            : '学習のプロジェクトの雛形を書き出します。'}
           {/* 使う人は README のコマンドでなく画面で次の段階へ進むので, README の手順は案内しない.
               単独で作った問題も ML-Studio で開ける (問題の保存場所の既定が同じ) */}
           {next
@@ -281,16 +271,13 @@ export function ProjectDialog({
         <details>
           <summary className="cursor-pointer">書き出すファイル</summary>
           <ul className="mt-1 list-disc pl-5 font-mono">
-            {(type === 'group_ready' || type === 'search' || type === 'ready'
-              ? ['configs/default/bundle.yaml', 'bundle.py', 'README.md', 'problem.yaml']
-              : [
-                  'configs/',
-                  'train.py',
-                  'README.md',
-                  'problem.yaml',
-                  ...(type === 'policy' ? ['model.py', 'env.py (登録名が無いとき)'] : []),
-                ]
-            ).map((file) => (
+            {[
+              'configs/',
+              'train.py',
+              'README.md',
+              'problem.yaml',
+              ...(type === 'policy' ? ['model.py', 'env.py (登録名が無いとき)'] : []),
+            ].map((file) => (
               <li key={file}>{file}</li>
             ))}
           </ul>
@@ -337,10 +324,7 @@ export function ProjectDialog({
               write.reset()
             }}
           />
-          既にあるファイル (problem.yaml、README.md、configs、
-          {type === 'ready' || type === 'search' || type === 'group_ready'
-            ? 'bundle.py'
-            : 'train.py'}
+          既にあるファイル (problem.yaml、README.md、configs、train.py
           {type === 'policy' ? '、model.py、env.py' : ''}、入れたデータをコピーした data/)
           を上書きする
         </label>
@@ -488,78 +472,7 @@ export function ProjectDialog({
                 ))}
               </p>
               <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
-              {type === 'group_ready' ? (
-                <ol className="list-decimal pl-5 text-xs">
-                  <li>グループに分ける写真のフォルダを config の data.photos の場所に置きます。</li>
-                  <li>
-                    推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
-                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
-                    を動かします。写真を既製のモデルで埋め込み、k-means
-                    でグループに分けてグループの安定性とグループの要約を outputs/groups
-                    に残し、outputs/inference に既製の埋め込みのグループ分けの推論パッケージを作る
-                    (重みは推論パッケージにコピーせず、使うときに出どころから読みます)。
-                  </li>
-                  <li>
-                    hash を決めていなければ、作るときに計算した hash が出ます。その値を config の
-                    ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
-                  </li>
-                  <li>
-                    作った推論パッケージを{STAGE_NAMES.infer}
-                    の段階で登録し、写真を渡して、写真ごとのグループとグループの要約を見ます。
-                    {write.variables?.accept &&
-                      '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
-                  </li>
-                </ol>
-              ) : type === 'search' ? (
-                <ol className="list-decimal pl-5 text-xs">
-                  <li>
-                    索引にする写真のフォルダを config の data.photos の場所に置きます。写真が
-                    &lt;種類&gt;/&lt;写真&gt; の形なら、種類を評価の正解に使う
-                    (無ければ評価は無く、並んだ写真と近さを見て確認します)。
-                  </li>
-                  <li>
-                    推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
-                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
-                    を動かします。写真を既製のモデルで埋め込み、索引と検証用のクエリに分けて
-                    Recall@K と NDCG@K を数え、outputs/inference に検索の推論パッケージを作ります
-                    (重みは推論パッケージにコピーせず、使うときに出どころから読みます)。
-                  </li>
-                  <li>
-                    hash を決めていなければ、作るときに計算した hash が出ます。その値を config の
-                    ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
-                  </li>
-                  <li>
-                    作った推論パッケージを{STAGE_NAMES.infer}
-                    の段階で登録し、クエリの写真を渡して、見た目の近い順の写真と 1
-                    件のクエリの待ち時間を見ます。
-                    {write.variables?.accept &&
-                      '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
-                  </li>
-                </ol>
-              ) : type === 'ready' ? (
-                <ol className="list-decimal pl-5 text-xs">
-                  <li>
-                    推論パッケージを作る環境に ML-Inference と、torchvision の重みを読む
-                    ML-ModelControl (ml-modelcontrol[torchvision]) を入れ、{STAGE_NAMES.data}、
-                    {STAGE_NAMES.model}、{STAGE_NAMES.train}の段階は通らずに bundle.py
-                    を動かします。config (configs/default/bundle.yaml) の ready
-                    の値で、outputs/inference に推論パッケージを作ります
-                    (重みは推論パッケージにコピーせず、使うときに出どころから読みます)。
-                  </li>
-                  <li>
-                    hash を決めていなければ、作るときに計算した hash が出ます。その値を config の
-                    ready.sha256 と問題に書くと、次から重みのバージョンを固定できます。
-                  </li>
-                  <li>
-                    作った推論パッケージを{STAGE_NAMES.infer}
-                    の段階で登録し、画像を渡して種類の名前と信頼度を返します。当たり具合は比べる正解が無いので、別の方法で確認します。
-                    {write.variables?.accept &&
-                      '推論パッケージは作れますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
-                  </li>
-                </ol>
-              ) : type === 'policy' ? (
+              {type === 'policy' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {envId

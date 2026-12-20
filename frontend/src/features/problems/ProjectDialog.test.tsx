@@ -447,18 +447,6 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('並べるで既製のモデルをそのまま使う答えは, 並べるの説明にしない', () => {
-    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'rank' }
-    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'pretrained' }
-    renderDialog({
-      ...problemWith([]),
-      skeleton_type: 'search',
-      data_table: false,
-      questions: [{ ...KIND, applies: false }, role, method],
-    })
-    expect(screen.queryByText(/アイテムの列と役割から/)).toBeNull()
-  })
-
   it('まとめるは, まとめるの次にすることと群の数の実験の名前を出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
@@ -745,7 +733,7 @@ describe('ProjectDialog', () => {
     const problem = problemWith([
       { level: 'error', id: 'action.decision.holding_cost', message: '正の数で答えてください' },
     ])
-    const { unmount } = renderDialog({
+    renderDialog({
       ...problem,
       skeleton_type: 'demand',
       data_table: false,
@@ -774,68 +762,6 @@ describe('ProjectDialog', () => {
       '発注の判断の損と上限は空 (config の order) のまま',
     )
     expect(screen.queryByText(/目的変数/)).toBeNull()
-    unmount()
-
-    // 既製のモデルをそのまま使うと, 需要の予測と発注の説明にしない
-    renderDialog({
-      ...problemWith([]),
-      skeleton_type: 'ready',
-      data_table: false,
-      questions: [{ ...KIND, value: 'demand' }, role, { ...method, value: 'pretrained' }, OWNER],
-    })
-    expect(screen.queryByText(/需要の記録の表/)).toBeNull()
-    expect(screen.getByText(/既製のモデルの推論パッケージを作る雛形/)).toBeInTheDocument()
-  })
-
-  it('似た写真を探すは, 索引と推論パッケージ作りの次にすることを出し, 学習の言葉を出さない', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'rank' }
-    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'pretrained' }
-    renderDialog({
-      ...problemWith([]),
-      skeleton_type: 'search',
-      data_table: false,
-      questions: [{ ...KIND, applies: false }, role, method, OWNER],
-    })
-    expect(screen.getByText(/似た写真を探す推論パッケージを作る雛形/)).toBeInTheDocument()
-    expect(screen.getByText(/学習はしません/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの名前と返す件数から/)).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
-    expect(screen.queryByText(/train\.py/)).toBeNull()
-
-    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
-    fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
-    expect(await screen.findByText(/検索の推論パッケージを作ります/)).toBeInTheDocument()
-    expect(screen.getByText(/種類を評価の正解に使う/)).toBeInTheDocument()
-    expect(screen.getByText(/1\s*件のクエリの待ち時間/)).toBeInTheDocument()
-  })
-
-  it('まとめるで既製のモデルをそのまま使う答えは, 既製の埋め込みの群分けの説明と次にすることを出す', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'group' }
-    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'pretrained' }
-    renderDialog({
-      ...problemWith([]),
-      skeleton_type: 'group_ready',
-      data_table: false,
-      questions: [{ ...KIND, applies: false }, role, method, OWNER],
-    })
-    expect(screen.queryByText(/役割とグループの数から/)).toBeNull()
-    expect(screen.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの名前とグループの数から/)).toBeInTheDocument()
-    expect(screen.queryByText(/既製のモデルの推論パッケージを作る雛形/)).toBeNull()
-    expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
-
-    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
-    fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
-    expect(await screen.findByText(/グループの安定性とグループの要約を/)).toBeInTheDocument()
-    expect(screen.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeInTheDocument()
   })
 
   it('異常の検知の距離の型は, 書き出す前の頭の説明で学習しないことを出す', () => {
@@ -867,61 +793,13 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/学習はしません/)).toBeNull()
   })
 
-  it('既製のモデルの 3 つの型は, 単独でも 2 文目で次の段階への進み方を出す', () => {
-    const cases = [
-      ['ready', '既製のモデルの推論パッケージを作る雛形を書き出します。'],
-      [
-        'search',
-        '既製のモデルの埋め込みで、似た写真を探す推論パッケージを作る雛形を書き出します。',
-      ],
-      ['group_ready', '既製のモデルの埋め込みで写真をグループに分ける雛形を書き出します。'],
-    ] as const
-    for (const [type, first] of cases) {
-      const { unmount } = renderDialog({
-        ...problemWith([]),
-        skeleton_type: type,
-        data_table: false,
-      })
-      expect(
-        screen.getByText(
-          `${first}学習はしません。${'次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。'}`,
-        ),
-      ).toBeInTheDocument()
-      unmount()
-    }
-  })
-
-  it('既製のモデルは, 推論パッケージ作りの次にすることを出し, 学習の言葉を出さない', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ path: '/x', files: ['bundle.py'], project: { path: '/x' } }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'pretrained' }
-    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'predict' }
-    renderDialog({
-      ...problemWith([]),
-      skeleton_type: 'ready',
-      data_table: false,
-      questions: [{ ...KIND, value: 'image' }, role, method, OWNER],
-    })
-    expect(screen.getByText(/学習はしません/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルと重みの名前から/)).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /bundle\.py/ })).toBeInTheDocument()
-    expect(screen.queryByText(/train\.py/)).toBeNull()
-
-    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/x' } })
-    fireEvent.click(screen.getByRole('button', { name: /書き出す/ }))
-    expect(await screen.findByText(/bundle\.py を動かします/)).toBeInTheDocument()
-    expect(screen.getByText(/ready\.sha256/)).toBeInTheDocument()
-  })
-
   it('説明は骨組みの型だけで出し分け, 問いの答えからは決めない', () => {
-    const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'predict' }
-    const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'pretrained' }
-    // 答えが既製のモデルでも, 型が領域なら既製の案内にしない
+    const kind: Question = { ...KIND, value: 'anomaly' }
+    const score: Question = { ...KIND, id: 'ml.parts.0.anomaly.score', value: 'distance' }
+    // 答えが距離に基づく異常スコアでも, 型が領域なら学習しない案内にしない
     const { unmount } = renderDialog({
       ...problemWith([]),
-      questions: [KIND, role, method, OWNER],
+      questions: [kind, score, OWNER],
     })
     expect(screen.queryByText(/学習はしません/)).toBeNull()
     unmount()

@@ -376,14 +376,14 @@ export interface Handoff {
     outputs: number | null
     role: string | null
     target_kind: string | null
-    /** 役割に合うモデルの作成・選定の雛形 (ML-ModelControl の同梱の例の名前. 一から学習しないか, 合う例が無ければ null) */
+    /** 役割に合うモデルの作成・選定の雛形 (ML-ModelControl の同梱の例の名前. 作り方が一から学習でないか, 合う例が無ければ null) */
     example: string | null
     /** 書き出したプロジェクトのモデルの定義の保存場所 (絶対パス. 書き出していなければ null) */
     project_model_spec?: string | null
   }
   /**
    * metric は最良を選ぶ指標 (その他なら, 書き出す雛形が記録する代わりの指標). other はその他の指標の
-   * 名前と向き (その他でなければ null). 既製のモデルをそのまま使う (学習しない) なら 4 つとも null
+   * 名前と向き (その他でなければ null). 距離に基づく異常スコア (学習しない) なら 4 つとも null
    */
   training: {
     metric: string | null
@@ -401,8 +401,6 @@ export interface Handoff {
     horizon_mode?: 'point' | 'range' | null
     /** 守る指標 (列の予測でなければ null) */
     guard?: Guard | null
-    /** 既製のモデルをそのまま使うときの推論パッケージ作りの値 (使わなければ null) */
-    ready: ReadyModel | null
   }
   /** 要る機能の名前 (ML-Quest の FEATURES) */
   requires: string[]
@@ -424,14 +422,6 @@ export interface Handoff {
   project?: { path: string | null }
 }
 
-/** 既製のモデルの出どころと名前 (sha256 は決めていなければ null) */
-export interface ReadyModel {
-  library: string | null
-  model: string | null
-  weights: string | null
-  sha256: string | null
-}
-
 /** 書き出した学習のプロジェクトの記録 (ML-Quest の record_project. どれも絶対パス) */
 export interface ProjectRecord {
   path: string | null
@@ -443,9 +433,6 @@ export interface ProjectRecord {
 
 /** 骨組みの型 (ML-Quest の SKELETON_TYPES) */
 export type SkeletonType =
-  | 'search'
-  | 'group_ready'
-  | 'ready'
   | 'policy'
   | 'rank'
   | 'group'
