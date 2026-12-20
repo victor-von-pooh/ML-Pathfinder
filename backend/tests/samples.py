@@ -7,11 +7,9 @@
 """
 from ml_quest import find_example
 
-# 表の分類, 時系列の予測 (どちらも一から学習する列の予測), 既製のモデルを使う
-# 列の予測, 既製の埋め込みで分ける見本と探す見本, 機械学習を使わない見本
+# 表の分類, 時系列の予測 (どちらも一から学習する列の予測), 効果の見積もり,
+# 機械学習を使わない見本
 CLASSIFICATION_SAMPLE = find_example("scratch", "predict", "classification")
 FORECAST_SAMPLE = find_example("scratch", "predict", "forecasting")
-READY_SAMPLE = find_example("pretrained", "predict")
-GROUP_SAMPLE = find_example("pretrained", "group")
-RANK_SAMPLE = find_example("pretrained", "rank")
+EFFECT_SAMPLE = find_example("scratch", "effect")
 NO_ML_SAMPLE = find_example(None, None)

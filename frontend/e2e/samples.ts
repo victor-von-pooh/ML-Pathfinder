@@ -22,9 +22,6 @@ print(json.dumps({
         "scratch", "predict", "classification", {consumer: "human"}
     ),
     "forecast": find_example("scratch", "predict", "forecasting"),
-    "ready": find_example("pretrained", "predict"),
-    "group": find_example("pretrained", "group"),
-    "rank": find_example("pretrained", "rank"),
     "effect": find_example("scratch", "effect"),
 }, ensure_ascii=False))
 `
@@ -34,7 +31,7 @@ const names = JSON.parse(
     cwd: `${process.cwd()}/../backend`,
     encoding: 'utf-8',
   }),
-) as Record<'classification' | 'image' | 'forecast' | 'ready' | 'group' | 'rank' | 'effect', string>
+) as Record<'classification' | 'image' | 'forecast' | 'effect', string>
 
 /** 一から学習する表の分類の問題の設定の名前 */
 export const CLASSIFICATION_SAMPLE = names.classification
@@ -42,12 +39,6 @@ export const CLASSIFICATION_SAMPLE = names.classification
 export const IMAGE_SAMPLE = names.image
 /** 一から学習する時系列の予測 */
 export const FORECAST_SAMPLE = names.forecast
-/** 既製のモデルを使う列の予測 */
-export const READY_SAMPLE = names.ready
-/** 既製の埋め込みでグループに分ける */
-export const GROUP_SAMPLE = names.group
-/** 既製の埋め込みで似たものを探す */
-export const RANK_SAMPLE = names.rank
 /** 効果の見積もり */
 export const EFFECT_SAMPLE = names.effect
 

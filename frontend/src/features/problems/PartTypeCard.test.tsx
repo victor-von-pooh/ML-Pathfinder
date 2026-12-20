@@ -38,8 +38,8 @@ function problemOf(): Problem {
       {
         id: 'ml.parts.0.method',
         title: 'どう作りますか (作り方)',
-        value: 'pretrained',
-        choices: [{ value: 'pretrained', label: '既製のモデルをそのまま (学習しない)' }],
+        value: 'finetune',
+        choices: [{ value: 'finetune', label: '全体を微調整' }],
       },
     ],
     parts: [],
@@ -141,7 +141,7 @@ describe('PartTypeCard', () => {
       changed: ['ml.parts.0.method'],
     })
     expect(screen.getByText('答えを直した')).toBeInTheDocument()
-    expect(screen.getByText('作り方: 既製のモデルをそのまま (学習しない)')).toBeInTheDocument()
+    expect(screen.getByText('作り方: 全体を微調整')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '型を変える' }))
     // 確認で取り消すと送らない
     const confirm = vi.fn(() => false)

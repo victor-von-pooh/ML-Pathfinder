@@ -6,10 +6,7 @@ import {
   CLASSIFICATION_SAMPLE,
   EFFECT_SAMPLE,
   FORECAST_SAMPLE,
-  GROUP_SAMPLE,
   IMAGE_SAMPLE,
-  RANK_SAMPLE,
-  READY_SAMPLE,
   openFold,
   openHandoff,
   openSample,
@@ -2792,81 +2789,31 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
   await expect(checks).toContainText('まだ答えていない問いが')
 })
 
-// 既製のモデルをそのまま使う問題は, 学習の欄が無く, 推論に出どころを出し, 学習しない骨組みを書き出す
-test('既製のモデルの問題は, 学習の欄を出さず, 推論パッケージの骨組みを書き出す', async ({
-  page,
-}) => {
+// 選べなくなった作り方の答えが残った古い問題も開け, 確認に選び直す文が出て, 済みにはならない
+test('選べなくなった作り方の古い問題は, 開くと作り方を選び直すよう伝える', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
-  await openSample(page, READY_SAMPLE)
-  await expect(page.getByRole('heading', { name: READY_SAMPLE })).toBeVisible()
-  await expect(page.getByText('監視する指標')).toHaveCount(0)
-  await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
-  await expect(page.getByText(/モデルは作りません/)).toBeVisible()
-  await expect(page.getByText(/モデルの作成・選定の雛形/)).toHaveCount(0)
-  await expect(page.getByText('resnet18', { exact: true })).toBeVisible()
+  await openSample(page, FORECAST_SAMPLE)
+  const id = new URL(page.url()).pathname.split('/').pop() ?? ''
 
-  await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog
-    .getByLabel('書き出すフォルダ (無ければ作る)')
-    .fill(`${process.cwd()}/e2e/.work/ready-project`)
-  await dialog.getByRole('button', { name: '書き出す' }).click()
-  await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  await expect(dialog.getByRole('status')).toContainText('outputs/inference')
-})
+  // 前に保存した古い問題の設定と同じく, 作り方を「既製のモデルをそのまま」にする
+  const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
+  const before = readFileSync(file, 'utf-8')
+  expect(before).toContain('\n    method: scratch\n')
+  writeFileSync(file, before.replace('\n    method: scratch\n', '\n    method: pretrained\n'))
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: FORECAST_SAMPLE })).toBeVisible()
+  await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
+    '作り方の「既製のモデルをそのまま」は選べなくなりました。',
+  )
 
-// 似た写真を探す問題は, 学習の欄が無く, 推論に出どころと検索の判断を出し, 学習しない骨組みを書き出す
-test('似た写真を探す問題は, 推論に検索の判断を出し, 検索の推論パッケージの骨組みを書き出す', async ({
-  page,
-}) => {
-  await page.goto('/api/auth?token=e2e-token')
-  await openSample(page, RANK_SAMPLE)
-  await expect(page.getByRole('heading', { name: RANK_SAMPLE })).toBeVisible()
-  await expect(page.getByText('監視する指標')).toHaveCount(0)
-  await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
-  await expect(page.getByText('resnet18', { exact: true })).toBeVisible()
-  await expect(page.getByText('返す件数: 5')).toBeVisible()
-  await expect(page.getByText('待ち時間の上限: 200 ms (ガードレール指標)')).toBeVisible()
-  await expect(page.getByText(/種類を評価の正解に使い/)).toBeVisible()
-
-  await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/似た写真を探す推論パッケージを作る雛形/)).toBeVisible()
-  await dialog
-    .getByLabel('書き出すフォルダ (無ければ作る)')
-    .fill(`${process.cwd()}/e2e/.work/search-project`)
-  await dialog.getByRole('button', { name: '書き出す' }).click()
-  await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  // 手順は慣れた人向けなので「詳しく」の中に閉じてある
-  await dialog.getByText(/^詳しく/).click()
-  await expect(dialog.getByText(/検索の推論パッケージを作ります/)).toBeVisible()
-})
-
-// 既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの推論パッケージの骨組みを書き出す
-test('既製の埋め込みのグループ分けの問題は, 推論にまとめ方を出し, グループ分けの推論パッケージの骨組みを書き出す', async ({
-  page,
-}) => {
-  await page.goto('/api/auth?token=e2e-token')
-  await openSample(page, GROUP_SAMPLE)
-  await expect(page.getByRole('heading', { name: GROUP_SAMPLE })).toBeVisible()
-  await expect(page.getByText('監視する指標')).toHaveCount(0)
-  await expect(page.getByText('既製のモデルをそのまま使います')).toBeVisible()
-  await expect(page.getByText('resnet18', { exact: true })).toBeVisible()
-  await expect(
-    page.getByText(/写真を既製のモデルの埋め込みで 4 つのグループに分ける \(グループの安定性: /),
-  ).toBeVisible()
-
-  await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText(/既製のモデルの埋め込みで写真をグループに分け/)).toBeVisible()
-  await dialog
-    .getByLabel('書き出すフォルダ (無ければ作る)')
-    .fill(`${process.cwd()}/e2e/.work/ready-group-project`)
-  await dialog.getByRole('button', { name: '書き出す' }).click()
-  await expect(dialog.getByRole('status')).toContainText('bundle.py')
-  // 手順は慣れた人向けなので「詳しく」の中に閉じてある
-  await dialog.getByText(/^詳しく/).click()
-  await expect(dialog.getByText(/写真ごとのグループとグループの要約を見ます/)).toBeVisible()
+  // 問題の設定の段階は済みにせず, 作り方を選び直す
+  const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
+  expect(progress).toMatchObject({
+    state: 'none',
+    summary:
+      '作り方の「既製のモデルをそのまま」は選べなくなりました。作り方を選び直すと、後ろの段階へ進めます。',
+    next: { label: '作り方を選び直す' },
+  })
 })
 
 // 学習する画像の分類の問題は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
@@ -3046,10 +2993,15 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   await expect(note).toContainText(
     '機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。',
   )
+  await expect(note).toContainText('使わない判断は、データでは確かめていません。')
   await expect(page.getByRole('button', { name: '先へ進む' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /書き出/ })).toHaveCount(0)
   const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
-  expect(progress).toMatchObject({ state: 'done', next: null })
+  expect(progress).toMatchObject({
+    state: 'done',
+    summary: '機械学習を使わないと決めました (データでは確かめていません)。',
+    next: null,
+  })
 
   await note.getByRole('link', { name: '問題の一覧へ' }).click()
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText(
@@ -3118,13 +3070,13 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
   // 「答えを直す」で開き, 型と違う答えにすると, カードに直したことと外れた問いが出る
   await area.getByRole('button', { name: '答えを直す', exact: true }).click()
   await expect(role).toBeVisible()
-  await method.locator('input[value="pretrained"]').check()
+  await method.locator('input[value="finetune"]').check()
   await expect(
     page.getByText(`「${questionTitle('ml.parts.0.method')}」を保存しました`),
   ).toBeVisible()
   await expect(area.getByText('答えを直した')).toBeVisible()
   await expect(area.getByRole('list', { name: '型と違う答え' })).toContainText(
-    choiceLabel('ml.parts.0.method', 'pretrained'),
+    choiceLabel('ml.parts.0.method', 'finetune'),
   )
 
   // 別の型を押すと, 直した答えが戻ることを確認してから入れる
