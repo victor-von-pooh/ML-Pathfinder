@@ -1070,8 +1070,42 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeNull()
     // 確認の欄の「次は」は, 答えていない問いでなく, 理由を直すために変える問いを指す
     const checks = screen.getByRole('region', { name: '確認' })
-    expect(checks).toHaveTextContent(/今の答えの組み合わせでは書き出せないので、先に 2 の節の「/)
+    expect(checks).toHaveTextContent(/今の答えの組み合わせでは書き出せないので、2 の節の「/)
     expect(checks).not.toHaveTextContent(/次は 1 の節/)
+  })
+
+  it('全てに答えた後も, 書き出せない理由の問いへの案内を出し, 文の末尾の「。」の違いでは外れない', async () => {
+    // 確認の項目は「。」で閉じ, export_error は閉じない (その他の指標の理由など)
+    const reason = 'その指標は学習のスクリプトに足して記録してください'
+    renderMixed({
+      ...MIXED,
+      questions: [
+        { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true },
+        MIXED.questions[1]!,
+      ],
+      progress: {
+        answered: 2,
+        required: 2,
+        sections: [
+          { number: 1, title: '課題', answered: 1, required: 1 },
+          { number: 2, title: '解けたと言える指標', answered: 1, required: 1 },
+        ],
+      },
+      findings: [{ level: 'error', id: 'issue.kpi.name', message: `${reason}。` }],
+      export_error: reason,
+      left: 0,
+    })
+    const checks = await screen.findByRole('region', { name: '確認' })
+    // 書き出せると読める文は出さず, 理由の問いを見直す案内を出す
+    expect(checks).toHaveTextContent('必須の問いには全て答えました。')
+    expect(checks).not.toHaveTextContent('任意の問いは答えなくても書き出せます')
+    expect(checks).toHaveTextContent(
+      '今の答えの組み合わせでは書き出せないので、2 の節の「指標の名前は何ですか」を見直してください。',
+    )
+    fireEvent.click(within(checks).getByRole('button', { name: 'この問いへ移る' }))
+    expect(
+      await screen.findByRole('textbox', { name: '指標の名前は何ですか', exact: true }),
+    ).toBeInTheDocument()
   })
 
   it('進み具合は節の単位で出し, 答えで問いが増えたら理由を添える', async () => {
