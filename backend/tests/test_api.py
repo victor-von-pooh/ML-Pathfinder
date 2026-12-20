@@ -3771,7 +3771,8 @@ def test_requires_and_policy(
     assert items["ros2"]["source"] == "ml_quest"
 
     # 方策でなくすると守りは渡さない. シミュレータで試して集める効果の
-    # 見積もりは方策でないと雛形が無いので, 受け渡しごと作らない
+    # 見積もりは方策のときだけ雛形があるので, 方策をやめると受け渡しごと
+    # 作らない
     view = client.put(f"{url}/answers",
                       json={"id": f"{part}.autonomous",
                             "value": False}).json()

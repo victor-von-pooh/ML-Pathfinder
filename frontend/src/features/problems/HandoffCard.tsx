@@ -133,7 +133,7 @@ function Names({ names }: { names: string[] }) {
 
 /**
  * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, 雛形が記録しない表の指標は, 置き換えた
- * 指標と記録しないこと)
+ * 指標を出し, 記録しないことを添える)
  */
 function TrainingRow({ problem }: { problem: Problem }) {
   const metricName = useNameOf('metrics')
@@ -141,8 +141,8 @@ function TrainingRow({ problem }: { problem: Problem }) {
   // 距離に基づく異常スコアは学習しない (監視する指標が無い)
   if (!training || training.monitor === null) return null
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
-  // その他の指標と, 雛形が記録しない表の指標 (mIoU など) は, 受け渡しは代わりの指標 (ML-Quest の
-  // stand_in_metric). 表の指標は値 (miou など) で来るので, 名前を引く. その他は書いた名前のまま
+  // その他の指標と, 雛形が記録しない表の指標 (mIoU など) は, 受け渡しが代わりの指標 (ML-Quest の
+  // stand_in_metric) を渡す. 表の指標は値 (miou など) で来るので名前を引く. その他は書いた名前のまま出す
   const other = training.other
   const otherLabel = metric?.value === 'other' ? 'その他の指標' : '選んだ指標'
   const otherName = !other ? '' : metric?.value === 'other' ? other.name : metricName(other.name)
