@@ -438,6 +438,14 @@ function FindingsCard({
   const titles = Object.fromEntries(problem.progress.sections.map((s) => [s.number, s.title]))
   const { next } = notes ? { next: undefined } : pendingSummary(problem.questions, pending, nextIn)
   const name = notes ? '注意と参考' : '確認'
+  // 答えの組み合わせで書き出せない理由 (文が export_error と同じ error. 確認の文は末尾を「。」で
+  // 閉じるので, そろえて比べる). あれば「次は」は答えていない問いでなく, 理由を直すために変える問いを
+  // 指す (答えを進めても書き出せないため)
+  const exportError = problem.export_error ? withPeriod(problem.export_error) : null
+  const blocking = notes
+    ? undefined
+    : findings.find((f) => f.level === 'error' && withPeriod(f.message) === exportError)
+  const blockingTarget = blocking ? findingQuestion(problem, blocking.id) : undefined
   const item = (finding: Finding) => {
     const target = findingQuestion(problem, finding.id)
     const use = notes ? null : laterUse(finding.id)
@@ -467,25 +475,42 @@ function FindingsCard({
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない名前にする
     <Card title={`${name} (${findings.length + reviews.length})`} name={name}>
-      {next && (
+      {(next || blockingTarget) && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <p>
             {left > 0
               ? `まだ答えていない問いが ${left} 問あります。`
-              : '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。'}
+              : blockingTarget
+                ? '必須の問いには全て答えました。'
+                : '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。'}
           </p>
-          <p className="mt-1">
-            {left > 0 || next.required
-              ? `次は ${next.section} の節の「${next.title}」です。`
-              : `次は ${next.section} の節の任意の問い「${next.title}」です。`}
-            <button
-              type="button"
-              onClick={() => onJump(next.id)}
-              className="ml-1 text-xs text-accent-text underline"
-            >
-              この問いへ移る
-            </button>
-          </p>
+          {blockingTarget ? (
+            <p className="mt-1">
+              {`今の答えの組み合わせでは書き出せないので、${blockingTarget.section} の節の「${blockingTarget.title}」を見直してください。`}
+              <button
+                type="button"
+                onClick={() => onJump(blockingTarget.id)}
+                className="ml-1 text-xs text-accent-text underline"
+              >
+                この問いへ移る
+              </button>
+            </p>
+          ) : (
+            next && (
+              <p className="mt-1">
+                {left > 0 || next.required
+                  ? `次は ${next.section} の節の「${next.title}」です。`
+                  : `次は ${next.section} の節の任意の問い「${next.title}」です。`}
+                <button
+                  type="button"
+                  onClick={() => onJump(next.id)}
+                  className="ml-1 text-xs text-accent-text underline"
+                >
+                  この問いへ移る
+                </button>
+              </p>
+            )
+          )}
         </div>
       )}
       {findings.length > 0 ? (
