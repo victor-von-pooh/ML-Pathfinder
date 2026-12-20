@@ -752,7 +752,7 @@ def problem_view(
             "exportable": False,
             "export_error": ("段に分けた問題です。学習のプロジェクトは段ごとに"
                              "書き出します。"),
-            "skeleton_type": None, "data_table": False,
+            "skeleton_type": None, "data_table": False, "data_needed": True,
             "column_examples": {}, "open_errors": [], "project": None,
             "shaped": False,
             "requires": (merged_requires(parts) if with_requires else []),
@@ -941,7 +941,8 @@ def part_view(
     view: dict[str, Any]
         index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
         段か), handoff, handoff_error, exportable, export_error,
-        skeleton_type, data_table, column_examples, open_errors, project,
+        skeleton_type, data_table, data_needed (データの分析の段階が要るか.
+        ML-Quest の stage_needs), column_examples, open_errors, project,
         requires
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
@@ -977,6 +978,7 @@ def part_view(
         "export_error": export_error,
         "skeleton_type": ml_quest.skeleton_type(single),
         "data_table": data_table_of(single),
+        "data_needed": bool(ml_quest.stage_needs(single)["data"]["needed"]),
         "column_examples": (column_examples_of(single)
                             if with_requires else {}),
         "open_errors": moved_ids(remaining, problem, index),
@@ -2398,10 +2400,12 @@ def part_step(
     データで, その段ですることが隠れないように). ただし, その段で最初に答えて
     いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
     問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
-    節の問いを残して次の節へ進ませないため). 書き出しと直すところは段ごとに
-    できるので, 他の段の問いを待たない. 流れで問う任意の問い (ask) は指さない
-    (問題の画面の要点の進み具合, 確認の欄の「次は」, 書き出すダイアログの一覧と
-    同じく, 必須の問いの残りだけを見る. 任意の問いは書き出しを止めないため)
+    節の問いを残して次の節へ進ませないため). データの分析の段階が要らない
+    問題 (ML-Quest の stage_needs. 段に分けた問題ではその段) では, データを
+    指さない. 書き出しと直すところは段ごとにできるので, 他の段の問いを
+    待たない. 流れで問う任意の問い (ask) は指さない (問題の画面の要点の
+    進み具合, 確認の欄の「次は」, 書き出すダイアログの一覧と同じく, 必須の
+    問いの残りだけを見る. 任意の問いは書き出しを止めないため)
 
     Parameters
     ----------
@@ -2442,9 +2446,16 @@ def part_step(
     items = (every if part is None
              else part_items(current, every, part, declined))
     left = next((item for item in items if waiting(item)), None)
+    # データの分析の段階が要らない問題 (シミュレータで集める方策など. ML-Quest
+    # の stage_needs) では, 手元のデータが空でも指さない (要らないデータを
+    # 探させないため). 段に分けた問題では, その段で要るかを見る
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
+    if data is not None and not ml_quest.stage_needs(
+        current, part=part
+    )["data"]["needed"]:
+        data = None
 
     def answer_step(
         item: dict[str, Any], at: Optional[int] = part

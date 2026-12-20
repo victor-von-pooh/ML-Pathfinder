@@ -49,6 +49,23 @@ export function splitTodo(
 }
 
 /**
+ * 次に答える問いとして先に入れる手元のデータの欄かを決める関数を返す. データの分析の段階が要らない
+ * 問題 (問題の応答の data_needed. 段に分けた問題ではその段の値) では, データの欄を先にしない. ML-Studio
+ * の「次にすること」も, そのときはデータを指さないため (バーと画面の「次は」が違う問いを指さないように).
+ * 値の無い古いバックエンドでは, 今までどおり先にする
+ */
+export function sourceFirst(
+  problem: Pick<Problem, 'data_needed' | 'parts'>,
+): (id: string) => boolean {
+  return (id) => {
+    const { part, local } = localOf(id)
+    if (local !== 'data.source') return false
+    const needed = part === null ? problem.data_needed : problem.parts[part]?.data_needed
+    return needed !== false
+  }
+}
+
+/**
  * 節の中で, 次に答える問いと, まだ答えていない最初の必須の問い (first) を求める. 次に答える問いは
  * first だが, それより前にまだ入れていない手元のデータの欄があれば, そちらを先にする (任意だが, 入れると
  * 後の問いの候補が出るため). 必須の問いが残っていなければ, データの欄も次に答える問いにしない
