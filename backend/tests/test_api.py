@@ -5344,6 +5344,16 @@ def test_shape_and_attach_with_options(
     columns = next(q for q in attached.json()["questions"]
                    if q["id"] == "information.columns")["value"]
     assert columns == ["date", "temp", "rain", "umbrella"]
+    # 入れたデータから列を読み直しても, 1 行目でなく読み方で読んだ名前
+    # (作る列を含む) になる
+    client.put(f"{url}/answers",
+               json={"id": "information.columns", "value": ["x"]})
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 200
+    assert next(q for q in read.json()["questions"]
+                if q["id"] == "information.columns")["value"] == [
+        "date", "temp", "rain", "umbrella"
+    ]
     # 読み方を決めずに作った問題は数えず, 読み方を決めて入れると, 画面の
     # 「調整する」の欄で変えた項目に数える
     assert view["shaped"] is False
