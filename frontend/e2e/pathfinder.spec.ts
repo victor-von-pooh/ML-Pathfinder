@@ -3038,10 +3038,16 @@ test('リポジトリの ml-studio のファイルから問題を作ると, 書�
   )
   writeFileSync(join(root, 'ml-studio', 'broken.yml'), 'issue: [\n')
 
-  // 一覧の「リポジトリから作る」でリポジトリのフォルダを選ぶ
+  // 一覧の「リポジトリから作る」でリポジトリのフォルダを選ぶ. 選ぶダイアログを閉じると, focus は
+  // 「リポジトリを選ぶ」に戻る
   await page.goto('/api/auth?token=e2e-token')
-  await page.getByRole('button', { name: 'リポジトリを選ぶ' }).click()
+  const start = page.getByRole('button', { name: 'リポジトリを選ぶ' })
+  await start.click()
   const picker = page.getByRole('dialog', { name: 'リポジトリのフォルダを選ぶ' })
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await expect(start).toBeFocused()
+  await start.click()
   await picker.getByLabel('パス').fill(root)
   await picker.getByRole('button', { name: '移動' }).click()
   await expect(picker.getByRole('button', { name: /ml-studio/ }).first()).toBeVisible()
@@ -3054,6 +3060,19 @@ test('リポジトリの ml-studio のファイルから問題を作ると, 書�
   const broken = files.getByRole('listitem').filter({ hasText: 'broken.yml' })
   await expect(broken).toContainText('読めません')
   await expect(broken.getByRole('button')).toHaveCount(0)
+
+  // 「フォルダを選び直す」から選んだ後, 作らずにファイルのダイアログを閉じても, focus は
+  // 「リポジトリを選ぶ」に戻る
+  await dialog.getByRole('button', { name: 'フォルダを選び直す' }).click()
+  await picker.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+  await expect(files).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(start).toBeFocused()
+  await start.click()
+  await picker.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await files
     .getByRole('listitem')
     .filter({ hasText: 'umbrella.yaml' })

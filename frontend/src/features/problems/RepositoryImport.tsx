@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { FileText, FolderGit2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { Problem, RepositoryItem } from '../../api/types'
@@ -10,43 +10,69 @@ import { Button, Dialog, ErrorBox, ShortPath, Spinner } from '../../components/c
 /** リポジトリの直下に置く, 問題のファイルのフォルダの名前 (ML-Quest の REPOSITORY_FOLDER) */
 const FOLDER = 'ml-studio'
 
+/** ML-Studio の, リポジトリに置く問題のファイルの書き方の手引き */
+const GUIDE_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/REPOSITORY.md'
+
 /**
  * 問題の一覧の「リポジトリから作る」の欄. リポジトリのフォルダを選ぶと ml-studio フォルダの中の
- * 問題のファイルを並べ, 1 つ選ぶと問題を作る (保存場所へのコピー)
+ * 問題のファイルを並べ, 1 つ選ぶと問題を作る (保存場所へのコピー). 作れたらすぐ onCreated を呼び
+ * (ML-Studio への通知), 開くときに onOpen を呼ぶ
  */
-export function RepositoryImport({ onCreated }: { onCreated: (view: Problem) => void }) {
+export function RepositoryImport({
+  onCreated,
+  onOpen,
+}: {
+  onCreated: (view: Problem) => void
+  onOpen: (view: Problem) => void
+}) {
   // 選ぶダイアログを開いているか, 選んだリポジトリのフォルダ
   const [picking, setPicking] = useState(false)
   const [root, setRoot] = useState<string | null>(null)
+  // 前に選んだリポジトリ (選び直すときは, そこから開く)
+  const [last, setLast] = useState('~')
+  const start = useRef<HTMLButtonElement>(null)
+  // ダイアログを閉じ終えたら「リポジトリを選ぶ」へ focus を戻す. ダイアログが覚える戻り先は, 前の
+  // ダイアログの消えたボタンのことがあるので, ダイアログの戻しの後 (次の次の描画) に置き直す
+  const backToStart = () =>
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => start.current?.focus()))
   return (
     <>
       <p className="mb-3 text-xs text-ink-2">
-        リポジトリの直下の {FOLDER}{' '}
-        フォルダに置いた問題のファイルから作ります。書いていない問いは、作った後に画面で答えます。
+        リポジトリの直下にある {FOLDER}{' '}
+        フォルダから、問題のファイルを選んで作ります。書いていない問いは、作った後に画面で答えます。
       </p>
-      <Button icon={FolderGit2} onClick={() => setPicking(true)}>
+      <Button ref={start} icon={FolderGit2} onClick={() => setPicking(true)}>
         リポジトリを選ぶ
       </Button>
       {picking && (
         <PathPicker
           title="リポジトリのフォルダを選ぶ"
           pickFiles={false}
-          onClose={() => setPicking(false)}
+          start={last}
+          onClose={() => {
+            setPicking(false)
+            backToStart()
+          }}
           onPick={(path) => {
             setPicking(false)
             setRoot(path)
+            setLast(path)
           }}
         />
       )}
       {root && (
         <RepositoryDialog
           root={root}
-          onClose={() => setRoot(null)}
+          onClose={() => {
+            setRoot(null)
+            backToStart()
+          }}
           onRepick={() => {
             setRoot(null)
             setPicking(true)
           }}
           onCreated={onCreated}
+          onOpen={onOpen}
         />
       )}
     </>
@@ -59,11 +85,13 @@ function RepositoryDialog({
   onClose,
   onRepick,
   onCreated,
+  onOpen,
 }: {
   root: string
   onClose: () => void
   onRepick: () => void
   onCreated: (view: Problem) => void
+  onOpen: (view: Problem) => void
 }) {
   const api = useApi()
   // 開くたびに今のファイルを読む (書き直した後に古い一覧を出さないため)
@@ -81,7 +109,7 @@ function RepositoryDialog({
   return (
     <Dialog
       title="問題のファイルを選ぶ"
-      onClose={() => (created ? onCreated(created) : onClose())}
+      onClose={() => (created ? onOpen(created) : onClose())}
       busy={create.isPending}
     >
       <p className="mb-3 flex flex-wrap items-center gap-1 text-xs text-ink-2">
@@ -104,17 +132,40 @@ function RepositoryDialog({
             問題を開いて、5 の節の「手元のデータはどこにありますか」でデータを入れてください。
           </p>
           <div>
-            <Button onClick={() => onCreated(created)}>問題を開く</Button>
+            <Button onClick={() => onOpen(created)}>問題を開く</Button>
           </div>
         </div>
       ) : (
         <>
           {listing.data && items.length === 0 && (
             <div className="flex flex-col gap-2 text-sm" role="status">
-              <p>このフォルダには {FOLDER} フォルダが無いか、中に問題のファイルがありません。</p>
+              {listing.data.exists ? (
+                <>
+                  <p>{FOLDER} フォルダに、問題のファイル（.yaml か .yml）がありません。</p>
+                  <p className="text-xs text-ink-2">
+                    問題 1 つにつき YAML のファイルを 1 つ置いてください。
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>このフォルダには {FOLDER} フォルダがありません。</p>
+                  <p className="text-xs text-ink-2">
+                    リポジトリの直下に {FOLDER} フォルダを作り、問題 1 つにつき YAML
+                    のファイル（.yaml か .yml）を 1 つ置いてください。
+                  </p>
+                </>
+              )}
               <p className="text-xs text-ink-2">
-                リポジトリの直下に {FOLDER} フォルダを作り、問題 1 つにつき YAML のファイル（.yaml
-                か .yml）を 1 つ置いてください。
+                書き方は{' '}
+                <a
+                  href={GUIDE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent-text underline"
+                >
+                  ML-Studio の手引き
+                </a>{' '}
+                にあります。
               </p>
             </div>
           )}
@@ -133,8 +184,9 @@ function RepositoryDialog({
                       { path: root, file: item.file },
                       {
                         onSuccess: (view) => {
-                          // データを読めなかったときは, 理由を見せてから開く
-                          if (view.data_errors.length === 0) onCreated(view)
+                          // 作れた時点で通知し, データを読めなかったときは理由を見せてから開く
+                          onCreated(view)
+                          if (view.data_errors.length === 0) onOpen(view)
                         },
                       },
                     )

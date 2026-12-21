@@ -46,10 +46,14 @@ export function ProblemsPage() {
   const navigate = useNavigate()
   const { embedded, onProjectsChange, onProgressChange } = useStage()
   // 作るか取り込んだら, ML-Studio に一覧の変化を通知して開く (開いた通知は問題の設定の画面が出す)
-  const opened = (view: Problem) => {
+  const notify = () => {
     onProjectsChange()
     onProgressChange()
-    void navigate(`/problems/${view.id}`)
+  }
+  const open = (view: Problem) => void navigate(`/problems/${view.id}`)
+  const opened = (view: Problem) => {
+    notify()
+    open(view)
   }
   const items = useQuery({ queryKey: ['problems'], queryFn: api.problems })
   const [name, setName] = useState('')
@@ -102,7 +106,7 @@ export function ProblemsPage() {
                     <p>自分の課題なら、右の欄で名前を書いて作ります。</p>
                   </div>
                 ) : (
-                  '右の欄で名前を書いて作るか、書き出した problem.yaml を取り込んでください。'
+                  '右の欄で名前を書いて作るか、書き出した problem.yaml を取り込むか、リポジトリの ml-studio フォルダから作ってください。'
                 )}
               </EmptyState>
             </div>
@@ -166,7 +170,7 @@ export function ProblemsPage() {
             {importProblem.error && <ErrorBox error={importProblem.error} />}
           </Card>
           <Card title="リポジトリから作る">
-            <RepositoryImport onCreated={opened} />
+            <RepositoryImport onCreated={notify} onOpen={open} />
           </Card>
         </div>
       </div>

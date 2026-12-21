@@ -6083,8 +6083,15 @@ def test_repository_list(client: TestClient, tmp_path: Path) -> None:
     listed = client.get("/api/repository", params={"path": str(bare)})
     assert listed.status_code == 200, listed.text
     assert listed.json() == {
-        "path": str(bare), "folder": str(bare / "ml-studio"), "items": [],
+        "path": str(bare), "folder": str(bare / "ml-studio"),
+        "exists": False, "items": [],
     }
+
+    # ml-studio があって空なら, あることだけを返す
+    (bare / "ml-studio").mkdir()
+    listed = client.get("/api/repository", params={"path": str(bare)})
+    assert listed.json()["exists"] is True
+    assert listed.json()["items"] == []
 
     # 読めるファイルと読めないファイルを名前の順に並べる (他の拡張子は除く)
     root = write_repository(tmp_path / "repo", {
@@ -6201,8 +6208,14 @@ def test_repository_create_unread_data(
                   if q["id"] == "data.source")
     assert source is None
 
-    # 名前が無ければファイルの名前を付ける
-    assert view["name"] == "傘を持っていくか"
+    # 名前を書いていなければファイルの名前を付ける
+    nameless = REPOSITORY_FILE.replace("name: 傘を持っていくか\n", "")
+    (root / "ml-studio" / "nameless.yaml").write_text(nameless,
+                                                      encoding="utf-8")
+    view = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "nameless.yaml"
+    }).json()
+    assert view["name"] == "nameless"
 
     # ml-studio の外と読めないファイルは日本語の文の 400 で, 作らない
     for name in ["../data/rain.csv", "broken.yaml", "none.yml"]:
@@ -6215,7 +6228,7 @@ def test_repository_create_unread_data(
         "path": "repo", "file": "none.yaml"
     })
     assert response.status_code == 400
-    assert len(client.get("/api/problems").json()) == 1
+    assert len(client.get("/api/problems").json()) == 2
 
 
 def test_repository_create_keeps_written(
@@ -6264,3 +6277,193 @@ def test_repository_create_keeps_written(
         f"{place} を読めなかったので、データは入れていません (")
     assert next(q["value"] for q in view["questions"]
                 if q["id"] == "data.source") is None
+
+
+def test_repository_broken_shapes(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題の画面に出せない形のファイルは, 一覧の時点で読めない理由を出し,
+    作ろうとしても想定外にせず崩れた項目の文で断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 上の項目が辞書でない, 役割の並びが並びでない, 辞書の並びでない
+    root = write_repository(tmp_path / "repo", {
+        "a.yaml": "ml: 3\n",
+        "b.yaml": "ml: {use: true, parts: 5}\n",
+        "c.yaml": "ml: {use: true, parts: [1, 2]}\n",
+    })
+    expected = {
+        "a.yaml": "問題の形が崩れていて取り込めません (ml は項目の辞書にして"
+                  "ください)。",
+        "b.yaml": "問題の形が崩れていて取り込めません (ml.parts は役割の辞書"
+                  "の並びにしてください)。",
+        "c.yaml": "問題の形が崩れていて取り込めません (ml.parts は役割の辞書"
+                  "の並びにしてください)。",
+    }
+    items = client.get("/api/repository",
+                       params={"path": str(root)}).json()["items"]
+    assert {item["file"]: item["error"] for item in items} == expected
+    for name, text in expected.items():
+        response = client.post("/api/problems/repository", json={
+            "path": str(root), "file": name
+        })
+        assert response.status_code == 400
+        assert response.json()["detail"] == text
+    assert client.get("/api/problems").json() == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root は権限を無視するため")
+def test_repository_without_permission(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    読む権限の無い場所を選ぶと, 日本語の文の 400 を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 中を調べる権限の無いフォルダの下
+    closed = tmp_path / "closed"
+    (closed / "repo").mkdir(parents=True)
+    closed.chmod(0)
+    try:
+        response = client.get("/api/repository",
+                              params={"path": str(closed / "repo")})
+        created = client.post("/api/problems/repository", json={
+            "path": str(closed / "repo"), "file": "a.yaml"
+        })
+    finally:
+        closed.chmod(0o755)
+    for answer in (response, created):
+        assert answer.status_code == 400
+        assert "権限がありません" in answer.json()["detail"]
+
+
+def test_repository_data_rules(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    リポジトリの外を指すデータと, 読み方が辞書でないデータは読まずに知らせ,
+    読むときの想定外の例外でも問題の設定は作ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        読む関数を差し替える pytest の機能
+
+    Returns
+    ----------
+    None
+    """
+    # リポジトリの外 (絶対パスと ..) と, 辞書でない読み方
+    outside = tmp_path / "outside.csv"
+    outside.write_text("a\n1\n", encoding="utf-8")
+    root = write_repository(tmp_path / "repo", {
+        "absolute.yaml": REPOSITORY_FILE.replace("data/rain.csv",
+                                                 str(outside)),
+        "parent.yaml": REPOSITORY_FILE.replace("data/rain.csv",
+                                               "../outside.csv"),
+        "options.yaml": REPOSITORY_FILE.replace(
+            "data/rain.csv", "data/rain.csv\n  options: 3"),
+        "plain.yaml": REPOSITORY_FILE,
+    })
+    copies_before = list((tmp_path / "home").rglob("outside.csv"))
+
+    def create(name: str) -> dict[str, Any]:
+        response = client.post("/api/problems/repository", json={
+            "path": str(root), "file": name
+        })
+        assert response.status_code == 201, response.text
+        view: dict[str, Any] = response.json()
+        assert next(q["value"] for q in view["questions"]
+                    if q["id"] == "data.source") is None
+        return view
+
+    for name in ["absolute.yaml", "parent.yaml"]:
+        assert create(name)["data_errors"] == [
+            f"{outside} はリポジトリの外を指しているので、データは入れて"
+            "いません。画面で入れ直してください。"
+        ]
+    assert list((tmp_path / "home").rglob("outside.csv")) == copies_before
+    rain = root / "data" / "rain.csv"
+    assert create("options.yaml")["data_errors"] == [
+        f"{rain} の読み方 (data.options) が項目の辞書でないので、データは"
+        "入れていません。"
+    ]
+
+    # 想定外の例外は固定の文にする
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("内部の失敗")
+
+    monkeypatch.setattr(api, "attach_and_clean", broken)
+    assert create("plain.yaml")["data_errors"] == [
+        f"{rain} を読めなかったので、データは入れていません。"
+    ]
+
+
+def test_repository_chained_data(client: TestClient, tmp_path: Path) -> None:
+    """
+    段に分けた問題では段ごとにデータを読み, 読めない段だけデータの記録を
+    外すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1 段目は読める表, 2 段目は無い表
+    text = """\
+name: 傘
+ml:
+  use: true
+  parts:
+    - id: 天気
+      data:
+        source: data/rain.csv
+    - id: 傘
+      data:
+        source: data/none.csv
+"""
+    root = write_repository(tmp_path / "repo", {"chained.yaml": text})
+    response = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "chained.yaml"
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["data_errors"] == [
+        f"{root / 'data' / 'none.csv'} が見つからないので、データは入れて"
+        "いません。"
+    ]
+    values = {q["id"]: q["value"] for q in view["questions"]}
+    weather = Path(values["ml.parts.0.data.source"])
+    assert weather.is_relative_to(tmp_path / "home" / "problems" / view["id"])
+    assert values["ml.parts.0.information.columns"] == [
+        "date", "temp", "umbrella"]
+    assert values["ml.parts.1.data.source"] is None

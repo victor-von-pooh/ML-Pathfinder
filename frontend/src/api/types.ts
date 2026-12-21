@@ -37,6 +37,8 @@ export interface RepositoryListing {
   path: string
   /** ml-studio フォルダの場所 */
   folder: string
+  /** ml-studio フォルダがあるか (無いときと空のときで案内を分けるため) */
+  exists: boolean
   /** 問題のファイル (ml-studio フォルダが無ければ空) */
   items: RepositoryItem[]
 }

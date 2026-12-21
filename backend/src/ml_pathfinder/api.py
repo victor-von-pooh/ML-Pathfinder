@@ -1,6 +1,7 @@
 import importlib
 import json
 import logging
+import os
 import re
 import shutil
 import threading
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 from ml_pathfinder import finder
 from ml_pathfinder.settings import get_projects_dir
 from ml_pathfinder.store import ID_PATTERN, READ_ERRORS, Store
-from ml_pathfinder.unexpected import message_of
+from ml_pathfinder.unexpected import log_unexpected, message_of
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -1772,9 +1773,48 @@ def importable(problem: dict[str, Any]) -> dict[str, Any]:
     except USER_ERRORS as error:
         raise user_error(error) from error
     except BROKEN_ERRORS as error:
-        raise broken_error(error) from error
+        # 形の崩れは使う人が書いたファイルの誤りなので, 想定外にせず,
+        # 崩れた項目を理由にする (組み込みの例外の英語の文は出さない)
+        raise HTTPException(
+            400, f"問題の形が崩れていて取り込めません ({shape_reason(problem)})。"
+        ) from error
 
     return problem
+
+
+# 項目の辞書であるはずの, 問題の設定の上の項目
+PROBLEM_DICTS = ("issue", "action", "ml", "information", "verification",
+                 "data")
+
+
+def shape_reason(problem: dict[str, Any]) -> str:
+    """
+    問題の画面に出せない問題の設定の, 崩れた項目を文にする関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    reason: str
+        崩れた項目の文 (「。」は付けない. 見つからなければ固定の文)
+    """
+    # 上の項目が辞書か, 役割の並びが辞書の並びか (ML-Quest の形の確認)
+    for key in PROBLEM_DICTS:
+        value = problem.get(key)
+        if value is not None and not isinstance(value, dict):
+            return f"{key} は項目の辞書にしてください"
+    ml = problem.get("ml")
+    parts = ml.get("parts") if isinstance(ml, dict) else None
+    if parts is not None and (not isinstance(parts, list) or not all(
+        isinstance(part, dict) for part in parts
+    )):
+        return "ml.parts は役割の辞書の並びにしてください"
+    reason = "項目の形が問題の設定と合いません"
+
+    return reason
 
 
 # 形の崩れた問題の設定を読むと出る組み込みの例外
@@ -1828,10 +1868,15 @@ def repository_root(text: str) -> Path:
     """
     # 絶対パスのフォルダだけ
     root = local_path(text)
-    if not root.exists():
+    try:
+        exists = root.exists()
+        folder = root.is_dir()
+    except OSError as error:
+        raise user_error(error) from error
+    if not exists:
         raise HTTPException(400, f"フォルダ {root} が見つかりません。"
                             "場所を選び直してください。")
-    if not root.is_dir():
+    if not folder:
         raise HTTPException(400, f"{root} はフォルダではありません。"
                             "リポジトリのフォルダを選んでください。")
 
@@ -1852,8 +1897,8 @@ def list_repository(path: str) -> dict[str, Any]:
     ----------
     listing: dict[str, Any]
         path (リポジトリのフォルダ), folder (ml-studio フォルダの場所),
-        items (ファイルごとの file, path, name, error. ml-studio フォルダが
-        無ければ空)
+        exists (ml-studio フォルダがあるか), items (ファイルごとの file,
+        path, name, error. ml-studio フォルダが無ければ空)
 
     Raises
     ----------
@@ -1862,17 +1907,82 @@ def list_repository(path: str) -> dict[str, Any]:
     """
     # 一覧と読めない理由は ML-Quest が決める (中身は読むだけで写さない)
     root = repository_root(path)
+    folder = root / ml_quest.REPOSITORY_FOLDER
     try:
         items = ml_quest.list_repository_problems(root)
+        exists = folder.is_dir()
     except OSError as error:
         raise user_error(error) from error
+    # 読めたファイルも, 作るときと同じ確認にかける (一覧で作れると見せて,
+    # 押すと断ることが無いように)
+    for item in items:
+        if item["error"] is None:
+            item["error"] = repository_error(root, item["file"])
     listing = {
-        "path": str(root),
-        "folder": str(root / ml_quest.REPOSITORY_FOLDER),
+        "path": str(root), "folder": str(folder), "exists": exists,
         "items": items,
     }
 
     return listing
+
+
+def repository_problem(root: Path, name: str) -> dict[str, Any]:
+    """
+    リポジトリの問題のファイルを読み, 取り込める問題の設定にする関数
+
+    Parameters
+    ----------
+    root: Path
+        リポジトリのフォルダ
+    name: str
+        ml-studio フォルダの中のファイルの名前
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        取り込める問題の設定
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合と, 問題の画面に出せない形の場合は 400
+    """
+    # ファイルを読む場所の決まり (ml-studio の中だけ) は ML-Quest が守る
+    try:
+        problem = ml_quest.read_repository_problem(root, name)
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    except BROKEN_ERRORS as error:
+        raise broken_error(error) from error
+    problem = importable(problem)
+
+    return problem
+
+
+def repository_error(root: Path, name: str) -> Optional[str]:
+    """
+    リポジトリの問題のファイルから問題を作れない理由を返す関数
+
+    Parameters
+    ----------
+    root: Path
+        リポジトリのフォルダ
+    name: str
+        ml-studio フォルダの中のファイルの名前
+
+    Returns
+    ----------
+    error: Optional[str]
+        作れない理由の文 (作れるなら None)
+    """
+    # 作るときと同じ読み方と確認
+    error: Optional[str] = None
+    try:
+        repository_problem(root, name)
+    except HTTPException as caught:
+        error = str(caught.detail)
+
+    return error
 
 
 @router.post("/problems/repository", status_code=201)
@@ -1906,49 +2016,85 @@ def create_from_repository(
         場所がリポジトリのフォルダでない場合と, ファイルを読めない場合は
         400
     """
-    # ファイルを読む場所の決まり (ml-studio の中だけ) は ML-Quest が守る
+    # 作ってから, 書いてあるデータを読む
     root = repository_root(body.path)
-    try:
-        problem = ml_quest.read_repository_problem(root, body.file)
-    except USER_ERRORS as error:
-        raise user_error(error) from error
-    except BROKEN_ERRORS as error:
-        raise broken_error(error) from error
-    problem = importable(problem)
+    problem = repository_problem(root, body.file)
     store = get_store(request)
     problem_id = store.create(problem)
-
-    # 書いてあるデータを, 書いた読み方 (と使えるデータの列) のまま読む.
-    # 読めなければデータの記録を外し, 問題の画面の手元のデータの欄で入れ
-    # 直す (読めていない場所を入れたデータに見せないため. そのままでは
-    # 読めない CSV は, 入れ直すと「読み方を決める」が開く)
-    errors = []
-    for part, data in written_data(problem):
-        source = Path(data["source"])
-        try:
-            if not source.exists():
-                raise HTTPException(400, f"{source} が見つからないので、"
-                                    "データは入れていません。")
-            attach_and_clean(
-                store, problem_id, source, part, data["options"],
-                columns=not ml_quest.get_value(
-                    scoped(problem, part), "information.columns"
-                ),
-            )
-        except HTTPException as error:
-            reason = str(error.detail)
-            if source.exists():
-                reason = (f"{source} を読めなかったので、データは入れて"
-                          f"いません ({reason.rstrip('。')})。")
-            errors.append(reason)
-            with EDIT_LOCK:
-                whole = load_or_404(store, problem_id)
-                unread = scoped(whole, part)
-                unread.pop("data", None)
-                store.save(problem_id, unscoped(whole, part, unread))
+    errors = attach_written(store, problem_id, problem, root)
     view = {**view_of(store, problem_id), "data_errors": errors}
 
     return view
+
+
+def attach_written(
+    store: Store, problem_id: str, problem: dict[str, Any], root: Path
+) -> list[str]:
+    """
+    リポジトリから作った問題の設定に書いてあるデータを, 書いた読み方の
+    まま写して読む関数
+
+    読めないデータ, リポジトリの外を指すデータ, 読み方が辞書でないデータ
+    は読まずにデータの記録を外し, 理由の文を返す (読めていない場所を入れた
+    データに見せないため. 問題の画面の手元のデータの欄で入れ直す)
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        作った問題の設定の識別子
+    problem: dict[str, Any]
+        作った問題の設定 (データの場所は絶対パス)
+    root: Path
+        リポジトリのフォルダ
+
+    Returns
+    ----------
+    errors: list[str]
+        読まなかったデータの場所と理由の文
+    """
+    # リポジトリの外は, 他人のリポジトリを選んだときに使う人が選んでいない
+    # ファイルを読まないように, 読まない (リンクの行き先で決める)
+    errors = []
+    inside = Path(os.path.realpath(root))
+    for part, data in written_data(problem):
+        source = Path(data["source"])
+        reason: Optional[str] = None
+        try:
+            if not Path(os.path.realpath(source)).is_relative_to(inside):
+                reason = (f"{source} はリポジトリの外を指しているので、データ"
+                          "は入れていません。画面で入れ直してください。")
+            elif not isinstance(data["options"], (dict, type(None))):
+                reason = (f"{source} の読み方 (data.options) が項目の辞書で"
+                          "ないので、データは入れていません。")
+            elif not source.exists():
+                reason = (f"{source} が見つからないので、データは入れて"
+                          "いません。")
+            else:
+                attach_and_clean(
+                    store, problem_id, source, part, data["options"] or None,
+                    columns=not ml_quest.get_value(
+                        scoped(problem, part), "information.columns"
+                    ),
+                )
+        except HTTPException as error:
+            reason = (f"{source} を読めなかったので、データは入れていません "
+                      f"({str(error.detail).rstrip('。')})。")
+        except Exception as error:
+            # 想定外の例外も, 問題の設定は残すので, ログに残して固定の文
+            log_unexpected(error, "リポジトリのデータの読み込みに失敗しました")
+            reason = f"{source} を読めなかったので、データは入れていません。"
+        if reason is None:
+            continue
+        errors.append(reason)
+        with EDIT_LOCK:
+            whole = load_or_404(store, problem_id)
+            unread = scoped(whole, part)
+            unread.pop("data", None)
+            store.save(problem_id, unscoped(whole, part, unread))
+
+    return errors
 
 
 def written_data(
@@ -1965,7 +2111,8 @@ def written_data(
     Returns
     ----------
     written: list[tuple[Optional[int], dict[str, Any]]]
-        段の番号 (段が 1 つなら None) と, データの記録 (source と options)
+        段の番号 (段が 1 つなら None) と, データの記録 (source と, 書いた
+        ままの options)
     """
     # 段が 1 つなら問題の直下, 段に分けたなら段ごと
     places: list[tuple[Optional[int], Any]] = [(None, problem.get("data"))]
@@ -1979,10 +2126,8 @@ def written_data(
         source = data.get("source")
         if not isinstance(source, str) or not Path(source).is_absolute():
             continue
-        options = data.get("options")
         written.append((part, {
-            "source": source,
-            "options": options if isinstance(options, dict) else None,
+            "source": source, "options": data.get("options"),
         }))
 
     return written

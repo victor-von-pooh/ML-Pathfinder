@@ -304,10 +304,25 @@ describe('ProblemPage のパス', () => {
     expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
     // 画面の中で別の節を選んでから, ML-Studio が同じ節の引数で別の問題へ移す
     fireEvent.click(screen.getByRole('button', { name: '前の節' }))
-    expect(await screen.findByRole('heading', { name: /^4\./ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^2\./ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
     expect(await screen.findByRole('heading', { name: '解約の引き止め' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
+  })
+
+  it('「前の節」と「次の節」は問いのある節へ移り, 移る先が無ければ押せない', async () => {
+    // 見本の問題で問いがあるのは 1, 2, 5 の節
+    renderAt('/problems/aaaaaaaaaaaa?section=2')
+    fireEvent.click(await screen.findByRole('button', { name: '次の節' }))
+    expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次の節' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '前の節' }))
+    expect(
+      await screen.findByRole('heading', { name: '2. 解けたと言える指標' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '前の節' }))
+    expect(await screen.findByRole('heading', { name: '1. 課題' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '前の節' })).toBeDisabled()
   })
 
   it('節を選ぶと引数 section を置き換える', async () => {
@@ -675,6 +690,19 @@ describe('まだ答えていない問いと直すところ', () => {
       </QueryClientProvider>,
     )
   }
+
+  it('機械学習を使う問題で問いの無い節を開くと, 理由を決めつけずに問いが無いことを出す', async () => {
+    // 方策でない問題の 10 の節のように, 今の答えでは問いが出ない節
+    renderMixed({ ...MIXED, uses_ml: true }, undefined, '/problems/aaaaaaaaaaaa?section=10')
+    expect(
+      await screen.findByText('今の答えでは、この節で答える問いはありません。'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次の節' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '前の節' }))
+    expect(
+      await screen.findByRole('heading', { name: '2. 解けたと言える指標' }),
+    ).toBeInTheDocument()
+  })
 
   it('最後の節の問いに答え終えても前の節に答えていない問いがあれば, その節へ移るボタンを出す', async () => {
     // jsdom は scrollIntoView を持たない
