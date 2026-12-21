@@ -4020,9 +4020,11 @@ def shared_places(
     Returns
     ----------
     shared: set[Path]
-        ほかの問題も同じ場所か, 中か外の場所を記録している場所
+        ほかの問題が同じ場所か, この場所の中の場所か, この場所を含む場所を
+        記録している場所
     """
-    # 読めない問題の設定は, ファイルに場所の文字があれば共有とみなす
+    # 読めない問題の設定は, ファイルにこの場所のパスの文字列があれば共有と
+    # みなす
     # (消してよいと言い切れないため)
     shared: set[Path] = set()
     for other_id, other in store.list_all():
@@ -4086,7 +4088,8 @@ def owned_projects(
     Returns
     ----------
     projects: list[dict[str, Any]]
-        path, part (段の名前か None), exists, shared. 問題の設定が壊れて
+        path, part (段の名前か None), exists, shared, reason (印を付けても
+        消さない理由の画面の文. 無いフォルダは None). 問題の設定が壊れて
         読めなければ空
 
     Raises
@@ -4102,13 +4105,88 @@ def owned_projects(
     places = recorded_projects(problem)
     shared = shared_places(store, problem_id,
                            [place for _, place in places])
-    projects = [
-        {"path": str(place), "part": name, "exists": project_exists(place),
-         "shared": place in shared}
-        for name, place in places
-    ]
+    originals = original_data(problem)
+    projects = []
+    for name, place in places:
+        exists = project_exists(place)
+        projects.append({
+            "path": str(place), "part": name, "exists": exists,
+            "shared": place in shared,
+            "reason": (kept_reason(store, place, place in shared, originals)
+                       if exists else None),
+        })
 
     return projects
+
+
+def original_data(problem: dict[str, Any]) -> list[Path]:
+    """
+    問題と全ての段の手元のデータの場所 (data.source と data.origin) を返す
+    関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    places: list[Path]
+        絶対パスの場所 (実パスにする)
+    """
+    # 段に分けていない問題は上の data, 段に分けた問題は段の中の data
+    entries: list[Any] = [problem]
+    ml = problem.get("ml")
+    parts = ml.get("parts") if isinstance(ml, dict) else None
+    if isinstance(parts, list):
+        entries += parts
+    places: list[Path] = []
+    for entry in entries:
+        data = entry.get("data") if isinstance(entry, dict) else None
+        if not isinstance(data, dict):
+            continue
+        for key in ("source", "origin"):
+            value = data.get(key)
+            if isinstance(value, str) and Path(value).is_absolute():
+                places.append(Path(value).resolve())
+
+    return places
+
+
+def kept_reason(
+    store: Store, place: Path, shared: bool, originals: list[Path]
+) -> Optional[str]:
+    """
+    フォルダを消す欄に印を付けても, 学習のプロジェクトのフォルダを消さない
+    理由を返す関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    place: Path
+        学習のプロジェクトのフォルダ
+    shared: bool
+        ほかの問題と共有しているか
+    originals: list[Path]
+        この問題の手元のデータの場所 (original_data)
+
+    Returns
+    ----------
+    reason: Optional[str]
+        画面の文 (消してよければ None)
+    """
+    # 大事な場所, 手元のデータ, 共有の順に見る
+    resolved = place.resolve()
+    if protected_place(store, place):
+        return "ホームや保存場所を含むので残ります。"
+    if any(item == resolved or resolved in item.parents
+           for item in originals):
+        return "手元のデータが入っているので残ります。"
+    if shared:
+        return "ほかの問題でも使っているので残ります。"
+
+    return None
 
 
 def protected_place(store: Store, place: Path) -> bool:
@@ -4155,7 +4233,7 @@ def problem_owned(request: Request, problem_id: str) -> dict[str, Any]:
     ----------
     result: dict[str, Any]
         problem_file (problem.yaml の絶対パス), projects (path, part,
-        exists, shared), remove, keep, busy (ほかの段階と同じ形)
+        exists, shared, reason), remove, keep, busy (ほかの段階と同じ形)
 
     Raises
     ----------
@@ -4194,7 +4272,7 @@ def delete_problem(
         識別子
     projects: bool = False
         True なら, 問題につながる学習のプロジェクトのフォルダのうち, 今も
-        あってほかの問題と共有していないフォルダも消す
+        あって消さない理由 (owned の reason) の無いフォルダも消す
 
     Returns
     ----------
@@ -4208,20 +4286,24 @@ def delete_problem(
         消さない). フォルダを消せなければ 500 (問題は消さずに残す)
     """
     # 無ければ 404 (壊れたファイルも消せるように中身は読まない)
-    # (大きなコピーを消す間も他の保存を止めないように, 消すのは鍵の外)
+    # (大きなコピーを消す間も他の保存を止めないように, 問題のフォルダを
+    # 消すのは鍵の外. 学習のプロジェクトのフォルダは共有の判定と同じ鍵の中で
+    # 消す)
     store = get_store(request)
     with EDIT_LOCK:
         exists_or_404(store, problem_id)
         targets = (
             [Path(item["path"]) for item in owned_projects(store, problem_id)
-             if item["exists"] and not item["shared"]]
+             if item["exists"] and item["reason"] is None]
             if projects else []
         )
+        # owned の理由で外れるので, ここで当たるのは判定が変わったときだけ
         for target in targets:
             if protected_place(store, target):
                 raise HTTPException(
-                    400, f"学習のプロジェクトのフォルダ {target} は消せない"
-                    "場所です。フォルダを消す欄の印を外して消してください。"
+                    400, f"学習のプロジェクトのフォルダ {target} はホームや"
+                    "保存場所を含むので消せません。フォルダを消す欄の印を"
+                    "外して消してください。"
                 )
         # フォルダを先に消し, 消せなければ問題を残す (もう一度消せるように)
         for target in targets:
