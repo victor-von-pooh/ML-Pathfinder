@@ -15,7 +15,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
-from ml_quest.parts import chained_key, part_name
+from ml_quest.parts import chained_key, part_name, parts_of
 from ml_quest.questions import HORIZON_MODES, QUESTIONS
 from pydantic import BaseModel, Field
 
@@ -153,6 +153,13 @@ class DeclineRequest(BaseModel):
 
 class PathRequest(BaseModel):
     path: str = Field(min_length=1)
+
+
+class RepositoryRequest(BaseModel):
+    # リポジトリのフォルダ (絶対パス)
+    path: str = Field(min_length=1)
+    # ml-studio フォルダの中のファイルの名前
+    file: str = Field(min_length=1, max_length=255)
 
 
 class DataRequest(BaseModel):
@@ -1721,30 +1728,264 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
     path = local_path(body.path)
     try:
         problem = ml_quest.load_problem(path)
-        # 取り込んだものが元になる. コピーの元の場所 (origin) を持ち込むと,
-        # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため
-        problem.pop("origin", None)
         if not isinstance(problem.get("name"), str) or not problem[
             "name"
         ].strip():
             problem["name"] = path.stem if path.is_file() else path.name
-        problem_view("0" * 12, problem, with_requires=False)
     except USER_ERRORS as error:
         raise user_error(error) from error
-    except (TypeError, KeyError, AttributeError) as error:
-        # 例外の文が「。」で終わると, 括弧の中で「。)。」になるので,
-        # 末尾の「。」を外す (組み込みの例外は文が理由にならないので,
-        # 固定の文にしてログに残す)
-        reason = str(error).strip().rstrip("。")
-        raise HTTPException(400, message_of(
-            error, "問題の取り込みに失敗しました",
-            f"問題の形が崩れていて取り込めません ({reason})。"
-        )) from error
+    except BROKEN_ERRORS as error:
+        raise broken_error(error) from error
+    problem = importable(problem)
     store = get_store(request)
     problem_id = store.create(problem)
     view = view_of(store, problem_id)
 
     return view
+
+
+def importable(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    取り込む問題の設定から元の場所を外し, 問題の画面に出せる形かを確かめる
+    関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        読んだ問題の設定
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        元の場所 (origin) を外した問題の設定
+
+    Raises
+    ----------
+    HTTPException
+        確認が落ちる形の場合は 400
+    """
+    # 取り込んだものが元になる. コピーの元の場所 (origin) を持ち込むと,
+    # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため
+    problem.pop("origin", None)
+    try:
+        problem_view("0" * 12, problem, with_requires=False)
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    except BROKEN_ERRORS as error:
+        raise broken_error(error) from error
+
+    return problem
+
+
+# 形の崩れた問題の設定を読むと出る組み込みの例外
+BROKEN_ERRORS = (TypeError, KeyError, AttributeError)
+
+
+def broken_error(error: Exception) -> HTTPException:
+    """
+    形の崩れた問題の設定を取り込めなかった例外を, 画面に出す 400 にする関数
+
+    Parameters
+    ----------
+    error: Exception
+        起きた組み込みの例外
+
+    Returns
+    ----------
+    exception: HTTPException
+        400 の例外
+    """
+    # 例外の文が「。」で終わると, 括弧の中で「。)。」になるので, 末尾の
+    # 「。」を外す (組み込みの例外は文が理由にならないので, 固定の文にして
+    # ログに残す)
+    reason = str(error).strip().rstrip("。")
+    exception = HTTPException(400, message_of(
+        error, "問題の取り込みに失敗しました",
+        f"問題の形が崩れていて取り込めません ({reason})。"
+    ))
+
+    return exception
+
+
+def repository_root(text: str) -> Path:
+    """
+    画面から受け取ったリポジトリの場所を, 絶対パスのフォルダにして返す関数
+
+    Parameters
+    ----------
+    text: str
+        リポジトリのフォルダの場所 (絶対パス. ~ から書ける)
+
+    Returns
+    ----------
+    root: Path
+        リポジトリのフォルダ
+
+    Raises
+    ----------
+    HTTPException
+        相対パス, 無い場所, フォルダでない場所の場合は 400
+    """
+    # 絶対パスのフォルダだけ
+    root = local_path(text)
+    if not root.exists():
+        raise HTTPException(400, f"フォルダ {root} が見つかりません。"
+                            "場所を選び直してください。")
+    if not root.is_dir():
+        raise HTTPException(400, f"{root} はフォルダではありません。"
+                            "リポジトリのフォルダを選んでください。")
+
+    return root
+
+
+@router.get("/repository")
+def list_repository(path: str) -> dict[str, Any]:
+    """
+    リポジトリの ml-studio フォルダに置いた問題のファイルを並べる関数
+
+    Parameters
+    ----------
+    path: str
+        リポジトリのフォルダ (絶対パス)
+
+    Returns
+    ----------
+    listing: dict[str, Any]
+        path (リポジトリのフォルダ), folder (ml-studio フォルダの場所),
+        items (ファイルごとの file, path, name, error. ml-studio フォルダが
+        無ければ空)
+
+    Raises
+    ----------
+    HTTPException
+        場所がリポジトリのフォルダでない場合と, 読めない場合は 400
+    """
+    # 一覧と読めない理由は ML-Quest が決める (中身は読むだけで写さない)
+    root = repository_root(path)
+    try:
+        items = ml_quest.list_repository_problems(root)
+    except OSError as error:
+        raise user_error(error) from error
+    listing = {
+        "path": str(root),
+        "folder": str(root / ml_quest.REPOSITORY_FOLDER),
+        "items": items,
+    }
+
+    return listing
+
+
+@router.post("/problems/repository", status_code=201)
+def create_from_repository(
+    request: Request, body: RepositoryRequest
+) -> dict[str, Any]:
+    """
+    リポジトリの ml-studio フォルダに置いた問題のファイルから問題の設定を
+    作る関数
+
+    作った問題の設定は保存場所へのコピーで, 元のファイルの場所は覚えない.
+    ファイルにデータの場所があれば, データを入れるときと同じく写して読む
+    (読めなくても問題の設定は作る)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    body: RepositoryRequest
+        リポジトリのフォルダと, ml-studio フォルダの中のファイルの名前
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        作った問題の設定. data_errors に, 読めずに外したデータの場所と
+        理由の文 (読めたか, データの場所が無ければ空)
+
+    Raises
+    ----------
+    HTTPException
+        場所がリポジトリのフォルダでない場合と, ファイルを読めない場合は
+        400
+    """
+    # ファイルを読む場所の決まり (ml-studio の中だけ) は ML-Quest が守る
+    root = repository_root(body.path)
+    try:
+        problem = ml_quest.read_repository_problem(root, body.file)
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    except BROKEN_ERRORS as error:
+        raise broken_error(error) from error
+    problem = importable(problem)
+    store = get_store(request)
+    problem_id = store.create(problem)
+
+    # 書いてあるデータを, 書いた読み方 (と使えるデータの列) のまま読む.
+    # 読めなければデータの記録を外し, 問題の画面の手元のデータの欄で入れ
+    # 直す (読めていない場所を入れたデータに見せないため. そのままでは
+    # 読めない CSV は, 入れ直すと「読み方を決める」が開く)
+    errors = []
+    for part, data in written_data(problem):
+        source = Path(data["source"])
+        try:
+            if not source.exists():
+                raise HTTPException(400, f"{source} が見つからないので、"
+                                    "データは入れていません。")
+            attach_and_clean(
+                store, problem_id, source, part, data["options"],
+                columns=not ml_quest.get_value(
+                    scoped(problem, part), "information.columns"
+                ),
+            )
+        except HTTPException as error:
+            reason = str(error.detail)
+            if source.exists():
+                reason = (f"{source} を読めなかったので、データは入れて"
+                          f"いません ({reason.rstrip('。')})。")
+            errors.append(reason)
+            with EDIT_LOCK:
+                whole = load_or_404(store, problem_id)
+                unread = scoped(whole, part)
+                unread.pop("data", None)
+                store.save(problem_id, unscoped(whole, part, unread))
+    view = {**view_of(store, problem_id), "data_errors": errors}
+
+    return view
+
+
+def written_data(
+    problem: dict[str, Any]
+) -> list[tuple[Optional[int], dict[str, Any]]]:
+    """
+    リポジトリから読んだ問題の設定で, データの場所を書いた所を並べる関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (データの場所は絶対パス)
+
+    Returns
+    ----------
+    written: list[tuple[Optional[int], dict[str, Any]]]
+        段の番号 (段が 1 つなら None) と, データの記録 (source と options)
+    """
+    # 段が 1 つなら問題の直下, 段に分けたなら段ごと
+    places: list[tuple[Optional[int], Any]] = [(None, problem.get("data"))]
+    if ml_quest.is_chained(problem):
+        places = [(index, part.get("data") if isinstance(part, dict) else None)
+                  for index, part in enumerate(parts_of(problem))]
+    written = []
+    for part, data in places:
+        if not isinstance(data, dict):
+            continue
+        source = data.get("source")
+        if not isinstance(source, str) or not Path(source).is_absolute():
+            continue
+        options = data.get("options")
+        written.append((part, {
+            "source": source,
+            "options": options if isinstance(options, dict) else None,
+        }))
+
+    return written
 
 
 @router.get("/problems/{problem_id}")
@@ -3041,20 +3282,54 @@ def attach_data(
     view: dict[str, Any]
         入れた後の全て
     """
-    # ML-EDA で読めるかを確かめてから, 問題の設定の保存場所に写して保存.
+    # ML-EDA で読めるかを確かめてから, 問題の設定の保存場所に写して保存
+    store = get_store(request)
+    path = local_path(body.path)
+    attach_and_clean(store, problem_id, path, body.part, body.options)
+    view = view_of(store, problem_id)
+
+    return view
+
+
+def attach_and_clean(
+    store: Store, problem_id: str, path: Path, part: Optional[int] = None,
+    options: Optional[dict[str, Any]] = None, columns: bool = True
+) -> None:
+    """
+    手元のデータを問題の設定の保存場所に写して読み, 保存してから古いコピー
+    を片付ける関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+    path: Path
+        データの場所 (絶対パス)
+    part: Optional[int] = None
+        段に分けた問題で入れる段の番号
+    options: Optional[dict[str, Any]] = None
+        ML-EDA の読み方の設定 (None なら推定のまま)
+    columns: bool = True
+        使えるデータの列を, 読んだ列の名前で答え直すか
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合は 400, 問題の設定が無い場合は 404
+    """
     # 大きなデータの読み込みの間も他の答えを止めないように, 読むのは鍵の
     # 外で, 書くときに今の問題の設定へ重ねる
     # コピー終えたら (失敗も), 写している途中が無ければ古いコピーの片付け
-    store = get_store(request)
-    path = local_path(body.path)
-    snapshot = scoped(load_or_404(store, problem_id), body.part)
+    snapshot = scoped(load_or_404(store, problem_id), part)
     copies = store.problems_dir / problem_id / "data"
     with EDIT_LOCK:
         ATTACHING[problem_id] += 1
     removing: list[Path] = []
     try:
         attach_and_save(store, problem_id, snapshot, path, copies,
-                        body.part, body.options)
+                        part, options, columns)
     finally:
         with EDIT_LOCK:
             ATTACHING[problem_id] -= 1
@@ -3063,15 +3338,12 @@ def attach_data(
                 removing = stale_paths(store, problem_id)
         for stale in removing:
             shutil.rmtree(stale, ignore_errors=True)
-    view = view_of(store, problem_id)
-
-    return view
 
 
 def attach_and_save(
     store: Store, problem_id: str, snapshot: dict[str, Any], path: Path,
     copies: Path, part: Optional[int] = None,
-    options: Optional[dict[str, Any]] = None
+    options: Optional[dict[str, Any]] = None, columns: bool = True
 ) -> dict[str, Any]:
     """
     データを鍵の外で写して読み, 鍵の中で今の問題の設定へ重ねて保存する
@@ -3093,13 +3365,16 @@ def attach_and_save(
         段に分けた問題で入れる段の番号 (snapshot はその段を取り出したもの)
     options: Optional[dict[str, Any]] = None
         ML-EDA の読み方の設定 (None なら推定のまま)
+    columns: bool = True
+        使えるデータの列を, 読んだ列の名前で答え直すか (偽なら今の答えを
+        残す)
 
     Returns
     ----------
     saved: dict[str, Any]
         保存した問題の設定
     """
-    # 写して読む (鍵の外). 要るのに無いデータは今の問題の設定から残す
+    # 写して読む (鍵の外)
     try:
         attached = ml_quest.attach_data(snapshot, path, copy_to=copies,
                                         options=options)
@@ -3108,15 +3383,14 @@ def attach_and_save(
     with EDIT_LOCK:
         whole = load_attached(store, problem_id, attached)
         problem = scoped(whole, part)
-        missing = ml_quest.get_value(problem, "data.missing")
         problem["data"] = dict(attached["data"])
-        if missing:
-            problem["data"]["missing"] = missing
+        updated = problem
         try:
-            updated = ml_quest.answer(
-                problem, "information.columns",
-                ml_quest.get_value(attached, "information.columns")
-            )
+            if columns:
+                updated = ml_quest.answer(
+                    problem, "information.columns",
+                    ml_quest.get_value(attached, "information.columns")
+                )
         except ValueError as error:
             raise user_error(error) from error
         saved = store.save(problem_id, unscoped(whole, part, updated))
@@ -3401,7 +3675,7 @@ def detach_data(
     Returns
     ----------
     view: dict[str, Any]
-        外した後の全て (要るのに無いデータと, 使えるデータの列は残す)
+        外した後の全て (使えるデータの列は残す)
     """
     # 場所と読み方と, 保存場所に写したデータの消去 (元のデータは変えない)
     # (大きなコピーを消す間も他の保存を止めないように, 鍵の中では名前を変え
@@ -3419,10 +3693,7 @@ def detach_data(
             moved = copies.with_name(f".removing-{uuid.uuid4().hex}")
             copies.rename(moved)
             removing.append(moved)
-        missing = ml_quest.get_value(problem, "data.missing")
         problem.pop("data", None)
-        if missing:
-            problem["data"] = {"missing": missing}
         store.save(problem_id, unscoped(whole, part, problem))
         if chained and ATTACHING[problem_id] <= 0:
             removing = stale_paths(store, problem_id)

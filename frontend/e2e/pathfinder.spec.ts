@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -438,8 +440,6 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
     .getByRole('button', { name: /^5\b/ })
     .click()
   await choose(page, questionTitle('ml.use'), 'はい')
-  // 上から順に答えると, 理由の次に役割の問いが出る
-  await write(page, questionTitle('ml.reason'), '天気の予測はルールでは決められない')
   const note = page.getByRole('note')
   await expect(note).toContainText('印を付けた行が 2 つあります')
   await expect(note).toContainText('3 日後の状態を予測する')
@@ -463,7 +463,7 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
       ask?: boolean
     }[]
   ).filter((q) => q.kind === 'text' && q.applies)
-  // 名前で答える問い (課題の持ち主, 指標の名前と単位, 承認する人など) は 1 行, 他は複数行
+  // 名前で答える問い (課題の持ち主, 指標の名前と単位, 決める人など) は 1 行, 他は複数行
   expect(texts.some((q) => !q.multiline)).toBe(true)
   expect(texts.some((q) => q.multiline)).toBe(true)
   for (const question of texts) {
@@ -485,9 +485,7 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
     )
   }
   const names = texts.filter((q) => !q.multiline).map((q) => q.id)
-  expect(names).toEqual(
-    expect.arrayContaining(['issue.owner', 'issue.kpi.name', 'operation.approver']),
-  )
+  expect(names).toEqual(expect.arrayContaining(['issue.owner', 'issue.kpi.name', 'action.who']))
 })
 
 test('1 行の欄は, 手で書いた答えの改行を空白にして出し, 直すと 1 行で保存する', async ({
@@ -836,7 +834,10 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
   // 節の一覧のボタンは Pathfinder 自身の短い名前 (ML-Quest の題ではない)
-  await page.getByRole('button', { name: /損得と制約/ }).click()
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /損得と制約/ })
+    .click()
   await expect(page.getByLabel(/効果の向き/)).toHaveCount(0)
   await page.getByLabel(/効果の渡し方/).selectOption('uplift')
   await page.getByLabel(/^行動の効果 \(/).fill('-0.1')
@@ -940,13 +941,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
     ['action.who', '設計の係'],
     ['action.when', '計算の前'],
     ['action.what', '計算を省くか'],
-    ['ml.reason', '計算の結果を早く近似したい'],
-    ['verification.method', 'backtest'],
-    ['verification.backtest', '過去の結果と比べる'],
     ['verification.success', '待ち時間が半分'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '係の長'],
-    ['operation.stop', '外れが増えたら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -998,7 +993,6 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await choose(page, questionTitle('ml.parts.0.target.kind'), /^点群/)
   await expect(task).toHaveCount(0)
   await write(page, questionTitle('ml.parts.0.what'), '形の点群')
-  await write(page, questionTitle('ml.parts.0.item'), '1 回の撮影')
   await write(page, questionTitle('ml.parts.0.baseline'), '今の計算')
 
   // 8 の節の指標の候補は, 役割と正解の種類に合うもの
@@ -1219,10 +1213,8 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     ['target.source', 'intervention'],
     ['method', 'scratch'],
     ['what', '試しの出力'],
-    ['item', '1 件'],
     ['baseline', '今のやり方'],
     ['evaluation.metric', 'loss'],
-    ['evaluation.link', '良くなると損が減る'],
     // 行動の範囲と止める条件は名前と数の並び
     [
       'policy.action_limits',
@@ -1421,7 +1413,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   await expect(status).toContainText('データセットは')
   await expect(status).not.toContainText('意思決定')
   const readme = readFileSync(`${process.cwd()}/e2e/.work/generate/README.md`, 'utf8')
-  expect(readme).toContain('条件の無い拡散のモデルを学ぶ')
+  expect(readme).toContain('拡散のモデルを学ぶ')
 })
 
 test('作るで表と画面で答え, 表を入れると, 列ごとの分布の近さを選べて表の生成の骨組みを書き出す', async ({
@@ -1452,13 +1444,7 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
     ['action.who', '営業の係'],
     ['action.when', '試しの前'],
     ['action.what', '作った表で試す'],
-    ['ml.reason', '元の表に似た行を作りたい'],
-    ['verification.method', 'backtest'],
-    ['verification.backtest', '過去の表と比べる'],
     ['verification.success', '準備の日数が半分'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '係の長'],
-    ['operation.stop', '似なくなったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -1491,7 +1477,6 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   )
   await choose(page, questionTitle('ml.parts.0.target.kind'), /^表 \(合成のデータ\)/)
   await write(page, questionTitle('ml.parts.0.what'), '顧客の表に似た行')
-  await write(page, questionTitle('ml.parts.0.item'), '顧客の 1 行')
   await write(page, questionTitle('ml.parts.0.baseline'), '手で作る')
 
   // 手元のデータに表を選んで入れる
@@ -1521,7 +1506,6 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
     questionTitle('ml.parts.0.evaluation.metric'),
     contains(choiceLabel('ml.parts.0.evaluation.metric', 'column_distance')),
   )
-  await write(page, questionTitle('ml.parts.0.evaluation.link'), '近いほど代わりに使える')
 
   // 確認に直すところ (食い違い) が無い
   const list = page.getByRole('list', { name: '確認', exact: true })
@@ -1587,13 +1571,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     ['action.who', '売り場の係'],
     ['action.when', '毎朝'],
     ['action.what', '会員ごとに勧める品を並べる'],
-    ['ml.reason', '会員ごとの好みを人気順では追えない'],
-    ['verification.method', 'backtest'],
-    ['verification.backtest', '過去の反応で確かめる'],
     ['verification.success', '売上が 1 割増える'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '係の長'],
-    ['operation.stop', '売上が人気順より減ったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -1625,7 +1603,6 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     startsWith(choiceLabel('ml.parts.0.method', 'scratch')),
   )
   await write(page, questionTitle('ml.parts.0.what'), '会員ごとに勧める品')
-  await write(page, questionTitle('ml.parts.0.item'), '会員ごとの品の並び')
   await write(page, questionTitle('ml.parts.0.baseline'), '人気順')
   // 列の予測の問いは出ない
   await expect(
@@ -1659,11 +1636,6 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     page,
     questionTitle('ml.parts.0.evaluation.metric'),
     startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'ndcg')),
-  )
-  await write(
-    page,
-    questionTitle('ml.parts.0.evaluation.link'),
-    '上位に買う品が来るほど売上が増える',
   )
 
   // 確認に直すところが無く, 書き出せる
@@ -1729,13 +1701,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     ['action.who', '売り場の係'],
     ['action.when', '月の初め'],
     ['action.what', '群ごとに案内を変える'],
-    ['ml.reason', '使う額だけでは使い方の違いを分けられない'],
-    ['verification.method', 'backtest'],
-    ['verification.backtest', '過去の顧客の表で群の安定性を確かめる'],
     ['verification.success', '群ごとの案内で売上が 1 割増える'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '係の長'],
-    ['operation.stop', '群が作り直すたびに大きく変わったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -1763,7 +1729,6 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     startsWith(choiceLabel('ml.parts.0.method', 'scratch')),
   )
   await write(page, questionTitle('ml.parts.0.what'), '顧客の群')
-  await write(page, questionTitle('ml.parts.0.item'), '顧客ごとの 1 行')
   await write(page, questionTitle('ml.parts.0.baseline'), '使う額で 3 段に分ける')
   // 列の予測の問いは出ない
   await expect(
@@ -1808,11 +1773,6 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
     page,
     questionTitle('ml.parts.0.evaluation.metric'),
     startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'silhouette')),
-  )
-  await write(
-    page,
-    questionTitle('ml.parts.0.evaluation.link'),
-    '群がはっきり分かれるほど案内が合い, 売上が増える',
   )
 
   // クラスタリングでは守る指標の問いが出ない (2 の節にも, 7 の数える量にも)
@@ -1895,13 +1855,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     ['action.who', '保全の係'],
     ['action.when', '毎朝'],
     ['action.what', '点検する機械'],
-    ['ml.reason', '値の組み合わせの外れは決まりで書けない'],
-    ['verification.method', 'backtest'],
-    ['verification.backtest', '過去の記録で上位の行に故障が多いかを見る'],
     ['verification.success', '見逃した故障が半分になる'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '保全の長'],
-    ['operation.stop', '上位の行に故障がほとんど無くなったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -1938,7 +1892,6 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     startsWith(choiceLabel('ml.parts.0.target.kind', 'anomaly')),
   )
   await write(page, questionTitle('ml.parts.0.what'), '機械の異常の度合い')
-  await write(page, questionTitle('ml.parts.0.item'), '1 回の計測')
   await write(page, questionTitle('ml.parts.0.baseline'), '決まった値を超えたら点検する')
   // 列の予測の問いは出ない
   await expect(
@@ -1993,7 +1946,6 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
     questionTitle('ml.parts.0.evaluation.metric'),
     startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'average_precision')),
   )
-  await write(page, questionTitle('ml.parts.0.evaluation.link'), '上位に異常が多いほど見逃しが減る')
 
   // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
@@ -2084,13 +2036,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
     ['action.who', '販促の係'],
     ['action.when', '月の初め'],
     ['action.what', 'クーポンを配る顧客'],
-    ['ml.reason', '配ったときの効果の違いは決まりで書けない'],
-    ['verification.method', 'trial'],
-    ['verification.trial', '配る相手を無作為に分けて, 選んだ配り方と比べる'],
     ['verification.success', 'クーポンで増えた売上が 2 割増える'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '販促の長'],
-    ['operation.stop', '効果の差が無くなったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -2126,7 +2072,6 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
     startsWith(choiceLabel('ml.parts.0.method', 'scratch')),
   )
   await write(page, questionTitle('ml.parts.0.what'), 'クーポンで買う確率がどれだけ上がるか')
-  await write(page, questionTitle('ml.parts.0.item'), '顧客ごとの 1 行')
   await choose(page, questionTitle('ml.parts.0.autonomous'), 'いいえ')
   await choose(
     page,
@@ -2197,11 +2142,6 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
     page,
     questionTitle('ml.parts.0.evaluation.metric'),
     startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'qini')),
-  )
-  await write(
-    page,
-    questionTitle('ml.parts.0.evaluation.link'),
-    '効果の順が当たるほど, 配る費用が売上になる',
   )
   await write(page, questionTitle('ml.parts.0.uplift.k'), '0.3')
 
@@ -2294,13 +2234,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
     ['action.who', '値付けの係'],
     ['action.when', '週の初め'],
     ['action.what', '商品ごとの値段'],
-    ['ml.reason', '値段と売れ行きの関係は商品ごとに違い, 決まりで書けない'],
-    ['verification.method', 'trial'],
-    ['verification.trial', '店を無作為に分けて, 選んだ値段と今の値段を比べる'],
     ['verification.success', '粗利が 1 割増える'],
-    ['operation.review', '月に 1 回'],
-    ['operation.approver', '店の長'],
-    ['operation.stop', '粗利が今の値段より下がったら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -2336,7 +2270,6 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
     startsWith(choiceLabel('ml.parts.0.method', 'scratch')),
   )
   await write(page, questionTitle('ml.parts.0.what'), '値段ごとの売れた数')
-  await write(page, questionTitle('ml.parts.0.item'), '商品と日ごとの 1 行')
   await choose(page, questionTitle('ml.parts.0.autonomous'), 'いいえ')
   await choose(
     page,
@@ -2404,11 +2337,6 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
     page,
     questionTitle('ml.parts.0.evaluation.metric'),
     startsWith(choiceLabel('ml.parts.0.evaluation.metric', 'mae')),
-  )
-  await write(
-    page,
-    questionTitle('ml.parts.0.evaluation.link'),
-    '売れた数が当たるほど, 選んだ値段の利益が見込みに近づく',
   )
   await expect(page.getByText(contains(questionTitle('ml.parts.0.uplift.k')))).toHaveCount(0)
 
@@ -2492,13 +2420,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
     ['action.who', '発注の係'],
     ['action.when', '週の初め'],
     ['action.what', '商品ごとの発注の数'],
-    ['ml.reason', '売れる数は商品と曜日で違い, 決まりで書けない'],
-    ['verification.method', 'trial'],
-    ['verification.trial', '店を無作為に分けて, 決めた発注の数と前の週と同じ数を比べる'],
     ['verification.success', '損が 1 割減る'],
-    ['operation.review', '週に 1 回'],
-    ['operation.approver', '店の長'],
-    ['operation.stop', '損が前の週と同じ数の発注より増えたら'],
   ]
   for (const [key, value] of answers) {
     const response = await page.request.put(`/api/problems/${id}/answers`, {
@@ -2539,7 +2461,6 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
     startsWith(choiceLabel('ml.parts.0.target.kind', 'demand')),
   )
   await write(page, questionTitle('ml.parts.0.what'), '先の 7 日の売れる数')
-  await write(page, questionTitle('ml.parts.0.item'), '商品と発注を決める日ごとの 1 行')
   await write(page, questionTitle('ml.parts.0.baseline'), '前の 7 日と同じ数を発注する')
   // 列の予測の問いは出ない
   await expect(
@@ -2601,11 +2522,6 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   // 8 の節で pinball loss を答える
   await nav.getByRole('button', { name: /^8\b/ }).click()
   await chooseValue(page, questionTitle('ml.parts.0.evaluation.metric'), 'loss')
-  await write(
-    page,
-    questionTitle('ml.parts.0.evaluation.link'),
-    'pinball loss が小さいほど, 発注の数の損の見込みが当たる',
-  )
 
   // 確認に直すところが無く, 書き出せる
   const list = page.getByRole('list', { name: '確認', exact: true })
@@ -3010,7 +2926,8 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
 })
 
 // 機械学習を使うときも, 最後の節の問いに答え終えると終わりの案内と書き出すボタンを出す.
-// ボタンは要点の欄と同じ書き出すダイアログを開く
+// ボタンは要点の欄と同じ書き出すダイアログを開く. 方策でない問題では 10 の節に問いが無いので,
+// 問いのある最後の節 (9 の節) に出る
 test('最後の節まで答えた問題は, 節の下の書き出すボタンで書き出すダイアログを開く', async ({
   page,
 }) => {
@@ -3018,7 +2935,7 @@ test('最後の節まで答えた問題は, 節の下の書き出すボタンで
   await openSample(page, FORECAST_SAMPLE)
   await page
     .getByRole('navigation', { name: '問いの節' })
-    .getByRole('button', { name: /^10\b/ })
+    .getByRole('button', { name: /^9\b/ })
     .click()
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
   await expect(note).toContainText(
@@ -3037,10 +2954,7 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
   await expect(page.getByRole('heading', { name: '来店数の予測' })).toBeVisible()
   const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
   // 機械学習を使うと答えて 5 の節を開く (1 から 4 の節は他のテストで通す)
-  for (const [question, value] of [
-    ['ml.use', true],
-    ['ml.reason', '曜日と天気で来店数が大きく変わり、今の勘では外れる'],
-  ] as const) {
+  for (const [question, value] of [['ml.use', true]] as const) {
     const saved = await page.request.put(`/api/problems/${id}/answers`, {
       data: { id: question, value },
     })
@@ -3090,4 +3004,89 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
   await expect(area.getByRole('list', { name: '型の答え' })).toContainText('問題の種類: クラス分類')
   await expect(area.getByText('答えを直した')).toBeHidden()
   await expect(role).toBeHidden()
+})
+
+test('リポジトリの ml-studio のファイルから問題を作ると, 書いた問いが答えた状態で開き, 書き間違えたキーが確認に出る', async ({
+  page,
+}) => {
+  // 一時フォルダに合成のリポジトリを作る. 課題, 型, 相対パスのデータだけを書いたファイル
+  // (isue は issue の書き間違い) と, YAML として読めないファイルを置く
+  const root = mkdtempSync(join(tmpdir(), 'repo-'))
+  mkdirSync(join(root, 'ml-studio'))
+  mkdirSync(join(root, 'data'))
+  writeFileSync(
+    join(root, 'data', 'rain.csv'),
+    'date,temp,umbrella\n2025-01-01,10.0,0\n2025-01-02,12.5,1\n2025-01-03,8.0,1\n',
+  )
+  writeFileSync(
+    join(root, 'ml-studio', 'umbrella.yaml'),
+    [
+      'name: 傘を持っていくか',
+      'issue:',
+      '  owner: 自分',
+      '  pain: 傘を持たずに出て濡れる',
+      'isue:',
+      '  current: 毎朝の空を見て決める',
+      'ml:',
+      '  use: true',
+      '  parts:',
+      '    - type: classification',
+      'data:',
+      '  source: data/rain.csv',
+      '',
+    ].join('\n'),
+  )
+  writeFileSync(join(root, 'ml-studio', 'broken.yml'), 'issue: [\n')
+
+  // 一覧の「リポジトリから作る」でリポジトリのフォルダを選ぶ
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByRole('button', { name: 'リポジトリを選ぶ' }).click()
+  const picker = page.getByRole('dialog', { name: 'リポジトリのフォルダを選ぶ' })
+  await picker.getByLabel('パス').fill(root)
+  await picker.getByRole('button', { name: '移動' }).click()
+  await expect(picker.getByRole('button', { name: /ml-studio/ }).first()).toBeVisible()
+  await picker.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+
+  // ml-studio のファイルが並び, 読めないファイルは理由と一緒に出る
+  const dialog = page.getByRole('dialog', { name: '問題のファイルを選ぶ' })
+  const files = dialog.getByRole('list', { name: '問題のファイル' })
+  const broken = files.getByRole('listitem').filter({ hasText: 'broken.yml' })
+  await expect(broken).toContainText('読めません')
+  await expect(broken.getByRole('button')).toHaveCount(0)
+  await files
+    .getByRole('listitem')
+    .filter({ hasText: 'umbrella.yaml' })
+    .getByRole('button', { name: /この問題を作る/ })
+    .click()
+
+  // 作った問題が開き, 書いた問いは答えた状態, 書いていない問いはまだ答えていない
+  await expect(page.getByRole('heading', { name: '傘を持っていくか' })).toBeVisible()
+  await unfold(page)
+  await expect(
+    page.getByRole('textbox', { name: questionTitle('issue.pain'), exact: true }),
+  ).toHaveValue('傘を持たずに出て濡れる')
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  const view = await (await page.request.get(`/api/problems/${id}`)).json()
+  const byId = new Map(
+    (view.questions as { id: string; answered: boolean; value: unknown }[]).map((q) => [q.id, q]),
+  )
+  expect(byId.get('ml.parts.0.task')?.value).toBe('classification')
+  expect(byId.get('issue.kpi.name')?.answered).toBe(false)
+
+  // 5 の節では型を選んだ形で開き, 相対パスで書いたデータは列まで読んである
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: /^5\b/ })
+    .click()
+  await expect(
+    page.getByRole('region', { name: '型' }).getByRole('list', { name: '型の答え' }),
+  ).toContainText('問題の種類: クラス分類')
+  await expect(page.getByText('3 行、3 列')).toBeVisible({ timeout: 20_000 })
+
+  // 書き間違えたキーは, ③ 詳しく見る欄の「注意と参考」に出る
+  await openFold(page, '詳しく見る')
+  await expect(
+    page.getByRole('list', { name: '注意と参考', exact: true }).getByText(/isue は知らない項目/),
+  ).toBeVisible()
 })

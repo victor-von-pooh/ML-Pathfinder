@@ -1401,14 +1401,18 @@ def test_progress_declined_chained(client: TestClient) -> None:
     ----------
     None
     """
-    # 段を足してから, 機械学習を使わないと答える
+    # 段を足してから, 機械学習を使わないと答えて理由を書く (使うと答えた
+    # 問題の理由は読むときに捨てられるので, 使わないと答えてから書く)
     view = client.post("/api/problems",
                        json={"example": CLASSIFICATION_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     added = client.post(f"{url}/parts", json={"name": "傘"})
     assert added.status_code == 200, added.text
+    assert client.put(f"{url}/answers", json={
+        "id": "ml.use", "value": False
+    }).status_code == 200
     answered = client.put(f"{url}/answers",
-                          json={"id": "ml.use", "value": False})
+                          json={"id": "ml.reason", "value": "規則で足りる"})
     assert answered.status_code == 200, answered.text
     assert len(answered.json()["parts"]) == 2
     assert answered.json()["finished"] is True
@@ -2445,21 +2449,15 @@ def cloud_answers() -> dict[str, Any]:
         "action.what": "計算を省くか",
         "decomposition": [{"cause": "毎回計算する", "lever": "近似で省く",
                            "ml": True}],
-        "ml.reason": "計算の結果を早く近似したい",
         f"{part}.role": "predict", f"{part}.unit": "bundle",
         f"{part}.output": "shape", f"{part}.target.source": "process",
         f"{part}.target.process.name": "今の計算",
         f"{part}.target.process.settings": "既定の設定",
         f"{part}.method": "scratch", f"{part}.target.kind": "point_cloud",
-        f"{part}.what": "形の点群", f"{part}.item": "1 回の撮影",
+        f"{part}.what": "形の点群",
         f"{part}.baseline": "今の計算",
         f"{part}.evaluation.metric": "chamfer",
-        f"{part}.evaluation.link": "近いほど計算を省ける",
-        "verification.method": "backtest",
-        "verification.backtest": "過去の結果と比べる",
         "verification.success": "待ち時間が半分",
-        "operation.review": "月に 1 回", "operation.approver": "係の長",
-        "operation.stop": "外れが増えたら",
     }
 
     return answers
@@ -2587,10 +2585,9 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     for key, value in [("role", "generate"), ("unit", "row"),
                        ("output", "table"), ("target.source", "self"),
                        ("target.kind", "table"), ("method", "scratch"),
-                       ("what", "顧客の表に似た行"), ("item", "顧客の 1 行"),
+                       ("what", "顧客の表に似た行"),
                        ("baseline", "手で作る"),
-                       ("evaluation.metric", "column_distance"),
-                       ("evaluation.link", "近いほど元の表の代わりに使える")]:
+                       ("evaluation.metric", "column_distance")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -2667,9 +2664,8 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     for key, value in [("role", "rank"), ("unit", "query"),
                        ("output", "ranking"), ("target.source", "feedback"),
                        ("method", "scratch"), ("what", "会員ごとに勧める品"),
-                       ("item", "会員ごとの品の並び"), ("baseline", "人気順"),
-                       ("evaluation.metric", "ndcg"),
-                       ("evaluation.link", "上位に買う品が来るほど売上が増える")]:
+                       ("baseline", "人気順"),
+                       ("evaluation.metric", "ndcg")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -2798,10 +2794,8 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     for key, value in [("role", "group"), ("unit", "row"),
                        ("output", "cluster"), ("target.source", "none"),
                        ("method", "scratch"), ("what", "顧客の群"),
-                       ("item", "顧客ごとの 1 行"),
                        ("baseline", "使う額で 3 段に分ける"),
-                       ("evaluation.metric", "silhouette"),
-                       ("evaluation.link", "群ごとに案内を変えると売上が増える")]:
+                       ("evaluation.metric", "silhouette")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -2927,7 +2921,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
     for key, value in [("role", "predict"), ("unit", "row"),
                        ("output", "value"), ("target.source", "few"),
                        ("method", "scratch"), ("target.kind", "anomaly"),
-                       ("what", "機械の異常の度合い"), ("item", "1 回の計測"),
+                       ("what", "機械の異常の度合い"),
                        ("baseline", "決まった値を超えたら")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
@@ -2964,8 +2958,7 @@ def test_anomaly(client: TestClient, tmp_path: Path) -> None:
                        ("anomaly.columns", ["temp", "vibration"]),
                        ("anomaly.score", "autoencoder"),
                        ("anomaly.capacity", "5"),
-                       ("evaluation.metric", "average_precision"),
-                       ("evaluation.link", "上位に異常が多いほど見逃しが減る")]:
+                       ("evaluation.metric", "average_precision")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -3052,7 +3045,6 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
                        ("method", "scratch"), ("autonomous", False),
                        ("collect", "log"),
                        ("what", "クーポンで買う確率がどれだけ上がるか"),
-                       ("item", "顧客ごとの 1 行"),
                        ("baseline", "全員に配る")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
@@ -3099,8 +3091,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
                        ("uplift.id", "customer_id"),
                        ("uplift.columns", ["age", "visits"]),
                        ("uplift.k", "0.3"),
-                       ("evaluation.metric", "qini"),
-                       ("evaluation.link", "効果の順が当たるほど費用が実る")]:
+                       ("evaluation.metric", "qini")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -3217,7 +3208,6 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
                        ("method", "scratch"), ("autonomous", False),
                        ("collect", "log"), ("varied", "price"),
                        ("what", "値段ごとの売れた数"),
-                       ("item", "商品と日ごとの 1 行"),
                        ("baseline", "今の値段のまま")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
@@ -3266,8 +3256,7 @@ def test_price(client: TestClient, tmp_path: Path) -> None:
                        ("price.product", "product_id"),
                        ("price.id", "record_id"),
                        ("price.columns", ["category", "weekday"]),
-                       ("evaluation.metric", "mae"),
-                       ("evaluation.link", "売れた数が当たるほど利益が増える")]:
+                       ("evaluation.metric", "mae")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -3361,7 +3350,6 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
                        ("output", "distribution"), ("target.kind", "demand"),
                        ("target.source", "column"), ("method", "scratch"),
                        ("what", "先の 7 日の売れる数"),
-                       ("item", "商品と発注を決める日ごとの 1 行"),
                        ("baseline", "前の 7 日と同じ数を発注する")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
@@ -3406,9 +3394,7 @@ def test_demand(client: TestClient, tmp_path: Path) -> None:
                        ("demand.id", "record_id"),
                        ("demand.columns", ["category"]),
                        ("demand.horizon", "7"),
-                       ("evaluation.metric", "loss"),
-                       ("evaluation.link", "pinball loss が小さいほど発注の"
-                        "損の見込みが当たる")]:
+                       ("evaluation.metric", "loss")]:
         response = client.put(f"{url}/answers",
                               json={"id": f"{part}.{key}", "value": value})
         assert response.status_code == 200, (key, response.json())
@@ -3716,9 +3702,8 @@ def test_requires_and_policy(
     stop = "# 腕の先が台の上 0 から 0.3 m を出たら\n観測の上限: , 0.3"
     answers: list[tuple[str, Any]] = [("unit", "row"), ("output", "effect"),
                ("target.source", "intervention"), ("method", "scratch"),
-               ("what", "試しの出力"), ("item", "1 件"),
+               ("what", "試しの出力"),
                ("baseline", "今のやり方"), ("evaluation.metric", "reward"),
-               ("evaluation.link", "良くなると損が減る"),
                ("autonomous", True),
                ("policy.action_limits", limits),
                ("policy.stop", stop),
@@ -4695,14 +4680,14 @@ def test_progress_next_asked_question(
     # 問いを指す (問題の画面の要点の進み具合と確認の欄と同じ節)
     assert any(item["id"] == "ml.parts.0.group_column" for item in asked)
     method = next(item for item in client.get(url).json()["questions"]
-                  if item["id"] == "verification.method")
+                  if item["id"] == "verification.success")
     client.put(f"{url}/answers",
-               json={"id": "verification.method", "value": None})
+               json={"id": "verification.success", "value": None})
     step = next_of()
     assert step is not None and step["label"] == "問いに答える"
     assert step["path"] == f"/problems/{problem_id}?section=9"
     client.put(f"{url}/answers", json={
-        "id": "verification.method", "value": method["value"]
+        "id": "verification.success", "value": method["value"]
     })
 
     # 必須の問いが残れば, その問いを先にする
@@ -4881,7 +4866,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
                    "column": "sales_forecast"}]),
         ("role", "predict"), ("unit", "row"), ("output", "class"),
         ("target.source", "column"), ("method", "scratch"),
-        ("target.kind", "column"), ("what", "傘が要るか"), ("item", "1 日"),
+        ("target.kind", "column"), ("what", "傘が要るか"),
     ]:
         assert client.put(f"{url}/answers", json={
             "id": f"ml.parts.1.{key}", "value": value
@@ -4972,9 +4957,8 @@ POLICY_ANSWERS: list[tuple[str, Any]] = [
     ("role", "effect"), ("collect", "simulator"), ("simulator", "mujoco"),
     ("unit", "row"), ("output", "effect"),
     ("target.source", "intervention"), ("method", "scratch"),
-    ("what", "試しの出力"), ("item", "1 件"), ("baseline", "今のやり方"),
-    ("evaluation.metric", "reward"),
-    ("evaluation.link", "良くなると損が減る"), ("autonomous", True),
+    ("what", "試しの出力"), ("baseline", "今のやり方"),
+    ("evaluation.metric", "reward"), ("autonomous", True),
     ("policy.action_limits", "行動の下限: -0.5\n行動の上限: 0.5"),
     ("policy.stop", "観測の上限: 0.3"), ("policy.fallback", "handover"),
     ("policy.approver", "設備の責任者"),
@@ -5139,7 +5123,7 @@ def test_progress_next_other_part_first(
                    "column": "sales_forecast"}]),
         ("role", "predict"), ("unit", "row"), ("output", "class"),
         ("target.source", "column"), ("method", "scratch"),
-        ("target.kind", "column"), ("what", "傘が要るか"), ("item", "1 日"),
+        ("target.kind", "column"), ("what", "傘が要るか"),
     ]:
         assert client.put(f"{url}/answers", json={
             "id": f"ml.parts.1.{key}", "value": value
@@ -5163,13 +5147,13 @@ def test_progress_next_other_part_first(
         }).status_code == 200
     # 1 段目は 9 の節の問いを 1 つ残す (流れで問う任意の問いは飛ばす)
     client.put(f"{url}/answers",
-               json={"id": "verification.method", "value": None})
+               json={"id": "verification.success", "value": None})
     decline_asked(client, url)
     left = {item["id"]: item["section"]
             for item in client.get(url).json()["questions"]
             if item["applies"] and item["required"] and not item["answered"]}
     assert left == {"ml.parts.1.evaluation.metric": 8,
-                    "verification.method": 9}
+                    "verification.success": 9}
 
     def next_of(part: str) -> Optional[dict[str, Any]]:
         step: Optional[dict[str, Any]] = client.get("/api/progress", params={
@@ -5200,7 +5184,7 @@ def test_progress_next_other_part_first(
     })
     assert next_of("1 段目") == {
         "label": "問いに答える",
-        "detail": "「9. 効果の確認方法」に答えていない問いがあります。",
+        "detail": "「9. 成功の基準」に答えていない問いがあります。",
         "path": f"{base}?section=9&handoff=0",
         "part": "1 段目",
     }
@@ -6025,3 +6009,258 @@ def test_delete_projects_keeps_original_data(
         f"/api/problems/{problem_id}?projects=true").status_code == 204
     assert original.is_file()
     assert client.get(f"/api/problems/{problem_id}").status_code == 404
+
+
+# リポジトリの ml-studio に置く, 課題と型と相対パスのデータだけを書いた
+# 問題のファイル (isue は issue の書き間違い)
+REPOSITORY_FILE = """\
+name: 傘を持っていくか
+issue:
+  owner: 自分
+  pain: 傘を持たずに出て濡れる
+isue:
+  current: 毎朝の空を見て決める
+ml:
+  use: true
+  parts:
+    - type: classification
+      baseline: いつも持っていかない
+data:
+  source: data/rain.csv
+"""
+
+
+def write_repository(root: Path, files: dict[str, str]) -> Path:
+    """
+    合成のリポジトリを作り, ml-studio に問題のファイルを, data に表を置く
+    関数
+
+    Parameters
+    ----------
+    root: Path
+        リポジトリのディレクトリ
+    files: dict[str, str]
+        ml-studio に置くファイルの名前から中身
+
+    Returns
+    ----------
+    root: Path
+        リポジトリのディレクトリ
+    """
+    # 問題のファイルと, 相対パスで指す表
+    (root / ml_quest.REPOSITORY_FOLDER).mkdir(parents=True)
+    for name, text in files.items():
+        (root / ml_quest.REPOSITORY_FOLDER / name).write_text(
+            text, encoding="utf-8")
+    (root / "data").mkdir()
+    pd.DataFrame({"date": ["2025-01-01", "2025-01-02", "2025-01-03"],
+                  "temp": [10.0, 12.5, 8.0],
+                  "umbrella": [0, 1, 1]}).to_csv(root / "data" / "rain.csv",
+                                                 index=False)
+
+    return root
+
+
+def test_repository_list(client: TestClient, tmp_path: Path) -> None:
+    """
+    リポジトリの ml-studio の問題のファイルを, 読めない理由と一緒に名前の
+    順に並べ, 絶対パスのフォルダだけを受け付けることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # ml-studio が無ければ空の並び
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    listed = client.get("/api/repository", params={"path": str(bare)})
+    assert listed.status_code == 200, listed.text
+    assert listed.json() == {
+        "path": str(bare), "folder": str(bare / "ml-studio"), "items": [],
+    }
+
+    # 読めるファイルと読めないファイルを名前の順に並べる (他の拡張子は除く)
+    root = write_repository(tmp_path / "repo", {
+        "umbrella.yaml": REPOSITORY_FILE, "broken.yml": "issue: [\n",
+        "memo.txt": "メモ",
+    })
+    items = client.get("/api/repository",
+                       params={"path": str(root)}).json()["items"]
+    assert [(item["file"], item["name"]) for item in items] == [
+        ("broken.yml", None), ("umbrella.yaml", "傘を持っていくか"),
+    ]
+    assert items[0]["error"] and "broken.yml" in items[0]["error"]
+    assert items[1]["error"] is None
+    assert items[1]["path"] == str(root / "ml-studio" / "umbrella.yaml")
+
+    # 相対パス, 無い場所, ファイルは日本語の文の 400
+    for path, words in [("repo", "絶対パス"),
+                        (str(tmp_path / "none"), "見つかりません"),
+                        (str(root / "data" / "rain.csv"), "フォルダではありません")]:
+        response = client.get("/api/repository", params={"path": path})
+        assert response.status_code == 400, path
+        assert words in response.json()["detail"]
+
+
+def test_repository_create(client: TestClient, tmp_path: Path) -> None:
+    """
+    リポジトリの問題のファイルから問題の設定を作ると, 書いた問いが答えた
+    状態になり, 相対パスのデータを写して列まで読み, 書き間違えたキーが確認
+    に出ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 作った問題は保存場所のコピーで, 元のファイルは変えない
+    root = write_repository(tmp_path / "repo",
+                            {"umbrella.yaml": REPOSITORY_FILE})
+    created = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "umbrella.yaml"
+    })
+    assert created.status_code == 201, created.text
+    view = created.json()
+    assert view["data_errors"] == []
+    assert view["name"] == "傘を持っていくか"
+    assert (root / "ml-studio" / "umbrella.yaml").read_text(
+        encoding="utf-8") == REPOSITORY_FILE
+    problem = yaml.safe_load(
+        client.get(f"/api/problems/{view['id']}/download").text)
+    assert "origin" not in problem
+
+    # 書いた問いと型の答えが入り, 書いていない問いはまだ答えていない
+    answers = {q["id"]: q for q in view["questions"]}
+    assert answers["issue.pain"]["value"] == "傘を持たずに出て濡れる"
+    assert answers["ml.parts.0.task"]["value"] == "classification"
+    assert answers["issue.kpi.name"]["answered"] is False
+
+    # データは保存場所に写して読み, 列の名前も入る
+    source = Path(problem["data"]["source"])
+    assert source.is_relative_to(tmp_path / "home" / "problems" / view["id"])
+    assert source.name == "rain.csv"
+    assert answers["information.columns"]["value"] == [
+        "date", "temp", "umbrella"]
+
+    # 書き間違えたキーは見直すところに出る
+    typo = [item for item in view["findings"] if item["id"] == "isue"]
+    assert [item["level"] for item in typo] == ["warning"], view["findings"]
+
+    # 一覧に並ぶ
+    listed = client.get("/api/problems").json()
+    assert [item["id"] for item in listed] == [view["id"]]
+
+
+def test_repository_create_unread_data(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    データを読めなくても問題の設定は作り, 読めない理由を返してデータの
+    記録を外すことと, ml-studio の外のファイルと読めないファイルは作らないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 無いデータの場所を書いたファイル
+    text = REPOSITORY_FILE.replace("data/rain.csv", "data/none.csv")
+    root = write_repository(tmp_path / "repo", {
+        "none.yaml": text, "broken.yaml": "issue: [\n",
+    })
+    created = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "none.yaml"
+    })
+    assert created.status_code == 201, created.text
+    view = created.json()
+    missing = root / "data" / "none.csv"
+    assert view["data_errors"] == [
+        f"{missing} が見つからないので、データは入れていません。"
+    ]
+    source = next(q["value"] for q in view["questions"]
+                  if q["id"] == "data.source")
+    assert source is None
+
+    # 名前が無ければファイルの名前を付ける
+    assert view["name"] == "傘を持っていくか"
+
+    # ml-studio の外と読めないファイルは日本語の文の 400 で, 作らない
+    for name in ["../data/rain.csv", "broken.yaml", "none.yml"]:
+        response = client.post("/api/problems/repository", json={
+            "path": str(root), "file": name
+        })
+        assert response.status_code == 400, name
+        assert response.json()["detail"]
+    response = client.post("/api/problems/repository", json={
+        "path": "repo", "file": "none.yaml"
+    })
+    assert response.status_code == 400
+    assert len(client.get("/api/problems").json()) == 1
+
+
+def test_repository_create_keeps_written(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    リポジトリの問題のファイルに書いた使えるデータの列は, データを読んでも
+    残すことと, 有るのに読めないデータは理由を返して外すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 使えるデータの列を 2 つだけ書いたファイルと, 中身の壊れた parquet を
+    # 指すファイル
+    written = REPOSITORY_FILE.replace(
+        "data:\n", "information:\n  columns: [date, umbrella]\ndata:\n")
+    broken = REPOSITORY_FILE.replace("data/rain.csv", "data/broken.parquet")
+    root = write_repository(tmp_path / "repo", {
+        "written.yaml": written, "broken.yaml": broken,
+    })
+    (root / "data" / "broken.parquet").write_bytes(b"not parquet")
+    view = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "written.yaml"
+    }).json()
+    assert view["data_errors"] == []
+    columns = next(q["value"] for q in view["questions"]
+                   if q["id"] == "information.columns")
+    assert columns == ["date", "umbrella"]
+
+    # 読めなかったデータは場所と理由を 1 文にし, データの記録は外す
+    view = client.post("/api/problems/repository", json={
+        "path": str(root), "file": "broken.yaml"
+    }).json()
+    place = root / "data" / "broken.parquet"
+    assert len(view["data_errors"]) == 1
+    assert view["data_errors"][0].startswith(
+        f"{place} を読めなかったので、データは入れていません (")
+    assert next(q["value"] for q in view["questions"]
+                if q["id"] == "data.source") is None

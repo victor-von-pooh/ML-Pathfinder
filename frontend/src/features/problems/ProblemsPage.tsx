@@ -17,6 +17,7 @@ import {
 } from '../../components/common'
 import { formatTime, nextSectionText } from '../../lib/format'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { RepositoryImport } from './RepositoryImport'
 
 /** ML-Studio のチュートリアル (初めて触る人が問題を作って 5 つの段階を通す手順) */
 const TUTORIAL_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md'
@@ -163,6 +164,9 @@ export function ProblemsPage() {
               problem.yaml を選ぶ
             </Button>
             {importProblem.error && <ErrorBox error={importProblem.error} />}
+          </Card>
+          <Card title="リポジトリから作る">
+            <RepositoryImport onCreated={opened} />
           </Card>
         </div>
       </div>

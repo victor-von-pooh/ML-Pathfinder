@@ -988,14 +988,14 @@ describe('まだ答えていない問いと直すところ', () => {
       },
     }
   }
-  const MISSING = {
-    ...questionOf('data.missing', 6, '必要なのに手元に無いデータは何ですか'),
+  const FORBIDDEN = {
+    ...questionOf('information.forbidden', 6, '分かっていても使ってはいけない列はどれですか'),
     required: false,
   }
 
   it('任意の問いだけの節は, 答えていない間は回答済みでも問いなしでもなく「任意」と出す', async () => {
-    // 写真の仕分けの見本では, 6 の節に任意の「必要なのに手元に無いデータは何ですか」だけが出る
-    renderMixed(optionalOnly([MISSING]))
+    // 6 の節に任意の「分かっていても使ってはいけない列はどれですか」だけが出る形
+    renderMixed(optionalOnly([FORBIDDEN]))
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
     const optional = within(nav).getByRole('button', { name: /^6\b/ })
     expect(optional).toHaveTextContent('任意')
@@ -1009,7 +1009,7 @@ describe('まだ答えていない問いと直すところ', () => {
 
   it('任意の問いだけの節は, 全て答えたか「答えない」にしたら回答済みの印を出す', async () => {
     // 答えた後
-    renderMixed(optionalOnly([{ ...MISSING, value: '天気予報の記録', answered: true }]))
+    renderMixed(optionalOnly([{ ...FORBIDDEN, value: 'rain', answered: true }]))
     let nav = await screen.findByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^6\b/ })).toHaveTextContent('回答済み')
     expect(
@@ -1024,7 +1024,7 @@ describe('まだ答えていない問いと直すところ', () => {
       ask: true,
     }
     renderMixed({
-      ...optionalOnly([{ ...MISSING, value: 'x', answered: true }, asked]),
+      ...optionalOnly([{ ...FORBIDDEN, value: 'x', answered: true }, asked]),
       declined: [asked.id],
     })
     nav = await screen.findByRole('navigation', { name: '問いの節' })
@@ -1032,7 +1032,7 @@ describe('まだ答えていない問いと直すところ', () => {
     cleanup()
 
     // 「答えない」も選んでいなければ, まだ「任意」
-    renderMixed(optionalOnly([{ ...MISSING, value: 'x', answered: true }, asked]))
+    renderMixed(optionalOnly([{ ...FORBIDDEN, value: 'x', answered: true }, asked]))
     nav = await screen.findByRole('navigation', { name: '問いの節' })
     expect(within(nav).getByRole('button', { name: /^6\b/ })).not.toHaveTextContent('回答済み')
   })

@@ -19,6 +19,33 @@ export interface Listing {
   truncated: boolean
 }
 
+/** リポジトリの ml-studio フォルダに置いた問題のファイルの 1 件 */
+export interface RepositoryItem {
+  /** 問題を作るときに送るファイルの名前 */
+  file: string
+  /** ファイルの場所 (絶対パス) */
+  path: string
+  /** ファイルに書いた問題の名前 (書いていなければ null) */
+  name: string | null
+  /** 読めない理由 (読めれば null) */
+  error: string | null
+}
+
+/** リポジトリの ml-studio フォルダの中身 */
+export interface RepositoryListing {
+  /** リポジトリのフォルダ */
+  path: string
+  /** ml-studio フォルダの場所 */
+  folder: string
+  /** 問題のファイル (ml-studio フォルダが無ければ空) */
+  items: RepositoryItem[]
+}
+
+/** リポジトリから作った問題 (書いてあったデータを読めなかった理由も返す) */
+export interface RepositoryProblem extends Problem {
+  data_errors: string[]
+}
+
 /** 手元のデータを入れる前の確認 (コピーも読み込みもせずに, 拡張子, ファイルの数, 先頭の数行から決める) */
 export interface DataCheck {
   /** 読めそうか */
