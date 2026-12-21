@@ -113,6 +113,54 @@ describe('QuestionField', () => {
     expect(onAnswer).toHaveBeenCalledWith(null)
   })
 
+  it('古い答えは, 名前 (value_label) があれば英字の値でなく名前で出す', () => {
+    render(
+      <QuestionField
+        question={{
+          ...OUTPUT,
+          id: 'ml.parts.0.evaluation.metric',
+          value: 'success_rate',
+          value_label: '成功率',
+        }}
+        columns={[]}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={vi.fn()}
+      />,
+    )
+    expect(
+      screen.getByLabelText('成功率（今の答えに合いません。選び直してください）'),
+    ).toBeChecked()
+    expect(screen.queryByText(/success_rate/)).toBeNull()
+  })
+
+  it('指標の選択肢は, 名前の下に説明の文を出し, 選択肢の説明として結ぶ', () => {
+    const note = '正解のアイテムのうち、上位 K 件に入った割合。0 から 1。'
+    render(
+      <QuestionField
+        question={{
+          ...OUTPUT,
+          id: 'ml.parts.0.evaluation.metric',
+          choices: [
+            { value: 'recall_at_k', label: 'Recall@K (大きいほど良い)', note },
+            { value: 'other', label: 'その他' },
+          ],
+          value: 'recall_at_k',
+        }}
+        columns={[]}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={vi.fn()}
+      />,
+    )
+    const recall = screen.getByRole('radio', { name: /Recall@K \(大きいほど良い\)$/ })
+    expect(recall).toHaveAccessibleDescription(note)
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'その他' })).not.toHaveAttribute('aria-describedby')
+  })
+
   it('文の問いは, 問いの欄の形 (multiline) で 1 行の欄か複数行の欄にする', () => {
     const text = (id: string, multiline: boolean): Question => ({
       id,
