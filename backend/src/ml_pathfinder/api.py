@@ -3937,10 +3937,212 @@ def finder_stop(request: Request) -> dict[str, Any]:
     return result
 
 
-@router.delete("/problems/{problem_id}", status_code=204)
-def delete_problem(request: Request, problem_id: str) -> Response:
+def recorded_projects(
+    problem: dict[str, Any]
+) -> list[tuple[Optional[str], Path]]:
     """
-    問題の設定を消す関数
+    問題と各段が記録した学習のプロジェクトの場所を返す関数 (ML-Quest の
+    record_project の記録)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    places: list[tuple[Optional[str], Path]]
+        段の名前 (段に分けていない問題の記録は None) と場所の組. 場所の
+        重複は除き, 絶対パスでない記録は出さない
+    """
+    # 段に分けていない問題は上の project, 段に分けた問題は段の中の project
+    records: list[tuple[Optional[str], Any]] = [(None, problem.get("project"))]
+    ml = problem.get("ml")
+    parts = ml.get("parts") if isinstance(ml, dict) else None
+    if isinstance(parts, list):
+        chained = ml_quest.is_chained(problem)
+        for index, entry in enumerate(parts):
+            if isinstance(entry, dict):
+                name = part_name(problem, index) if chained else None
+                records.append((name, entry.get("project")))
+    places: list[tuple[Optional[str], Path]] = []
+    seen: set[Path] = set()
+    for name, record in records:
+        path = record.get("path") if isinstance(record, dict) else None
+        if not isinstance(path, str) or not Path(path).is_absolute():
+            continue
+        place = Path(path)
+        if place not in seen:
+            seen.add(place)
+            places.append((name, place))
+
+    return places
+
+
+def overlaps(first: Path, second: Path) -> bool:
+    """
+    2 つの場所が同じか, 一方が他方の中にあるかを返す関数
+
+    Parameters
+    ----------
+    first: Path
+        場所
+    second: Path
+        場所
+
+    Returns
+    ----------
+    overlapped: bool
+        同じか, 入れ子のとき True
+    """
+    # 片方を消すと他方も消える関係
+    overlapped = (first == second or first in second.parents
+                  or second in first.parents)
+
+    return overlapped
+
+
+def shared_places(
+    store: Store, problem_id: str, places: list[Path]
+) -> set[Path]:
+    """
+    ほかの問題 (段を含む) も記録している学習のプロジェクトの場所を返す関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        この問題の識別子
+    places: list[Path]
+        この問題が記録した場所
+
+    Returns
+    ----------
+    shared: set[Path]
+        ほかの問題も同じ場所か, 中か外の場所を記録している場所
+    """
+    # 読めない問題の設定は, ファイルに場所の文字があれば共有とみなす
+    # (消してよいと言い切れないため)
+    shared: set[Path] = set()
+    for other_id, other in store.list_all():
+        if other_id == problem_id:
+            continue
+        if isinstance(other, dict):
+            others = [place for _, place in recorded_projects(other)]
+            shared |= {place for place in places
+                       if any(overlaps(place, item) for item in others)}
+            continue
+        try:
+            text = (store.problems_dir / other_id / "problem.yaml").read_text(
+                encoding="utf-8", errors="replace"
+            )
+        except OSError:
+            shared |= set(places)
+            continue
+        shared |= {place for place in places if str(place) in text}
+
+    return shared
+
+
+def project_exists(place: Path) -> bool:
+    """
+    学習のプロジェクトのフォルダが今もあるかを返す関数
+
+    Parameters
+    ----------
+    place: Path
+        記録した場所
+
+    Returns
+    ----------
+    exists: bool
+        リンクでないフォルダで, 骨組みの目印のファイルがあるとき True
+        (使う人が別の物に置き換えたフォルダは消さないように)
+    """
+    # 調べられなければ無いとみなす
+    try:
+        exists = (place.is_dir() and not place.is_symlink()
+                  and is_project(place))
+    except OSError:
+        exists = False
+
+    return exists
+
+
+def owned_projects(
+    store: Store, problem_id: str
+) -> list[dict[str, Any]]:
+    """
+    問題につながる学習のプロジェクトのフォルダを返す関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+
+    Returns
+    ----------
+    projects: list[dict[str, Any]]
+        path, part (段の名前か None), exists, shared. 問題の設定が壊れて
+        読めなければ空
+
+    Raises
+    ----------
+    KeyError
+        無い問題の場合
+    """
+    # 壊れた問題の設定も消せるように, 読めなければ記録は無いとみなす
+    try:
+        problem = store.load(problem_id)
+    except READ_ERRORS:
+        return []
+    places = recorded_projects(problem)
+    shared = shared_places(store, problem_id,
+                           [place for _, place in places])
+    projects = [
+        {"path": str(place), "part": name, "exists": project_exists(place),
+         "shared": place in shared}
+        for name, place in places
+    ]
+
+    return projects
+
+
+def protected_place(store: Store, place: Path) -> bool:
+    """
+    学習のプロジェクトとして消してはいけない場所かを返す関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    place: Path
+        場所
+
+    Returns
+    ----------
+    protected: bool
+        ルート, ホーム, このアプリの保存場所か, それらを中に含む場所なら
+        True
+    """
+    # 書き換えた記録で大事な場所を消さないように
+    keep = [Path.home().resolve(), store.problems_dir.resolve()]
+    resolved = place.resolve()
+    protected = (len(resolved.parts) <= 2
+                 or any(item == resolved or resolved in item.parents
+                        for item in keep))
+
+    return protected
+
+
+@router.get("/problems/{problem_id}/owned")
+def problem_owned(request: Request, problem_id: str) -> dict[str, Any]:
+    """
+    問題と一緒に消える物と, 問題につながる学習のプロジェクトのフォルダを
+    返す関数 (ML-Studio が消す前の確認に使う. 何も変えない)
 
     Parameters
     ----------
@@ -3951,14 +4153,88 @@ def delete_problem(request: Request, problem_id: str) -> Response:
 
     Returns
     ----------
+    result: dict[str, Any]
+        problem_file (problem.yaml の絶対パス), projects (path, part,
+        exists, shared), remove, keep, busy (ほかの段階と同じ形)
+
+    Raises
+    ----------
+    HTTPException
+        無い問題は 404
+    """
+    # 共有の判定がほかの保存と食い違わないように, 鍵の中で読む
+    store = get_store(request)
+    with EDIT_LOCK:
+        exists_or_404(store, problem_id)
+        place = store.place(problem_id)
+        projects = owned_projects(store, problem_id)
+    result = {
+        "problem_file": str((place / "problem.yaml").resolve()),
+        "projects": projects,
+        "remove": [{"label": "問題", "count": 1}],
+        "keep": [],
+        "busy": None,
+    }
+
+    return result
+
+
+@router.delete("/problems/{problem_id}", status_code=204)
+def delete_problem(
+    request: Request, problem_id: str, projects: bool = False
+) -> Response:
+    """
+    問題の設定を消す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    projects: bool = False
+        True なら, 問題につながる学習のプロジェクトのフォルダのうち, 今も
+        あってほかの問題と共有していないフォルダも消す
+
+    Returns
+    ----------
     response: Response
         204
+
+    Raises
+    ----------
+    HTTPException
+        無い問題は 404. 消してはいけない場所を指すフォルダは 400 (何も
+        消さない). フォルダを消せなければ 500 (問題は消さずに残す)
     """
     # 無ければ 404 (壊れたファイルも消せるように中身は読まない)
     # (大きなコピーを消す間も他の保存を止めないように, 消すのは鍵の外)
     store = get_store(request)
     with EDIT_LOCK:
         exists_or_404(store, problem_id)
+        targets = (
+            [Path(item["path"]) for item in owned_projects(store, problem_id)
+             if item["exists"] and not item["shared"]]
+            if projects else []
+        )
+        for target in targets:
+            if protected_place(store, target):
+                raise HTTPException(
+                    400, f"学習のプロジェクトのフォルダ {target} は消せない"
+                    "場所です。フォルダを消す欄の印を外して消してください。"
+                )
+        # フォルダを先に消し, 消せなければ問題を残す (もう一度消せるように)
+        for target in targets:
+            try:
+                shutil.rmtree(target)
+            except OSError as error:
+                LOGGER.warning("フォルダを消せません: %s", target,
+                               exc_info=error)
+                raise HTTPException(
+                    500, f"学習のプロジェクトのフォルダ {target} を消せません"
+                    f"でした ({error.strerror or error})。問題は消していない"
+                    "ので、フォルダを確認してからもう一度消してください。"
+                ) from error
         removing = store.delete(problem_id)
     shutil.rmtree(removing, ignore_errors=True)
     response = Response(status_code=204)
