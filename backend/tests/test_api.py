@@ -5772,3 +5772,256 @@ def test_part_types_of_broken_part(monkeypatch: pytest.MonkeyPatch) -> None:
         "state": {"value": None, "chosen": False, "manual": False,
                   "keys": [], "changed": []},
     }
+
+
+def record_place(
+    tmp_path: Path, problem_id: str, place: Path,
+    part: Optional[int] = None
+) -> None:
+    """
+    問題の設定に学習のプロジェクトの場所を書き, 場所に骨組みの目印を置く
+    関数 (書き出しの記録の代わり)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    problem_id: str
+        識別子
+    place: Path
+        学習のプロジェクトのフォルダ
+    part: Optional[int] = None
+        段の番号 (None なら段に分けていない問題の記録)
+
+    Returns
+    ----------
+    None
+    """
+    # 記録は ML-Quest の record_project と同じ形
+    file = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    record = {"path": str(place), "dataset": str(place / "data"),
+              "model_spec": None}
+    if part is None:
+        problem["project"] = record
+    else:
+        problem["ml"]["parts"][part]["project"] = record
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
+    (place / "configs" / "default").mkdir(parents=True, exist_ok=True)
+    (place / "configs" / "default" / "train.yaml").write_text(
+        "data: {}\n", encoding="utf-8")
+
+
+def test_owned_and_delete_projects(client: TestClient, tmp_path: Path) -> None:
+    """
+    問題につながる学習のプロジェクトのフォルダを返し, projects=true のとき
+    だけ共有していないフォルダを消すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段に分けていない問題 A と, 段に分けた問題 B. B の 1 段目は A と同じ
+    # フォルダ, 2 段目は B だけのフォルダ
+    first = client.post("/api/problems", json={"name": "A"}).json()["id"]
+    second = client.post("/api/problems",
+                         json={"example": FORECAST_SAMPLE}).json()["id"]
+    assert client.post(f"/api/problems/{second}/parts",
+                       json={"name": "判定"}).is_success
+    projects = tmp_path / "projects"
+    common, only_a, only_b = (projects / "common", projects / "only-a",
+                              projects / "only-b")
+    record_place(tmp_path, first, only_a)
+    record_place(tmp_path, second, common, part=0)
+    record_place(tmp_path, second, only_b, part=1)
+    # 使う人のファイル (目印の無いフォルダ) は消さない
+    mine = tmp_path / "mine"
+    mine.mkdir()
+    (mine / "note.txt").write_text("残す", encoding="utf-8")
+
+    # 何も記録していない問題は, 空の並び
+    empty = client.post("/api/problems", json={"name": "C"}).json()["id"]
+    owned = client.get(f"/api/problems/{empty}/owned").json()
+    assert owned["projects"] == []
+    assert owned["remove"] == [{"label": "問題", "count": 1}]
+    assert owned["keep"] == [] and owned["busy"] is None
+    assert owned["problem_file"] == str(
+        (tmp_path / "home" / "problems" / empty / "problem.yaml").resolve())
+
+    # B の段の記録 (段の名前付き). A はまだ only-a だけなので共有は無い
+    owned = client.get(f"/api/problems/{second}/owned").json()
+    names = [item["part"] for item in owned["projects"]]
+    assert len(names) == 2 and isinstance(names[0], str)
+    assert names[1] == "判定"
+    assert [(item["path"], item["exists"], item["shared"], item["reason"])
+            for item in owned["projects"]] == [
+        (str(common), True, False, None), (str(only_b), True, False, None)
+    ]
+
+    # A も common を記録すると, 両方の問題で共有になる (段に分けていない
+    # 問題の記録は part が None)
+    record_place(tmp_path, first, common)
+    owned = client.get(f"/api/problems/{first}/owned").json()
+    assert owned["projects"] == [
+        {"path": str(common), "part": None, "exists": True, "shared": True,
+         "reason": "ほかの問題でも使っているので残ります。"}
+    ]
+    shared = client.get(f"/api/problems/{second}/owned").json()["projects"]
+    assert [item["shared"] for item in shared] == [True, False]
+    assert [item["reason"] is None for item in shared] == [False, True]
+
+    # 引数なしでは, フォルダを消さない
+    assert client.delete(f"/api/problems/{empty}").status_code == 204
+    assert client.get(f"/api/problems/{empty}/owned").status_code == 404
+
+    # projects=true では, 共有していない only-b だけを消す
+    deleted = client.delete(f"/api/problems/{second}?projects=true")
+    assert deleted.status_code == 204
+    assert not only_b.exists()
+    assert (common / "configs" / "default" / "train.yaml").is_file()
+    assert (only_a / "configs" / "default" / "train.yaml").is_file()
+    assert (mine / "note.txt").is_file()
+
+    # B が消えたので common は A だけの物になる. 引数なしでは残る
+    owned = client.get(f"/api/problems/{first}/owned").json()
+    assert owned["projects"] == [
+        {"path": str(common), "part": None, "exists": True, "shared": False,
+         "reason": None}
+    ]
+    assert client.delete(f"/api/problems/{first}").status_code == 204
+    assert common.is_dir() and only_a.is_dir()
+
+
+def test_delete_projects_safety(client: TestClient, tmp_path: Path) -> None:
+    """
+    projects=true でも, 目印の無いフォルダ, 入れ子の共有, 大事な場所を
+    消さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 目印を消したフォルダ (使う人が別の物に置き換えた) は exists が False
+    replaced = client.post("/api/problems", json={"name": "置換"}).json()["id"]
+    place = tmp_path / "replaced"
+    record_place(tmp_path, replaced, place)
+    (place / "configs" / "default" / "train.yaml").unlink()
+    (place / "mine.txt").write_text("残す", encoding="utf-8")
+    owned = client.get(f"/api/problems/{replaced}/owned").json()
+    assert owned["projects"][0]["exists"] is False
+    assert owned["projects"][0]["reason"] is None
+    assert client.delete(
+        f"/api/problems/{replaced}?projects=true").status_code == 204
+    assert (place / "mine.txt").is_file()
+
+    # ほかの問題の記録がこのフォルダの中にあれば共有 (消すと一緒に消える)
+    outer = client.post("/api/problems", json={"name": "外"}).json()["id"]
+    inner = client.post("/api/problems", json={"name": "中"}).json()["id"]
+    record_place(tmp_path, outer, tmp_path / "outer")
+    record_place(tmp_path, inner, tmp_path / "outer" / "inner")
+    owned = client.get(f"/api/problems/{outer}/owned").json()
+    assert owned["projects"][0]["shared"] is True
+    assert client.delete(
+        f"/api/problems/{outer}?projects=true").status_code == 204
+    assert (tmp_path / "outer" / "inner").is_dir()
+
+    # 読めない問題の設定がこの場所を含めば共有とみなす
+    lonely = client.post("/api/problems", json={"name": "1つ"}).json()["id"]
+    target = tmp_path / "lonely"
+    record_place(tmp_path, lonely, target)
+    broken = tmp_path / "home" / "problems" / inner / "problem.yaml"
+    broken.write_text(f"project: [{target}\n", encoding="utf-8")
+    owned = client.get(f"/api/problems/{lonely}/owned").json()
+    assert owned["projects"][0]["shared"] is True
+
+    # 壊れた問題そのものも, 記録の無い問題として消せる
+    owned = client.get(f"/api/problems/{inner}/owned").json()
+    assert owned["projects"] == []
+    assert client.delete(
+        f"/api/problems/{inner}?projects=true").status_code == 204
+    assert (tmp_path / "outer" / "inner").is_dir()
+
+    # 大事な場所 (このアプリの保存場所を含む場所) を指す記録は, 理由を付けて
+    # 消さない
+    risky = client.post("/api/problems", json={"name": "危険"}).json()["id"]
+    record_place(tmp_path, risky, tmp_path / "home")
+    owned = client.get(f"/api/problems/{risky}/owned").json()
+    assert owned["projects"][0]["reason"] == "ホームや保存場所を含むので残ります。"
+    assert owned["projects"][0]["shared"] is False
+    assert client.delete(
+        f"/api/problems/{risky}?projects=true").status_code == 204
+    assert (tmp_path / "home" / "problems").is_dir()
+
+
+def test_delete_projects_keeps_original_data(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    手元のデータが中にあるフォルダは, projects=true でも消さないことと,
+    消す前に判定が変わったときの 400 を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 段に分けた問題の 2 段目の元のデータが, 1 段目のフォルダの中にある
+    problem_id = client.post("/api/problems",
+                             json={"example": FORECAST_SAMPLE}).json()["id"]
+    assert client.post(f"/api/problems/{problem_id}/parts",
+                       json={"name": "判定"}).is_success
+    place = tmp_path / "work"
+    record_place(tmp_path, problem_id, place, part=0)
+    original = place / "raw" / "weather.csv"
+    original.parent.mkdir(parents=True)
+    original.write_text("a,b\n1,2\n", encoding="utf-8")
+    file = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    data = problem["ml"]["parts"][1].setdefault("data", {})
+    data["origin"] = str(original)
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
+    owned = client.get(f"/api/problems/{problem_id}/owned").json()
+    assert owned["projects"][0]["reason"] == (
+        "手元のデータが入っているので残ります。"
+    )
+    assert owned["projects"][0]["shared"] is False
+
+    # 消す前に判定が変わり, 大事な場所が理由無しで当たると何も消さずに 400
+    record_place(tmp_path, problem_id, tmp_path / "home", part=1)
+    monkeypatch.setattr(api, "kept_reason", lambda *args: None)
+    refused = client.delete(f"/api/problems/{problem_id}?projects=true")
+    assert refused.status_code == 400
+    assert "印を外して" in refused.json()["detail"]
+    assert original.is_file() and place.is_dir()
+    assert client.get(f"/api/problems/{problem_id}").is_success
+    monkeypatch.undo()
+
+    # 理由の付いたフォルダは, projects=true でも元のデータごと残る
+    assert client.delete(
+        f"/api/problems/{problem_id}?projects=true").status_code == 204
+    assert original.is_file()
+    assert client.get(f"/api/problems/{problem_id}").status_code == 404
