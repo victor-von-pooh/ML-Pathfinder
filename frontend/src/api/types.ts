@@ -80,7 +80,7 @@ export interface Choice {
   grouped?: boolean
   /** 意思決定の型の欄 (意思決定の問いの選択肢だけ) */
   fields?: DecisionField[]
-  /** 指標の説明の文 (指標の問いの選択肢だけ. 範囲と上限に届かない文を含む. ML-Quest の metric_note) */
+  /** 選択肢の説明の文 (今は指標の選択肢だけ. ML-Quest の metric_note の文で, 範囲と, 1 に届かないことがある指標ではそのことを含む) */
   note?: string
 }
 
@@ -121,7 +121,7 @@ export interface Question {
   required: boolean
   choices: Choice[]
   value: unknown
-  /** 選ぶ問いの答えの名前 (選択肢から外れた古い答えも. 選択肢の値でなければ無い) */
+  /** ML-Quest が答えの値に付けた名前 (選択肢から外れた古い答えにも付く. 名前を付けられない値では無い) */
   value_label?: string
   answered: boolean
   applies: boolean

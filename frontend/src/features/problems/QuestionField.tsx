@@ -486,8 +486,9 @@ function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState
       className="flex flex-col gap-1"
     >
       {choices.map((choice, index) => {
-        // 指標の選択肢は, 名前の下に説明の文 (範囲と上限に届かない文を含む). 名前を
-        // 選択肢の名前のままにするため, 説明は label の外に置き, 説明として結ぶ
+        // 説明のある選択肢 (今は指標) は, 名前の下に説明の文 (範囲と, 1 に届かないことがある
+        // 指標ではそのこと) を出す. ラジオボタンの名前を選択肢の名前のままにするため, 説明は
+        // label の外に置き, aria-describedby で結ぶ
         const note = choice.note ? `n-${question.id}-${index}` : undefined
         return (
           <div key={choice.value} className="flex flex-col">
