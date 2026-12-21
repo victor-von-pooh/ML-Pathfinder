@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useApi } from '../../api/client'
 import type {
+  Choice,
   DataCheck,
   Decision,
   Finding,
@@ -461,8 +462,13 @@ function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState
         ]
       : question.choices
   const stale = saved !== '' && !offered.some((choice) => choice.value === saved)
-  const choices = stale
-    ? [...offered, { value: saved, label: `${saved}（今の答えに合いません。選び直してください）` }]
+  // 古い答えは名前で出す (ML-Quest の value_label. 無ければ値のまま)
+  const staleName = question.value_label ?? saved
+  const choices: Choice[] = stale
+    ? [
+        ...offered,
+        { value: saved, label: `${staleName}（今の答えに合いません。選び直してください）` },
+      ]
     : offered
   // 保存した値が変わったら, 選んだだけの値を捨てる (前の値と比べて描画の中で)
   const [picked, setPicked] = useState<string | null>(null)
@@ -479,23 +485,36 @@ function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState
       aria-busy={saving}
       className="flex flex-col gap-1"
     >
-      {choices.map((choice, index) => (
-        <label key={choice.value} className="flex items-center gap-2 text-sm">
-          <input
-            type="radio"
-            id={index === 0 ? `q-${question.id}` : undefined}
-            aria-describedby={nextId}
-            name={question.id}
-            value={choice.value}
-            checked={current === choice.value}
-            onChange={() => {
-              setPicked(choice.value)
-              onAnswer(question.kind === 'boolean' ? choice.value === 'true' : choice.value)
-            }}
-          />
-          {choice.label}
-        </label>
-      ))}
+      {choices.map((choice, index) => {
+        // 説明のある選択肢 (今は指標) は, 名前の下に説明の文 (範囲と, 1 に届かないことがある
+        // 指標ではそのこと) を出す. ラジオボタンの名前を選択肢の名前のままにするため, 説明は
+        // label の外に置き, aria-describedby で結ぶ
+        const note = choice.note ? `n-${question.id}-${index}` : undefined
+        return (
+          <div key={choice.value} className="flex flex-col">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="radio"
+                id={index === 0 ? `q-${question.id}` : undefined}
+                aria-describedby={[note, nextId].filter(Boolean).join(' ') || undefined}
+                name={question.id}
+                value={choice.value}
+                checked={current === choice.value}
+                onChange={() => {
+                  setPicked(choice.value)
+                  onAnswer(question.kind === 'boolean' ? choice.value === 'true' : choice.value)
+                }}
+              />
+              {choice.label}
+            </label>
+            {note && (
+              <p id={note} className="ml-5 text-xs text-ink-3">
+                {choice.note}
+              </p>
+            )}
+          </div>
+        )
+      })}
       {/* 合わない答えと, 任意の問いの答え (分からなければ空に戻せるように) は外せる */}
       {(stale || (!question.required && saved !== '')) && (
         <button
