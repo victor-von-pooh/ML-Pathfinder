@@ -2963,7 +2963,9 @@ def read_columns(
     """
     データのファイルから列の名前を読み, 使えるデータの列に答える関数
 
-    場所が無ければ, 手元のデータとして入れたファイルから読む
+    場所が無ければ, 手元のデータとして入れたファイルから読む. 入れたときに
+    読み方 (data.options) を決めていれば, その読み方で読んだ列の名前 (作る
+    列を含む) にする
 
     Parameters
     ----------
@@ -2979,22 +2981,28 @@ def read_columns(
     view: dict[str, Any]
         答えた後の全て
     """
-    # 問題の設定があってから, 先頭の行だけの読み込み
+    # 問題の設定があってから読む. 入れたデータに読み方があれば, 1 行目は
+    # 列の名前でないので, 読み方で読み直した列の名前にする. 読み方が無ければ
+    # 先頭の行だけ読む
     store = get_store(request)
+    options = None
     if body.path is None:
         with EDIT_LOCK:
-            source = ml_quest.get_value(
-                scoped(load_or_404(store, problem_id), body.part),
-                "data.source"
-            )
+            snapshot = scoped(load_or_404(store, problem_id), body.part)
+        source = ml_quest.get_value(snapshot, "data.source")
         if not isinstance(source, str) or not source:
             raise HTTPException(400, "手元のデータが入っていません。")
         path = local_path(source)
+        options = ml_quest.get_value(snapshot, "data.options")
     else:
         exists_or_404(store, problem_id)
         path = local_path(body.path)
     try:
-        columns = ml_quest.read_columns(path)
+        if isinstance(options, dict) and options:
+            read = ml_quest.attach_data(snapshot, str(path), options=options)
+            columns = ml_quest.get_value(read, "information.columns")
+        else:
+            columns = ml_quest.read_columns(path)
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:
