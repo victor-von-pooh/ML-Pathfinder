@@ -207,13 +207,7 @@ await answerApi(page, [
   ['action.who', '設計の係'],
   ['action.when', '計算の前'],
   ['action.what', '計算を省くか'],
-  ['ml.reason', '計算の結果を早く近似したい'],
-  ['verification.method', 'backtest'],
-  ['verification.backtest', '過去の結果と比べる'],
   ['verification.success', '待ち時間が半分'],
-  ['operation.review', '月に 1 回'],
-  ['operation.approver', '係の長'],
-  ['operation.stop', '外れが増えたら'],
 ])
 await section(page, 5)
 await choose(page, '機械学習を使いますか', 'はい')

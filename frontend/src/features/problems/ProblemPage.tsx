@@ -1484,6 +1484,11 @@ export function ProblemPage() {
   const nextSection = problem.progress.sections.find(
     (s) => s.number > section && visible.some((q) => q.section === s.number),
   )
+  // 「前の節」の移り先 (今の節より前で問いのある最後の節. 「次の節」は nextSection). 問いの無い節
+  // (方策でない問題の 10 の節など) へ移って何も無い画面を見せないため
+  const previousSection = problem.progress.sections.findLast(
+    (s) => s.number < section && visible.some((q) => q.section === s.number),
+  )
   // 最後の節 (先へ進む先が無い節) の問いに答え終えたときに, 他の節に残る最初のまだ答えていない必須の
   // 問い (流れで問う任意の問いは, 答えなくても書き出せるので数えない)
   const requiredLeft = new Set(todo.map((f) => f.id))
@@ -2133,10 +2138,16 @@ export function ProblemPage() {
                 name="節の問い"
                 actions={
                   <div className="flex gap-2">
-                    <Button disabled={section <= 1} onClick={() => select(section - 1)}>
+                    <Button
+                      disabled={!previousSection}
+                      onClick={() => previousSection && select(previousSection.number)}
+                    >
                       前の節
                     </Button>
-                    <Button disabled={section >= SECTION_COUNT} onClick={() => select(section + 1)}>
+                    <Button
+                      disabled={!nextSection}
+                      onClick={() => nextSection && select(nextSection.number)}
+                    >
                       次の節
                     </Button>
                   </div>
@@ -2156,7 +2167,7 @@ export function ProblemPage() {
                       ? '機械学習を使わないので、この節の問いはありません。'
                       : problem.uses_ml === null
                         ? '5 の「機械学習を使いますか」に答えると、この節の問いが出ます。'
-                        : 'この節の問いは、前の節の答え（タスクなど）で必要なくなりました。'}
+                        : '今の答えでは、この節で答える問いはありません。'}
                   </p>
                 )}
                 {/* 段に分けた問題では, 段ごとの書き出すボタンが主な操作なので段の欄を ① に出す. 段が 1 つの

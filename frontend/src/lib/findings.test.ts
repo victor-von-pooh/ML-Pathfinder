@@ -193,6 +193,6 @@ describe('laterUse', () => {
     expect(laterUse('action.terms.unit')).toContain('数え方')
     expect(laterUse('action.terms.loss_unit')).toContain('単位が付きます')
     expect(laterUse('action.basis')).toBeNull()
-    expect(laterUse('operation.stop')).toBeNull()
+    expect(laterUse('verification.success')).toBeNull()
   })
 })

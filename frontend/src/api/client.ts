@@ -14,6 +14,8 @@ import type {
   Problem,
   ProblemItem,
   ProjectResult,
+  RepositoryListing,
+  RepositoryProblem,
   Sensitivity,
   ShapeResult,
   StageProgress,
@@ -84,6 +86,12 @@ export function createApi(base: string) {
       request<Problem>(`${base}/problems`, json('POST', body)),
     importProblem: (path: string) =>
       request<Problem>(`${base}/problems/import`, json('POST', { path })),
+    // リポジトリの ml-studio フォルダに置いた問題のファイルを並べる
+    repository: (path: string) =>
+      request<RepositoryListing>(`${base}/repository?path=${encodeURIComponent(path)}`),
+    // ml-studio フォルダの中のファイルから問題を作る (保存場所へのコピー)
+    createFromRepository: (body: { path: string; file: string }) =>
+      request<RepositoryProblem>(`${base}/problems/repository`, json('POST', body)),
     answer: (id: string, question: string, value: unknown) =>
       request<Problem>(`${base}/problems/${id}/answers`, json('PUT', { id: question, value })),
     // 流れで問う任意の問いに「答えない」を選んだことを記録する (答えは変えない)
