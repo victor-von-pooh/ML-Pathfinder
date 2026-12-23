@@ -375,6 +375,28 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
+  it('部品の組の型は, 文を出す課題の次にすることと損得と制約の注意を出す', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const problem = problemWith([
+      { level: 'error', id: 'action.decision.value', message: '数を答えてください' },
+    ])
+    renderDialog({ ...problem, skeleton_type: 'assembly', data_table: false })
+    expect(screen.getByText(/正解の種類と役割から/)).toBeInTheDocument()
+    expect(screen.getByText(/既定値を付けずに/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
+    fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
+    expect(await screen.findByText(/tokenizer で番号にする手順/)).toBeInTheDocument()
+    expect(screen.getByText(/微調整の前のモデルとも比べます/)).toBeInTheDocument()
+    expect(screen.getByText(/意思決定の既定値は付かない/)).toBeInTheDocument()
+  })
+
   it('作るで表は, 表の生成の次にすることを出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),

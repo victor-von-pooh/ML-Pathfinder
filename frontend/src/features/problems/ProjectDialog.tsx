@@ -23,6 +23,7 @@ function answerOf(problem: Problem, id: string): string | null {
 const DEFAULT_NAMES = {
   column: '目的変数とタスク',
   items: '正解の種類と役割',
+  assembly: '正解の種類と役割',
   generate: '正解の種類と役割',
   table: '正解の種類と役割',
   rank: 'アイテムの列と役割',
@@ -197,7 +198,11 @@ export function ProjectDialog({
   // 注意は列の予測, 効果の見積もり (配る数の上限), 価格の最適化 (値段の候補と変える幅の上限),
   // 需要の予測と発注 (発注の判断の損と上限) だけ
   const dropped =
-    (type === 'column' || type === 'uplift' || type === 'price' || type === 'demand') &&
+    (type === 'column' ||
+      type === 'assembly' ||
+      type === 'uplift' ||
+      type === 'price' ||
+      type === 'demand') &&
     decisionDropped(errors)
   const client = useQueryClient()
   const { onStageChange, nextStage, onProgressChange, embedded } = useStage()
@@ -707,6 +712,32 @@ export function ProjectDialog({
                       'README.md の最後の一覧を直すまで問題にはつながりません。'}
                     {write.variables?.dropped &&
                       '損得と制約に直すところが残ったので、発注の判断の損と上限は空 (config の order) のまま。書き足すか、直して書き出し直すまで学習の前に止まります。'}
+                  </li>
+                </ol>
+              ) : type === 'assembly' ? (
+                <ol className="list-decimal pl-5 text-xs">
+                  <li>
+                    {STAGE_NAMES.data}
+                    の段階でデータを読み、README.md の値でレシピを作って outputs/dataset
+                    に書き出します。文字起こしのように文を出す課題では、正解の文を既製のモデルの
+                    tokenizer で番号にする手順も入れます。
+                  </li>
+                  <li>
+                    {STAGE_NAMES.model}の段階でモデルを組み、models/model.yaml に置きます。train.py
+                    は学習の前に 1
+                    バッチを流して出力の形を確かめ、合わなければ直し方を示して止まります。
+                  </li>
+                  <li>
+                    {STAGE_NAMES.train}の段階で train.py を動かして学習します。テスト用
+                    (無ければ検証用)
+                    の分割で、学習しない相手と比べた評価が残ります。既製のモデルを微調整したときは、微調整の前のモデルとも比べます。
+                  </li>
+                  <li>
+                    実験の中の inference/ を{STAGE_NAMES.infer}の段階で登録して推論します。
+                    {write.variables?.accept &&
+                      'inference/ は登録できますが、README.md の最後の一覧を直すまで問題にはつながりません。'}
+                    {write.variables?.dropped &&
+                      '損得と制約に直すところが残ったので、推論パッケージに意思決定の既定値は付かない。'}
                   </li>
                 </ol>
               ) : type === 'items' ? (
