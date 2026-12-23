@@ -476,6 +476,7 @@ export type SkeletonType =
   | 'table'
   | 'generate'
   | 'items'
+  | 'assembly'
   | 'column'
 
 /** 問題の設定の全て */
