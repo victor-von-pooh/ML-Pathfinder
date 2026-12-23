@@ -105,7 +105,9 @@
     "length": "並びの長さ",
     "unit": "区切りの単位",
     "model": "既製のモデルの名前",
-    "revision": "モデルのリビジョン"
+    "revision": "モデルのリビジョン",
+    "language": "言語",
+    "task": "課題"
   },
   "decision_fields": {
     "under_cost": "1 単位足りないときの損",
