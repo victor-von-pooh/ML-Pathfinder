@@ -375,9 +375,12 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('部品の組の型は, 文を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
-    const fetchMock = vi.fn(async () =>
-      Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
+  it('部品の組の型は, 文と時間の区間を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
+    // 手順の名前はバックエンド (/api/names) から読む
+    const fetchMock = vi.fn(async (url: string) =>
+      url.endsWith('/names')
+        ? Response.json({ steps: { segment_frames: '区間を刻みごとのクラスに変換' } })
+        : Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
     vi.stubGlobal('fetch', fetchMock)
     const problem = problemWith([
@@ -393,6 +396,14 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /それでも書き出す/ }))
     fireEvent.click(screen.getByRole('button', { name: '直すところが残ったまま書き出す' }))
     expect(await screen.findByText(/tokenizer で番号にする手順/)).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByText(/tokenizer で番号にする手順/)).toHaveTextContent(
+        '正解の区間に「区間を刻みごとのクラスに変換」の手順をかけ',
+      ),
+    )
+    expect(screen.getByText(/tokenizer で番号にする手順/)).toHaveTextContent(
+      '音声の長さに合わせて変えてください',
+    )
     expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toBeInTheDocument()
     expect(screen.getByText(/意思決定の既定値は付きません/)).toBeInTheDocument()
   })

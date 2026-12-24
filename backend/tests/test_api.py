@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import types
+import wave
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -3614,6 +3615,130 @@ def test_items_dataset(client: TestClient, tmp_path: Path) -> None:
                           json={"path": str(tmp_path / "never")})
     assert refused.status_code == 400
     assert refused.json()["detail"] == view["export_error"]
+
+
+def write_segment_sounds(folder: Path) -> None:
+    """
+    短い無音の WAV と, 区間の表 segments.csv のフォルダを書く関数
+
+    Parameters
+    ----------
+    folder: Path
+        書く場所 (無ければ作る)
+
+    Returns
+    ----------
+    None
+    """
+    # 1 秒の 16 kHz の無音を 6 件. 区間は 2 種類で, 区間の無い音声もある
+    folder.mkdir(parents=True)
+    lines = ["file_name,start,end,label"]
+    for number in range(6):
+        with wave.open(str(folder / f"{number}.wav"), "wb") as sound:
+            sound.setnchannels(1)
+            sound.setsampwidth(2)
+            sound.setframerate(16000)
+            sound.writeframes(b"\x00\x00" * 16000)
+        if number % 3:
+            label = "talk" if number % 2 else "music"
+            lines.append(f"{number}.wav,0.2,0.6,{label}")
+    (folder / "segments.csv").write_text("\n".join(lines) + "\n",
+                                         encoding="utf-8")
+
+
+def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
+    """
+    音声のフォルダを入れたときだけ出力の形「時間の区間」と指標
+    segment_error を選べ, 書き出した問題からレシピの下書きと勧める雛形が
+    出ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 出力の形と正解の種類の選択肢 (値の並び)
+    part = ml_quest.PART
+
+    def choices(view: dict[str, Any], question: str) -> list[str]:
+        found = next(q for q in view["questions"] if q["id"] == question)
+        return [item["value"] for item in found["choices"]]
+
+    # 表のデータでは, 時間の区間を出力の形にも正解の種類にも出さない
+    table = tmp_path / "table.csv"
+    table.write_text("a,b,y\n1,2,0\n3,4,1\n5,6,0\n7,8,1\n",
+                     encoding="utf-8")
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data", json={"path": str(table)}).json()
+    assert "segments" not in choices(view, f"{part}.output")
+    assert "segments" not in choices(view, f"{part}.target.kind")
+
+    # 音声のフォルダでは出す. 名前は ML-Quest の OUTPUT_NAMES
+    folder = tmp_path / "sounds"
+    write_segment_sounds(folder)
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data", json={"path": str(folder)}).json()
+    assert "segments" in choices(view, f"{part}.output")
+    assert "segments" in choices(view, f"{part}.target.kind")
+    label = next(
+        item["label"] for item in next(
+            q for q in view["questions"] if q["id"] == f"{part}.output"
+        )["choices"] if item["value"] == "segments"
+    )
+    assert label.startswith(ml_quest.OUTPUT_NAMES["segments"])
+
+    # 区間を出す答え. 区間は読み込みが segments.csv から作る列
+    columns = [str(name) for name in ml_eda.load_data(folder).frame.columns]
+    assert "segments" in columns
+    for key, value in [
+        ("information.columns", columns),
+        (f"{part}.target.kind", "segments"), (f"{part}.output", "segments"),
+        (f"{part}.target.column", "segments"),
+        ("information.known",
+         [name for name in columns if name != "segments"]),
+        ("information.forbidden", []), (f"{part}.method", "partial"),
+        (f"{part}.evaluation.metric", "segment_error"),
+    ]:
+        response = client.put(f"{url}/answers",
+                              json={"id": key, "value": value})
+        assert response.status_code == 200, (key, response.json())
+    view = client.get(url).json()
+    assert "segment_error" in choices(view, f"{part}.evaluation.metric")
+    errors = [f for f in view["findings"] if f["level"] == "error"]
+    assert errors == [] and view["ready"] is True, errors
+
+    # 勧める雛形は既製の音声のモデルに刻みごとの頭を置いた例
+    assert view["skeleton_type"] == "assembly"
+    assert view["handoff"]["model"]["example"] == "pretrained_audio_segments"
+    assert view["handoff"]["model"]["target_kind"] == "segments"
+
+    # 書き出した問題のレシピの下書き (データの分析の段階が読む) は, 区間を
+    # 刻みごとのクラスにする手順と, 長さをそろえる 1 件ごとの前処理
+    assert view["exportable"] is True, view["export_error"]
+    target = tmp_path / "project"
+    written = client.post(f"{url}/project", json={"path": str(target)})
+    assert written.status_code == 200, written.json()
+    start = ml_quest.recipe_from(
+        ml_quest.load_problem(target / "problem.yaml")
+    )
+    recipe = start["recipe"]
+    assert recipe["target"] == "segments"
+    assert recipe["target_steps"] == [{"op": "segment_frames"}]
+    last = recipe["item_steps"][-1]
+    assert last["op"] == "pretrained_feature_extractor"
+    assert last["seconds"] > 0
+    # そろえる秒を音声の長さに合わせて変えるよう, 通知に出る
+    assert any(f"{last['op']} の seconds" in note for note in start["notes"])
 
 
 def fake_describe(
