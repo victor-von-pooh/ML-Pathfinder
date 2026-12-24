@@ -3737,8 +3737,10 @@ def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
     last = recipe["item_steps"][-1]
     assert last["op"] == "pretrained_feature_extractor"
     assert last["seconds"] > 0
-    # そろえる秒を音声の長さに合わせて変えるよう, 通知に出る
-    assert any(f"{last['op']} の seconds" in note for note in start["notes"])
+    # そろえる秒を音声の長さに合わせて変えるよう, 通知に出る. 手順と引数は,
+    # 英字でなく画面の名前で呼ぶ
+    assert any("「既製のモデルの特徴の抽出」の「長さの秒数」" in note
+               for note in start["notes"])
 
 
 def fake_describe(
