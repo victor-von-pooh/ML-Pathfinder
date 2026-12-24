@@ -33,7 +33,8 @@
     "fix_length": "長さの統一",
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
     "pretrained_image_processor": "既製のモデルの画像の前処理",
-    "segment_frames": "区間を刻みごとのクラスに変換"
+    "segment_frames": "区間を刻みごとのクラスに変換",
+    "align_audio": "正解の音声を入力にそろえる"
   },
   "kinds": {
     "table": "表",
@@ -170,6 +171,7 @@
     "cer": "CER",
     "wer": "WER",
     "segment_error": "区間の誤り率",
+    "si_sdr": "SI-SDR",
     "bleu": "BLEU",
     "chrf": "chrF",
     "pass_rate": "要件を満たした割合",
