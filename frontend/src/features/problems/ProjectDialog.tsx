@@ -717,11 +717,7 @@ export function ProjectDialog({
               ) : type === 'assembly' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {STAGE_NAMES.data}
-                    の段階でデータを読み、README.md の値でレシピを作り、検証用の分割を必ず作って
-                    outputs/dataset
-                    に書き出します。文字起こしのように文を出す課題では、正解の文を、文を出すモデルと同じ既製のモデルの
-                    tokenizer で番号にする手順も入れます。
+                    {`${STAGE_NAMES.data}の段階でデータを読み、README.md の値でレシピを作り、検証用の分割を必ず作って outputs/dataset に書き出します。文字起こしのように文を出す課題では、正解の文を、文を出すモデルと同じ既製のモデルの tokenizer で番号にする手順も入れます。話している区間を探すように時間の区間を出す課題では、正解の区間に${quoted('segment_frames')}の手順をかけ、音声を先頭から決まった秒にそろえる前処理も入れます。そろえる秒は${STAGE_NAMES.data}の段階で音声の長さに合わせて変えてください。`}
                   </li>
                   <li>
                     {STAGE_NAMES.model}の段階で、README.md

@@ -32,7 +32,8 @@
     "mix_channels": "チャンネル数の統一",
     "fix_length": "長さの統一",
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
-    "pretrained_image_processor": "既製のモデルの画像の前処理"
+    "pretrained_image_processor": "既製のモデルの画像の前処理",
+    "segment_frames": "区間を刻みごとのクラスに変換"
   },
   "kinds": {
     "table": "表",
@@ -108,7 +109,8 @@
     "model": "既製のモデルの名前",
     "revision": "モデルのリビジョン",
     "language": "言語",
-    "task": "課題"
+    "task": "課題",
+    "step": "刻みの秒"
   },
   "decision_fields": {
     "under_cost": "1 単位足りないときの損",
@@ -167,6 +169,7 @@
     "chamfer": "Chamfer 距離",
     "cer": "CER",
     "wer": "WER",
+    "segment_error": "区間の誤り率",
     "bleu": "BLEU",
     "chrf": "chrF",
     "pass_rate": "要件を満たした割合",
