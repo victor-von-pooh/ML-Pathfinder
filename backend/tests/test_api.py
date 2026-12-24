@@ -3743,6 +3743,145 @@ def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
                for note in start["notes"])
 
 
+def write_denoise_sounds(folder: Path) -> None:
+    """
+    雑音の入った音声と雑音の無い正解の音声, 正解の表 metadata.csv の
+    フォルダを書く関数
+
+    Parameters
+    ----------
+    folder: Path
+        書く場所 (無ければ作る)
+
+    Returns
+    ----------
+    None
+    """
+    # 0.5 秒の 16 kHz の無音を 6 組. 雑音の入った音声は noisy/ に, 正解の
+    # 音声は clean/ に置き, 列 clean に正解のフォルダからの相対パスを書く
+    lines = ["file_name,clean"]
+    for name in ("noisy", "clean"):
+        (folder / name).mkdir(parents=True)
+    for number in range(6):
+        for name in ("noisy", "clean"):
+            path = folder / name / f"{number}.wav"
+            with wave.open(str(path), "wb") as sound:
+                sound.setnchannels(1)
+                sound.setsampwidth(2)
+                sound.setframerate(16000)
+                sound.writeframes(b"\x00\x00" * 8000)
+        lines.append(f"noisy/{number}.wav,clean/{number}.wav")
+    (folder / "metadata.csv").write_text("\n".join(lines) + "\n",
+                                         encoding="utf-8")
+
+
+def test_denoise_from_audio(client: TestClient, tmp_path: Path) -> None:
+    """
+    音声のフォルダを入れたときだけ出力の形と正解の種類に「音声」を選べ,
+    雑音を除く答えで指標 si_sdr が既定になり, 書き出した問題から
+    レシピの下書きと勧める雛形が出ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 出力の形と正解の種類の選択肢 (値の並び)
+    part = ml_quest.PART
+
+    def choices(view: dict[str, Any], question: str) -> list[str]:
+        found = next(q for q in view["questions"] if q["id"] == question)
+        return [item["value"] for item in found["choices"]]
+
+    # 表のデータでは, 音声を出力の形にも正解の種類にも出さない
+    table = tmp_path / "table.csv"
+    table.write_text("a,b,y\n1,2,0\n3,4,1\n5,6,0\n7,8,1\n",
+                     encoding="utf-8")
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data", json={"path": str(table)}).json()
+    assert "audio" not in choices(view, f"{part}.output")
+    assert "audio" not in choices(view, f"{part}.target.kind")
+
+    # 音声のフォルダでは出す. 名前は ML-Quest の OUTPUT_NAMES
+    folder = tmp_path / "sounds"
+    write_denoise_sounds(folder)
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    view = client.post(f"{url}/data", json={"path": str(folder)}).json()
+    assert "audio" in choices(view, f"{part}.output")
+    assert "audio" in choices(view, f"{part}.target.kind")
+    label = next(
+        item["label"] for item in next(
+            q for q in view["questions"] if q["id"] == f"{part}.output"
+        )["choices"] if item["value"] == "audio"
+    )
+    assert label.startswith(ml_quest.OUTPUT_NAMES["audio"])
+
+    # 雑音を除く答え. 正解の音声の場所は列 clean にあり, 正解に指された
+    # 音声は入力の件にならない
+    loaded = ml_eda.load_data(folder).frame
+    columns = [str(name) for name in loaded.columns]
+    assert "clean" in columns and len(loaded) == 6
+    for key, value in [
+        ("information.columns", columns),
+        (f"{part}.target.kind", "audio"), (f"{part}.output", "audio"),
+        (f"{part}.target.column", "clean"),
+        ("information.known",
+         [name for name in columns if name != "clean"]),
+        ("information.forbidden", []), (f"{part}.method", "scratch"),
+    ]:
+        response = client.put(f"{url}/answers",
+                              json={"id": key, "value": value})
+        assert response.status_code == 200, (key, response.json())
+    view = client.get(url).json()
+    # 最良を選ぶ指標の選択肢の先頭 (既定) は SI-SDR で, loss も選べる
+    assert choices(view, f"{part}.evaluation.metric")[:2] == ["si_sdr",
+                                                              "loss"]
+    response = client.put(
+        f"{url}/answers",
+        json={"id": f"{part}.evaluation.metric", "value": "si_sdr"},
+    )
+    assert response.status_code == 200, response.json()
+    view = response.json()
+    errors = [f for f in view["findings"] if f["level"] == "error"]
+    assert errors == [] and view["ready"] is True, errors
+
+    # 勧める雛形は一から学ぶ雑音の除去の例
+    assert view["skeleton_type"] == "assembly"
+    assert view["handoff"]["model"]["example"] == "denoise_audio"
+    assert view["handoff"]["model"]["target_kind"] == "audio"
+
+    # 書き出した問題のレシピの下書き (データの分析の段階が読む) は, 正解の
+    # 音声を入力にそろえる手順と, 正解の音声ごとの分割と, 長さを 4 秒に
+    # そろえる 1 件ごとの前処理
+    assert view["exportable"] is True, view["export_error"]
+    target = tmp_path / "project"
+    written = client.post(f"{url}/project", json={"path": str(target)})
+    assert written.status_code == 200, written.json()
+    start = ml_quest.recipe_from(
+        ml_quest.load_problem(target / "problem.yaml")
+    )
+    recipe = start["recipe"]
+    assert recipe["target"] == "clean"
+    assert recipe["target_steps"] == [{"op": "align_audio"}]
+    assert (recipe["split"]["method"], recipe["split"]["column"]) == (
+        "group", "clean"
+    )
+    assert [step["op"] for step in recipe["item_steps"]] == [
+        "resample", "mix_channels", "fix_length"
+    ]
+    assert recipe["item_steps"][-1]["seconds"] == 4
+
+
 def fake_describe(
     names: list[str], check: bool = True
 ) -> list[dict[str, Any]]:
