@@ -1,6 +1,6 @@
 # ML-Pathfinder 操作ガイド
 
-ML-Pathfinder の使い方を, 問題を作ってから学習のプロジェクトを書き出すまで, 画面の順に説明する. 初めて触るときは, [ML-Studio のチュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md) (気象庁のデータで, 3 日後に傘を持っていくかを決める) の順に問題を作ると, 自分の課題をどう持ち込むかが分かる. 4 章を試すには, 手元のデータか ML-EDA のデータセットが必要. 設計の方針と API は [DESIGN.md](DESIGN.md) を参照.
+ML-Pathfinder の使い方を, 問題を作ってから学習のプロジェクトを書き出すまで, 画面の順に説明する. 初めて触るときは, [ML-Studio のチュートリアル](https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md) (気象庁のデータで, 3 日後に傘を持っていくかを決める) の順に問題を作ると, 自分の課題をどう持ち込むかが分かる. 4 章を試すには, 手元のデータか ML-EDA のデータセットが必要.
 
 ## 目次
 

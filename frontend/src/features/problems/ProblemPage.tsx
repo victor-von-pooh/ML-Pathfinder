@@ -399,7 +399,7 @@ function joinFindings(own: Finding[], extra: Finding[]): Finding[] {
  * 問いは確認に並べず, 残りの数と次に答える問いを 1 つだけ出す (答える前から確認が長く並ばないように).
  * 見直すところは書き出しを止めないことと, 後の段階で使う問いならその使い道を添える (要点の「見直す
  * <数> 件」と同じものを, 書き出す前に何をすればよいか分かる形で出すため). ③ の「注意と参考」は注意と
- * 参考を全て並べる (段階を済みにさせないのはエラーだけのため. R32)
+ * 参考を全て並べる (段階を済みにさせないのはエラーだけのため)
  */
 function FindingsCard({
   problem,
@@ -1098,7 +1098,7 @@ export function ProblemPage() {
   const exportParam = params.get('export')
   const scrolledTo = useRef<string | null>(null)
   // 行き先が段だけを指す (検索の引数 handoff だけで, 節も書き出しも指さない) か. ③ の受け渡しの欄を
-  // 指すので, ③ を開いて始める (R32 の「指す欄を開いて出す」). 開いた画面のまま行き先が段だけに
+  // 指すので, ③ を開いて始める. 開いた画面のまま行き先が段だけに
   // 替わったときは, ③ の key を替えて開き直す. 節を選んで外れたときは, 開いた形のまま残す
   const handoffOnly = params.has('handoff') && !params.has('section') && !params.has('export')
   const [handoffShown, setHandoffShown] = useState(handoffOnly)
@@ -1235,7 +1235,7 @@ export function ProblemPage() {
   }, [askedExport, loaded, loadFailed, setParams])
   // 手元のデータが入っているか (段に分けていない問題の欄に出す)
   const attached = sources.some((q) => typeof q.value === 'string' && q.value !== '')
-  // 読み込み中も見出しを置く (R12). 名前が分かるまでは識別子でなく帯を出す (識別子はユーザーには
+  // 読み込み中も見出しを置く. 名前が分かるまでは識別子でなく帯を出す (識別子はユーザーには
   // 意味が分からず, 違う問題を開いたように見えるため)
   if (query.isPending)
     return (
@@ -1255,7 +1255,7 @@ export function ProblemPage() {
         <Spinner />
       </>
     )
-  // 開けないときも段階の頭へ戻る道と画面の見出しを置く (R12 の見出し)
+  // 開けないときも段階の頭へ戻る道と画面の見出しを置く
   if (query.error)
     return (
       <>
@@ -1381,7 +1381,7 @@ export function ProblemPage() {
   const broke = new Set(
     shownFindings.filter((f) => f.level === 'error').map((f) => findingQuestion(problem, f.id)?.id),
   )
-  // ② 調整する欄に置く問い (R32). 答えなくても書き出せて, 流れで問わない任意の問い. 答えで後の問いが
+  // ② 調整する欄に置く問い. 答えなくても書き出せて, 流れで問わない任意の問い. 答えで後の問いが
   // 変わる問い (gate), 手元のデータの場所 (必須の問いと並ぶ決めること), 型が答えを入れる問い (① の
   // 型の欄で開け閉めする), エラーの付いた問いは ① に残す
   const adjustable = (question: Question): boolean =>
@@ -1428,7 +1428,7 @@ export function ProblemPage() {
   // 答えた問いは, 答えの要約 1 行に畳む. 次に答える問いのある節で, 次に答える問いが替わったときに, その
   // 節の答えた問いを畳む問いに足す. 次に答える問い, 確認の付いた問い, 入力中の問い (focus があるか書き
   // かけがある), 保存中か保存に失敗した問い, 列を選び終える前の問い, 手元のデータの問いは足さない. 押して
-  // 開いた問いは畳まない (DESIGN の「答えた問いを畳む」)
+  // 開いた問いは畳まない
   const foldable = (question: Question): boolean => {
     const key = `${id}:${question.id}`
     return (
@@ -2286,7 +2286,7 @@ export function ProblemPage() {
         </div>
       </div>
       <div className="mt-6 flex flex-col gap-6">
-        {/* ② 調整する欄 (R32). たたんだ行に, 答えた任意の問いと読み方を決めたデータの数を出す */}
+        {/* ② 調整する欄. たたんだ行に, 答えた任意の問いと読み方を決めたデータの数を出す */}
         <div ref={adjustRef} className="flex flex-col">
           <Fold
             key={`${id}:${adjustCount}`}
@@ -2407,7 +2407,7 @@ export function ProblemPage() {
             </div>
           </Fold>
         </div>
-        {/* ③ 詳しく見る欄 (R32). 次にすることのバーが段だけを指して (?handoff=<段>) 開いたときは,
+        {/* ③ 詳しく見る欄. 次にすることのバーが段だけを指して (?handoff=<段>) 開いたときは,
           受け渡しの欄を見せるために開いて始める */}
         <div ref={detailsRef} className="flex flex-col">
           <Fold

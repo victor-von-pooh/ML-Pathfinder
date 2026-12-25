@@ -75,7 +75,7 @@ export function oneLine(text: string): string {
 
 /**
  * 4 の節の「何を決めますか」で選べる, 3 の節の打ち手の文. 機械学習で手伝う行を先に並べ, 改行は
- * 空白にそろえる. 空の打ち手は出さず, 同じ文の打ち手は 1 つにする (DESIGN の「決めることを打ち手から選ぶ」)
+ * 空白にそろえる. 空の打ち手は出さず, 同じ文の打ち手は 1 つにする
  */
 export function leverChoices(value: unknown): string[] {
   const rows = toLevers(value)

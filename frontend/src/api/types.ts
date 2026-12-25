@@ -747,7 +747,7 @@ export interface Sensitivity {
   notes: string[]
 }
 
-/** 段階の進捗 (GET /progress. ML-Studio の R13. partial は答えていない必須の問いを残して書き出した途中) */
+/** 段階の進捗 (GET /progress. partial は答えていない必須の問いを残して書き出した途中) */
 export interface StageProgress {
   state: 'none' | 'partial' | 'done' | 'stale'
   summary: string

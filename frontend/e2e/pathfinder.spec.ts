@@ -227,14 +227,14 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   expect(readme).not.toContain('書き出した時点で残っていた直すところ')
 })
 
-// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らないパス
+// ML-Studio の共通の部品: 見出し, 欄の区域, ダイアログの focus と閉じ方, 知らないパス
 test('画面の頭の見出しは 1 つで, 欄は区域になり, ダイアログは欄に focus を置いて Esc で戻る', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('問題の設定')
   await expect(page.getByRole('region', { name: '新しく作る' })).toBeVisible()
-  // 段階の画面の範囲 (ML-Studio の R9) は 1 つ
+  // 段階の画面の範囲は 1 つ
   await expect(page.locator('[data-stage-root]')).toHaveCount(1)
 
   await openSample(page, FORECAST_SAMPLE)

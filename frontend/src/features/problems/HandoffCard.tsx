@@ -1203,8 +1203,8 @@ function levelText(level: number): string {
 }
 
 /**
- * 発注に使う水準 τ = 品切れの損 / (品切れの損 + 売れ残りの損) (ML-Quest の docs/DESIGN.md の
- * 5 節の発注の判断の式. 出すだけで, 学ぶ水準と発注の数は ML-Quest と ML-Inference が決める).
+ * 発注に使う水準 τ = 品切れの損 / (品切れの損 + 売れ残りの損) (ML-Quest の
+ * 発注の判断の式. 出すだけで, 学ぶ水準と発注の数は ML-Quest と ML-Inference が決める).
  * 2 つの損が有限の正の数でなければ null
  */
 function orderLevel(decision: Decision | null): number | null {

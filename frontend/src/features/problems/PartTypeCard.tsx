@@ -34,7 +34,7 @@ function answerText(problem: Problem, id: string): string {
 }
 
 /**
- * 5 の節の段ごとの問いの頭に出す「型」の欄 (DESIGN の「段の型」). よくある答えの組み合わせを
+ * 5 の節の段ごとの問いの頭に出す「型」の欄. よくある答えの組み合わせを
  * カードで選ぶと, 役割から問題の種類までの答えがまとめて入る. 7 問ほどを 1 つずつ選ぶのは重いため
  */
 export function PartTypeCard({

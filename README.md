@@ -69,7 +69,6 @@ make serve   # 画面をビルドして http://127.0.0.1:8770 で起動 (使う�
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面の順に操作を説明する (問いの答え方, データの入れ方, 書き出した後にすること). 最後の章は「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり (ML-Quest との約束, 画面, API, 用語, 保存場所, 安全)
 
 ## 開発
 
@@ -89,7 +88,7 @@ README の画面の例 (`docs/images/`) は次の手順で撮る. `cd frontend &
 | `backend/` | API (Python, FastAPI). ML-Quest を呼び, 問題を保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Quest/` | submodule (問題の設定のライブラリ) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 
