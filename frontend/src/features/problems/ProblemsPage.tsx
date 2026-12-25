@@ -88,7 +88,7 @@ export function ProblemsPage() {
                       <li>{STAGE_NAMES.train}</li>
                       <li>{STAGE_NAMES.infer}</li>
                     </ol>
-                    <p>自分の課題なら、右の欄で名前を書いて作ります。</p>
+                    <p>右の欄で名前を書いて作ります。</p>
                   </div>
                 ) : (
                   '右の欄で名前を書いて作るか、書き出した problem.yaml を取り込むか、リポジトリの ml-studio フォルダから作ってください。'
