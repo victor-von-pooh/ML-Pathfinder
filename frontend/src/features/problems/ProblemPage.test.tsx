@@ -15,7 +15,7 @@ afterEach(() => {
 })
 
 /** 文の欄に書いて「確定」を押す (確定した答えの欄は, 先に「修正」で開く) */
-/** たたんだ欄 (② 調整する, ③ 詳しく見る) を開く (R32 の 3 つの欄) */
+/** たたんだ欄 (② 調整する, ③ 詳しく見る) を開く */
 async function openFold(title: '調整する' | '詳しく見る') {
   const toggle = await screen.findByRole('button', { name: new RegExp(`^${title}`) })
   if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)

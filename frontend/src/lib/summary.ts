@@ -17,7 +17,7 @@ function choiceText(question: Question, value: unknown): string {
 }
 
 /**
- * 答えた問いを畳んだときに出す, 答えの 1 行の要約 (DESIGN の「答えた問いを畳む」).
+ * 答えた問いを畳んだときに出す, 答えの 1 行の要約.
  * 文は改行を空白にし, 並びは「、」でつなぐ. 形の決まらない答え (段のつなぎなど) は「回答済み」
  *
  * @param question - 答えた問い

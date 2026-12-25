@@ -146,7 +146,7 @@ export function createApi(base: string) {
         part?: number | null
       },
     ) => request<ProjectResult>(`${base}/problems/${id}/project`, json('POST', body)),
-    // 段階の進捗 (ML-Studio の R13. 書き出しが済んだか, 古いかを見るため)
+    // 段階の進捗 (書き出しが済んだか, 古いかを見るため)
     progress: (id: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(id)}`),
     remove: (id: string) => request<void>(`${base}/problems/${id}`, { method: 'DELETE' }),

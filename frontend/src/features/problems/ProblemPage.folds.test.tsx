@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Info, Problem, Question } from '../../api/types'
 import { ProblemPage } from './ProblemPage'
 
-// 問題の画面の 3 つの欄 (ML-Studio の DESIGN の R32) の振り分けと, たたんだまま使ったときの動き.
+// 問題の画面の 3 つの欄の振り分けと, たたんだまま使ったときの動き.
 // 既存のテストは欄を開いて中身を確かめるので, ここでは ② と ③ を開かずに ① だけで使えることと,
 // どの部品がどの欄に入るかを確かめる
 

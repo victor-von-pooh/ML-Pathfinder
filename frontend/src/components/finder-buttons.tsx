@@ -1,7 +1,7 @@
 /**
  * 「Finder で選ぶ」のボタンの部品. ML-Studio の parts/finder-buttons.tsx が正で, 各アプリは
  * frontend/src/components/finder-buttons.tsx にコピーして使う (コピーを直さない. 変えるときは
- * 正を直してからコピーし直す. ML-Studio の docs/DESIGN.md の R21)
+ * 正を直してからコピーし直す)
  */
 import clsx from 'clsx'
 import { FolderSearch } from 'lucide-react'
