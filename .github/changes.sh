@@ -26,7 +26,7 @@ jobs_for() {
     frontend/src/components/common.tsx | frontend/src/components/common-utils.ts) echo all; return ;;
     backend/tests/screen_words.json | frontend/src/screenWords.json) echo all; return ;;
     # テストが読む文書 (test_screen_words.py が使わない語を探す)
-    README.md | docs/GUIDE.md) echo backend; return ;;
+    README.md) echo backend; return ;;
     # 文書
     docs/* | LICENSE) return ;;
     backend/*) echo backend e2e; return ;;

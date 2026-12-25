@@ -37,14 +37,11 @@ function renderEmpty(embedded: boolean) {
 }
 
 describe('ProblemsPage の空の一覧', () => {
-  it('ML-Studio の下では 5 つの段階の流れと, チュートリアルへの案内を出す', async () => {
+  it('ML-Studio の下では 5 つの段階の流れを出す (チュートリアルは ML-Studio のバーから開くのでリンクを出さない)', async () => {
     renderEmpty(true)
     const flow = await screen.findByRole('list', { name: '5 つの段階の流れ' })
     expect(flow.querySelectorAll('li')).toHaveLength(5)
-    expect(screen.getByRole('link', { name: 'ML-Studio のチュートリアル' })).toHaveAttribute(
-      'href',
-      'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md',
-    )
+    expect(screen.queryByRole('link', { name: /チュートリアル/ })).toBeNull()
     expect(flow.querySelector('li')).toHaveTextContent(
       '問題の設定: 問題を作り、手元のデータを入れて問いに答える。答えがそろったら「書き出す」を押す',
     )

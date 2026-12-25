@@ -19,9 +19,6 @@ import { formatTime, nextSectionText } from '../../lib/format'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { RepositoryImport } from './RepositoryImport'
 
-/** ML-Studio のチュートリアル (初めて触る人が問題を作って 5 つの段階を通す手順) */
-const TUTORIAL_URL = 'https://github.com/victor-von-pooh/ML-Studio/blob/main/docs/TUTORIAL.md'
-
 /** 一覧の行の状態 (渡せる, 機械学習を使わないで終えた, 直すところ, 途中) */
 function Status({ item }: { item: ProblemItem }) {
   if (item.ready) return <Badge tone="done">後続の段階に渡せる</Badge>
@@ -81,18 +78,6 @@ export function ProblemsPage() {
               <EmptyState icon={Compass} title="まだ問題がありません" level={3}>
                 {embedded ? (
                   <div className="flex flex-col gap-2 text-left">
-                    <p>
-                      初めてなら{' '}
-                      <a
-                        href={TUTORIAL_URL}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-accent-text underline"
-                      >
-                        ML-Studio のチュートリアル
-                      </a>{' '}
-                      の順に、傘を持っていくかを決める問題を作って試してください。
-                    </p>
                     <ol aria-label="5 つの段階の流れ" className="list-decimal pl-5">
                       <li>
                         {STAGE_NAMES.problem}:
