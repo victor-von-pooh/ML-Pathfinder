@@ -88,7 +88,7 @@ README の画面の例 (`docs/images/`) は次の手順で撮る. `cd frontend &
 | `backend/` | API (Python, FastAPI). ML-Quest を呼び, 問題を保存する |
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Quest/` | submodule (問題の設定のライブラリ) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 
