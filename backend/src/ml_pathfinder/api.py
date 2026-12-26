@@ -596,7 +596,9 @@ def local_path(text: str) -> Path:
     return path
 
 
-def progress_of(items: list[dict[str, Any]]) -> dict[str, Any]:
+def progress_of(
+    items: list[dict[str, Any]], titles: dict[int, str]
+) -> dict[str, Any]:
     """
     要る問いのうち答えた数を, 節ごとと全体で数える関数
 
@@ -604,6 +606,9 @@ def progress_of(items: list[dict[str, Any]]) -> dict[str, Any]:
     ----------
     items: list[dict[str, Any]]
         問いの並び (ml_quest.questions の結果)
+    titles: dict[int, str]
+        節の番号から名前 (ml_quest.section_titles の結果. 課題の種類で
+        変わる)
 
     Returns
     ----------
@@ -612,8 +617,7 @@ def progress_of(items: list[dict[str, Any]]) -> dict[str, Any]:
     """
     # 今要る問いのうち, 要るものだけの数え上げ
     sections: dict[int, dict[str, int]] = {
-        number: {"answered": 0, "required": 0}
-        for number in ml_quest.SECTIONS
+        number: {"answered": 0, "required": 0} for number in titles
     }
     for item in items:
         if not item["applies"] or not item["required"]:
@@ -625,7 +629,7 @@ def progress_of(items: list[dict[str, Any]]) -> dict[str, Any]:
         "answered": sum(c["answered"] for c in sections.values()),
         "required": sum(c["required"] for c in sections.values()),
         "sections": [
-            {"number": number, "title": ml_quest.SECTIONS[number], **counts}
+            {"number": number, "title": titles[number], **counts}
             for number, counts in sections.items()
         ],
     }
@@ -801,7 +805,7 @@ def problem_view(
         "updated_at": problem.get("updated_at"),
         "uses_ml": uses,
         "questions": items,
-        "progress": progress_of(items),
+        "progress": progress_of(items, ml_quest.section_titles(problem)),
         "findings": findings,
         "summary": ml_quest.describe(problem),
         **whole,
@@ -2876,7 +2880,7 @@ def part_step(
         item: dict[str, Any], at: Optional[int] = part
     ) -> dict[str, Any]:
         number = item["section"]
-        title = ml_quest.SECTIONS[number]
+        title = ml_quest.section_titles(current)[number]
         detail = f"「{number}. {title}」に答えていない問いがあります。"
         if at != part and at is not None:
             detail = (f"「{part_name(current, at)}」の段の「{number}. {title}」"

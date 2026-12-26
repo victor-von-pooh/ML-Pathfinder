@@ -536,7 +536,7 @@ test('確認の次に答える問いへ移ると, その入力に移る', async 
   await expect(page.getByRole('textbox', { name: questionTitle('issue.owner') })).toBeFocused()
 })
 
-test('課題の種類で前半の問いが変わり, 決める課題に戻すと前の答えが出る', async ({ page }) => {
+test('課題の種類で前半と損得の問いが変わり, 決める課題に戻すと前の答えが出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, '解約の引き止め')
   const nav = page.getByRole('navigation', { name: '問いの節' })
@@ -556,9 +556,15 @@ test('課題の種類で前半の問いが変わり, 決める課題に戻すと
   await expect(summary).toContainText('作りたいもの: ')
   await expect(summary).not.toContainText('解けたと言える指標: ')
 
-  // 前に答えた損得が残るので, 種類か損得を見直すよう伝える
+  // 損得を聞かないので 7 の節の名前が変わり, 前に答えた損得を使わないことを伝える
+  const costs = nav.getByRole('button', { name: /^7\b/ })
+  await expect(costs).not.toContainText('損得')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText(
+    '前に答えた行動の損得と制約は、「モデルや仕組みを作る」課題では使いません',
+  )
+  // 損得の要る使い道は選べなくなるので, 前に選んだ答えの選び直しを確認の欄で伝える
   await expect(page.getByRole('region', { name: '確認' })).toContainText(
-    '7 の節に行動の損得が書かれています',
+    '「決まりで自動に決める」を選べるのは、「出力を使って何かを決める」課題だけです',
   )
 
   // 次の節へ進むと, 問いの無い節を飛ばして 5 の節を出す
@@ -571,6 +577,9 @@ test('課題の種類で前半の問いが変わり, 決める課題に戻すと
   await expect(page.getByRole('textbox', { name: '何を知りたいですか', exact: true })).toBeVisible()
   await chooseValue(page, kind, 'decide')
   await expect(summary).toContainText('解けたと言える指標: ')
+  await expect(costs).toContainText('損得と制約')
+  await costs.click()
+  await expect(page.getByLabel(questionTitle('action.decision')).first()).toBeVisible()
   await front[2].click()
   await unfold(page)
   await expect(page.getByRole('textbox', { name: what, exact: true })).toHaveValue(

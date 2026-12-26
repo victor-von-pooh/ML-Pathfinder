@@ -1339,6 +1339,51 @@ def test_progress_next(
     assert progress(plain["id"])["next"] is None
 
 
+@pytest.mark.parametrize(("example", "title"), [
+    (CLASSIFICATION_SAMPLE, "比べる相手と制約"), (EFFECT_SAMPLE, "制約"),
+])
+def test_section_title_follows_kind(
+    client: TestClient, example: str, title: str
+) -> None:
+    """
+    課題の種類を変えると 7 の節の名前が変わり, 決める課題に戻すと元に戻る
+    ことと, 前に答えた損得をファイルから消さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    example: str
+        ML-Quest の見本の名前
+    title: str
+        損得を聞かない課題での 7 の節の名前
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems", json={"example": example}).json()
+    url = f"/api/problems/{view['id']}"
+    decision = next(item["value"] for item in view["questions"]
+                    if item["id"] == "action.decision")
+    assert decision
+
+    # 決める, 作る, 知る, 決めるの順に種類を変える
+    for kind, expected in (("decide", "損得と制約"), ("build", title),
+                           ("learn", title), ("decide", "損得と制約")):
+        changed = client.put(f"{url}/answers", json={
+            "id": "issue.kind", "value": kind
+        })
+        assert changed.status_code == 200
+        found = changed.json()
+        assert [item["title"] for item in found["progress"]["sections"]
+                if item["number"] == 7] == [expected]
+        question = next(item for item in found["questions"]
+                        if item["id"] == "action.decision")
+        assert question["applies"] is (kind == "decide")
+        assert question["value"] == decision
+
+
 def test_progress_declined(client: TestClient) -> None:
     """
     機械学習を使わないと決めた問題の GET /progress が, 書き出しを求めず,
@@ -5834,6 +5879,15 @@ def test_progress_next_other_part_first(
         "path": f"{base}?section=7&handoff=1",
         "part": "傘",
     }
+
+    # 損得を聞かない種類の課題では, 7 の節の名前を画面の節の一覧と揃える
+    client.put(f"{url}/answers", json={"id": "issue.kind", "value": "build"})
+    sections = client.get(url).json()["progress"]["sections"]
+    title = next(item["title"] for item in sections if item["number"] == 7)
+    assert title == "比べる相手と制約"
+    asked = next_of("傘")
+    assert asked is not None
+    assert asked["detail"] == f"「7. {title}」に答えていない問いがあります。"
 
     # 1 段目の 6 の節に流れで問う任意の問いが残っても, 傘の段の次にすることは
     # 7 の節の必須の問いを指したまま (問題の画面の要点と確認の欄と同じ節)
