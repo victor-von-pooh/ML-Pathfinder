@@ -556,7 +556,7 @@ test('課題の種類で前半の問いが変わり, 決める課題に戻すと
   await expect(summary).toContainText('作りたいもの: ')
   await expect(summary).not.toContainText('解けたと言える指標: ')
 
-  // 前の答えの損得が残るので, 種類か損得を見直すよう伝える
+  // 前に答えた損得が残るので, 種類か損得を見直すよう伝える
   await expect(page.getByRole('region', { name: '確認' })).toContainText(
     '7 の節に行動の損得が書かれています',
   )

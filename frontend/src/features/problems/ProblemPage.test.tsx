@@ -2581,7 +2581,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     await act(() => client.invalidateQueries())
     await waitFor(() => expect(screen.queryByRole('note')).toBeNull())
 
-    // 分解を聞かない課題に変えた後に残る答えでは出さない
+    // 分解を聞かない課題に変えたら, 前の答えが残っていても出さない
     answer.flags = [true, true]
     await act(() => client.invalidateQueries())
     expect(await screen.findByRole('note')).toBeInTheDocument()

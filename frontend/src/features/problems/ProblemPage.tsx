@@ -106,8 +106,8 @@ function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) 
 }
 
 /**
- * 課題の分解 (3 の節) で「機械学習で手伝う」に印を付けた行. 分解を聞かない課題 (種類を後から
- * 変えると, 前の答えは残る) では空
+ * 課題の分解 (3 の節) で「機械学習で手伝う」に印を付けた行. 分解を聞かない課題では空
+ * (種類を後から変えると前の答えが残るので, 答えがあっても使わない)
  */
 function extraMlRows(problem: Problem) {
   const decomposition = problem.questions.find((q) => q.id === 'decomposition' && q.applies)
