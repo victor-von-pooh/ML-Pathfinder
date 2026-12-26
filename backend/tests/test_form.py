@@ -1,0 +1,459 @@
+from pathlib import Path
+from typing import Any, Optional
+
+import pytest
+from fastapi.testclient import TestClient
+from ml_quest.form import OWN
+from samples import FORECAST_SAMPLE
+
+from ml_pathfinder.app import create_app
+
+# テストのトークン
+TOKEN = "test-token"
+
+# 数枚の写真から 3D を 1 回で出すモデルの課題. 近い雛形はあるが, 答えの
+# 全てを使う雛形は無い
+SCENE = {"keeps": ["scene", "model"], "materials": ["image"],
+         "shapes": ["three_d"], "clues": ["formula"]}
+
+# 音声の潜在空間の課題. 近い雛形も無い
+LATENT = {"keeps": ["representation"], "materials": ["wave"],
+          "shapes": ["latent"], "clues": ["self"]}
+
+# 表のクラス分類の課題. 答えの全てを使う雛形が 1 つある
+CLASSIFY = {"keeps": ["answers"], "materials": ["table"],
+            "shapes": ["class"], "clues": ["labels"]}
+
+# 書き終えた問題の, 問題の設定の段階の短い文
+WRITTEN_SUMMARY = ("課題の形を書き終えました。合う雛形が無いので、学習の"
+                   "コードは書き出しません。")
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    """
+    一時ディレクトリを保存場所にしたアプリのユーザーを作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークン付きのユーザー
+    """
+    # トークンをヘッダーで渡す
+    app = create_app(data_dir=tmp_path / "home", token=TOKEN,
+                     allowed_hosts=["testserver"])
+    client = TestClient(app, headers={"x-pathfinder-token": TOKEN})
+
+    return client
+
+
+def started(client: TestClient) -> str:
+    """
+    機械学習でものを作る課題の問題を作り, 5 の節の部品の問いの手前まで
+    答える関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    url: str
+        問題の API の場所
+    """
+    view = client.post("/api/problems", json={"name": "課題の形"}).json()
+    url = f"/api/problems/{view['id']}"
+    reply(client, url, {"issue.kind": "build", "issue.pain": "作りたいもの",
+                        "ml.use": True})
+
+    return url
+
+
+def reply(
+    client: TestClient, url: str, answers: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    問いに順に答えて, 最後の問題の画面の値を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+    answers: dict[str, Any]
+        問いの識別子から答え
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        最後の問いに答えた後の値
+    """
+    view: dict[str, Any] = {}
+    for key, value in answers.items():
+        response = client.put(f"{url}/answers",
+                              json={"id": key, "value": value})
+        assert response.status_code == 200, response.text
+        view = response.json()
+
+    return view
+
+
+def shaped(
+    client: TestClient, url: str, form: dict[str, list[str]], part: int = 0,
+    **others: Any
+) -> dict[str, Any]:
+    """
+    段の課題の形の問いに答える関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+    form: dict[str, list[str]]
+        部品の名前から答え
+    part: int = 0
+        段の番号
+    **others: Any
+        段の他の問いの答え (名前から値)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        最後の問いに答えた後の値
+    """
+    view = reply(client, url, {
+        f"ml.parts.{part}.{name}": value
+        for name, value in {**form, **others}.items()})
+
+    return view
+
+
+def progress(
+    client: TestClient, url: str, part: Optional[str] = None
+) -> dict[str, Any]:
+    """
+    問題の設定の段階の進みを読む関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+    part: Optional[str] = None
+        段の名前
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        state, summary, back, next
+    """
+    params = {"problem": url.rsplit("/", 1)[1]}
+    if part is not None:
+        params["part"] = part
+    found: dict[str, Any] = client.get("/api/progress",
+                                       params=params).json()
+
+    return found
+
+
+def question(view: dict[str, Any], key: str) -> dict[str, Any]:
+    """
+    問題の画面の値から, 1 つの問いを取り出す関数
+
+    Parameters
+    ----------
+    view: dict[str, Any]
+        問題の画面の値
+    key: str
+        問いの識別子
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        問い
+    """
+    found: dict[str, Any] = next(item for item in view["questions"]
+                                 if item["id"] == key)
+
+    return found
+
+
+def test_own_problem_finishes(client: TestClient) -> None:
+    """
+    合う雛形の無い課題は, 必須の問いに答え終えると済みになり, 書き出しや
+    直すところを促さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 近い雛形があるうちは役割が自動で入らず, 使わない答えを添えて聞く
+    url = started(client)
+    asked = shaped(client, url, SCENE, what="場面の 3D")
+    role = question(asked, "ml.parts.0.role")
+    assert role["value"] is None and not role["derived"]
+    assert "数式や観測の仕組み" in role["choices"][0]["note"]
+    assert not asked["own"]
+
+    # 合う雛形は無いと答えると, 残りの必須の問いに答えるまで途中
+    chosen = reply(client, url, {"ml.parts.0.role": OWN})
+    assert chosen["own"] and not chosen["written"] and not chosen["ready"]
+    assert chosen["part_types"][0]["types"] == []
+    before = progress(client, url)
+    assert before["state"] == "none"
+    assert before["next"]["label"] == "問いに答える"
+    assert "書き出" not in before["summary"] + before["next"]["detail"]
+
+    # 必須の問いが無くなると済み. 次にすることは無い
+    view = reply(client, url, {"ml.parts.0.baseline": "最適化した 3D",
+                               "verification.success": "見分けが付かない"})
+    assert view["written"] and not view["ready"] and not view["finished"]
+    assert not view["exportable"]
+    assert any("数式や観測の仕組み" in text for text in view["summary"])
+    assert progress(client, url) == {
+        "state": "done", "summary": WRITTEN_SUMMARY, "back": None,
+        "next": None}
+
+    # 一覧でも書き終えたと分かる
+    row = client.get("/api/problems").json()[0]
+    assert row["written"] and not row["ready"] and not row["finished"]
+
+
+def test_own_problem_with_error(client: TestClient) -> None:
+    """
+    合う雛形の無い課題に直すところが残れば済みにせず, 直しても書き出せない
+    ので「書き出せる」と言わないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 目指す値だけを数でなくして, 指標の向きと食い違わせる
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    view = shaped(client, url, LATENT)
+    assert view["own"]
+    better = question(view, "issue.kpi.better")["value"]
+    current, target = (1, 5) if better == "lower" else (5, 1)
+    broken = reply(client, url, {"issue.kpi.current": current,
+                                 "issue.kpi.target": target})
+    errors = [item for item in broken["findings"]
+              if item["level"] == "error"]
+    assert errors
+    found = progress(client, url)
+    assert found["state"] == "none" and not broken["written"]
+    assert found["next"]["label"] == "直すところを直す"
+    assert "書き出" not in found["next"]["detail"]
+
+
+def test_role_filled_from_form(client: TestClient) -> None:
+    """
+    課題の形の答えから自動で入った役割に印が付き, 選び直すと外れることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 答えの全てを使う雛形が 1 つ
+    url = started(client)
+    view = shaped(client, url, CLASSIFY)
+    role = question(view, "ml.parts.0.role")
+    assert role["value"] == "predict" and role["derived"]
+    assert not question(view, "ml.parts.0.keeps")["derived"]
+
+    # 自分で選び直した役割には付かない
+    other = next(item["value"] for item in role["choices"]
+                 if item["value"] not in ("predict", OWN))
+    picked = question(reply(client, url, {"ml.parts.0.role": other}),
+                      "ml.parts.0.role")
+    assert picked["value"] == other and not picked["derived"]
+
+    # 自動で入ったものと同じ役割を, 自分で選んでも付かない
+    again = question(reply(client, url, {"ml.parts.0.role": "predict"}),
+                     "ml.parts.0.role")
+    assert again["value"] == "predict" and not again["derived"]
+
+    # 近い雛形も無い課題は, 合う雛形は無いが自動で入る
+    latent = started(client)
+    own = question(shaped(client, latent, LATENT), "ml.parts.0.role")
+    assert own["value"] == OWN and own["derived"]
+
+
+def test_type_removed(client: TestClient) -> None:
+    """
+    型を選ぶと手元に残したいものが自動で決まり, 型を外すと部品の問いから
+    書き始められることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 型を選んだ段では, 部品の問いを流れで聞かない
+    url = started(client)
+    chosen = client.put(f"{url}/parts/0/type",
+                        json={"type": "forecasting"}).json()
+    keeps = question(chosen, "ml.parts.0.keeps")
+    assert keeps["answered"] and keeps["derived"]
+    assert not question(chosen, "ml.parts.0.shapes")["ask"]
+
+    # 型を外すと役割も消え, 部品の問いを順に聞く
+    manual = client.put(f"{url}/parts/0/type", json={"type": None}).json()
+    assert manual["part_types"][0]["state"]["manual"]
+    assert question(manual, "ml.parts.0.role")["value"] is None
+    assert not question(manual, "ml.parts.0.keeps")["answered"]
+    assert question(manual, "ml.parts.0.shapes")["ask"]
+
+
+def test_own_parts_finish(client: TestClient) -> None:
+    """
+    合う雛形の無い段だけの問題は, 答えようの無い問いを出さず, 全ての段を
+    書き終えると済みになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 合う雛形の無い段の後ろにも段を足せる
+    url = started(client)
+    first = shaped(client, url, LATENT, what="声の潜在空間",
+                   baseline="乱数の表現")
+    assert first["add_part_error"] is None
+    assert client.post(f"{url}/parts",
+                       json={"name": "生成"}).status_code == 200
+    reply(client, url, {"verification.success": "聞き分けられない",
+                        "action.part": "生成"})
+    assert progress(client, url)["state"] == "none"
+    view = shaped(client, url, {**SCENE, "materials": ["wave"]}, part=1,
+                  what="歌声", baseline="前の手法", role=OWN)
+
+    # つなぐ列が無いので, つなぎの問いと前の段の役割のエラーは出さない
+    assert not question(view, "ml.parts.1.from")["applies"]
+    assert [item for item in view["findings"]
+            if item["level"] == "error"] == []
+    assert view["own"] and view["written"]
+    assert [part["own"] for part in view["parts"]] == [True, True]
+    assert all(part["handoff"] is not None for part in view["parts"])
+    assert any("声の潜在空間" in text for text in view["parts"][0]["summary"])
+    for part in (None, "1 段目", "生成"):
+        found = progress(client, url, part)
+        assert found["state"] == "done" and found["next"] is None
+
+
+def test_own_part_beside_template(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    合う雛形の無い段と雛形のある段が並ぶ問題は, 雛形のある段の書き出しだけを
+    促し, 書き出すと全体が済みになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 前の段が潜在空間, 後ろの段がクラス分類
+    url = started(client)
+    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現")
+    client.post(f"{url}/parts", json={"name": "判定"})
+    reply(client, url, {"verification.success": "話者が分かる",
+                        "action.part": "判定"})
+    view = shaped(client, url, CLASSIFY, part=1, what="話者")
+    assert not view["own"] and not view["written"]
+    assert not question(view, "ml.parts.1.from")["applies"]
+    assert progress(client, url, "1 段目")["state"] == "done"
+
+    # 次にすることは, 雛形のある段の問い
+    whole = progress(client, url)
+    assert whole["state"] == "none"
+    assert whole["next"]["part"] == "判定"
+
+    # 雛形のある段の答えがそろうと書き出せて, 書き出すと全体が済み
+    table = tmp_path / "voice.csv"
+    table.write_text("".join(
+        ["pitch,power,speaker\n"]
+        + [f"{index % 7},{index % 5},{'ab'[index % 2]}\n"
+           for index in range(80)]), encoding="utf-8")
+    assert client.post(f"{url}/data", json={
+        "path": str(table), "part": 1}).status_code == 200
+    view = reply(client, url, {
+        "ml.parts.1.unit": "row", "ml.parts.1.method": "scratch",
+        "ml.parts.1.task": "classification",
+        "ml.parts.1.target.column": "speaker",
+        "ml.parts.1.baseline": "多い方の話者",
+        "ml.parts.1.evaluation.metric": "accuracy",
+        "ml.parts.1.information.known": ["pitch", "power"]})
+    assert view["ready"] and view["parts"][1]["exportable"]
+    step = progress(client, url)["next"]
+    assert step["label"] == "書き出す" and step["part"] == "判定"
+    written = client.post(f"{url}/project", json={
+        "path": str(tmp_path / "judge"), "part": 1})
+    assert written.status_code == 200, written.text
+    assert progress(client, url)["state"] == "done"
+
+
+def test_link_still_required(client: TestClient) -> None:
+    """
+    前の段に出力の列があれば, 後ろの段のつなぎを今までどおり求めることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 前の段が列の予測なら, 後ろの段に合う雛形が無くてもつなぎを聞く
+    view = client.post("/api/problems",
+                       json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    client.post(f"{url}/parts", json={"name": "表現"})
+    view = shaped(client, url, LATENT, part=1)
+    assert question(view, "ml.parts.1.from")["applies"]
+    assert "ml.parts.1.from" in [item["id"] for item in view["findings"]
+                                 if item["level"] == "error"]

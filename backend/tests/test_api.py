@@ -5896,7 +5896,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     # あり, 前の答えていない問いより後の問いは畳まれるので, 先に答えていない問いへ)
     assert next_of("傘") == {
         "label": "問いに答える",
-        "detail": "「5. 機械学習の役割」に答えていない問いがあります。",
+        "detail": "「5. 作るもの」に答えていない問いがあります。",
         "path": f"{base}?section=5&handoff=1",
         "part": "傘"
     }
@@ -5932,7 +5932,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 200
     assert next_of("傘") == {
         "label": "問いに答える",
-        "detail": "「5. 機械学習の役割」に答えていない問いがあります。",
+        "detail": "「5. 作るもの」に答えていない問いがあります。",
         "path": f"{base}?section=5&handoff=1",
         "part": "傘"
     }
