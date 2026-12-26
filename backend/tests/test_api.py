@@ -2411,6 +2411,171 @@ def test_import_drops_theme(client: TestClient, tmp_path: Path) -> None:
     assert yaml.safe_load(file.read_text(encoding="utf-8")) == saved
 
 
+# テーマの写しに入れる問いと評価
+THEME = {
+    "id": "0123456789ab",
+    "question": {"text": "使ってよいか", "kind": "usable"},
+    "evaluation": {"method": "fixed",
+                   "metric": {"name": "accuracy", "better": "higher"},
+                   "guards": []},
+}
+
+
+def test_write_theme(client: TestClient, tmp_path: Path) -> None:
+    """
+    テーマの写しを書いて外せることと, 写しで答えのバージョンが変わらず, 同じ
+    写しではファイルを書き直さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 書いた写しは ML-Quest で読める
+    view = client.post("/api/problems", json={"name": "写し"}).json()
+    url = f"/api/problems/{view['id']}/theme"
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    before = yaml.safe_load(file.read_text(encoding="utf-8"))
+    written = client.put(url, json={"theme": THEME})
+    assert written.status_code == 200, written.text
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    assert problem["theme"] == written.json()["theme"]
+    found = ml_quest.theme_of(problem)
+    assert found is not None and found["id"] == THEME["id"]
+    assert ml_quest.answer_version(problem) == ml_quest.answer_version(before)
+
+    # 同じ写しを書いても, ファイルは変わらない (更新の時刻は秒までなので,
+    # 前の時刻にしてから比べる)
+    problem["updated_at"] = "2020-01-01T00:00:00+09:00"
+    text = yaml.safe_dump(problem, allow_unicode=True, sort_keys=False)
+    file.write_text(text, encoding="utf-8")
+    assert client.put(url, json={"theme": THEME}).status_code == 200
+    assert file.read_text(encoding="utf-8") == text
+
+    # 形の違う写しと欠けた本文は断り, 前の写しが残る
+    broken = {**THEME, "question": {"text": "", "kind": "usable"}}
+    assert client.put(url, json={"theme": broken}).status_code == 400
+    assert client.put(url, json={}).status_code == 422
+    assert file.read_text(encoding="utf-8") == text
+
+    # 外すと写しだけが無くなる
+    assert client.put(url, json={"theme": None}).json() == {"theme": None}
+    after = yaml.safe_load(file.read_text(encoding="utf-8"))
+    assert "theme" not in after
+    assert client.put("/api/problems/ffffffffffff/theme",
+                      json={"theme": None}).status_code == 404
+
+
+def test_next_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    次の問いの問題が, 前の答えとデータのコピーを引き継ぎ, 成功の基準と
+    書き出しの記録とテーマの写しを引き継がないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 答えの埋まった問題に, データとテーマの写しと書き出しの記録
+    first = client.post("/api/problems",
+                        json={"example": FORECAST_SAMPLE}).json()
+    url = f"/api/problems/{first['id']}"
+    original = tmp_path / "sales.csv"
+    pd.DataFrame({"date": ["2026-01-01", "2026-01-02"], "store": ["a", "a"],
+                  "item": ["x", "x"], "sales": [1, 2]}).to_csv(
+        original, index=False)
+    assert client.post(f"{url}/data",
+                       json={"path": str(original)}).status_code == 200
+    assert client.put(f"{url}/theme", json={"theme": THEME}).is_success
+    record_place(tmp_path, first["id"], tmp_path / "work")
+    home = tmp_path / "home" / "problems"
+    file = home / first["id"] / "problem.yaml"
+    before = file.read_text(encoding="utf-8")
+    old = yaml.safe_load(before)
+    assert "project" in old and old["verification"]["success"]
+
+    # 引き継ぐのは答えとデータ. 前の問題のファイルは変わらない
+    made = client.post(f"{url}/next", json={"name": " 特徴を足すと良くなるか "})
+    assert made.status_code == 201, made.text
+    view = made.json()
+    assert view["data_errors"] == [] and view["name"] == "特徴を足すと良くなるか"
+    assert file.read_text(encoding="utf-8") == before
+    new = yaml.safe_load(
+        (home / view["id"] / "problem.yaml").read_text(encoding="utf-8"))
+    assert "theme" not in new and "project" not in new
+    assert "success" not in new.get("verification", {})
+    for key in ("issue", "information", "action", "decomposition"):
+        assert new[key] == old[key], key
+    assert new["ml"] == old["ml"]
+
+    # データは新しい問題の中のコピーで, 元の場所は使う人のファイルのまま.
+    # 前の問題を消しても残る
+    copied = Path(new["data"]["source"])
+    assert copied.is_relative_to((home / view["id"]).resolve())
+    assert new["data"]["origin"] == old["data"]["origin"]
+    assert client.delete(url).status_code == 204
+    assert copied.read_text() == original.read_text()
+
+    # 前の問題のデータが無くなっていても, 問題は作って理由を返す
+    copied.unlink()
+    third = client.post(f"/api/problems/{view['id']}/next",
+                        json={"name": "3 つ目"}).json()
+    assert len(third["data_errors"]) == 1
+    assert "見つからない" in third["data_errors"][0]
+    assert client.post(f"/api/problems/{view['id']}/next",
+                       json={"name": "  "}).status_code == 400
+    assert client.post("/api/problems/ffffffffffff/next",
+                       json={"name": "無い"}).status_code == 404
+
+
+def test_next_problem_chained(client: TestClient, tmp_path: Path) -> None:
+    """
+    段に分けた問題でも, 段の答えを引き継ぎ, 段ごとの書き出しの記録を引き継が
+    ないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1 段目だけ書き出した, 2 段の問題
+    first = client.post("/api/problems",
+                        json={"example": FORECAST_SAMPLE}).json()["id"]
+    assert client.post(f"/api/problems/{first}/parts",
+                       json={"name": "判定"}).is_success
+    record_place(tmp_path, first, tmp_path / "work", part=0)
+    home = tmp_path / "home" / "problems"
+    old = yaml.safe_load(
+        (home / first / "problem.yaml").read_text(encoding="utf-8"))
+    made = client.post(f"/api/problems/{first}/next", json={"name": "次"})
+    assert made.status_code == 201, made.text
+    new = yaml.safe_load((home / made.json()["id"] / "problem.yaml").read_text(
+        encoding="utf-8"))
+    assert len(new["ml"]["parts"]) == 2
+    assert "project" in old["ml"]["parts"][0]
+    assert all("project" not in part for part in new["ml"]["parts"])
+    assert new["issue"] == old["issue"]
+    assert "success" not in new.get("verification", {})
+
+
 def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     """
     バージョン 1 のファイルを開くとバージョン 2 の問いで描け, 答えを保存すると
