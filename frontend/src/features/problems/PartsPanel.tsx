@@ -10,10 +10,21 @@ import { isChained, partLabel, partTitle } from '../../lib/parts'
 import { dropPartDrafts } from '../../lib/textDraft'
 import { useShortPath } from '../../lib/useShortPath'
 
+/** ほかの段が, この段から受け取るものか列を答えているか (段を消すと, その答えも消える) */
+function givesTo(problem: Problem, part: Problem['parts'][number]): boolean {
+  return problem.questions.some(
+    ({ id, value }) =>
+      /^ml\.parts\.\d+\.(uses|from)$/.test(id) &&
+      Array.isArray(value) &&
+      value.some((row) => (row as { part?: unknown } | null)?.part === part.name),
+  )
+}
+
 /**
  * 段の一覧と, 段を足す, 消す, 段ごとに学習のプロジェクトを書き出す操作 (段が 1 つの問題では ② 調整する欄,
  * 段に分けた問題では 5 の節の頭に出す).
- * 1 回の予測で答えが出ない課題を, 前の段の出力を次の段の入力につないで 1 つの問題で解くため
+ * 1 回では答えが出ない課題を, 前の段で作ったもの (予測した列, 表現, モデルなど) を次の段で使って 1 つの
+ * 問題で解くため
  */
 export function PartsPanel({
   problem,
@@ -62,13 +73,14 @@ export function PartsPanel({
         段
       </h3>
       <p className="text-xs text-ink-2">
-        1 回では答えが出ない課題は、段に分けます。前の段の出力を、次の段の入力につなぎます。
+        1 回では答えが出ない課題は、段に分けます。前の段で作ったものを、次の段で使います。
       </p>
       <details className="mb-2 text-xs text-ink-2">
         <summary className="cursor-pointer">詳しく</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
           <li>例: 1 段目で声の潜在空間を作り、2 段目でその潜在空間を使って歌声を作る。</li>
+          <li>例: 1 段目で教師のモデルを作り、2 段目で小さいモデルに蒸留する。</li>
           <li>学習は段ごとにする。</li>
           <li>最終の答えは、最後の段の出力から決める。</li>
         </ul>
@@ -126,8 +138,9 @@ export function PartsPanel({
                   aria-label={`「${label}」の段を消す`}
                   disabled={remove.isPending}
                   onClick={() =>
-                    window.confirm(`「${label}」の段を消しますか。この段の答えも消えます。`) &&
-                    remove.mutate(part.index)
+                    window.confirm(
+                      `「${label}」の段を消しますか。${givesTo(problem, part) ? 'この段の答えと、ほかの段がこの段から受け取るものの答えも消えます。' : 'この段の答えも消えます。'}`,
+                    ) && remove.mutate(part.index)
                   }
                 />
               </li>
@@ -135,9 +148,7 @@ export function PartsPanel({
           })}
         </ol>
       )}
-      {canAdd && problem.add_part_error ? (
-        <p className="text-xs text-ink-2">{problem.add_part_error}</p>
-      ) : canAdd ? (
+      {canAdd ? (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {

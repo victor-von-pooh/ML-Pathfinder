@@ -162,15 +162,19 @@ function Search() {
 }
 
 function renderPage(problem: Problem, entry = '/problems/aaaaaaaaaaaa?section=5') {
+  // 「答えない」の記録 (POST /declined) は, バックエンドと同じく後の応答に残す
+  const declined = [...(problem.declined ?? [])]
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: RequestInfo | URL) => {
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
+      if (url.endsWith('/declined'))
+        declined.push((JSON.parse(String(init?.body)) as { id: string }).id)
       if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
       if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
       if (url.includes('/insight'))
         return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-      return Promise.resolve(Response.json(problem))
+      return Promise.resolve(Response.json({ ...problem, declined }))
     }),
   )
   render(
@@ -428,6 +432,129 @@ describe('雛形を選ぶ問い', () => {
     expect(
       await screen.findByText('この雛形が使わない答え: 手がかりの「数式や観測の仕組み」'),
     ).toBeVisible()
+  })
+})
+
+describe('ほかの段から受け取るもの', () => {
+  const UNUSED = '「潜在空間」の段で作ったものを、ほかのどの段も受け取っていません。'
+  const DECLINED = /この段は何も受け取らないことにしました。変えるときは/
+  const uses = questionOf('ml.parts.1.uses', 5, 'ほかの段から何を受け取りますか', {
+    kind: 'uses',
+    required: false,
+    ask: true,
+    part: 1,
+    choices: [{ value: 'model', label: '学習済みのモデル' }],
+    parts: ['潜在空間'],
+  })
+  const next = questionOf('ml.parts.1.what', 5, '何を出させますか', { part: 1 })
+  const part = (index: number, name: string) => ({
+    index,
+    name,
+    final: index === 1,
+    own: index === 0,
+    handoff: null,
+    handoff_error: null,
+    exportable: false,
+    export_error: null,
+    skeleton_type: null,
+    data_table: false,
+    open_errors: [],
+    project: null,
+    requires: [],
+  })
+  const chained = (extra: Partial<Problem> = {}) =>
+    problemOf([{ ...KEEPS, value: ['model'], answered: true, part: 0 }, uses, next], {
+      parts: [part(0, '潜在空間'), part(1, '教師')],
+      part_types: [typesOf(null, 0), typesOf(null, 0)],
+      findings: [
+        { level: 'warning', id: uses.id, message: UNUSED },
+        { level: 'error', id: next.id, message: '出させるものが空です。' },
+      ],
+      ...extra,
+    })
+
+  it('流れで聞く前は「見直す」を出さず, 「何も受け取らない」を押すと次の問いへ進む', async () => {
+    renderPage(chained())
+    const skip = await screen.findByRole('button', { name: '何も受け取らない' })
+    expect(skip).toHaveAccessibleDescription(
+      'この段が何も受け取らないなら、「何も受け取らない」を押すと、次の問いへ進みます。',
+    )
+    expect(screen.queryByRole('button', { name: '答えない' })).toBeNull()
+    expect(screen.queryByText(UNUSED)).toBeNull()
+    fireEvent.click(skip)
+    expect(
+      await screen.findByText(
+        'この段は何も受け取らないことにしました。次は「何を出させますか」です。',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      const field = document.getElementById(`field-${next.id}`)!
+      expect(field.closest('[data-next-question]')).not.toBeNull()
+    })
+    // 選んだことが問いに残り, 使う段の無いことは, ここから見直すところに出る
+    expect(screen.getByText(DECLINED)).toBeVisible()
+    expect(screen.getAllByText(UNUSED).length).toBeGreaterThan(0)
+  })
+
+  it('書きかけがあるまま「何も受け取らない」を押すと確認し, 進むときは書きかけを捨てる', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    renderPage(chained())
+    const gives = await screen.findByLabelText('何を（1 件目）')
+    fireEvent.change(gives, { target: { value: 'model' } })
+    const skip = screen.getByRole('button', { name: '何も受け取らない' })
+    fireEvent.click(skip)
+    expect(confirm).toHaveBeenCalledWith('書きかけを捨てて、次の問いへ進みますか。')
+    expect(screen.getByLabelText('何を（1 件目）')).toHaveValue('model')
+    expect(screen.queryByText(DECLINED)).toBeNull()
+    confirm.mockReturnValue(true)
+    fireEvent.click(skip)
+    expect(await screen.findByText(DECLINED)).toBeInTheDocument()
+    expect(screen.getByLabelText('何を（1 件目）')).toHaveValue('')
+    expect(screen.queryByText('未保存')).toBeNull()
+  })
+
+  it('ほかの段が受け取っている段を消すときは, その答えも消えることを確認する', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const answered = { ...uses, value: [{ part: '潜在空間', gives: 'model' }], answered: true }
+    const page = chained()
+    renderPage({
+      ...page,
+      questions: page.questions.map((question) => (question.id === uses.id ? answered : question)),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '「潜在空間」の段を消す' }))
+    expect(confirm).toHaveBeenLastCalledWith(
+      '「潜在空間」の段を消しますか。この段の答えと、ほかの段がこの段から受け取るものの答えも消えます。',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '「教師」の段を消す' }))
+    expect(confirm).toHaveBeenLastCalledWith('「教師」の段を消しますか。この段の答えも消えます。')
+  })
+
+  it('まだ聞いていない段があるうちは, 前の段で「何も受け取らない」にしても「見直す」を出さない', async () => {
+    const later = { ...uses, id: 'ml.parts.2.uses', part: 2 }
+    const problem = chained({
+      parts: [part(0, '潜在空間'), part(1, '教師'), part(2, '生徒')],
+      part_types: [typesOf(null, 0), typesOf(null, 0), typesOf(null, 0)],
+      declined: [uses.id],
+    })
+    renderPage({ ...problem, questions: [...problem.questions, later] })
+    expect(await screen.findByText(DECLINED)).toBeInTheDocument()
+    expect(screen.queryByText(UNUSED)).toBeNull()
+  })
+
+  it('答えた問いには, 何も受け取らないとは出さない', async () => {
+    const answered = { ...uses, value: [{ part: '潜在空間', gives: 'model' }], answered: true }
+    renderPage(
+      problemOf([KEEPS, answered, next], {
+        parts: [part(0, '潜在空間'), part(1, '教師')],
+        part_types: [typesOf(null, 0), typesOf(null, 0)],
+        declined: [uses.id],
+      }),
+    )
+    expect(await screen.findByText('「潜在空間」の学習済みのモデル')).toBeInTheDocument()
+    expect(screen.queryByText(DECLINED)).toBeNull()
+    expect(screen.queryByRole('button', { name: '何も受け取らない' })).toBeNull()
   })
 })
 

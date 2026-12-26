@@ -97,6 +97,7 @@ export type QuestionKind =
   | 'source'
   | 'baseline'
   | 'links'
+  | 'uses'
 
 /** 選択肢 (段のつなぎの問いでは value と label の代わりに part と output) */
 export interface Choice {
@@ -153,6 +154,8 @@ export interface Question {
   help: string
   required: boolean
   choices: Choice[]
+  /** 選べる段の名前 (ほかの段から受け取るものの問いだけ) */
+  parts?: string[]
   value: unknown
   /** ML-Quest が答えの値に付けた名前 (選択肢から外れた古い答えにも付く. 名前を付けられない値では無い) */
   value_label?: string
@@ -574,11 +577,6 @@ export interface Problem {
   left: number
   /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
   parts: ProblemPart[]
-  /**
-   * 段を足せない理由 (今の最後の段が前の段に置けない段のとき. 足せるか, 役割がまだ無ければ null).
-   * 足すボタンの代わりに出す
-   */
-  add_part_error?: string | null
   /**
    * 段ごとの型 (段の順に並ぶ. 段が 1 つの問題と, 役割にまだ答えていない問題では, 要素は 1 つ).
    * 古いバックエンドでは無い

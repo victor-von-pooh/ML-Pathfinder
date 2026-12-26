@@ -2645,17 +2645,6 @@ describe('段を足す入口と目的変数の他の列', () => {
     expect(screen.getByLabelText('足す段の名前')).toHaveFocus()
   })
 
-  it('段を足せないときは, 入口の文とボタンを出さず, 役割の問いの下に足せない理由を出す', async () => {
-    const reason = '雛形が「クラスタリング」なので、後ろに段を足せません。'
-    renderRole(() => ({ add_part_error: reason }))
-    // 役割の問いの下と, ② 調整する欄の段の欄の 2 か所
-    expect(await screen.findAllByText(reason)).toHaveLength(1)
-    await openFold('調整する')
-    expect(screen.getAllByText(reason)).toHaveLength(2)
-    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
-    expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
-  })
-
   /** 段の一覧の 1 つ */
   const part = (index: number, name: string) => ({
     index,
@@ -2686,21 +2675,6 @@ describe('段を足す入口と目的変数の他の列', () => {
     await screen.findByRole('heading', { name: '「傘」の段' })
     expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toHaveLength(2)
     expect(screen.getAllByText(ROLE_NOTE)).toHaveLength(2)
-  })
-
-  it('段が複数で段を足せないときは, 理由を最後の段の役割の問いの下だけに出す', async () => {
-    const reason = '雛形が「クラスタリング」なので、後ろに段を足せません。'
-    renderRole((problem) => ({ ...chained(problem), add_part_error: reason }))
-    await screen.findByRole('heading', { name: '「傘」の段' })
-    // 5 の節の頭の段の欄と, 2 段目の役割の問いの下の 2 か所だけ
-    const notes = screen.getAllByText(reason)
-    expect(notes).toHaveLength(2)
-    const second = document.getElementById('answer-ml.parts.1.role')!.parentElement!
-    expect(within(second).getByText(reason)).toBeInTheDocument()
-    const first = document.getElementById('answer-ml.parts.0.role')!.parentElement!
-    expect(within(first).queryByText(reason)).toBeNull()
-    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
-    expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
   })
 
   it('目的変数の問いの下に, 他の列もまとめて予測する問いへ移るボタンを出す', async () => {

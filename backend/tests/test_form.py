@@ -3,7 +3,7 @@ from typing import Any, Optional
 
 import pytest
 from fastapi.testclient import TestClient
-from ml_quest.form import OWN
+from ml_quest import OWN
 from samples import FORECAST_SAMPLE
 
 from ml_pathfinder.app import create_app
@@ -338,8 +338,8 @@ def test_type_removed(client: TestClient) -> None:
 
 def test_own_parts_finish(client: TestClient) -> None:
     """
-    合う雛形の無い段だけの問題は, 答えようの無い問いを出さず, 全ての段を
-    書き終えると済みになることを確かめる関数
+    合う雛形の無い段だけの問題は, 列のつなぎを聞かず, ほかの段から受け取る
+    ものを書いて全ての段を終えると済みになることを確かめる関数
 
     Parameters
     ----------
@@ -354,7 +354,7 @@ def test_own_parts_finish(client: TestClient) -> None:
     url = started(client)
     first = shaped(client, url, LATENT, what="声の潜在空間",
                    baseline="乱数の表現")
-    assert first["add_part_error"] is None
+    assert first["parts"] == []
     assert client.post(f"{url}/parts",
                        json={"name": "生成"}).status_code == 200
     reply(client, url, {"verification.success": "聞き分けられない",
@@ -364,7 +364,8 @@ def test_own_parts_finish(client: TestClient) -> None:
                   what="歌声", baseline="前の手法", role=OWN)
 
     # つなぐ列が無いので, つなぎの問いと前の段の役割のエラーは出さない
-    assert not question(view, "ml.parts.1.from")["applies"]
+    assert "ml.parts.1.from" not in [item["id"]
+                                     for item in view["questions"]]
     assert [item for item in view["findings"]
             if item["level"] == "error"] == []
     assert view["own"] and view["written"]
@@ -415,7 +416,8 @@ def test_own_part_beside_template(
                         "action.part": "判定"})
     view = shaped(client, url, CLASSIFY, part=1, what="話者")
     assert not view["own"] and not view["written"]
-    assert not question(view, "ml.parts.1.from")["applies"]
+    assert "ml.parts.1.from" not in [item["id"]
+                                     for item in view["questions"]]
     assert progress(client, url, "1 段目")["state"] == "done"
 
     # 次にすることは, 雛形のある段の問い
@@ -447,10 +449,10 @@ def test_own_part_beside_template(
     assert progress(client, url)["state"] == "done"
 
 
-def test_link_still_required(client: TestClient) -> None:
+def test_part_receives_any(client: TestClient) -> None:
     """
-    前の段に出力の列があれば, 後ろの段のつなぎを今までどおり求めることを
-    確かめる関数
+    合う雛形の無い段は, ほかの段から表現やモデルを受け取ることを書けて,
+    何も受け取らなくても終えられることを確かめる関数
 
     Parameters
     ----------
@@ -461,12 +463,74 @@ def test_link_still_required(client: TestClient) -> None:
     ----------
     None
     """
-    # 前の段が列の予測なら, 後ろの段に合う雛形が無くてもつなぎを聞く
+    # 2 段目からは流れで聞き, 1 段目では聞かずに答えられるようにする
+    url = started(client)
+    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現")
+    client.post(f"{url}/parts", json={"name": "読み上げ"})
+    reply(client, url, {"ml.parts.0.id": "潜在空間",
+                        "verification.success": "聞き分けられない",
+                        "action.part": "読み上げ"})
+    view = shaped(client, url, {**SCENE, "materials": ["text"]}, part=1,
+                  what="読み上げの音声", baseline="前の手法", role=OWN)
+    uses = question(view, "ml.parts.1.uses")
+    assert uses["kind"] == "uses" and uses["parts"] == ["潜在空間"]
+    assert uses["ask"] and not uses["required"] and not uses["answered"]
+    assert not question(view, "ml.parts.0.uses")["ask"]
+
+    # 答えなくても終えられるが, 使わない段があることは確認で伝える
+    assert view["written"]
+    assert [item["level"] for item in view["findings"]
+            if item["id"] == "ml.parts.1.uses"] == ["warning"]
+
+    # 選択肢の値も自分の言葉も残り, 要約に言葉で出る
+    given = [{"part": "潜在空間", "gives": "representation",
+              "how": "固定して入力に"},
+             {"part": "潜在空間", "gives": "話者の見分け方"}]
+    view = reply(client, url, {"ml.parts.1.uses": given})
+    assert question(view, "ml.parts.1.uses")["value"] == given
+    assert not any(item["id"] == "ml.parts.1.uses"
+                   for item in view["findings"])
+    text = "".join(view["summary"])
+    assert "表現 (固定して入力に)" in text and "話者の見分け方" in text
+    assert "representation" not in text
+
+    # 自分の段と無い段は断り, 消すと答えていない形に戻る
+    for name in ("読み上げ", "無い段"):
+        refused = client.put(f"{url}/answers", json={
+            "id": "ml.parts.1.uses",
+            "value": [{"part": name, "gives": "model"}]})
+        assert refused.status_code == 400, refused.text
+        assert name in refused.json()["detail"]
+    view = reply(client, url, {"ml.parts.1.uses": None})
+    assert not question(view, "ml.parts.1.uses")["answered"]
+
+
+def test_link_asked_for_columns(client: TestClient) -> None:
+    """
+    雛形のある段が続けば列のつなぎを必ず聞き, 後ろの段に合う雛形が無くなれば,
+    何でも書ける問いに替えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 前の段も後ろの段も, 列の予測の雛形
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
     client.post(f"{url}/parts", json={"name": "表現"})
-    view = shaped(client, url, LATENT, part=1)
-    assert question(view, "ml.parts.1.from")["applies"]
+    view = reply(client, url, {"ml.parts.1.role": "predict"})
+    assert question(view, "ml.parts.1.from")["required"]
     assert "ml.parts.1.from" in [item["id"] for item in view["findings"]
                                  if item["level"] == "error"]
+
+    # 合う雛形が無い段になると, つなぎで止まらない
+    view = shaped(client, url, LATENT, part=1, role=OWN)
+    ids = [item["id"] for item in view["questions"]]
+    assert "ml.parts.1.uses" in ids and "ml.parts.1.from" not in ids
+    assert "ml.parts.1.from" not in [item["id"] for item in view["findings"]]

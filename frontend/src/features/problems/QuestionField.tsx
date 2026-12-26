@@ -41,7 +41,21 @@ import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft, typedKey } from '
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
+import {
+  BLANK_USE,
+  blankUse,
+  currentRows,
+  missingIn,
+  receivedOf,
+  renamedRows,
+  rowsText,
+  textRows,
+  usesText,
+  type Missing,
+  type UseRow,
+} from '../../lib/uses'
 import { ChoicesInput } from './ChoicesInput'
+import { UsesInput } from './UsesInput'
 
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
@@ -631,6 +645,84 @@ function PickInput({
           // 選んだものが違うときは cancel が確認する. 足していない文だけのときも, 消す前に確認する
           if (!dirty && waiting !== '' && !window.confirm(DISCARD_PICKED)) return
           if (cancel()) setTyped('')
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * ほかの段から受け取るもの: 書き終えたら「確定」で保存する. 段か受け取るものが足りない行があれば保存せず,
+ * 足りない項目へ移る. 何も書いていない行は送らない
+ */
+function PartUsesInput({
+  question,
+  onAnswer,
+  saving,
+  errorId,
+  nextId,
+  storeKey,
+  own,
+  result,
+}: InputState & TextState) {
+  const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
+    usesText(question.value),
+    { errorId, storeKey, own, result },
+    (a, b) => sameDraft(question.kind, a, b),
+    '書いたものを捨てて、確定した答えに戻しますか。',
+  )
+  const [missing, setMissing] = useState<Missing | null>(null)
+  const parts = question.parts ?? []
+  // 書いている間に段の名前が変わったら, 書きかけも同じ段を指すように直す
+  const [names, setNames] = useState(parts)
+  if (JSON.stringify(names) !== JSON.stringify(parts)) {
+    setNames(parts)
+    if (editing && dirty) setDraft(rowsText(renamedRows(textRows(draft), names, parts)))
+  }
+  const rows = editing ? currentRows(textRows(draft), parts) : textRows(draft)
+  const blank = rows.every((row) => blankUse(row, parts))
+  const empty = blank && !question.answered
+  // 選んだ段が消えて何も残らなければ, 書きかけの無い形にする (空の欄が未保存のままになるため)
+  if (editing && dirty && empty) setDraft('')
+  const commit = () => {
+    const lacking = missingIn(question, rows)
+    setMissing(lacking)
+    // 空の欄の Enter では確定しない (「確定」のボタンも押せない)
+    if (lacking || empty) return
+    const uses = rows
+      .filter((row) => !blankUse(row, parts))
+      .map((row) => receivedOf(question.choices, row))
+    confirm(() => onAnswer(uses.length > 0 ? uses : null), usesText(uses))
+  }
+  return (
+    <div>
+      <UsesInput
+        question={question}
+        rows={rows}
+        editing={editing}
+        saving={saving}
+        missing={missing}
+        errorId={errorId}
+        nextId={nextId}
+        onChange={(next: UseRow[]) => {
+          setMissing(null)
+          // 空に戻した行は, 初めから選んである段も除く (段だけが残ると, 未保存のままになるため)
+          setDraft(rowsText(next.map((row) => (blankUse(row, parts) ? BLANK_USE : row))))
+        }}
+        onSubmit={commit}
+      />
+      <ConfirmBar
+        picking
+        question={question}
+        saving={saving}
+        editing={editing}
+        dirty={dirty}
+        changed={changed}
+        empty={empty}
+        onConfirm={commit}
+        onEdit={() => setEditing(true)}
+        onCancel={() => {
+          if (cancel()) setMissing(null)
         }}
       />
     </div>
@@ -1670,6 +1762,7 @@ export function QuestionField({
     input = <BaselineInput key={key} {...state} columns={columns} />
   else if (question.kind === 'levers') input = <LeversInput key={key} {...state} />
   else if (question.kind === 'links') input = <LinksInput key={key} {...state} columns={columns} />
+  else if (question.kind === 'uses') input = <PartUsesInput key={textKey} {...state} {...text} />
   else if (question.kind === 'decision') input = <DecisionInput key={key} {...state} />
   else input = <UnknownInput {...state} />
   return (
@@ -1677,8 +1770,11 @@ export function QuestionField({
       <div className="mb-1 flex flex-wrap items-baseline gap-2">
         <label
           id={`t-${question.id}`}
-          // 複数選ぶ欄の最初の入力は探す欄か 1 つ目の選択肢なので, 題を押しても動かさない
-          htmlFor={question.kind === 'choices' ? undefined : `q-${question.id}`}
+          // 複数選ぶ欄の最初の入力は探す欄か 1 つ目の選択肢なので, 題を押しても動かさない (ほかの段から
+          // 受け取るものの欄も, 最初の入力に自分のラベルがある)
+          htmlFor={
+            question.kind === 'choices' || question.kind === 'uses' ? undefined : `q-${question.id}`
+          }
           className="font-medium"
         >
           {question.title}

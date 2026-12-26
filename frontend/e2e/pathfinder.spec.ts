@@ -3320,6 +3320,120 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('課題の形を書き終えた')
 })
 
+// 先に作ったものを後の段で使う難しい課題を, 段に分けて最後まで書ける. 1 段目で声の潜在空間を作り,
+// 2 段目でその表現を固定して読み上げに使う
+test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け取ることを書いて, 済みになる', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('声の潜在空間から読み上げる')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '声の潜在空間から読み上げる' })).toBeVisible()
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  /** 次に答える問いがこの問いであることを確かめて返す */
+  const asked = async (question: string) => {
+    await expect(nextQuestion(page)).toHaveAttribute('id', `field-${question}`)
+    return page.locator(`[id="field-${question}"]`)
+  }
+  const confirm = (box: Locator) => box.getByRole('button', { name: '確定', exact: true }).click()
+  const fill = async (question: string, text: string) => {
+    const box = await asked(question)
+    await box.getByRole('textbox').first().fill(text)
+    await confirm(box)
+  }
+  const pick = async (question: string, values: string[]) => {
+    const box = await asked(question)
+    await pickValues(box, question, values)
+    await confirm(box)
+  }
+  const forward = () => page.getByRole('button', { name: '先へ進む' }).click()
+
+  await (await asked('issue.kind')).locator('input[value="build"]').check()
+  await fill('issue.pain', '話し方の細かい違いを保って、文章を読み上げる声')
+  await forward()
+  await (await asked('ml.use')).getByLabel('はい').check()
+
+  // 1 段目. 近い雛形が無いので「合う雛形は無い」が自動で入る
+  const first = 'ml.parts.0'
+  await pick(`${first}.keeps`, ['representation'])
+  await fill(`${first}.receives`, '話し声の録音')
+  await fill(`${first}.what`, '声の潜在ベクトル')
+  await pick(`${first}.materials`, ['wave'])
+  await pick(`${first}.shapes`, ['latent'])
+  await pick(`${first}.clues`, ['self'])
+  await pick(`${first}.builds`, ['scratch'])
+  await fill(`${first}.baseline`, 'メルスペクトログラム')
+
+  // 段を足す. 段の名前は, 受け取る段を選ぶときに出る
+  await page.getByRole('button', { name: '段を足す欄へ' }).first().click()
+  await page.getByLabel('足す段の名前').fill('読み上げ')
+  await page.getByRole('button', { name: '段を足す', exact: true }).click()
+  await page.getByRole('button', { name: /この段の名前は何ですか、答え: 1 段目/ }).click()
+  const name = page.locator(`[id="field-${first}.id"]`)
+  await name.getByRole('button', { name: '修正' }).click()
+  await name.getByRole('textbox').fill('潜在空間')
+  await confirm(name)
+
+  // 2 段目が受け取るもの. 選べる段が 1 つなので選んであり, 答える前は「見直す」を出さない
+  const second = 'ml.parts.1'
+  const uses = await asked(`${second}.uses`)
+  await expect(uses.getByLabel(/^どの段の/)).toHaveValue('潜在空間')
+  await expect(page.getByText(/ほかのどの段も受け取っていません/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '何も受け取らない' })).toBeVisible()
+  await uses.getByLabel(/^何を/).selectOption('representation')
+  await uses.getByLabel(/^どう使うか/).fill('固定して入力に')
+  // 自分の言葉で書くと選んだまま確定すると, 保存せずに書く欄へ移る
+  await uses.getByRole('button', { name: 'もう 1 つ足す' }).click()
+  await uses.getByLabel(/^何を/).nth(1).selectOption({ label: '自分の言葉で書く' })
+  await confirm(uses)
+  await expect(uses.getByText('何を受け取るかを書いてください。')).toBeVisible()
+  await expect(uses.getByLabel('受け取るもの（2 件目）')).toBeFocused()
+  await page.keyboard.type('話者ごとの声の平均')
+  await confirm(uses)
+  await expect(uses.getByRole('listitem')).toHaveText([
+    '「潜在空間」の表現 (固定して入力に)',
+    '「潜在空間」の話者ごとの声の平均',
+  ])
+
+  await pick(`${second}.keeps`, ['work'])
+  await fill(`${second}.receives`, '読み上げる文章')
+  await fill(`${second}.what`, '読み上げの音声')
+  await pick(`${second}.materials`, ['text'])
+  await pick(`${second}.shapes`, ['series'])
+  await pick(`${second}.clues`, ['self'])
+  await pick(`${second}.builds`, ['scratch'])
+  // 2 段目も合う雛形が無いと決まると, 答えた問いは言葉の 1 行に畳む
+  await expect(
+    page.getByRole('button', {
+      name: /ほかの段から何を受け取りますか、答え: 「潜在空間」の表現 \(固定して入力に\)、/,
+    }),
+  ).toBeVisible()
+  await fill(`${second}.baseline`, '公開されている読み上げのモデル')
+  await forward()
+  await (await asked('action.part')).getByRole('radio', { name: '読み上げ' }).check()
+  await forward()
+  for (const part of [first, second]) {
+    await pick(`${part}.checks`, ['truth'])
+    await (await asked(`${part}.truth`)).getByRole('radio').first().check()
+    await (await asked(`${part}.held`)).locator('label:has([id^="cn-"])').first().click()
+    await confirm(page.locator(`[id="field-${part}.held"]`))
+  }
+  await forward()
+  await fill('verification.success', '聞いた人が、本人の録音と区別できない')
+  await forward()
+  await pick('ml.upkeep', ['once'])
+
+  // 書き終えると済みになり, 書いた形に, 受け取るものが言葉で残る
+  const note = page.getByRole('group', { name: '答え終えたときの案内' })
+  await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
+  const written = note.getByRole('list', { name: '書いた課題の形' })
+  await expect(written).toContainText('表現 (固定して入力に)')
+  await expect(written).toContainText('話者ごとの声の平均')
+  await expect(written).not.toContainText('representation')
+  const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
+  expect(progress).toMatchObject({ state: 'done', next: null })
+})
+
 // 普通の予測の人の手間を増やさない: 型のカードを押すと, 手元に残したいもの, 材料, 出すものの形,
 // 手がかりを聞かず, 列や先の長さなど, 型だけでは決まらない問いだけを聞いて書き出せる
 test('普通の予測は, 型のカードを押すと部品の問いを聞かずに, 列の問いだけで書き出せる', async ({

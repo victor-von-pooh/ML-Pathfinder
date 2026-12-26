@@ -35,7 +35,14 @@ import {
 } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { draftKey, forgetDrafts, loadDraft, sameDraft, typedKey } from '../../lib/textDraft'
+import {
+  draftKey,
+  dropDraft,
+  forgetDrafts,
+  loadDraft,
+  sameDraft,
+  typedKey,
+} from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import {
@@ -118,7 +125,7 @@ function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) 
         <li>前の行の出力を次の行で使うなら、「段を足す」で段に分ける。</li>
         <li>つながらない行は、新しい問題を作って書く。</li>
       </ul>
-      {!problem.add_part_error && <GoPartsButton onGo={onGo} />}
+      <GoPartsButton onGo={onGo} />
     </div>
   )
 }
@@ -133,8 +140,8 @@ function extraMlRows(problem: Problem) {
 }
 
 /**
- * 「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す (段を足せないときは
- * 出さない). 段が 1 つの問題では段の欄は ② 調整する欄にあるので, onGo が ② を開いてから移る
+ * 「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す. 段が 1 つの問題では段の欄は
+ * ② 調整する欄にあるので, onGo が ② を開いてから移る
  */
 function GoPartsButton({ onGo }: { onGo: () => void }) {
   return (
@@ -148,9 +155,7 @@ function GoPartsButton({ onGo }: { onGo: () => void }) {
  * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は ② 調整する欄 (段に分けた問題では 5 の節の頭)
  * にあり, 問いに答えている間は見えないため
  */
-function RoleParts({ error, onGo }: { error: string | null; onGo: () => void }) {
-  // 段を足せないとき (役割がクラスタリングなど) は, 足せない理由と直し方を出す
-  if (error) return <p className="mt-2 text-xs text-ink-2">{error}</p>
+function RoleParts({ onGo }: { onGo: () => void }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
       <p>先に作るものと、それを使って作るものがあるなら、段を足して分けます。</p>
@@ -749,6 +754,8 @@ export function ProblemPage() {
   // 消した段の番号. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 消した段から後ろの
   // 問いの欄を作り直す (前の段の欄は, 選びかけが消えないように残す)
   const [removedParts, setRemovedParts] = useState<number[]>([])
+  // 「答えない」で書きかけを捨てた回数 (問いの識別子ごと. 欄を作り直して, 書きかけの無い形にする)
+  const [cleared, setCleared] = useState<Record<string, number>>({})
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
   // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
@@ -1432,7 +1439,13 @@ export function ProblemPage() {
     rename.reset()
   }
   // 確認の数 (要点のラベル. データからの確認も含める). まだ答えていない問いは直すところに数えない
-  const allFindings = joinFindings(problem.findings, insight.data?.findings ?? [])
+  // 「ほかの段から何を受け取りますか」をまだ聞いていない段があるうちは, 作ったものを使う段が無いという
+  // 「見直す」を出さない (これから聞く段で受け取るかもしれず, 答える前から注意が付いて見えるため)
+  const receives = problem.questions.filter((q) => q.kind === 'uses')
+  const asking = receives.some((q) => q.ask && !q.answered && !declined.has(q.id))
+  const allFindings = joinFindings(problem.findings, insight.data?.findings ?? []).filter(
+    (f) => !(asking && f.level === 'warning' && receives.some((q) => q.id === f.id)),
+  )
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
@@ -1750,13 +1763,18 @@ export function ProblemPage() {
       (name) => cands === undefined || cands.includes(name),
     )
     const checkable = question.kind === 'columns' && pickable.length > 0
+    // ほかの段から受け取るものの問いか. 教師を作る段などは何も受け取らないのが本当の答えなので, 「答えない」の
+    // 代わりに「何も受け取らない」と出す
+    const receiving = question.kind === 'uses'
     // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
     // 前の段の下に並ばないように)
     const partFolded = list
       .filter((q) => q.section === question.section && partOf(q.id) === part)
       .every((q) => folded.has(q.id))
     return (
-      <Fragment key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}`}>
+      <Fragment
+        key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}:${cleared[question.id] ?? 0}`}
+      >
         {heading && (
           <h3
             hidden={question.section !== section || partFolded}
@@ -1771,7 +1789,6 @@ export function ProblemPage() {
               problem={problem}
               index={typeIndex}
               pair={typePair}
-              former={chained && typeIndex < problem.parts.length - 1}
               opened={typeOpened[`${id}:${typeIndex}`] === true}
               onOpen={() => setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))}
               onSaved={(view) => {
@@ -1915,11 +1932,21 @@ export function ProblemPage() {
           {isNext && question.ask && !question.answered && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
               <p id={`ask-${question.id}`} className="flex-1">
-                {askText(shapingIn(question), pickingIn(question))}
+                {receiving
+                  ? 'この段が何も受け取らないなら、「何も受け取らない」を押すと、次の問いへ進みます。'
+                  : askText(shapingIn(question), pickingIn(question))}
               </p>
               <Button
                 aria-describedby={`ask-${question.id}`}
                 onClick={() => {
+                  // 書きかけが残ると, 答えないことにした後も未保存のままになるので, 確認してから捨てる
+                  if (drafting(question)) {
+                    if (!window.confirm('書きかけを捨てて、次の問いへ進みますか。')) return
+                    const key = draftKey(id, question.id)
+                    dropDraft(key)
+                    dropDraft(typedKey(key))
+                    setCleared((now) => ({ ...now, [question.id]: (now[question.id] ?? 0) + 1 }))
+                  }
                   // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
                   // 節を終えたときの「先へ進む」へ
                   const after = focused(
@@ -1933,13 +1960,19 @@ export function ProblemPage() {
                   decline(question.id)
                   setSaved(null)
                   setSkipNote(
-                    `「${question.title}」は答えないことにしました。${after ? `次は「${after.title}」です。` : ''}`,
+                    `${receiving ? 'この段は何も受け取らないことにしました。' : `「${question.title}」は答えないことにしました。`}${after ? `次は「${after.title}」です。` : ''}`,
                   )
                 }}
               >
-                答えない
+                {receiving ? '何も受け取らない' : '答えない'}
               </Button>
             </div>
+          )}
+          {/* 空の欄だけだと, まだ答えていないように見えるため */}
+          {receiving && question.ask && !question.answered && declined.has(question.id) && (
+            <p className="mt-2 text-xs text-ink-2">
+              この段は何も受け取らないことにしました。変えるときは、上の欄で選んで「確定」を押してください。
+            </p>
           )}
           {isNext && choosingId === question.id && question.answered && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
@@ -1974,13 +2007,9 @@ export function ProblemPage() {
           {question.id === 'ml.parts.0.keeps' && !chained && (
             <ExtraMlRows problem={problem} onGo={goParts} />
           )}
-          {/^ml\.parts\.\d+\.role$/.test(question.id) &&
-            question.answered &&
-            // 足せない理由は最後の段について決まるので, 段に分けた問題では最後の段の
-            // 役割の問いの下だけに出し, 他の段の下には何も出さない
-            (!problem.add_part_error || !chained || part === problem.parts.length - 1) && (
-              <RoleParts onGo={goParts} error={problem.add_part_error ?? null} />
-            )}
+          {/^ml\.parts\.\d+\.role$/.test(question.id) && question.answered && (
+            <RoleParts onGo={goParts} />
+          )}
           {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
             <TargetExtra
               extra={problem.questions.find(
