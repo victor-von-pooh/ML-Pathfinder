@@ -2954,8 +2954,8 @@ def test_next_problem_passed_data_resets_export(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    代わりのデータを渡すと, 前のデータのフォルダを指す書き出しの設定を引き継が
-    ないことを確かめる関数
+    代わりのデータを渡すと, 書き出しの設定のうち前のデータのフォルダだけを
+    引き継がず, 分割とグループの対応は残すことを確かめる関数
 
     Parameters
     ----------
@@ -2975,6 +2975,8 @@ def test_next_problem_passed_data_resets_export(
     problem["data"]["export"] = {
         "function": "export_masks", "inputs": str(tmp_path / "photos"),
         "targets": str(tmp_path / "answers"),
+        "split": {"method": "group", "valid": 0.1, "test": 0.1, "seed": 0},
+        "groups": {"a.png": "人 1", "b.png": "人 1"},
     }
     file.write_text(yaml.safe_dump(problem, allow_unicode=True),
                     encoding="utf-8")
@@ -2987,8 +2989,9 @@ def test_next_problem_passed_data_resets_export(
         assert made.status_code == 201, made.text
         place = file.parent.parent / made.json()["id"] / "problem.yaml"
         new = yaml.safe_load(place.read_text(encoding="utf-8"))
-        exports.append(new["data"].get("export"))
-    assert exports == [problem["data"]["export"], None]
+        exports.append(new["data"]["export"])
+    before = problem["data"]["export"]
+    assert exports == [before, {**before, "inputs": None, "targets": None}]
 
 
 def test_next_problem_refuses_passed_data(

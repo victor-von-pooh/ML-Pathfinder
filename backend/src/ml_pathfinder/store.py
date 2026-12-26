@@ -591,8 +591,7 @@ def with_passed(
     PassedDataError
         読めない場合
     """
-    # 読み方と大きさなどは, 渡されたファイルから書き直す. 書き出しの設定は
-    # 前のデータのフォルダを指すので, 下書きに戻す
+    # 読み方と大きさなどは, 渡されたファイルから書き直す
     try:
         attached = ml_quest.attach_data(
             problem, passed.path, copy_to=copies, options=passed.options
@@ -600,7 +599,13 @@ def with_passed(
     except ValueError as error:
         raise PassedDataError(str(error)) from error
     data = {key: value for key, value in attached["data"].items()
-            if key not in ("origin", "export", TAKEN_FROM)}
+            if key not in ("origin", TAKEN_FROM)}
+
+    # 書き出しの入力と正解は前のデータのフォルダを指すので, 下書きに戻す.
+    # 分割とグループの対応は残す (外すと無作為の分割に替わり, 同じ人の
+    # 写真などが学習と検証の両方に入るため)
+    if isinstance(data.get("export"), dict):
+        data["export"] = {**data["export"], "inputs": None, "targets": None}
 
     # 使う人のファイルでありうる場所を全て残す (前の問題のデータの元と,
     # 渡されたファイル). 前の問題の中のコピーは除く
