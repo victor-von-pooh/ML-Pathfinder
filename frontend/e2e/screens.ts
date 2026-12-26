@@ -7,6 +7,8 @@ import { resolve } from 'node:path'
 
 import { chromium, expect, type Locator, type Page } from '@playwright/test'
 
+import { questionTitle } from './quest.ts'
+
 const port = Number(process.env.SCREENS_PORT ?? 8796)
 const base = `http://127.0.0.1:${port}`
 const home = resolve('e2e/.screens/home')
@@ -66,6 +68,8 @@ async function section(page: Page, n: number) {
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: new RegExp(`^${n}\\b`) })
     .click()
+  // 前の節のボタンを押さないように, 節が替わるのを待つ
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n}\\. `) })).toBeVisible()
 }
 
 /**
@@ -174,7 +178,7 @@ await page.keyboard.press('Escape')
 await create(page, '売れる数の予測')
 await section(page, 5)
 await choose(page, '機械学習を使いますか', 'はい')
-await choose(page, '機械学習はどの役割を担いますか', /^予測する/)
+await choose(page, questionTitle('ml.parts.0.role'), /^予測する/)
 await choose(page, '正解 (出力) の種類は何ですか', /^表の列/)
 await pick(page, /^sales\.csv/)
 await expect(page.getByText(/240 行、7 列/)).toBeVisible()
@@ -185,7 +189,7 @@ await shot(page, 'data_candidates', true)
 await create(page, '腕の制御')
 await section(page, 5)
 await choose(page, '機械学習を使いますか', 'はい')
-await choose(page, '機械学習はどの役割を担いますか', /^効果を見積もる/)
+await choose(page, questionTitle('ml.parts.0.role'), /^効果を見積もる/)
 await choose(page, '機械学習が続けて自分で行動を選びますか (方策)', 'はい')
 await choose(page, '行動の結果のデータはどう集めますか', /^シミュレータで試して集める/)
 await choose(page, 'どのシミュレータを使いますか', /^MuJoCo/)
@@ -211,7 +215,7 @@ await answerApi(page, [
 ])
 await section(page, 5)
 await choose(page, '機械学習を使いますか', 'はい')
-await choose(page, '機械学習はどの役割を担いますか', /^予測する/)
+await choose(page, questionTitle('ml.parts.0.role'), /^予測する/)
 await choose(page, '1 件の単位は何ですか', /^まとまり/)
 await choose(page, '出力の形は何ですか', /^3D の形/)
 await choose(page, '正解は誰が、いつ、どう確定させますか (正解の出どころ)', /^今の処理の出力/)
@@ -219,7 +223,6 @@ await write(page, '正解を作る今の処理の名前は何ですか', '今の
 await choose(page, 'どう作りますか (作り方)', /^一から学習/)
 await choose(page, '正解 (出力) の種類は何ですか', /^点群/)
 await write(page, '何を出させますか', '形の点群')
-await write(page, '1 件は、この課題では具体的に何ですか', '1 回の撮影')
 await write(page, '機械学習を使わない比べる相手は何ですか', '今の計算')
 await pick(page, /^clouds\s*データセット$/)
 await expect(
