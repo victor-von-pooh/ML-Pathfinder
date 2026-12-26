@@ -1126,7 +1126,7 @@ describe('まだ答えていない問いと直すところ', () => {
     const checks = await screen.findByRole('region', { name: '確認' })
     // 書き出せると読める文は出さず, 理由の問いを見直す案内を出す
     expect(checks).toHaveTextContent('必須の問いには全て答えました。')
-    expect(checks).not.toHaveTextContent('任意の問いは答えなくても書き出せます')
+    expect(checks).not.toHaveTextContent('任意の問いに答えなくても、書き出せます')
     expect(checks).toHaveTextContent(
       '今の答えの組み合わせでは書き出せないので、2 の節の「指標の名前は何ですか」を見直してください。',
     )
@@ -2054,7 +2054,7 @@ describe('まだ答えていない問いと直すところ', () => {
     // 確認の欄は, 必須の問いには答えたことと, 次の任意の問いを出す
     const checks = screen.getByRole('region', { name: '確認' })
     expect(checks).toHaveTextContent(
-      '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。',
+      '必須の問いには全て答えました。任意の問いに答えなくても、書き出せます。',
     )
     expect(checks).toHaveTextContent(
       '次は 1 の節の任意の問い「予測の時点では分からない列はどれですか」です。',
@@ -2646,7 +2646,7 @@ describe('段を足す入口と目的変数の他の列', () => {
   })
 
   it('段を足せないときは, 入口の文とボタンを出さず, 役割の問いの下に足せない理由を出す', async () => {
-    const reason = '役割が「クラスタリング」なので、後ろに段を足せません。'
+    const reason = '雛形が「クラスタリング」なので、後ろに段を足せません。'
     renderRole(() => ({ add_part_error: reason }))
     // 役割の問いの下と, ② 調整する欄の段の欄の 2 か所
     expect(await screen.findAllByText(reason)).toHaveLength(1)
@@ -2689,7 +2689,7 @@ describe('段を足す入口と目的変数の他の列', () => {
   })
 
   it('段が複数で段を足せないときは, 理由を最後の段の役割の問いの下だけに出す', async () => {
-    const reason = '役割が「クラスタリング」なので、後ろに段を足せません。'
+    const reason = '雛形が「クラスタリング」なので、後ろに段を足せません。'
     renderRole((problem) => ({ ...chained(problem), add_part_error: reason }))
     await screen.findByRole('heading', { name: '「傘」の段' })
     // 5 の節の頭の段の欄と, 2 段目の役割の問いの下の 2 か所だけ

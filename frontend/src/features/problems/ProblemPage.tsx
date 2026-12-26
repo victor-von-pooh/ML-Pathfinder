@@ -35,7 +35,7 @@ import {
 } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
+import { draftKey, forgetDrafts, loadDraft, sameDraft, typedKey } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import {
@@ -166,7 +166,7 @@ function DerivedRole({ question }: { question: Question }) {
     <p className="mt-2 text-xs text-ink-2">
       {question.value === OWN_ROLE
         ? '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
-        : '上の答えの全てを使う雛形があったので、自動で入りました。違うときは、開いて選び直せます。'}
+        : '上の答えの全てを使う雛形があったので、この答えは自動で入りました。違うときは、選び直せます。'}
     </p>
   )
 }
@@ -177,7 +177,7 @@ function DerivedRole({ question }: { question: Question }) {
  */
 function askText(shaping: boolean): string {
   return shaping
-    ? '任意の問いです。答えは、課題の形として残ります。決まっていないときは「答えない」を押すと、次の問いへ進みます。'
+    ? '任意の問いです。答えは、課題の形として残り、合う雛形を選ぶときにも使います。決まっていないときは「答えない」を押すと、次の問いへ進みます。'
     : '任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。'
 }
 
@@ -536,7 +536,7 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : blockingTarget
                 ? '必須の問いには全て答えました。'
-                : `必須の問いには全て答えました。任意の問いは答えなくても${problem.own ? '終えられます' : '書き出せます'}。`}
+                : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
           </p>
           {blockingTarget ? (
             <p className="mt-1">
@@ -590,7 +590,7 @@ function FindingsCard({
             <p className="mt-1">
               {findings.length > 0 ? '' : '直すところはありません。'}
               {problem.own
-                ? '見直すところは、残っていても問題の設定を終えられます。'
+                ? '見直すところが残っていても、問題の設定を終えられます。'
                 : '見直すところは、答えなくても書き出しを止めません。'}
             </p>
             {usedLater > 0 && (
@@ -742,6 +742,8 @@ export function ProblemPage() {
   const [typing, setTyping] = useState<string | null>(null)
   // 畳んだ答えた問いのうち, 押して開いた問い (キーは問題と問い. 画面を開いている間は開いたまま)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  // 段を消した回数. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 段の問いの欄を作り直す
+  const [removedParts, setRemovedParts] = useState(0)
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
   // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
@@ -1369,7 +1371,13 @@ export function ProblemPage() {
             .filter((q) => q.derived && q.id === `ml.parts.${index}.keeps`)
             .map((q) => q.id),
         ]
-  const typePairs = problem.uses_ml === true ? (problem.part_types ?? []) : []
+  // 選べる型の無い段 (合う雛形の無い段など) では, 前に選んだ型が残っていても型の欄を出さないので, 型が答えを
+  // 入れた問いも閉じない (閉じると, 開く所が無くなるため)
+  const typePairs = (problem.uses_ml === true ? (problem.part_types ?? []) : []).map((pair) =>
+    pair.types.length > 0
+      ? pair
+      : { ...pair, state: { ...pair.state, value: null, keys: [], changed: [] } },
+  )
   // 型を選んだ段で, 型が答えを入れた問いは閉じる (「答えを直す」で開く. 型と違う答えは閉じない)
   const typeClosed = new Set(
     typePairs.flatMap((pair, index) =>
@@ -1448,12 +1456,17 @@ export function ProblemPage() {
     !isSource(question.id) &&
     !typeKeys.has(question.id) &&
     !broke.has(question.id)
-  // 書いて答える欄 (文, 数, 数の並び, 列, 並び) に書きかけ (確定していない値) があるか. 書きかけの
+  // 書いて答える欄 (文, 数, 数の並び, 列, 並び) と複数選ぶ欄に書きかけ (確定していない値) があるか. 書きかけの
   // ある問いは, focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
-  // 書いていた欄が見えなくなるため). 選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と同じ
+  // 書いていた欄が見えなくなるため). 1 つだけ選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と
+  // 同じ. 複数選ぶ欄は, まだ足していない自分の言葉も書きかけとして見る
   const drafting = (question: Question): boolean => {
-    const draft = loadDraft(draftKey(id, question.id))
-    return draft !== null && !sameDraft(question.kind, draft.text, draft.base)
+    const key = draftKey(id, question.id)
+    const draft = loadDraft(key)
+    return (
+      (draft !== null && !sameDraft(question.kind, draft.text, draft.base)) ||
+      loadDraft(typedKey(key)) !== null
+    )
   }
   // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
   const focused = nextOf(problem)
@@ -1685,6 +1698,7 @@ export function ProblemPage() {
         selected={shownPart?.index ?? 0}
         onSelect={selectPart}
         onSaved={(view) => {
+          if (view.parts.length < problem.parts.length) setRemovedParts((count) => count + 1)
           // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
           // バックエンドが記録に対して行う)
           dropHere(null)
@@ -1716,10 +1730,7 @@ export function ProblemPage() {
     // 段など) には出さない
     const typeIndex = localOf(question.id).part ?? 0
     const pairHere = /^ml\.parts\.\d+\.keeps$/.test(question.id) ? typePairs[typeIndex] : undefined
-    const typePair =
-      pairHere && (pairHere.types.length > 0 || pairHere.state.value !== null)
-        ? pairHere
-        : undefined
+    const typePair = pairHere && pairHere.types.length > 0 ? pairHere : undefined
     const collapsed = question.section === section && collapsedOf(question)
     // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
     // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
@@ -1735,7 +1746,7 @@ export function ProblemPage() {
       .filter((q) => q.section === question.section && partOf(q.id) === part)
       .every((q) => folded.has(q.id))
     return (
-      <Fragment key={question.id}>
+      <Fragment key={`${question.id}:${localOf(question.id).part === null ? 0 : removedParts}`}>
         {heading && (
           <h3
             hidden={question.section !== section || partFolded}
@@ -2146,7 +2157,7 @@ export function ProblemPage() {
                     課題の形を書き終えました。合う雛形が無いので、学習のコードは書き出しません。
                   </p>
                   <Button icon={ArrowRight} onClick={goSummary}>
-                    書いた形を読む
+                    書いた課題の形を読む
                   </Button>
                 </div>
               )}
@@ -2263,7 +2274,7 @@ export function ProblemPage() {
                 {adjustHere.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                     <p className="flex-1">
-                      {`この節には、答えなくても${own ? '終えられる' : '書き出せる'}任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
+                      {`この節には任意の問いが ${adjustHere.length} 問あります。答えなくても、${own ? '問題の設定を終えられます' : '書き出せます'}。下の「調整する」の欄で答えられます。`}
                     </p>
                     <Button
                       onClick={() =>
@@ -2382,7 +2393,7 @@ export function ProblemPage() {
                 </h3>
                 <p className="mt-1 text-[13px] text-ink-2">
                   {own
-                    ? '答えなくても終えられる問いです。答えると、書いた課題の形に加わります。'
+                    ? '答えなくても、問題の設定を終えられる問いです。答えると、書いた課題の形に加わります。'
                     : '答えなくても書き出せる問いです。答えると、後の段階の既定の値が変わります。'}
                 </p>
                 {adjustHere.length === 0 && (
@@ -2524,7 +2535,7 @@ export function ProblemPage() {
                 </Card>
               )}
               <RequiresCard requires={problem.requires} />
-              {/* 要点の「書いた形を読む」で focus を移す先 */}
+              {/* 要点の「書いた課題の形を読む」で focus を移す先 */}
               <div id="summary-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
                 <Card
                   title={own ? '書いた課題の形' : '課題から行動までの筋道'}

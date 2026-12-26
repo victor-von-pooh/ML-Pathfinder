@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { draftKey, dropDraft, forgetDrafts, loadDraft, sameDraft, saveDraft } from './textDraft'
+import {
+  draftKey,
+  dropDraft,
+  dropPartDrafts,
+  forgetDrafts,
+  loadDraft,
+  sameDraft,
+  saveDraft,
+  typedKey,
+} from './textDraft'
 
 afterEach(() => localStorage.clear())
 
@@ -36,6 +45,31 @@ describe('textDraft', () => {
     expect(loadDraft(draftKey('12', 'issue.pain'))?.text).toBe('c')
     expect(loadDraft(draftKey('2', 'issue.pain'))?.text).toBe('d')
     expect(localStorage.getItem('pathfinder-declined:1')).toBe('[]')
+  })
+})
+
+describe('dropPartDrafts', () => {
+  const save = (question: string, text: string) =>
+    saveDraft(draftKey('1', question), { text, base: '' })
+  const read = (question: string) => loadDraft(draftKey('1', question))?.text
+
+  it('消した段の書きかけを消し, 後ろの段の書きかけの番号を詰める', () => {
+    save('issue.pain', '課題')
+    save('ml.parts.0.what', '1 段目')
+    save('ml.parts.1.what', '2 段目')
+    save('ml.parts.2.what', '3 段目')
+    save('ml.parts.10.what', '11 段目')
+    saveDraft(typedKey(draftKey('1', 'ml.parts.2.keeps')), { text: '足していない文', base: '' })
+    saveDraft(draftKey('2', 'ml.parts.1.what'), { text: '別の問題', base: '' })
+    dropPartDrafts('1', 1)
+    expect(read('issue.pain')).toBe('課題')
+    expect(read('ml.parts.0.what')).toBe('1 段目')
+    expect(read('ml.parts.1.what')).toBe('3 段目')
+    expect(read('ml.parts.2.what')).toBeUndefined()
+    expect(read('ml.parts.9.what')).toBe('11 段目')
+    expect(read('ml.parts.10.what')).toBeUndefined()
+    expect(loadDraft(typedKey(draftKey('1', 'ml.parts.1.keeps')))?.text).toBe('足していない文')
+    expect(loadDraft(draftKey('2', 'ml.parts.1.what'))?.text).toBe('別の問題')
   })
 })
 

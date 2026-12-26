@@ -375,6 +375,19 @@ def test_own_parts_finish(client: TestClient) -> None:
         found = progress(client, url, part)
         assert found["state"] == "done" and found["next"] is None
 
+    # 最終の答えを決める段に最後でない段を選ぶと, 直すまで済みにしない.
+    # 直すところは, その問いを出す最後の段で指す
+    view = reply(client, url, {"action.part": "1 段目"})
+    assert not view["written"]
+    assert progress(client, url, "1 段目")["state"] == "done"
+    for part in (None, "生成"):
+        found = progress(client, url, part)
+        assert found["state"] == "none"
+        assert found["next"]["part"] == "生成"
+        assert "section=7" in found["next"]["path"]
+    reply(client, url, {"action.part": "生成"})
+    assert progress(client, url)["state"] == "done"
+
 
 def test_own_part_beside_template(
     client: TestClient, tmp_path: Path

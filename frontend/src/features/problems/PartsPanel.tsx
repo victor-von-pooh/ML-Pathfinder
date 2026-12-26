@@ -7,6 +7,7 @@ import { useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
 import { Badge, Button, ErrorBox } from '../../components/common'
 import { isChained, partLabel, partTitle } from '../../lib/parts'
+import { dropPartDrafts } from '../../lib/textDraft'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
@@ -43,7 +44,10 @@ export function PartsPanel({
   })
   const remove = useMutation({
     mutationFn: (index: number) => api.removePart(problem.id, index),
-    onSuccess: onSaved,
+    onSuccess: (view, index) => {
+      dropPartDrafts(problem.id, index)
+      onSaved(view)
+    },
   })
   // 段の最初の問いか役割に答えるまでは足せない (ML-Quest の add_part は, 答えのある段の後ろに足すため)
   const keeps = problem.questions.find((q) => q.id === 'ml.parts.0.keeps')

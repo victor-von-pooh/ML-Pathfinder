@@ -137,7 +137,7 @@ describe('FinishNote', () => {
       problem: { ...PROBLEM, exportable: false, export_error: 'この型はまだ書き出せません' },
     })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。書き出せる形にするには、5 の「作るもの」の節で、役割や作り方などの答えを見直します。',
+      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。書き出せる形にするには、5 の「作るもの」の節で、雛形や作り方などの答えを見直します。',
     )
     fireEvent.click(screen.getByRole('button', { name: '「作るもの」の節へ' }))
     expect(onSection).toHaveBeenCalledWith(5)

@@ -37,7 +37,7 @@ import {
 import { orderedValues, typedValue } from '../../lib/choices'
 import { checkDuration, pickedCheck } from '../../lib/dataCheck'
 import { fileName } from '../../lib/format'
-import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
+import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft, typedKey } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
@@ -96,6 +96,33 @@ interface TextState {
   result?: SaveResult
 }
 
+/** 書きかけがある間 (unsaved), 画面を離れる前にブラウザの確認を出す */
+function useLeaveWarning(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+}
+
+/**
+ * 複数選ぶ欄で, 自分の言葉を書く欄にある, まだ足していない文 (「足す」を押し忘れても, 確定で一緒に送る).
+ * 選んだものの書きかけと同じく localStorage に残し, 開き直したときに戻す
+ */
+function useTyped(storeKey?: string): [string, (text: string) => void] {
+  const key = storeKey ? typedKey(storeKey) : undefined
+  const [typed, setText] = useState(() => (key ? (loadDraft(key)?.text ?? '') : ''))
+  useLeaveWarning(typed.trim() !== '')
+  const setTyped = (text: string) => {
+    setText(text)
+    if (!key) return
+    if (text.trim() === '') dropDraft(key)
+    else saveDraft(key, { text, base: '' })
+  }
+  return [typed, setTyped]
+}
+
 /**
  * 文の欄の確定と修正. 答えの無い欄と「修正」で開いた欄は書ける形で,
  * 「確定」で保存して読み取り専用の表示にする. 書きかけは localStorage にも残し, 開き直したときに戻す.
@@ -103,7 +130,7 @@ interface TextState {
  * 確定した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
  * 書きかけを作り直す. 書いている間に別のタブや他の段階で答えが書き換えられたときは, 書きかけを残して
  * 変わったことを出す. 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は確定した答えと
- * 同じ文かを見る関数. discard は書きかけを捨てる前に確認する文
+ * 同じ文かを見る関数. discard は書きかけを捨てる前に確認する文. open は, 初めから書ける形で開くか
  */
 function useConfirm(
   saved: string,
@@ -115,6 +142,7 @@ function useConfirm(
   }: { errorId?: string; storeKey?: string; own: number; result?: SaveResult },
   same: (a: string, b: string) => boolean,
   discard = '書いた文を捨てて、確定した答えに戻しますか。',
+  open = false,
 ) {
   // 残した書きかけがあり, 確定した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
   const [initial] = useState(() => {
@@ -124,7 +152,7 @@ function useConfirm(
     return null
   })
   const [draft, setText] = useState(initial?.draft ?? saved)
-  const [editing, setEditing] = useState(initial !== null || saved.trim() === '')
+  const [editing, setEditing] = useState(open || initial !== null || saved.trim() === '')
   // 書いている間に, 別のタブや他の段階で答えが書き換えられたか
   const [changed, setChanged] = useState(initial?.changed ?? false)
   // 前の描画の確定した答え, エラー, 保存中か, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
@@ -174,13 +202,7 @@ function useConfirm(
     }
   }
   // 書きかけがある間と, 確定した文を送っている間は, 画面を離れる前にブラウザの確認を出す
-  const unsaved = (editing && dirty) || sent
-  useEffect(() => {
-    if (!unsaved) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [unsaved])
+  useLeaveWarning((editing && dirty) || sent)
   const setDraft = (text: string) => {
     setText(text)
     if (!storeKey) return
@@ -559,14 +581,14 @@ function PickInput({
   own,
   result,
 }: InputState & TextState) {
+  const [typed, setTyped] = useTyped(storeKey)
   const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
     savedText(question.value),
     { errorId, storeKey, own, result },
     (a, b) => sameDraft(question.kind, a, b),
     '選んだものを捨てて、確定した答えに戻しますか。',
+    typed !== '',
   )
-  // 自分の言葉を書く欄の, まだ足していない文 (「足す」を押し忘れても, 確定で一緒に送る)
-  const [typed, setTyped] = useState('')
   const values = splitLines(draft)
   const waiting = typedValue(question.choices, typed)
   return (
@@ -627,7 +649,7 @@ function UnknownInput({ question, nextId }: InputState) {
   return (
     <div>
       <p className="text-xs text-warning-text">
-        この問いの答え方を、この画面はまだ扱えません。答えは変えずに残しています。アプリを新しくすると、答えられます。
+        この画面は、この問いの答え方にまだ対応していません。今の答えはそのまま残ります。アプリを更新すると、答えられます。
       </p>
       <textarea
         id={`q-${question.id}`}

@@ -6554,9 +6554,9 @@ def test_add_part_refused(client: TestClient) -> None:
         "id": "ml.parts.0.role", "value": "group"
     }).json()
     reason = (
-        "役割が「クラスタリング」なので、後ろに段を足せません。段を足すと今の"
+        "雛形が「クラスタリング」なので、後ろに段を足せません。段を足すと今の"
         "段が前の段になりますが、前の段にできるのは表の列を予測する段だけ"
-        "です。足したいときは、役割を「予測する」に変えてください。"
+        "です。足したいときは、雛形を「予測する」に変えてください。"
     )
     assert grouped["add_part_error"] == reason
     refused = client.post(f"{url}/parts", json={"name": "潜在空間"})

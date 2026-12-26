@@ -481,7 +481,6 @@ def eased_ids(problem: dict[str, Any]) -> set[str]:
         求めない答えの識別子 (後ろに段のある, 合う雛形の無い段の役割と, 前の
         段の全てに合う雛形が無い段のつなぎ. 段が 1 つの問題は空)
     """
-    # つなぎを選んである段は, 今までどおり確認する
     if not ml_quest.is_chained(problem):
         return set()
     parts = problem["ml"]["parts"]
@@ -489,6 +488,7 @@ def eased_ids(problem: dict[str, Any]) -> set[str]:
         return set()
     ids = {f"ml.parts.{index}.role" for index in range(len(parts) - 1)
            if is_own(ml_quest.part_problem(problem, index))}
+    # つなぎを選んである段は, つなぎを確認する
     ids |= {f"ml.parts.{index}.from" for index in range(1, len(parts))
             if not parts[index].get("from") and own_before(problem, index)}
 
@@ -573,7 +573,7 @@ def handoff_of(problem: dict[str, Any], index: int) -> dict[str, Any]:
         values = ml_quest.handoff(problem, part=index)
         return values
 
-    # 段の中と, どの段にも関係する直すところ
+    # この段の直すところと, どの段にも属さない直すところ
     errors = [item["message"] for item in checks_of(problem)
               if item["level"] == "error" and (
                   item["id"].startswith(prefix)
@@ -1171,8 +1171,8 @@ def add_part_error(problem: dict[str, Any]) -> Optional[str]:
                 f"。足したいときは、何期先の当て方を「{mode}」に変えてください"
                 "。")
     if role != "predict":
-        what = f"役割が「{short_label(ml_quest.ROLES, role)}」なので"
-        fix = "役割を「予測する」に変えてください。"
+        what = f"雛形が「{short_label(ml_quest.ROLES, role)}」なので"
+        fix = "雛形を「予測する」に変えてください。"
     else:
         label = short_label(ml_quest.TARGET_KINDS, kind)
         what = f"{label}を予測するので"
@@ -2516,8 +2516,8 @@ def own_state(waiting: bool) -> tuple[str, str]:
     result: tuple[str, str]
         状態 (none, done) と短い文
     """
-    result = (("none", "合う雛形の無い課題です。残りの問いに答えると、課題の"
-               "形を書き終えます。") if waiting
+    result = (("none", "合う雛形の無い課題です。残りの問いに答え、直すところを"
+               "直すと、課題の形を書き終えられます。") if waiting
               else ("done", "課題の形を書き終えました。合う雛形が無いので、"
                     "学習のコードは書き出しません。"))
 
@@ -2795,7 +2795,8 @@ def part_error_section(
 
     取り出した段の確認 (段の答えと, その段に掛かる段に関係のない答え) と,
     段に分けた問題の確認のうちその段の場所 (ml.parts.<番号>. の下. 前の段との
-    つなぎなど) に付くものを見る
+    つなぎなど) に付くものを見る. 最終の答えを決める段の確認は, その問いを出す
+    最後の段で見る (part_items と同じ)
 
     Parameters
     ----------
@@ -2815,16 +2816,19 @@ def part_error_section(
     # part_problem は段を 1 つ目に置くため)
     single = scoped(current, part)
     prefix = f"ml.parts.{part}."
+    final = part == len(current["ml"]["parts"]) - 1
     sections = {item["id"]: item["section"]
                 for item in questions_of(single)}
     sections.update({item["id"]: item["section"]
                      for item in questions_of(current)
-                     if item.get("part") == part})
+                     if item.get("part") == part
+                     or item["id"] == "action.part"})
     errors = [finding["id"] for finding in checks_of(single)
               if finding["level"] == "error"]
     errors += [finding["id"] for finding in checks_of(current)
                if finding["level"] == "error"
-               and finding["id"].startswith(prefix)]
+               and (finding["id"].startswith(prefix)
+                    or finding["id"] == "action.part" and final)]
     found = []
     for target in errors:
         for tail in ("data.origin", "data"):

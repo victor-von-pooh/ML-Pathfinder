@@ -48,6 +48,17 @@ export function draftKey(problemId: string, questionId: string): string {
 }
 
 /**
+ * 複数選ぶ欄で, 自分の言葉を書く欄にある, まだ足していない文を残すキー. 選んだものの書きかけとは
+ * 分けて残す (足していない文は, まだ選んだものではないため)
+ *
+ * @param key - draftKey で作ったキー
+ * @returns localStorage のキー
+ */
+export function typedKey(key: string): string {
+  return `${key}#typed`
+}
+
+/**
  * 残した書きかけを読む (無いか読めなければ null)
  *
  * @param key - draftKey で作ったキー
@@ -91,6 +102,44 @@ export function dropDraft(key: string): void {
   }
 }
 
+/** 頭が head のキーを全て返す */
+function keysOf(head: string): string[] {
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (key?.startsWith(head)) keys.push(key)
+  }
+  return keys
+}
+
+/**
+ * 消した段の書きかけを消し, 後ろの段の書きかけの番号を 1 つ詰める (段を消すと後ろの段の問いの識別子が
+ * 詰まるので, そのままだと書きかけが別の段の欄に出るため)
+ *
+ * @param problemId - 問題の識別子
+ * @param index - 消した段の番号
+ */
+export function dropPartDrafts(problemId: string, index: number): void {
+  try {
+    const head = `${PREFIX}${problemId}:ml.parts.`
+    const drafts = keysOf(head)
+      .map((key) => {
+        const rest = key.slice(head.length)
+        return { key, part: Number.parseInt(rest, 10), tail: rest.slice(rest.indexOf('.')) }
+      })
+      .filter(({ part }) => part >= index)
+      // 前の段から詰める (詰めた先を, 後から消さないように)
+      .sort((a, b) => a.part - b.part)
+    for (const { key, part, tail } of drafts) {
+      const text = localStorage.getItem(key)
+      localStorage.removeItem(key)
+      if (part > index && text !== null) localStorage.setItem(`${head}${part - 1}${tail}`, text)
+    }
+  } catch {
+    // 直せない環境では残す (別の段の欄に出ても, 確定するまでは保存されない)
+  }
+}
+
 /**
  * 問題の書きかけを全て消す (問題を消したとき)
  *
@@ -98,13 +147,7 @@ export function dropDraft(key: string): void {
  */
 export function forgetDrafts(problemId: string): void {
   try {
-    const head = `${PREFIX}${problemId}:`
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key?.startsWith(head)) keys.push(key)
-    }
-    for (const key of keys) localStorage.removeItem(key)
+    for (const key of keysOf(`${PREFIX}${problemId}:`)) localStorage.removeItem(key)
   } catch {
     // 消せない環境では残す (同じ識別子の問題は作られない)
   }

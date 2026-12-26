@@ -42,7 +42,7 @@ function renderPanel(problem: Problem) {
 describe('PartsPanel', () => {
   it('段を足せないときは、足すボタンの代わりに理由を出す', () => {
     const reason =
-      '役割が「クラスタリング」なので、後ろに段を足せません。段を足すと今の段が前の段になりますが、前の段にできるのは表の列を予測する段だけです。足したいときは、役割を「予測する」に変えてください。'
+      '雛形が「クラスタリング」なので、後ろに段を足せません。段を足すと今の段が前の段になりますが、前の段にできるのは表の列を予測する段だけです。足したいときは、雛形を「予測する」に変えてください。'
     renderPanel(problemOf(reason))
     expect(screen.getByText(reason)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '段を足す' })).toBeNull()

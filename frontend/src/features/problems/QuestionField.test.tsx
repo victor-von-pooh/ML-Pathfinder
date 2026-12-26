@@ -1069,6 +1069,48 @@ describe('QuestionField', () => {
       expect(onAnswer).toHaveBeenCalledWith(null)
     })
 
+    it('足していない自分の言葉も書きかけとして残し, 開き直すと戻り, 確定か「やめる」で消す', () => {
+      const answered = { ...SHAPES, value: ['three_d'], answered: true }
+      const page = (
+        <QuestionField
+          question={answered}
+          columns={[]}
+          findings={[]}
+          saving={false}
+          error={null}
+          onAnswer={vi.fn()}
+          problemId="aaaaaaaaaaaa"
+        />
+      )
+      const typed = () => screen.getByLabelText('選択肢に無いもの')
+      const leaving = () => {
+        const event = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      const first = render(page)
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      expect(leaving()).toBe(false)
+      fireEvent.change(typed(), { target: { value: 'におい' } })
+      expect(leaving()).toBe(true)
+      first.unmount()
+      // 開き直すと, 書ける形のまま文が戻る
+      const second = render(page)
+      expect(typed()).toHaveValue('におい')
+      expect(screen.getByText('未保存')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'やめる' }))
+      second.unmount()
+      const third = render(page)
+      expect(screen.queryByLabelText('選択肢に無いもの')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      fireEvent.change(typed(), { target: { value: 'におい' } })
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(
+        localStorage.getItem('pathfinder-draft:aaaaaaaaaaaa:ml.parts.0.shapes#typed'),
+      ).toBeNull()
+      third.unmount()
+    })
+
     it('選択肢が多い問いだけに探す欄を出し, 名前と説明から探せる', () => {
       const { unmount } = show(SHAPES)
       expect(screen.queryByRole('searchbox')).toBeNull()
@@ -1108,7 +1150,7 @@ describe('QuestionField', () => {
     const box = screen.getByRole('textbox', { name: '出力の形は何ですか' })
     expect(box).toHaveAttribute('readonly')
     expect((box as HTMLTextAreaElement).value).toContain('"left": 1')
-    expect(screen.getByText(/この画面はまだ扱えません。/)).toBeInTheDocument()
+    expect(screen.getByText(/この問いの答え方にまだ対応していません。/)).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
   })

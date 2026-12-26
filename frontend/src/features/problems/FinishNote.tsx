@@ -91,7 +91,7 @@ export function FinishNote({
         /^ml\.parts\.\d+\.role$/.test(q.id) && q.choices.some((choice) => choice.value !== q.value),
     )
     written = problem.summary
-    text = `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。合う雛形が無いので、学習のコードは書き出しません。下の文をコピーして、自分で用意するコードの説明や記録に使えます。${
+    text = `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。合う雛形が無いので、学習のコードは書き出しません。下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。${
       role ? `近い雛形から始めるときは、「${role.title}」で選び直せます。` : ''
     }`
     action = (
@@ -179,13 +179,13 @@ export function FinishNote({
     text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。${unlinked}`
     action = fix
   } else {
-    // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の役割や作り方などの答えから決まる
+    // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の雛形や作り方などの答えから決まる
     // (節の名前は ML-Quest から来る. 名前が無い応答では番号だけで指す)
     const title = problem.progress.sections.find((s) => s.number === 5)?.title
     const place = title ? `5 の「${title}」の節` : '5 の節'
     text = `全ての問いに答えましたが、まだ書き出せません。${
       problem.export_error ? withPeriod(problem.export_error) : ''
-    }書き出せる形にするには、${place}で、役割や作り方などの答えを見直します。`
+    }書き出せる形にするには、${place}で、雛形や作り方などの答えを見直します。`
     action = (
       <Button id={id} icon={ArrowRight} onClick={() => onSection(5)}>
         {title ? `「${title}」の節へ` : '5 の節へ'}
