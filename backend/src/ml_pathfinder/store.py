@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import shutil
 import threading
 import uuid
 from datetime import UTC, datetime
@@ -9,6 +10,7 @@ from typing import Any, Optional
 
 import ml_quest
 import yaml
+from ml_quest.data import copy_data
 
 # 問題の設定の識別子の形 (保存場所の外を指せないように)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
@@ -18,6 +20,9 @@ READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 # 「答えない」を選んだ問いを置くファイル (問題の設定のディレクトリの中)
 DECLINED_FILE = "declined.json"
+
+# データのコピーを置くディレクトリ (問題の設定のディレクトリの中)
+DATA_DIR = "data"
 
 
 class Store:
@@ -224,6 +229,59 @@ class Store:
 
         return problem_id
 
+    def create_next(self, previous_id: str, problem: dict[str, Any]) -> str:
+        """
+        前の問題のデータのコピーと「答えない」の記録を写して, 次の問いの
+        問題の設定を作る関数
+
+        データは読み直さずにファイルのまま写し, 前の問題の中を指す場所だけを
+        書き換える. 使う人の元のファイルの場所は変えない (書き出した
+        フォルダを消すときに, 元のファイルのあるフォルダを残す判断に使う
+        ため)
+
+        Parameters
+        ----------
+        previous_id: str
+            前の問題の識別子
+        problem: dict[str, Any]
+            次の問いの問題の設定 (データの場所は前の問題のまま)
+
+        Returns
+        ----------
+        problem_id: str
+            識別子
+
+        Raises
+        ----------
+        KeyError
+            前の問題が無い場合
+        OSError
+            写せない場合 (写している途中で前の問題が消えた場合も)
+        ValueError
+            ディスクの空きが足りない場合
+        """
+        # 一覧に出ない名前で作り, 全て写し終えてから識別子の名前に変える
+        # (途中で止まっても, 半分だけの問題が一覧に残らないように)
+        previous = self.place(previous_id)
+        problem_id = uuid.uuid4().hex[:12]
+        making = self.problems_dir / f".making-{uuid.uuid4().hex}"
+        making.mkdir()
+        try:
+            for name in used_copies(problem, previous):
+                copy_data(previous / DATA_DIR / name, making / DATA_DIR)
+            declined = previous / DECLINED_FILE
+            if declined.is_file():
+                shutil.copy2(declined, making / DECLINED_FILE)
+            ml_quest.save_problem(
+                moved_paths(problem, previous, self.problems_dir / problem_id),
+                making / "problem.yaml"
+            )
+            making.rename(self.problems_dir / problem_id)
+        finally:
+            shutil.rmtree(making, ignore_errors=True)
+
+        return problem_id
+
     def names(self) -> set[str]:
         """
         一覧の問題の設定の名前を返す関数
@@ -397,6 +455,79 @@ class Store:
             self.place(problem_id).rename(removing)
 
         return removing
+
+
+def moved_paths(value: Any, before: Path, after: Path) -> Any:
+    """
+    値の中の, 前のディレクトリの中を指す場所を, 新しいディレクトリの同じ
+    場所に書き換えた値を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        問題の設定か, その中の値 (元は変えない)
+    before: Path
+        前のディレクトリ
+    after: Path
+        新しいディレクトリ (まだ無くてよい)
+
+    Returns
+    ----------
+    moved: Any
+        書き換えた値
+    """
+    # 辞書と並びは中まで. 場所はリンクをたどった形でも書かれる
+    if isinstance(value, dict):
+        return {key: moved_paths(item, before, after)
+                for key, item in value.items()}
+    if isinstance(value, list):
+        return [moved_paths(item, before, after) for item in value]
+    if not isinstance(value, str):
+        return value
+    for old, new in ((before, after), (before.resolve(), after.resolve())):
+        if value == str(old) or value.startswith(f"{old}/"):
+            return f"{new}{value[len(str(old)):]}"
+
+    return value
+
+
+def used_copies(problem: dict[str, Any], place: Path) -> list[str]:
+    """
+    問題の設定が指している, 問題のディレクトリの中のデータのコピーの名前を
+    返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    place: Path
+        問題の設定のディレクトリ
+
+    Returns
+    ----------
+    names: list[str]
+        データのディレクトリの直下の名前 (今あるものだけ. 名前の順)
+    """
+    # 設定の中の文字列を全て見る (場所の項目は段ごとの記録と書き出しの設定に
+    # 分かれているため)
+    roots = (place / DATA_DIR, place.resolve() / DATA_DIR)
+    names = set()
+    waiting: list[Any] = [problem]
+    while waiting:
+        value = waiting.pop()
+        if isinstance(value, dict):
+            waiting.extend(value.values())
+        elif isinstance(value, list):
+            waiting.extend(value)
+        elif isinstance(value, str):
+            for root in roots:
+                if value.startswith(f"{root}/"):
+                    names.add(value[len(str(root)) + 1:].split("/")[0])
+    found = sorted(name for name in names
+                   if name not in ("", ".", "..")
+                   and (place / DATA_DIR / name).exists())
+
+    return found
 
 
 def free_name(name: str, names: set[str]) -> str:

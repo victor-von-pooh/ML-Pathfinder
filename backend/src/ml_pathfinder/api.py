@@ -35,6 +35,14 @@ EDIT_LOCK = threading.Lock()
 # 成功の基準の問い
 SUCCESS = "verification.success"
 
+# 次の問いの問題を作れない理由の文
+NO_PREVIOUS = "前の問題がありません。一覧を開き直してください。"
+NOT_COPIED = (
+    "前の問題のデータを写せなかったので、次の問いの問題を作っていません。"
+    "ディスクの空きと、前の問題のデータがあるかを確かめて、もう一度試して"
+    "ください。"
+)
+
 # 名前に使える長さ
 MAX_NAME = 80
 
@@ -2047,12 +2055,11 @@ def create_from_repository(
 
 
 def attach_written(
-    store: Store, problem_id: str, problem: dict[str, Any],
-    root: Optional[Path]
+    store: Store, problem_id: str, problem: dict[str, Any], root: Path
 ) -> list[str]:
     """
-    リポジトリか前の問題から作った問題の設定に書いてあるデータを, 書いた
-    読み方のまま写して読む関数
+    リポジトリから作った問題の設定に書いてあるデータを, 書いた読み方の
+    まま写して読む関数
 
     読めないデータ, リポジトリの外を指すデータ, 読み方が辞書でないデータ
     は読まずにデータの記録を外し, 理由の文を返す (読めていない場所を入れた
@@ -2066,9 +2073,8 @@ def attach_written(
         作った問題の設定の識別子
     problem: dict[str, Any]
         作った問題の設定 (データの場所は絶対パス)
-    root: Optional[Path]
-        リポジトリのフォルダ. 前の問題から作るときは None (使う人が自分で
-        入れたデータなので, 場所を限らない)
+    root: Path
+        リポジトリのフォルダ
 
     Returns
     ----------
@@ -2078,14 +2084,12 @@ def attach_written(
     # リポジトリの外は, 他人のリポジトリを選んだときに使う人が選んでいない
     # ファイルを読まないように, 読まない (リンクの行き先で決める)
     errors = []
-    inside = None if root is None else Path(os.path.realpath(root))
+    inside = Path(os.path.realpath(root))
     for part, data in written_data(problem):
         source = Path(data["source"])
         reason: Optional[str] = None
         try:
-            if inside is not None and not Path(
-                os.path.realpath(source)
-            ).is_relative_to(inside):
+            if not Path(os.path.realpath(source)).is_relative_to(inside):
                 reason = (f"{source} はリポジトリの外を指しているので、データ"
                           "は入れていません。画面で入れ直してください。")
             elif not isinstance(data["options"], (dict, type(None))):
@@ -2106,7 +2110,7 @@ def attach_written(
                       f"({str(error.detail).rstrip('。')})。")
         except Exception as error:
             # 想定外の例外も, 問題の設定は残すので, ログに残して固定の文
-            log_unexpected(error, "書いてあるデータの読み込みに失敗しました")
+            log_unexpected(error, "リポジトリのデータの読み込みに失敗しました")
             reason = f"{source} を読めなかったので、データは入れていません。"
         if reason is None:
             continue
@@ -3379,7 +3383,8 @@ def create_next(
     """
     前の問題の答えとデータを引き継いで, 次の問いの問題を作る関数
 
-    データは新しい問題の保存場所に写す (前の問題を消しても残るように)
+    データのコピーは新しい問題の保存場所に写す (前の問題を消しても残る
+    ように)
 
     Parameters
     ----------
@@ -3393,14 +3398,13 @@ def create_next(
     Returns
     ----------
     view: dict[str, Any]
-        作った問題の設定. data_errors に, 写せずに外したデータの場所と
-        理由の文 (写せたか, データが無ければ空)
+        作った問題の設定
 
     Raises
     ----------
     HTTPException
-        前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形なら
-        400
+        前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形か,
+        データを写せなければ 400 (問題は作らない)
     """
     # 前の問題は変えない
     name = body.name.strip()
@@ -3414,21 +3418,15 @@ def create_next(
     except BROKEN_ERRORS as error:
         raise broken_error(error) from error
     carried = importable(carried)
-    next_id = store.create(carried)
-
-    # データは, 前の問題のコピーから写して読み直す. 元の場所は前の問題のもの
-    # (コピーを元の場所にすると, 前の問題を消したときに行き先が無くなる)
-    errors = attach_written(store, next_id, carried, None)
-    with EDIT_LOCK:
-        current = load_or_404(store, next_id)
-        for part, _ in written_data(carried):
-            data = scoped(current, part).get("data")
-            if isinstance(data, dict):
-                data["origin"] = ml_quest.get_value(
-                    scoped(carried, part), "data.origin"
-                )
-        store.save(next_id, current)
-    view = {**view_of(store, next_id), "data_errors": errors}
+    try:
+        next_id = store.create_next(problem_id, carried)
+    except KeyError as error:
+        raise HTTPException(404, NO_PREVIOUS) from error
+    except (OSError, ValueError) as error:
+        # ファイルごとの英語のエラーが並ぶので, ログに残して固定の文
+        log_unexpected(error, "前の問題のデータを写せませんでした")
+        raise HTTPException(400, NOT_COPIED) from error
+    view = view_of(store, next_id)
 
     return view
 
