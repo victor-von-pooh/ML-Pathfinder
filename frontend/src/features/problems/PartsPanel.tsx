@@ -13,7 +13,8 @@ import { useShortPath } from '../../lib/useShortPath'
 /**
  * 段の一覧と, 段を足す, 消す, 段ごとに学習のプロジェクトを書き出す操作 (段が 1 つの問題では ② 調整する欄,
  * 段に分けた問題では 5 の節の頭に出す).
- * 1 回の予測で答えが出ない課題を, 前の段の出力を次の段の入力につないで 1 つの問題で解くため
+ * 1 回では答えが出ない課題を, 前の段で作ったもの (予測した列, 表現, モデルなど) を次の段で使って 1 つの
+ * 問題で解くため
  */
 export function PartsPanel({
   problem,
@@ -62,13 +63,14 @@ export function PartsPanel({
         段
       </h3>
       <p className="text-xs text-ink-2">
-        1 回では答えが出ない課題は、段に分けます。前の段の出力を、次の段の入力につなぎます。
+        1 回では答えが出ない課題は、段に分けます。前の段で作ったものを、次の段で使います。
       </p>
       <details className="mb-2 text-xs text-ink-2">
         <summary className="cursor-pointer">詳しく</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
           <li>例: 1 段目で声の潜在空間を作り、2 段目でその潜在空間を使って歌声を作る。</li>
+          <li>例: 1 段目で教師のモデルを作り、2 段目で小さいモデルに蒸留する。</li>
           <li>学習は段ごとにする。</li>
           <li>最終の答えは、最後の段の出力から決める。</li>
         </ul>
@@ -135,9 +137,7 @@ export function PartsPanel({
           })}
         </ol>
       )}
-      {canAdd && problem.add_part_error ? (
-        <p className="text-xs text-ink-2">{problem.add_part_error}</p>
-      ) : canAdd ? (
+      {canAdd ? (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {

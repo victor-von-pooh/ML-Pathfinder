@@ -1139,6 +1139,139 @@ describe('QuestionField', () => {
     })
   })
 
+  describe('ほかの段から受け取るものの問い', () => {
+    const USES: Question = {
+      ...OUTPUT,
+      id: 'ml.parts.1.uses',
+      kind: 'uses',
+      title: 'ほかの段から何を受け取りますか',
+      required: false,
+      choices: [
+        { value: 'representation', label: '表現 (潜在ベクトル、埋め込み)' },
+        { value: 'model', label: '学習済みのモデル (固定して使う)' },
+      ],
+      parts: ['潜在空間'],
+      value: null,
+      answered: false,
+    }
+    const show = (question: Question, extra: { problemId?: string } = {}) => {
+      const onAnswer = vi.fn()
+      const view = render(
+        <QuestionField
+          question={question}
+          columns={[]}
+          findings={[]}
+          saving={false}
+          error={null}
+          onAnswer={onAnswer}
+          {...extra}
+        />,
+      )
+      return { onAnswer, ...view }
+    }
+    const pick = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } })
+    const confirm = () => fireEvent.click(screen.getByRole('button', { name: '確定' }))
+    afterEach(() => localStorage.clear())
+
+    it('選べる段が 1 つなら選んでおき, 何をとどう使うかを書いて確定で保存する', () => {
+      const { onAnswer } = show(USES)
+      expect(screen.getByRole('group', { name: USES.title })).toBeInTheDocument()
+      expect(screen.getByLabelText('どの段の（1 件目）')).toHaveValue('潜在空間')
+      // 段を選んであるだけなら, 確定するものも消すものも無い
+      expect(screen.getByRole('button', { name: '確定' })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: '1 件目を消す' })).toBeNull()
+      pick(screen.getByLabelText('何を（1 件目）'), 'representation')
+      pick(screen.getByLabelText('どう使うか（任意）（1 件目）'), '固定して入力に')
+      expect(onAnswer).not.toHaveBeenCalled()
+      confirm()
+      expect(onAnswer).toHaveBeenCalledTimes(1)
+      expect(onAnswer).toHaveBeenCalledWith([
+        { part: '潜在空間', gives: 'representation', how: '固定して入力に' },
+      ])
+    })
+
+    it('段が 2 つ以上なら選ばせ, 足りない項目があれば保存せずにそこへ移る', () => {
+      const { onAnswer } = show({ ...USES, parts: ['潜在空間', '教師'] })
+      const part = screen.getByLabelText('どの段の（1 件目）')
+      expect(part).toHaveValue('')
+      pick(screen.getByLabelText('何を（1 件目）'), 'model')
+      confirm()
+      expect(onAnswer).not.toHaveBeenCalled()
+      expect(part).toHaveFocus()
+      expect(part).toBeInvalid()
+      expect(part).toHaveAccessibleDescription('どの段から受け取るかを選んでください。')
+      pick(part, '教師')
+      expect(part).toBeValid()
+      confirm()
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '教師', gives: 'model' }])
+    })
+
+    it('選択肢に無いものは自分の言葉で書く. 書いていなければ保存せずに書く欄へ移る', () => {
+      const { onAnswer } = show(USES)
+      const gives = screen.getByLabelText('何を（1 件目）')
+      const own = within(gives).getByRole('option', { name: '自分の言葉で書く' })
+      pick(gives, (own as HTMLOptionElement).value)
+      const box = screen.getByLabelText('受け取るもの（1 件目）')
+      expect(box).toHaveFocus()
+      confirm()
+      expect(onAnswer).not.toHaveBeenCalled()
+      expect(box).toHaveAccessibleDescription('何を受け取るかを書いてください。')
+      pick(box, '話者の平均')
+      confirm()
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: '話者の平均' }])
+    })
+
+    it('足すと足した行へ, 消すと残った行へ移り, 空の行は送らない', () => {
+      const { onAnswer } = show(USES)
+      const add = screen.getByRole('button', { name: 'もう 1 つ足す' })
+      // 空の行があるうちは増やさない
+      fireEvent.click(add)
+      expect(screen.getAllByRole('listitem')).toHaveLength(1)
+      expect(screen.getByLabelText('何を（1 件目）')).toHaveFocus()
+      pick(screen.getByLabelText('何を（1 件目）'), 'representation')
+      fireEvent.click(add)
+      expect(screen.getByLabelText('何を（2 件目）')).toHaveFocus()
+      pick(screen.getByLabelText('何を（2 件目）'), 'model')
+      fireEvent.click(screen.getByRole('button', { name: '1 件目を消す' }))
+      expect(screen.getAllByRole('listitem')).toHaveLength(1)
+      expect(screen.getByLabelText('何を（1 件目）')).toHaveFocus()
+      fireEvent.click(add)
+      confirm()
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: 'model' }])
+    })
+
+    it('確定した後は言葉で並べ, 「修正」で開いて, 全て消すと答えを消す', () => {
+      const { onAnswer } = show({
+        ...USES,
+        value: [
+          { part: '潜在空間', gives: 'representation', how: '固定して入力に' },
+          { part: '潜在空間', gives: '話者の平均' },
+        ],
+        answered: true,
+      })
+      expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        '「潜在空間」の表現 (固定して入力に)',
+        '「潜在空間」の話者の平均',
+      ])
+      expect(screen.queryByRole('combobox')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      expect(screen.getByLabelText('受け取るもの（2 件目）')).toHaveValue('話者の平均')
+      fireEvent.click(screen.getByRole('button', { name: '2 件目を消す' }))
+      fireEvent.click(screen.getByRole('button', { name: '1 件目を消す' }))
+      confirm()
+      expect(onAnswer).toHaveBeenCalledWith(null)
+    })
+
+    it('確定していない行は, 開き直しても残る', () => {
+      const { unmount } = show(USES, { problemId: 'aaaaaaaaaaaa' })
+      pick(screen.getByLabelText('何を（1 件目）'), 'model')
+      unmount()
+      show(USES, { problemId: 'aaaaaaaaaaaa' })
+      expect(screen.getByLabelText('何を（1 件目）')).toHaveValue('model')
+      expect(screen.getByText('未保存')).toBeInTheDocument()
+    })
+  })
+
   it('知らない形の問いは, 答えを読むだけにして, 押せる欄を出さない', () => {
     const onAnswer = vi.fn()
     render(
