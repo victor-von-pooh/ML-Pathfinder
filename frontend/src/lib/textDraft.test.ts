@@ -52,4 +52,9 @@ describe('sameDraft', () => {
     // 数の並びでない欄は, 区切りの空白の違いを同じと見ない
     expect(sameDraft('list', 'a,b', 'a, b')).toBe(false)
   })
+
+  it('複数選ぶ問いは, 選んだものが同じなら順が違っても同じと見る', () => {
+    expect(sameDraft('choices', 'image\nwave', 'wave\nimage')).toBe(true)
+    expect(sameDraft('choices', 'image', 'image\nwave')).toBe(false)
+  })
 })

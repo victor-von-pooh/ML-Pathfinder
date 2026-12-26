@@ -1,4 +1,5 @@
 import type { Question } from '../api/types'
+import { chosenName } from './choices'
 import { oneLine } from './draft'
 
 /** 要約で選択肢の名前の代わりに使う文 (はいかいいえの問い) */
@@ -27,6 +28,9 @@ export function answerSummary(question: Question): string {
   const value = question.value
   if (typeof value === 'boolean') return BOOLEAN_TEXT[`${value}`]
   if (question.kind === 'choice') return choiceText(question, value)
+  // 複数選ぶ問いは名前だけを並べる (括弧の説明まで並べると, 何を選んだかが 1 行で読めないため)
+  if (question.kind === 'choices' && Array.isArray(value))
+    return value.map((item) => oneLine(chosenName(question.choices, String(item)))).join('、')
   if (question.kind === 'decision' && value && typeof value === 'object' && 'type' in value)
     return choiceText(question, (value as { type: unknown }).type)
   if (question.kind === 'levers' && Array.isArray(value))

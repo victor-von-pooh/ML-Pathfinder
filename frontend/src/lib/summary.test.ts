@@ -34,6 +34,17 @@ describe('answerSummary', () => {
     ).toBe('意思決定しない')
   })
 
+  it('複数選ぶ問いは, 値 (英字) でなく選択肢の短い名前を「、」でつなぎ, 自分の言葉はそのまま出す', () => {
+    const choices = [
+      { value: 'scene', label: '観測の元になった状態 (場面の 3D、元の信号)' },
+      { value: 'model', label: 'モデル (基盤モデルなど)' },
+    ]
+    const value = ['scene', 'model', '図鑑']
+    expect(answerSummary({ ...BASE, kind: 'choices', choices, value })).toBe(
+      '観測の元になった状態、モデル、図鑑',
+    )
+  })
+
   it('列と打ち手の並びは「、」でつなぎ, 形の決まらない答えは「回答済み」にする', () => {
     expect(answerSummary({ ...BASE, kind: 'columns', value: ['store', 'item'] })).toBe(
       'store、item',

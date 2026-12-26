@@ -1,10 +1,10 @@
 /**
- * 書いて答える欄 (文, 数, 数の並び, 列, 並び) の書きかけ (まだ「確定」していない値) を, 問題と問いごとに
+ * 書いて答える欄 (文, 数, 数の並び, 列, 並び) と複数選ぶ欄の書きかけ (まだ「確定」していない値) を, 問題と問いごとに
  * localStorage に残す. 書きかけは確定するまで問題のファイルに保存しないので, 再読み込みや別の画面へ
  * 移ったときに消えないようにブラウザに置き, 開き直したときに欄へ戻す
  */
 
-import { listText } from './draft'
+import { listText, splitLines } from './draft'
 
 /** 書きかけのキーの頭 (後ろに問題の識別子と問いの識別子) */
 const PREFIX = 'pathfinder-draft:'
@@ -17,7 +17,8 @@ export interface TextDraft {
 
 /**
  * 欄の 2 つの文を同じ答えと見るか. 前後の空白の違いは同じと見る. 数の並び (`numbers`) は,
- * 区切りの前後の空白の違いも同じと見る. 欄が書きかけを残すかと, 問いを畳まないかの両方で使う
+ * 区切りの前後の空白の違いも同じと見る. 複数選ぶ問い (`choices`. 1 行に 1 つ) は, 選んだ順の違いも同じと
+ * 見る (ML-Quest が選択肢の順に並べ直すため). 欄が書きかけを残すかと, 問いを畳まないかの両方で使う
  * (2 か所で比べ方が違うと, 残した書きかけがあるのに畳むことがあるため)
  *
  * @param kind - 問いの形 (ML-Quest の kind)
@@ -26,7 +27,12 @@ export interface TextDraft {
  * @returns 同じ答えと見るか
  */
 export function sameDraft(kind: string, a: string, b: string): boolean {
-  const shape = (value: string) => (kind === 'numbers' ? listText(value.trim()) : value.trim())
+  const shape = (value: string) =>
+    kind === 'numbers'
+      ? listText(value.trim())
+      : kind === 'choices'
+        ? [...new Set(splitLines(value))].sort().join('\n')
+        : value.trim()
   return shape(a) === shape(b)
 }
 

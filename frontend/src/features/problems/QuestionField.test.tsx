@@ -980,6 +980,139 @@ describe('QuestionField', () => {
     expect(screen.getByLabelText('今のやり方の値の列')).toBeInTheDocument()
   })
 
+  describe('複数選ぶ問い', () => {
+    const SHAPES: Question = {
+      ...OUTPUT,
+      id: 'ml.parts.0.shapes',
+      kind: 'choices',
+      title: 'どんな形で出しますか',
+      required: false,
+      choices: [
+        { value: 'class', label: 'クラス' },
+        { value: 'three_d', label: '3D の形 (点群、メッシュ、Gaussian)' },
+        { value: 'text', label: 'テキスト' },
+      ],
+      value: null,
+      answered: false,
+    }
+    const show = (question: Question) => {
+      const onAnswer = vi.fn()
+      const view = render(
+        <QuestionField
+          question={question}
+          columns={[]}
+          findings={[]}
+          saving={false}
+          error={null}
+          onAnswer={onAnswer}
+        />,
+      )
+      return { onAnswer, ...view }
+    }
+    const chosen = () =>
+      within(screen.getByRole('list', { name: '選んだもの' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+    afterEach(() => localStorage.clear())
+
+    it('押すと選び, もう一度押すと外れ, 確定するまで保存しない', () => {
+      const { onAnswer } = show(SHAPES)
+      const shape = screen.getByRole('checkbox', { name: '3D の形' })
+      // 括弧の中の説明は, 名前の下に出して選択肢の説明として結ぶ
+      expect(shape).toHaveAccessibleDescription('点群、メッシュ、Gaussian')
+      expect(screen.getByRole('button', { name: '確定' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'テキスト' }))
+      fireEvent.click(shape)
+      fireEvent.click(screen.getByRole('checkbox', { name: 'クラス' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'クラス' }))
+      // 選んだものは, 値 (英字) でなく名前で, 選択肢の順に並ぶ
+      expect(chosen()).toEqual(['3D の形', 'テキスト'])
+      expect(onAnswer).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(onAnswer).toHaveBeenCalledTimes(1)
+      expect(onAnswer).toHaveBeenCalledWith(['three_d', 'text'])
+    })
+
+    it('選択肢に無いものを自分の言葉で足せ, 消せる. 足し忘れたものも確定で送る', () => {
+      const { onAnswer } = show(SHAPES)
+      const box = screen.getByLabelText('選択肢に無いもの')
+      fireEvent.change(box, { target: { value: 'カメラの位置' } })
+      // 日本語の変換を確定する Enter では足さない
+      fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+      expect(screen.queryByRole('list', { name: '選んだもの' })).toBeNull()
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(chosen()).toEqual(['カメラの位置'])
+      expect(box).toHaveValue('')
+      // 選択肢の名前を書いたら, 自分の言葉でなく選択肢を選ぶ
+      fireEvent.change(box, { target: { value: 'クラス' } })
+      fireEvent.click(screen.getByRole('button', { name: '足す' }))
+      expect(screen.getByRole('checkbox', { name: 'クラス' })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: '「カメラの位置」を外す' }))
+      expect(chosen()).toEqual(['クラス'])
+      // 外したボタンが消えても, 隣の選んだものに focus が残る
+      expect(screen.getByRole('button', { name: '「クラス」を外す' })).toHaveFocus()
+      fireEvent.change(box, { target: { value: 'におい' } })
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(onAnswer).toHaveBeenCalledWith(['class', 'におい'])
+    })
+
+    it('確定した後は選んだものだけを出し, 「修正」で開いて, 全て外すと答えを消す', () => {
+      const { onAnswer } = show({ ...SHAPES, value: ['three_d', 'におい'], answered: true })
+      expect(chosen()).toEqual(['3D の形', 'におい'])
+      expect(screen.queryByRole('checkbox')).toBeNull()
+      expect(screen.queryByRole('button', { name: /を外す$/ })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: '修正' }))
+      expect(screen.getByRole('checkbox', { name: '3D の形' })).toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: '「3D の形」を外す' }))
+      fireEvent.click(screen.getByRole('button', { name: '「におい」を外す' }))
+      fireEvent.click(screen.getByRole('button', { name: '確定' }))
+      expect(onAnswer).toHaveBeenCalledWith(null)
+    })
+
+    it('選択肢が多い問いだけに探す欄を出し, 名前と説明から探せる', () => {
+      const { unmount } = show(SHAPES)
+      expect(screen.queryByRole('searchbox')).toBeNull()
+      unmount()
+      const many = Array.from({ length: 24 }, (_, i) => ({
+        value: `v${i}`,
+        label: `形 ${i} (説明 ${i})`,
+      }))
+      show({ ...SHAPES, choices: many })
+      const search = screen.getByRole('searchbox', {
+        name: '「どんな形で出しますか」の選択肢を探す',
+      })
+      fireEvent.change(search, { target: { value: '説明 23' } })
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+      expect(screen.getByText('24 個のうち 1 個')).toBeInTheDocument()
+      fireEvent.change(search, { target: { value: '無い言葉' } })
+      expect(screen.getByText(/当てはまる選択肢はありません。/)).toBeInTheDocument()
+    })
+  })
+
+  it('知らない形の問いは, 答えを読むだけにして, 押せる欄を出さない', () => {
+    const onAnswer = vi.fn()
+    render(
+      <QuestionField
+        question={{
+          ...OUTPUT,
+          kind: 'map' as unknown as Question['kind'],
+          value: { left: 1 },
+        }}
+        columns={[]}
+        findings={[]}
+        saving={false}
+        error={null}
+        onAnswer={onAnswer}
+      />,
+    )
+    const box = screen.getByRole('textbox', { name: '出力の形は何ですか' })
+    expect(box).toHaveAttribute('readonly')
+    expect((box as HTMLTextAreaElement).value).toContain('"left": 1')
+    expect(screen.getByText(/この画面はまだ扱えません。/)).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('combobox')).toBeNull()
+  })
+
   describe('使えるデータの列の読み込み', () => {
     const COLUMNS: Question = {
       ...OUTPUT,
