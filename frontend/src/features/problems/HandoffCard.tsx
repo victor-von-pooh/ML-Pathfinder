@@ -1425,6 +1425,16 @@ function HandoffBody({
   const paramName = useNameOf('params')
   const fieldName = useDecisionFieldName()
   const handoff = problem.handoff
+  // 合う雛形の無い課題は, 値がそろっても使う段階が無い (既製の重みや監視する指標の案内も当たらない)
+  if (problem.own)
+    return (
+      <Card title="後続の段階に渡す値">
+        <Badge tone="todo">渡すものなし</Badge>
+        <p className="mt-2 text-sm text-ink-3">
+          合う雛形が無いので、渡す値はありません。データの分析から推論までの段階は、自分で用意するコードで進めます。
+        </p>
+      </Card>
+    )
   if (!handoff)
     return (
       <Card title="後続の段階に渡す値">

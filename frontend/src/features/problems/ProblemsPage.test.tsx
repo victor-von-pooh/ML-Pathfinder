@@ -92,6 +92,7 @@ describe('ProblemsPage の一覧の行', () => {
             itemOf('a', '総菜を作る量', 4, 3, 20),
             itemOf('b', '傘を持っていくか', 0, 3, 0),
             itemOf('c', '解約の引き止め', 10, 0, 33),
+            { ...itemOf('d', '写真から 3D を出す', 10, 0, 9), written: true },
           ]),
         ),
       ),
@@ -108,5 +109,7 @@ describe('ProblemsPage の一覧の行', () => {
     expect(screen.getByText('これから答える')).toBeInTheDocument()
     expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
     expect(screen.queryByText(/答えた問い/)).toBeNull()
+    // 合う雛形の無い課題は, 渡せるかでなく書き終えたことを出す
+    expect(screen.getByText('課題の形を書き終えた')).toBeInTheDocument()
   })
 })

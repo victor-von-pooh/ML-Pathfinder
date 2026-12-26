@@ -49,7 +49,13 @@ function problemOf(): Problem {
 /** 型の欄を出す. fetch は渡した問題を返す */
 function renderCard(
   state: PartTypeState,
-  options: { former?: boolean; opened?: boolean; response?: Problem } = {},
+  options: {
+    former?: boolean
+    opened?: boolean
+    response?: Problem
+    /** 問題に足す問い (答えたか) */
+    answers?: { id: string; answered: boolean }[]
+  } = {},
 ) {
   const fetcher = vi.fn((_url: string, _init?: RequestInit) =>
     Promise.resolve(Response.json(options.response ?? problemOf())),
@@ -61,7 +67,12 @@ function renderCard(
   render(
     <QueryClientProvider client={new QueryClient()}>
       <PartTypeCard
-        problem={problemOf()}
+        problem={
+          {
+            ...problemOf(),
+            questions: [...problemOf().questions, ...(options.answers ?? [])],
+          } as unknown as Problem
+        }
         index={0}
         pair={pair}
         former={options.former ?? false}
@@ -92,11 +103,29 @@ describe('PartTypeCard', () => {
     expect(sentBody(fetcher)).toEqual({ type: 'forecasting' })
   })
 
-  it('「どれにも近くない」は型を外す null を送る', async () => {
-    const { fetcher, onSaved } = renderCard(NONE)
-    fireEvent.click(screen.getByRole('button', { name: 'どれにも近くない（1 つずつ答える）' }))
+  it('まだ選んでいない段は、カードを押さずに次の問いへ進めると伝え、押すカードにはしない', () => {
+    renderCard(NONE)
+    expect(
+      screen.getByText(/どれにも近くなければ、選ばずに次の問いへ進んでください。/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /どれにも近くない/ })).toBeNull()
+  })
+
+  it('型を選んだ後の「どれにも近くない」は、型を外す null を送る', async () => {
+    const { fetcher, onSaved } = renderCard({ ...NONE, value: 'forecasting', chosen: true })
+    fireEvent.click(screen.getByRole('button', { name: '型を変える' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'どれにも近くない（型を外して、1 つずつ答える）' }),
+    )
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(sentBody(fetcher)).toEqual({ type: null })
+  })
+
+  it('手元に残したいものに自分で答えた段は、カードを畳み、型から選ぶ道だけを残す', () => {
+    renderCard(NONE, { answers: [{ id: 'ml.parts.0.keeps', answered: true }] })
+    expect(screen.queryByRole('button', { name: /時系列予測/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '型から選ぶ' }))
+    expect(screen.getByRole('button', { name: /時系列予測/ })).toBeInTheDocument()
   })
 
   it('型を選んだ段は、選んだカードと答えの一覧、型を変えると答えを直すを出す', () => {

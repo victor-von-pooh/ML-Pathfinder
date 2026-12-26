@@ -17,7 +17,10 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
+from ml_quest.form import OWN
+from ml_quest.handoff import is_own
 from ml_quest.parts import chained_key, part_name, parts_of
+from ml_quest.problem import PART_SETTLED
 from ml_quest.questions import HORIZON_MODES, QUESTIONS
 from pydantic import BaseModel, Field
 
@@ -431,6 +434,157 @@ def unscoped(
     return merged
 
 
+def own_before(problem: dict[str, Any], index: int) -> bool:
+    """
+    段より前の段が, 全て合う雛形の無い段かを返す関数
+
+    合う雛形の無い段は出力の列の名前を持たないので, 後ろの段の「前の段の
+    出力のどれを使うか」の問いに選べるものが無い
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    index: int
+        段の番号
+
+    Returns
+    ----------
+    before: bool
+        前に段があり, その全てが合う雛形の無い段か
+    """
+    before = index > 0 and all(
+        is_own(ml_quest.part_problem(problem, front))
+        for front in range(index)
+    )
+
+    return before
+
+
+def eased_ids(problem: dict[str, Any]) -> set[str]:
+    """
+    合う雛形の無い段が前にある問題で, 求めない答えの識別子を返す関数
+
+    ML-Quest の確認は, 前の段に表の列を予測する段だけを認め, 後ろの段に前の
+    段の出力の列を選ばせる. 潜在空間を作ってから使うような課題では, どちら
+    にも答えようが無く, 残りを全て書いても終えられない. 課題の形を書き残す
+    だけの段には列のつなぎが要らないので, この 2 つを求めない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    ids: set[str]
+        求めない答えの識別子 (後ろに段のある, 合う雛形の無い段の役割と, 前の
+        段の全てに合う雛形が無い段のつなぎ. 段が 1 つの問題は空)
+    """
+    if not ml_quest.is_chained(problem):
+        return set()
+    parts = problem["ml"]["parts"]
+    if not all(isinstance(part, dict) for part in parts):
+        return set()
+    ids = {f"ml.parts.{index}.role" for index in range(len(parts) - 1)
+           if is_own(ml_quest.part_problem(problem, index))}
+    # つなぎを選んである段は, つなぎを確認する
+    ids |= {f"ml.parts.{index}.from" for index in range(1, len(parts))
+            if not parts[index].get("from") and own_before(problem, index)}
+
+    return ids
+
+
+def questions_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    問いの並び (ML-Quest の questions) を, 答えようの無い問いを除いて返す
+    関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    items: list[dict[str, Any]]
+        問いの並び (前の段の全てに合う雛形が無い段の, つなぎの問いは今の
+        答えでは問わない形にする)
+    """
+    # 役割の問いは, 選び直せるように残す
+    eased = {key for key in eased_ids(problem) if key.endswith(".from")}
+    items = [{**item, "applies": False} if item["id"] in eased else item
+             for item in ml_quest.questions(problem)]
+
+    return items
+
+
+def checks_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    確認 (ML-Quest の check) を, 答えようの無い問いの error を除いて返す
+    関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    findings: list[dict[str, Any]]
+        確認の並び (eased_ids の答えに付いた error を除く)
+    """
+    eased = eased_ids(problem)
+    findings = [item for item in ml_quest.check(problem)
+                if item["level"] != "error" or item["id"] not in eased]
+
+    return findings
+
+
+def handoff_of(problem: dict[str, Any], index: int) -> dict[str, Any]:
+    """
+    段の受け渡しの値 (ML-Quest の handoff) を返す関数
+
+    合う雛形の無い段が前にある問題では, 段のつなぎの確認を除いて, 段を取り
+    出した問題から求める (eased_ids と同じ理由)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    index: int
+        段の番号 (段が 1 つの問題では見ない)
+
+    Returns
+    ----------
+    values: dict[str, Any]
+        受け渡しの値
+
+    Raises
+    ----------
+    ValueError
+        直すところが残っている場合
+    """
+    if not ml_quest.is_chained(problem):
+        values: dict[str, Any] = ml_quest.handoff(problem)
+        return values
+    prefix = f"ml.parts.{index}."
+    if not any(key.startswith(prefix) for key in eased_ids(problem)):
+        values = ml_quest.handoff(problem, part=index)
+        return values
+
+    # この段の直すところと, どの段にも属さない直すところ
+    errors = [item["message"] for item in checks_of(problem)
+              if item["level"] == "error" and (
+                  item["id"].startswith(prefix)
+                  or not item["id"].startswith("ml.parts."))]
+    if errors:
+        raise ValueError(f"問題に直すところがあります: {''.join(errors)}")
+    values = ml_quest.handoff(ml_quest.part_problem(problem, index))
+
+    return values
+
+
 def moved_ids(
     items: list[dict[str, Any]], problem: dict[str, Any],
     part: Optional[int]
@@ -506,7 +660,7 @@ def moved_declined(
         # 足した段には前の問いが無い
         if old >= count(before):
             continue
-        for item in ml_quest.questions(scoped(after, index)):
+        for item in questions_of(scoped(after, index)):
             mapping[key(before, old, item["id"])] = key(
                 after, index, item["id"])
     moved = []
@@ -800,16 +954,21 @@ def problem_view(
     """
     # 機械学習を使わない出口と, 直すところの残る問題の設定は受け渡し不可.
     # 段に分けた問題の受け渡しと書き出しは段ごと (parts)
-    items = [{**item, "gate": is_gate(item["id"])}
-             for item in ml_quest.questions(problem)]
+    derived = derived_ids(problem)
+    items = [{**item, "gate": is_gate(item["id"]),
+              "derived": item["answered"] and item["id"] in derived}
+             for item in questions_of(problem)]
     findings = findings_of(problem)
     uses = ml_quest.get_value(problem, "ml.use")
     chained = ml_quest.is_chained(problem)
-    parts = ([part_view(problem_id, problem, index, with_requires)
+    # 段ごとの要約は, 画面が段を選んで見せる
+    parts = ([{**part_view(problem_id, problem, index, with_requires),
+               "summary": ml_quest.describe(problem, part=index)}
               for index in range(len(problem["ml"]["parts"]))]
              if chained else [])
     if chained:
         whole: dict[str, Any] = {
+            "own": all(part["own"] for part in parts),
             "handoff": None,
             "handoff_error": ("段に分けた問題です。後続の段階に渡す値は"
                               "段ごとに見ます。"),
@@ -836,8 +995,12 @@ def problem_view(
         "findings": findings,
         "summary": ml_quest.describe(problem),
         **whole,
-        "ready": (all(part["handoff"] is not None for part in parts)
-                  if chained else whole["handoff"] is not None),
+        # 合う雛形の無い問題は, 書き終えても後続の段階に渡す物が無い
+        "ready": not whole["own"] and (
+            all(part["handoff"] is not None for part in parts)
+            if chained else whole["handoff"] is not None),
+        "written": whole["own"] and not any(
+            item["level"] == "error" for item in findings),
         "parts": parts,
         "add_part_error": add_part_error(problem),
         "part_types": part_types_of(problem),
@@ -845,6 +1008,45 @@ def problem_view(
     }
 
     return view
+
+
+def derived_ids(problem: dict[str, Any]) -> set[str]:
+    """
+    他の答えから自動で決まった答えの, 問いの識別子を返す関数
+
+    課題の形の答えの全てを使う雛形が 1 つなら, ML-Quest が役割を自動で入れる.
+    近い雛形が無いときも「合う雛形は無い」が入る. 反対に, 型か役割から先に
+    答えた段では, 手元に残したいものが役割から決まる. 答えた覚えの無い答え
+    が入っている理由を, 画面で伝えるため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    ids: set[str]
+        役割と, 手元に残したいもののうち, 自動で決まった問いの識別子
+    """
+    # 役割は, ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
+    # 直した役割は, 記録と違うか記録が無い)
+    ids: set[str] = set()
+    chained = ml_quest.is_chained(problem)
+    for index, part in enumerate(parts_of(problem)):
+        # 手で崩したファイルの段は, 辞書でないことがある
+        role = part.get("role") if isinstance(part, dict) else None
+        if role is None:
+            continue
+        if part.get("keeps") is None:
+            found = "ml.parts.0.keeps"
+        elif part.get(PART_SETTLED) == role:
+            found = "ml.parts.0.role"
+        else:
+            continue
+        ids.add(chained_key(problem, index, found) if chained else found)
+
+    return ids
 
 
 def part_types_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
@@ -916,7 +1118,9 @@ def add_part_error(problem: dict[str, Any]) -> Optional[str]:
     置けるかは ML-Quest の確認で決める (段を足した問題の設定を作って確認
     し, 今の最後の段に前の段の決まりのエラーが出るか). 決まりを複製すると,
     足せたのに後で確認に引っかかる食い違いが起きるため. 役割と正解の種類に
-    答えていないうちは足せる (答えていない問いは確認の欄に出る)
+    答えていないうちは足せる (答えていない問いは確認の欄に出る). 合う雛形の
+    無い段の後ろにも足せる (先に作ったものを後の段で使う課題を, 段に分けて
+    書けるように. 列のつなぎを求めない理由は eased_ids)
 
     Parameters
     ----------
@@ -937,7 +1141,7 @@ def add_part_error(problem: dict[str, Any]) -> Optional[str]:
     single = ml_quest.part_problem(problem, last) if chained else problem
     role = ml_quest.active_value(single, "ml.parts.0.role")
     kind = ml_quest.active_value(single, "ml.parts.0.target.kind")
-    if role is None or (role == "predict" and kind is None):
+    if role is None or role == OWN or (role == "predict" and kind is None):
         return None
 
     # 段を足した設定を ML-Quest で確認し, 今の最後の段のエラーを見る
@@ -967,8 +1171,8 @@ def add_part_error(problem: dict[str, Any]) -> Optional[str]:
                 f"。足したいときは、何期先の当て方を「{mode}」に変えてください"
                 "。")
     if role != "predict":
-        what = f"役割が「{short_label(ml_quest.ROLES, role)}」なので"
-        fix = "役割を「予測する」に変えてください。"
+        what = f"雛形が「{short_label(ml_quest.ROLES, role)}」なので"
+        fix = "雛形を「予測する」に変えてください。"
     else:
         label = short_label(ml_quest.TARGET_KINDS, kind)
         what = f"{label}を予測するので"
@@ -1004,20 +1208,17 @@ def part_view(
     ----------
     view: dict[str, Any]
         index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
-        段か), handoff, handoff_error, exportable, export_error,
-        skeleton_type, data_table, data_needed (データの分析の段階が要るか.
-        ML-Quest の stage_needs), column_examples, open_errors, project,
-        requires
+        段か), own (合う雛形が無い段か), handoff, handoff_error, exportable,
+        export_error, skeleton_type, data_table, data_needed (データの分析の
+        段階が要るか. ML-Quest の stage_needs), column_examples, open_errors,
+        project, requires
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
-    # を足した ML-Quest の handoff(part=...)
+    # も足す
     chained = ml_quest.is_chained(problem)
     single = scoped(problem, index) if chained else problem
     try:
-        handoff: Optional[dict[str, Any]] = (
-            ml_quest.handoff(problem, part=index) if chained
-            else ml_quest.handoff(problem)
-        )
+        handoff: Optional[dict[str, Any]] = handoff_of(problem, index)
         reason = None
     except ValueError as error:
         handoff = None
@@ -1036,6 +1237,7 @@ def part_view(
         "name": name if isinstance(name, str) else None,
         "final": index == len(problem["ml"]["parts"]) - 1 if chained
         else True,
+        "own": is_own(single),
         "handoff": handoff,
         "handoff_error": reason,
         "exportable": export_error is None,
@@ -1347,7 +1549,7 @@ def list_item(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     view = problem_view(problem_id, problem, with_requires=False)
     item = {key: view[key] for key in (
         "id", "name", "updated_at", "uses_ml", "progress", "ready",
-        "finished"
+        "finished", "written"
     )}
     # まだ答えていない必須の問いのエラーは, 直すところに数えない (画面の
     # lib/findings.ts の isTodo と同じ決まり)
@@ -1384,7 +1586,7 @@ def broken_item(problem_id: str, error: Exception) -> dict[str, Any]:
         "id": problem_id, "name": f"(読めない問題 {problem_id})",
         "updated_at": None, "uses_ml": None,
         "progress": {"answered": 0, "required": 0, "sections": []},
-        "ready": False, "finished": False, "errors": 0,
+        "ready": False, "finished": False, "written": False, "errors": 0,
         "broken": message_of(
             error, "問題の読み込みに失敗しました", user_error(error).detail
         ),
@@ -2226,7 +2428,9 @@ def get_progress(
     問いが残れば partial にする (with_left). 問題の設定の段階は全ての問題で要り, 前提の
     物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
     機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
-    答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ)
+    答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ).
+    合う雛形の無い問題も書き出さないので, 書き終えたら done を返す
+    (own_state)
 
     Parameters
     ----------
@@ -2260,9 +2464,12 @@ def get_progress(
     if ml_quest.is_chained(current):
         progress = chained_progress(store, problem, current, part)
         return progress
-    state, summary = progress_state(store, problem, current)
-    state, summary = with_left(state, summary,
-                               ml_quest.questions(current))
+    if is_own(current):
+        state, summary = own_state(any(
+            item["level"] == "error" for item in checks_of(current)))
+    else:
+        state, summary = progress_state(store, problem, current)
+        state, summary = with_left(state, summary, questions_of(current))
     record = project_of(current)
     recorded = record["path"] if record is not None else None
     progress = {"state": state, "summary": summary, "back": None,
@@ -2270,6 +2477,51 @@ def get_progress(
                                   declined=declined)}
 
     return progress
+
+
+def left_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    今要る必須の問いのうち, まだ答えていない問いを返す関数
+
+    Parameters
+    ----------
+    items: list[dict[str, Any]]
+        数える問い
+
+    Returns
+    ----------
+    left: list[dict[str, Any]]
+        まだ答えていない問い (並びはそのまま)
+    """
+    left = [item for item in items
+            if item["applies"] and item["required"] and not item["answered"]]
+
+    return left
+
+
+def own_state(waiting: bool) -> tuple[str, str]:
+    """
+    合う雛形の無い問題か段の, 問題の設定の段階の状態と短い文を決める関数
+
+    学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 必須の問い
+    に答え終わり, 直すところも無ければ, 問題の設定はここで終わる
+
+    Parameters
+    ----------
+    waiting: bool
+        答えていない必須の問いか, 直すところが残っているか
+
+    Returns
+    ----------
+    result: tuple[str, str]
+        状態 (none, done) と短い文
+    """
+    result = (("none", "合う雛形の無い課題です。残りの問いに答え、直すところを"
+               "直すと、課題の形を書き終えられます。") if waiting
+              else ("done", "課題の形を書き終えました。合う雛形が無いので、"
+                    "学習のコードは書き出しません。"))
+
+    return result
 
 
 def with_left(
@@ -2299,10 +2551,7 @@ def with_left(
     result: tuple[str, str]
         状態と短い文
     """
-    # 今要る必須の問いのうち, まだ答えていないもの
-    left = sum(1 for item in items
-               if item["applies"] and item["required"]
-               and not item["answered"])
+    left = len(left_of(items))
     if state != "done" or left == 0:
         return state, summary
     result = ("partial",
@@ -2335,7 +2584,7 @@ def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
         段ごとに 1 件まで)
     """
     # 段が 1 つの問題は check の結果を使い回す
-    findings: list[dict[str, Any]] = ml_quest.check(problem)
+    findings: list[dict[str, Any]] = checks_of(problem)
     if ml_quest.is_chained(problem):
         found = [ml_quest.project_finding(problem, part=index)
                  for index in range(len(problem["ml"]["parts"]))]
@@ -2372,7 +2621,7 @@ def finished_without_ml(
     if ml_quest.get_value(problem, "ml.use") is not False:
         return False
     if findings is None:
-        findings = ml_quest.check(problem)
+        findings = checks_of(problem)
     finished = not any(item["level"] == "error" for item in findings)
 
     return finished
@@ -2438,7 +2687,9 @@ def chained_progress(
     次にすることは, 状態を決めた段の問い, データ, 直すところ, 書き出しと, 段に
     関係のない問いから決める (他の段の答えていない問いとデータは, その段で出す).
     ただし段を選んでいなければ, 答えの組で書き出せない段があるとき, 次にする
-    ことだけはその段で決める (答えを進めても書き出せないため)
+    ことだけはその段で決める (答えを進めても書き出せないため). 合う雛形の
+    無い段は書き出しを見ずに, 書き終えたかだけを見る (own_state. この段の
+    ために全体が済まないことが無いように)
 
     Parameters
     ----------
@@ -2461,15 +2712,19 @@ def chained_progress(
              for entry in current["ml"]["parts"]]
     indexes = ([names.index(part)] if part is not None and part in names
                else list(range(len(names))))
-    every = ml_quest.questions(current)
+    every = questions_of(current)
     declined = declined_of(store, problem_id)
     states = []
     for index in indexes:
         single = scoped(current, index)
-        state, summary = progress_state(store, problem_id, single)
-        state, summary = with_left(
-            state, summary, part_items(current, every, index, declined)
-        )
+        items = part_items(current, every, index, declined)
+        if is_own(single):
+            state, summary = own_state(
+                part_error_section(current, index)[0] or bool(left_of(items))
+            )
+        else:
+            state, summary = progress_state(store, problem_id, single)
+            state, summary = with_left(state, summary, items)
         states.append((index, state, summary))
     first = next((item for item in states if item[1] == "none"), None)
     stale = next((item for item in states if item[1] == "stale"), None)
@@ -2520,7 +2775,7 @@ def error_path(
     """
     # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す
     sections = {item["id"]: item["section"] for item in items}
-    for finding in ml_quest.check(current):
+    for finding in checks_of(current):
         if finding["level"] != "error":
             continue
         target = ("data.source" if finding["id"] in ("data", "data.origin")
@@ -2540,7 +2795,8 @@ def part_error_section(
 
     取り出した段の確認 (段の答えと, その段に掛かる段に関係のない答え) と,
     段に分けた問題の確認のうちその段の場所 (ml.parts.<番号>. の下. 前の段との
-    つなぎなど) に付くものを見る
+    つなぎなど) に付くものを見る. 最終の答えを決める段の確認は, その問いを出す
+    最後の段で見る (part_items と同じ)
 
     Parameters
     ----------
@@ -2560,16 +2816,19 @@ def part_error_section(
     # part_problem は段を 1 つ目に置くため)
     single = scoped(current, part)
     prefix = f"ml.parts.{part}."
+    final = part == len(current["ml"]["parts"]) - 1
     sections = {item["id"]: item["section"]
-                for item in ml_quest.questions(single)}
+                for item in questions_of(single)}
     sections.update({item["id"]: item["section"]
-                     for item in ml_quest.questions(current)
-                     if item.get("part") == part})
-    errors = [finding["id"] for finding in ml_quest.check(single)
+                     for item in questions_of(current)
+                     if item.get("part") == part
+                     or item["id"] == "action.part"})
+    errors = [finding["id"] for finding in checks_of(single)
               if finding["level"] == "error"]
-    errors += [finding["id"] for finding in ml_quest.check(current)
+    errors += [finding["id"] for finding in checks_of(current)
                if finding["level"] == "error"
-               and finding["id"].startswith(prefix)]
+               and (finding["id"].startswith(prefix)
+                    or finding["id"] == "action.part" and final)]
     found = []
     for target in errors:
         for tail in ("data.origin", "data"):
@@ -2613,7 +2872,7 @@ def part_items(
         残した問い (並びはそのまま)
     """
     # 取り出した段の問いの識別子と, そのうち今要るもの
-    own = ml_quest.questions(scoped(current, part))
+    own = questions_of(scoped(current, part))
     known = {item["id"] for item in own}
     needed = {item["id"] for item in own
               if item["applies"] and (item["required"] or (
@@ -2778,7 +3037,7 @@ def retired_step(
     if summary is None:
         return None
     key = f"{ml_quest.PART}.method"
-    detail = next((item["message"] for item in ml_quest.check(single)
+    detail = next((item["message"] for item in checks_of(single)
                    if item["id"] == key and item["level"] == "error"),
                   summary)
     asked = key if part is None else f"ml.parts.{part}.method"
@@ -2888,7 +3147,7 @@ def part_step(
         return bool(item["applies"] and not item["answered"]
                     and item["required"])
 
-    every = ml_quest.questions(current)
+    every = questions_of(current)
     items = (every if part is None
              else part_items(current, every, part, declined))
     left = next((item for item in items if waiting(item)), None)
@@ -2992,9 +3251,12 @@ def part_step(
                 "path": section_path(base, data["section"], part)}
     if left is not None:
         return answer_step(left)
-    # 機械学習を使わない問題は書き出さない. 直すところが残れば直して終える
-    if ml_quest.get_value(current, "ml.use") is False:
-        if finished_without_ml(current):
+    # 機械学習を使わない問題と, 合う雛形の無い問題は書き出さない. 直すところ
+    # が残れば直して終える
+    if ml_quest.get_value(current, "ml.use") is False or (
+        part is None and is_own(current)
+    ):
+        if not any(item["level"] == "error" for item in checks_of(current)):
             return None
         return {"label": "直すところを直す",
                 "detail": ("確認で出た直すところを直すと、問題の設定を"
@@ -3009,11 +3271,18 @@ def part_step(
         # 段に分けた問題は, 雛形を組めても直すところが残れば先に直す (前の段
         # とのつなぎや最終の答えの直すところを残して書き出すと, 段をつないだ
         # 推論で食い違うため)
-        blocked = ml_quest.project_error(scoped(current, part)) is not None
+        # 合う雛形の無い段は書き出さないので, 書き終えることだけを言う
+        single = scoped(current, part)
+        own_part = is_own(single)
+        blocked = ml_quest.project_error(single) is not None
         errors, section = part_error_section(current, part)
+        if own_part and not errors:
+            return None
         if blocked or errors:
             return {"label": "確認で出た所を直す",
-                    "detail": ("確認で「直す」と出た所を直すと、書き出せます。"
+                    "detail": ("確認で「直す」と出た所を直すと、この段を書き"
+                               "終えられます。" if own_part else
+                               "確認で「直す」と出た所を直すと、書き出せます。"
                                if blocked else
                                "書き出す前に、確認で「直す」と出た所を"
                                "直します。"),
@@ -3211,7 +3480,7 @@ def decline_question(
     store = get_store(request)
     with EDIT_LOCK:
         problem = load_or_404(store, problem_id)
-        asked = {item["id"] for item in ml_quest.questions(problem)
+        asked = {item["id"] for item in questions_of(problem)
                  if item.get("ask")}
         if body.id not in asked:
             raise HTTPException(400, "この問いは「答えない」を選べません。")
@@ -3330,6 +3599,10 @@ def choose_type(
     """
     段の型を選んで, 型の答えをまとめて入れる関数 (ML-Quest の apply_type)
 
+    型を外すと, 型が入れた役割も消す. 役割が残ると, 手元に残したいもの, 材料,
+    出すものの形, 手がかりを順に聞かず, 選んだ型と違う課題を書き始められない
+    ため. 他の答えは残し, 型を選び直すと役割も入り直す
+
     Parameters
     ----------
     request: Request
@@ -3357,6 +3630,9 @@ def choose_type(
         problem = load_or_404(store, problem_id)
         try:
             updated = ml_quest.apply_type(problem, index, body.type)
+            if body.type is None:
+                updated = ml_quest.answer(
+                    updated, f"ml.parts.{index}.role", None)
         except ValueError as error:
             raise user_error(error) from error
         store.save(problem_id, updated)
@@ -4189,7 +4465,7 @@ def open_errors_of(
             problem, inspected=inspected
         )
     except OSError as error:
-        errors = [item for item in ml_quest.check(problem)
+        errors = [item for item in checks_of(problem)
                   if item["level"] == "error"] + [unreadable(error)]
 
     return errors
@@ -4371,7 +4647,7 @@ def open_errors_message(
     """
     # 答えていないだけの問いを「直すところ」と呼ばない (画面の
     # lib/findings.ts の isTodo と同じ決まり)
-    todo = todo_ids(ml_quest.questions(problem))
+    todo = todo_ids(questions_of(problem))
     unanswered = {item["id"] for item in errors if item["id"] in todo}
     rest = [item for item in errors if item["id"] not in todo]
     if not rest:

@@ -86,6 +86,7 @@ export type QuestionKind =
   | 'text'
   | 'number'
   | 'choice'
+  | 'choices'
   | 'boolean'
   | 'column'
   | 'columns'
@@ -109,7 +110,10 @@ export interface Choice {
   grouped?: boolean
   /** 意思決定の型の欄 (意思決定の問いの選択肢だけ) */
   fields?: DecisionField[]
-  /** 選択肢の説明の文 (今は指標の選択肢だけ. ML-Quest の metric_note の文で, 範囲と, 1 に届かないことがある指標ではそのことを含む) */
+  /**
+   * 選択肢の説明の文. 指標の選択肢では ML-Quest の metric_note の文 (範囲と, 1 に届かないことがある指標では
+   * そのことを含む), 雛形を選ぶ役割の選択肢では, その雛形が使わない答え
+   */
   note?: string
 }
 
@@ -166,6 +170,11 @@ export interface Question {
    * 置かず ① に残す (答えで後の問いが変わり, 問題の形を決めるため)
    */
   gate?: boolean
+  /**
+   * 他の答えから自動で決まった答えか (課題の形の答えから入った役割と, 型か役割から決まった手元に残したいもの).
+   * 古いバックエンドでは無い
+   */
+  derived?: boolean
   /** 段に分けた問題での段の番号 (課題に 1 つの問いは null. 段が 1 つの問題では無い) */
   part?: number | null
 }
@@ -192,7 +201,7 @@ export interface Progress {
   sections: SectionProgress[]
 }
 
-/** 機械学習の役割の, 型に依らない答え (ML-Quest のバージョン 2) */
+/** 段の役割の, 型に依らない答え (ML-Quest のバージョン 2) */
 export interface Part {
   role: string | null
   unit: string | null
@@ -359,6 +368,14 @@ export interface FeatureRequirement {
 /** 後ろの段階ごとの値 (列の予測でなければ, data の目的の列, タスク, 分割は null) */
 export interface Handoff {
   part: Part
+  /**
+   * 課題の形の答え (ML-Quest の form_of. 形を書いていなければ null. 古い受け渡しには無い).
+   * own は合う雛形が無いか, texts は値 value を画面の言葉にしたもの
+   */
+  form?: {
+    own: boolean
+    items: { id: string; name: string; value: unknown; texts: string[] }[]
+  } | null
   /** 段に分けた問題で, 段のつなぎ (ML-Quest の part_link. 段が 1 つなら無い). final は, その段が最後かどうか */
   chain?: { final: boolean } | null
   data: {
@@ -530,7 +547,15 @@ export interface Problem {
   project?: ProjectRecord | null
   /** 手元のデータを読み方を決めて入れたか (段に分けた問題では段ごとの parts の値を見る) */
   shaped?: boolean
+  /** 機械学習を使わないと決めて終えたか */
   finished: boolean
+  /**
+   * 合う雛形の無い課題か (役割の答えが「合う雛形は無い」. 段に分けた問題では全ての段がそうか). 学習の
+   * プロジェクトは書き出さず, 書いた課題の形を残して終える. 古いバックエンドでは無い
+   */
+  own?: boolean
+  /** 合う雛形の無い課題の形を書き終えたか (必須の問いと直すところが残っていないか) */
+  written?: boolean
   /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
   file_version: number | null
   /** 問題のファイルの中身のハッシュ値 (他のアプリが書き換えたことに気付くため) */
@@ -599,6 +624,10 @@ export interface ProblemPart {
   name: string | null
   /** 最終の答えを決める最後の段か */
   final: boolean
+  /** 合う雛形の無い段か (学習のプロジェクトを書き出さない). 古いバックエンドでは無い */
+  own?: boolean
+  /** 段の筋道の文 (ML-Quest の describe に段を渡した結果). 古いバックエンドでは無い */
+  summary?: string[]
   handoff: Handoff | null
   handoff_error: string | null
   exportable: boolean
@@ -624,6 +653,8 @@ export interface ProblemItem {
   progress: Progress
   ready: boolean
   finished: boolean
+  /** 合う雛形の無い課題の形を書き終えたか (古いバックエンドでは無い) */
+  written?: boolean
   errors: number
   /** 段に分けた問題の段の名前 (段が 1 つの問題では空) */
   parts?: (string | null)[]

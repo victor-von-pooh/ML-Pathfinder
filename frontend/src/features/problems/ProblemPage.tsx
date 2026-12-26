@@ -11,7 +11,15 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Insight, Problem, ProblemPart, Question, Shape } from '../../api/types'
+import type {
+  Finding,
+  Insight,
+  PartTypePair,
+  Problem,
+  ProblemPart,
+  Question,
+  Shape,
+} from '../../api/types'
 import {
   Badge,
   Button,
@@ -27,7 +35,7 @@ import {
 } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { draftKey, forgetDrafts, loadDraft, sameDraft } from '../../lib/textDraft'
+import { draftKey, forgetDrafts, loadDraft, sameDraft, typedKey } from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import {
@@ -45,6 +53,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
 import { HandoffCard } from './HandoffCard'
@@ -55,6 +64,15 @@ import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
 import { ShapeDialog } from './ShapeDialog'
+
+/** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
+const OWN_ROLE = 'own'
+
+/** 雛形を決める部品の問い (手元に残したいものは必須なので, いつも ① に出る) */
+const SHAPE_ID = /^ml\.parts\.\d+\.(receives|materials|shapes|clues)$/
+
+/** 任意の問いのうち, 答えから合う雛形を選ぶもの (受け取るものは, 雛形を選ぶのには使わない) */
+const PICK_ID = /^ml\.parts\.\d+\.(materials|shapes|clues)$/
 
 /** 節の数 (ML-Quest の SECTIONS) */
 const SECTION_COUNT = 10
@@ -75,8 +93,8 @@ function askedSection(text: string | null): number | null {
 }
 
 /**
- * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 役割の問いの下の案内.
- * 1 つの問題に書ける機械学習の役割は 1 つなので, 残りの行は別の問題で書くよう案内する
+ * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 手元に残したいものの問いの下の案内.
+ * 1 つの段に書けるものは 1 つなので, 部品に答え始める前に, 段に分けるか別の問題で書くよう案内する
  */
 function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) {
   const rows = extraMlRows(problem)
@@ -128,27 +146,43 @@ function GoPartsButton({ onGo }: { onGo: () => void }) {
 
 /**
  * 役割の問いの下の, 段を足す入口の案内. 段を足す欄は ② 調整する欄 (段に分けた問題では 5 の節の頭)
- * にあり, 問いに答えている間は見えないため. 課題の分解の案内 (ExtraMlRows) が出るときは, そちらに
- * ボタンを置くので出さない
+ * にあり, 問いに答えている間は見えないため
  */
-function RoleParts({
-  extraShown,
-  error,
-  onGo,
-}: {
-  extraShown: boolean
-  error: string | null
-  onGo: () => void
-}) {
+function RoleParts({ error, onGo }: { error: string | null; onGo: () => void }) {
   // 段を足せないとき (役割がクラスタリングなど) は, 足せない理由と直し方を出す
   if (error) return <p className="mt-2 text-xs text-ink-2">{error}</p>
-  if (extraShown) return null
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
-      <p>役割が 2 つ以上あるなら、段を足して分けます。</p>
+      <p>先に作るものと、それを使って作るものがあるなら、段を足して分けます。</p>
       <GoPartsButton onGo={onGo} />
     </div>
   )
+}
+
+/**
+ * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
+ * ことが分かるようにする
+ */
+function DerivedRole({ question }: { question: Question }) {
+  if (!question.derived) return null
+  return (
+    <p className="mt-2 text-xs text-ink-2">
+      {question.value === OWN_ROLE
+        ? '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
+        : '上の答えの全てを使う雛形があったので、この答えは自動で入りました。違うときは、選び直せます。'}
+    </p>
+  )
+}
+
+/**
+ * 流れで問う任意の問いの, 「答えない」のボタンの上の文. 課題の形を書いている間 (雛形が決まる前と, 合う雛形
+ * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う. 雛形が決まる前に, 雛形を選ぶのに使う問いでは,
+ * そのことも言う (picking)
+ */
+function askText(shaping: boolean, picking: boolean): string {
+  return shaping
+    ? `任意の問いです。答えは、課題の形として残${picking ? 'り、合う雛形を選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
+    : '任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。'
 }
 
 /**
@@ -506,7 +540,7 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : blockingTarget
                 ? '必須の問いには全て答えました。'
-                : '必須の問いには全て答えました。任意の問いは答えなくても書き出せます。'}
+                : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
           </p>
           {blockingTarget ? (
             <p className="mt-1">
@@ -558,9 +592,10 @@ function FindingsCard({
               {`見直す ${reviews.length} 件`}
             </h3>
             <p className="mt-1">
-              {findings.length > 0
-                ? '見直すところは、答えなくても書き出しを止めません。'
-                : '直すところはありません。見直すところは、答えなくても書き出しを止めません。'}
+              {findings.length > 0 ? '' : '直すところはありません。'}
+              {problem.own
+                ? '見直すところが残っていても、問題の設定を終えられます。'
+                : '見直すところは、答えなくても書き出しを止めません。'}
             </p>
             {usedLater > 0 && (
               <p className="mt-1">
@@ -711,6 +746,9 @@ export function ProblemPage() {
   const [typing, setTyping] = useState<string | null>(null)
   // 畳んだ答えた問いのうち, 押して開いた問い (キーは問題と問い. 画面を開いている間は開いたまま)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  // 消した段の番号. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 消した段から後ろの
+  // 問いの欄を作り直す (前の段の欄は, 選びかけが消えないように残す)
+  const [removedParts, setRemovedParts] = useState<number[]>([])
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
   // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
@@ -1152,6 +1190,15 @@ export function ProblemPage() {
       pane?.focus({ preventScroll: true })
     })
   }
+  // ③ の「書いた課題の形」を開いて移り, focus を移す
+  const goSummary = () => {
+    jumping.current = null
+    withPane('details', () => {
+      const pane = document.getElementById('summary-pane')
+      pane?.scrollIntoView({ block: 'start' })
+      pane?.focus({ preventScroll: true })
+    })
+  }
   // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある)
   const goParts = () => {
     const go = () => {
@@ -1222,7 +1269,9 @@ export function ProblemPage() {
           ? 0
           : null
       // 機械学習を使わない問題は書き出さず, 要点の欄に終えたことか残りを出すので, ダイアログも通知も出さない
-      if (loaded.uses_ml === false) setExportMissed(null)
+      // 合う雛形の無い問題と段も同じ
+      const own = loaded.own === true || (index !== null && loaded.parts[index]?.own === true)
+      if (loaded.uses_ml === false || own) setExportMissed(null)
       else if (index === null) setExportMissed(loaded.id)
       else if (isChained(loaded)) setExporting(index)
       else setExporting(true)
@@ -1316,15 +1365,31 @@ export function ProblemPage() {
         : q,
     )
   const here = visible.filter((q) => q.section === section)
+  // 型を選んだ段の, 型が答えを入れる問い. 手元に残したいものも, 型の役割から決まっていれば入れる
+  // (型を選んだ人には, 課題の部品の問いを出さないため)
+  const typeKeysOf = ({ state }: PartTypePair, index: number) =>
+    state.value === null
+      ? []
+      : [
+          ...state.keys,
+          ...problem.questions
+            .filter((q) => q.derived && q.id === `ml.parts.${index}.keeps`)
+            .map((q) => q.id),
+        ]
+  // 前に選んだ型が, 後の答えで選べなくなった段 (合う雛形の無い段など) では, 型を選んでいないとみなす. 型の
+  // 答えを出さないので, 型が答えを入れた問いを閉じると, 開く所が無くなるため
+  const typePairs = (problem.uses_ml === true ? (problem.part_types ?? []) : []).map((pair) =>
+    pair.state.value === null || pair.types.some((type) => type.value === pair.state.value)
+      ? pair
+      : { ...pair, state: { ...pair.state, value: null, keys: [], changed: [] } },
+  )
   // 型を選んだ段で, 型が答えを入れた問いは閉じる (「答えを直す」で開く. 型と違う答えは閉じない)
   const typeClosed = new Set(
-    problem.uses_ml === true
-      ? (problem.part_types ?? []).flatMap(({ state }, index) =>
-          state.value !== null && !typeOpened[`${id}:${index}`]
-            ? state.keys.filter((key) => !state.changed.includes(key))
-            : [],
-        )
-      : [],
+    typePairs.flatMap((pair, index) =>
+      typeOpened[`${id}:${index}`]
+        ? []
+        : typeKeysOf(pair, index).filter((key) => !pair.state.changed.includes(key)),
+    ),
   )
   // 保存中とエラーは, その問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
@@ -1377,29 +1442,36 @@ export function ProblemPage() {
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
   // 型が答えを入れる問い (型の欄の「答えを直す」で開け閉めするので, ここでは畳まない)
-  const typeKeys = new Set(
-    problem.uses_ml === true ? (problem.part_types ?? []).flatMap(({ state }) => state.keys) : [],
-  )
+  const typeKeys = new Set(typePairs.flatMap(typeKeysOf))
   // エラーの付いた問い (② に置かず ① に出す. エラーは段階を済みにさせないため)
   const broke = new Set(
     shownFindings.filter((f) => f.level === 'error').map((f) => findingQuestion(problem, f.id)?.id),
   )
   // ② 調整する欄に置く問い. 答えなくても書き出せて, 流れで問わない任意の問い. 答えで後の問いが
   // 変わる問い (gate), 手元のデータの場所 (必須の問いと並ぶ決めること), 型が答えを入れる問い (① の
-  // 型の欄で開け閉めする), エラーの付いた問いは ① に残す
+  // 型の欄で開け閉めする), エラーの付いた問いは ① に残す. ただし課題の部品の問い (複数選ぶ問い) は, 型か
+  // 役割が決まって流れで問わなくなれば, まだ答えていない間は ② に置く (選択肢が 24 個ある問いもあり, ① に
+  // 並ぶと, 型を選んだ人が次に答える問いまで遠くなるため). 雛形を決めた部品の答えは ① に残す
+  // (答えた問いが, 役割が決まったときに流れから消えないように)
   const adjustable = (question: Question): boolean =>
     !question.required &&
     !question.ask &&
-    !question.gate &&
+    !(question.answered && SHAPE_ID.test(question.id)) &&
+    (!question.gate || (question.kind === 'choices' && !question.answered)) &&
     !isSource(question.id) &&
     !typeKeys.has(question.id) &&
     !broke.has(question.id)
-  // 書いて答える欄 (文, 数, 数の並び, 列, 並び) に書きかけ (確定していない値) があるか. 書きかけの
+  // 書いて答える欄 (文, 数, 数の並び, 列, 並び) と複数選ぶ欄に書きかけ (確定していない値) があるか. 書きかけの
   // ある問いは, focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
-  // 書いていた欄が見えなくなるため). 選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と同じ
+  // 書いていた欄が見えなくなるため). 1 つだけ選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と
+  // 同じ. 複数選ぶ欄は, まだ足していない自分の言葉も書きかけとして見る
   const drafting = (question: Question): boolean => {
-    const draft = loadDraft(draftKey(id, question.id))
-    return draft !== null && !sameDraft(question.kind, draft.text, draft.base)
+    const key = draftKey(id, question.id)
+    const draft = loadDraft(key)
+    return (
+      (draft !== null && !sameDraft(question.kind, draft.text, draft.base)) ||
+      loadDraft(typedKey(key)) !== null
+    )
   }
   // 段を選んで開いたときは, その段で次に答える問いより後を畳む (前の段の問いは畳まない)
   const focused = nextOf(problem)
@@ -1498,6 +1570,19 @@ export function ProblemPage() {
   const pendingQuestion = visible.find((q) => requiredLeft.has(q.id) && q.section !== section)
   // 機械学習を使わない問題か (学習のプロジェクトを書き出さないので, 要点の欄に書き出すボタンを出さない)
   const withoutMl = problem.uses_ml === false
+  // 合う雛形の無い問題か (同じく書き出さない. 書いた課題の形を残して終える)
+  const own = problem.own === true
+  const exports = !withoutMl && !own
+  // 問いのある段が, 課題の形を書いている間か (役割がまだ無いか, 合う雛形が無い)
+  const roleOf = (question: Question) =>
+    problem.questions.find((q) => q.id === `ml.parts.${localOf(question.id).part ?? 0}.role`)
+  const shapingIn = (question: Question): boolean => {
+    const role = roleOf(question)
+    return question.section >= 5 && (role?.answered !== true || role.value === OWN_ROLE)
+  }
+  // 答えると, 合う雛形を選ぶのに使う問いか (雛形を選んだ後は使わない)
+  const pickingIn = (question: Question): boolean =>
+    PICK_ID.test(question.id) && roleOf(question)?.answered !== true
   // まだ答えていない最初の必須の問い (機械学習を使わない問題の要点の欄で, 残りへ案内する)
   const firstLeft = visible.find((q) => requiredLeft.has(q.id))
   const firstLeftTitle =
@@ -1556,17 +1641,19 @@ export function ProblemPage() {
   // 学習のプロジェクトの状態 (ML-Studio の下では書き出しの有無と新しさ, 単独では書き出せるか)
   const projectState = withoutMl
     ? '機械学習を使わない'
-    : chained
-      ? '段ごとに書き出す'
-      : go
-        ? go.writes
-          ? 'まだ書き出していない'
-          : go.choose
-            ? '書き出し済み'
-            : '書き出し直す'
-        : problem.exportable
-          ? '書き出せる'
-          : 'まだ書き出せない'
+    : own
+      ? '書き出さない'
+      : chained
+        ? '段ごとに書き出す'
+        : go
+          ? go.writes
+            ? 'まだ書き出していない'
+            : go.choose
+              ? '書き出し済み'
+              : '書き出し直す'
+          : problem.exportable
+            ? '書き出せる'
+            : 'まだ書き出せない'
   // ③ の値を決める手伝いの元になる意思決定の問い (型と, 幅を渡せる項目があるときだけ)
   const decisionQuestion = visible.find((q) => {
     const value = q.value
@@ -1618,7 +1705,8 @@ export function ProblemPage() {
         problem={problem}
         selected={shownPart?.index ?? 0}
         onSelect={selectPart}
-        onSaved={(view) => {
+        onSaved={(view, removed) => {
+          if (removed !== undefined) setRemovedParts((now) => [...now, removed])
           // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
           // バックエンドが記録に対して行う)
           dropHere(null)
@@ -1635,6 +1723,8 @@ export function ProblemPage() {
   // ② に置くか. ② の問いは次に答える問いより後でも畳まない)
   const questionBlock = (question: Question, index: number, list: Question[], adjust: boolean) => {
     const part = partOf(question.id)
+    // 段の番号 (段の項目でない問いは, どの段を消しても欄を作り直さない)
+    const at = localOf(question.id).part ?? -1
     const before = list
       .slice(0, index)
       .filter((q) => q.section === question.section)
@@ -1645,12 +1735,12 @@ export function ProblemPage() {
         ? problem.parts[part]
         : undefined
     const isNext = question.id === nextHere?.id
-    // 段の役割の問いの頭に, 段の型の欄を出す (機械学習を使うと決めたとき)
+    // 段の手元に残したいものの問い (課題の部品の最初の問い) の頭に, 段の型の欄を出す. よくある課題の人が
+    // 部品の問いに答えずに済むように, 機械学習を使うと答えた直後に置く. 選べる型の無い段 (合う雛形の無い
+    // 段など) には出さない
     const typeIndex = localOf(question.id).part ?? 0
-    const typePair =
-      /^ml\.parts\.\d+\.role$/.test(question.id) && problem.uses_ml === true
-        ? problem.part_types?.[typeIndex]
-        : undefined
+    const pairHere = /^ml\.parts\.\d+\.keeps$/.test(question.id) ? typePairs[typeIndex] : undefined
+    const typePair = pairHere && pairHere.types.length > 0 ? pairHere : undefined
     const collapsed = question.section === section && collapsedOf(question)
     // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
     // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
@@ -1666,7 +1756,7 @@ export function ProblemPage() {
       .filter((q) => q.section === question.section && partOf(q.id) === part)
       .every((q) => folded.has(q.id))
     return (
-      <Fragment key={question.id}>
+      <Fragment key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}`}>
         {heading && (
           <h3
             hidden={question.section !== section || partFolded}
@@ -1825,7 +1915,7 @@ export function ProblemPage() {
           {isNext && question.ask && !question.answered && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
               <p id={`ask-${question.id}`} className="flex-1">
-                任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。
+                {askText(shapingIn(question), pickingIn(question))}
               </p>
               <Button
                 aria-describedby={`ask-${question.id}`}
@@ -1880,7 +1970,8 @@ export function ProblemPage() {
               </Button>
             </div>
           )}
-          {question.id === 'ml.parts.0.role' && !chained && (
+          {/^ml\.parts\.\d+\.role$/.test(question.id) && <DerivedRole question={question} />}
+          {question.id === 'ml.parts.0.keeps' && !chained && (
             <ExtraMlRows problem={problem} onGo={goParts} />
           )}
           {/^ml\.parts\.\d+\.role$/.test(question.id) &&
@@ -1888,13 +1979,7 @@ export function ProblemPage() {
             // 足せない理由は最後の段について決まるので, 段に分けた問題では最後の段の
             // 役割の問いの下だけに出し, 他の段の下には何も出さない
             (!problem.add_part_error || !chained || part === problem.parts.length - 1) && (
-              <RoleParts
-                onGo={goParts}
-                error={problem.add_part_error ?? null}
-                extraShown={
-                  question.id === 'ml.parts.0.role' && !chained && extraMlRows(problem).length >= 2
-                }
-              />
+              <RoleParts onGo={goParts} error={problem.add_part_error ?? null} />
             )}
           {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
             <TargetExtra
@@ -1958,7 +2043,7 @@ export function ProblemPage() {
               >
                 {requiredNote}
               </p>
-              {!chained && !withoutMl && (
+              {!chained && exports && (
                 <div className="mt-5 flex flex-wrap items-center gap-2">
                   {go ? (
                     <>
@@ -2002,7 +2087,7 @@ export function ProblemPage() {
                   )}
                 </div>
               )}
-              {chained && !withoutMl && (
+              {chained && exports && (
                 <p className="mt-4 text-[13px] text-ink-2">
                   段に分けた問題です。学習のプロジェクトは、5
                   の節の「段」の欄で段ごとに書き出します。
@@ -2022,7 +2107,7 @@ export function ProblemPage() {
                       : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
                   : ''}
               </p>
-              {!chained && !problem.exportable && !withoutMl && (
+              {!chained && !problem.exportable && exports && (
                 <p id="export-reason" className="mt-3 text-[13px] text-ink-2">
                   {/* 理由が答えていない問いの催促だけなら, その文を並べず, 答えると分かることを出す */}
                   {!problem.export_error
@@ -2075,25 +2160,39 @@ export function ProblemPage() {
                   の「機械学習を使いますか」を変えます。
                 </p>
               )}
-              {/* 機械学習を使わないがまだ終えていない問題は, 書き出すボタンの代わりに残りへ案内する
-                (答え終えたときの案内と同じ形) */}
-              {withoutMl && !problem.finished && (
+              {/* 文の幅が狭くなるときは, ボタンを文の下に置く (文が細い列にならないように) */}
+              {problem.written && (
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
-                  <p className="flex-1">
+                  <p className="flex-[1_1_16rem]">
+                    課題の形を書き終えました。合う雛形が無いので、学習のコードは書き出しません。
+                  </p>
+                  <Button icon={ArrowRight} onClick={goSummary}>
+                    書いた課題の形を読む
+                  </Button>
+                </div>
+              )}
+              {/* 機械学習を使わない問題と合う雛形の無い問題は, まだ終えていなければ, 書き出すボタンの代わりに
+                残りへ案内する (答え終えたときの案内と同じ形) */}
+              {((withoutMl && !problem.finished) || (own && !problem.written)) && (
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
+                  <p className="flex-[1_1_16rem]">
+                    {withoutMl
+                      ? '機械学習を使わないと決めました。'
+                      : '合う雛形が無いので、学習のコードは書き出さず、課題の形を書き残します。'}
                     {firstLeft
-                      ? `機械学習を使わないと決めました。${
+                      ? `${
                           firstLeft.section === section
                             ? 'この節に、まだ答えていない問いがあります。'
                             : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
                         }答えると、${STAGE_NAMES.problem}を終えられます。`
                       : errorCount > 0
-                        ? `機械学習を使わないと決めました。直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
+                        ? `直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
                             firstErrorQuestion === undefined
                               ? '直すところは、確認の欄の一覧から開けます。'
                               : ''
                           }`
                         : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
-                          `機械学習を使わないと決めました。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
+                          `確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
                   </p>
                   {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
                   {firstLeft ? (
@@ -2185,7 +2284,7 @@ export function ProblemPage() {
                 {adjustHere.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                     <p className="flex-1">
-                      {`この節には、答えなくても書き出せる任意の問いが ${adjustHere.length} 問あります。下の「調整する」の欄で答えられます。`}
+                      {`この節には任意の問いが ${adjustHere.length} 問あります。答えなくてもかまいません。下の「調整する」の欄で答えられます。`}
                     </p>
                     <Button
                       onClick={() =>
@@ -2303,7 +2402,9 @@ export function ProblemPage() {
                   {`${section}. ${title}の任意の問い`}
                 </h3>
                 <p className="mt-1 text-[13px] text-ink-2">
-                  答えなくても書き出せる問いです。答えると、後の段階の既定の値が変わります。
+                  {own
+                    ? '答えなくても、問題の設定を終えられる問いです。答えると、書いた課題の形に加わります。'
+                    : '答えなくても書き出せる問いです。答えると、後の段階の既定の値が変わります。'}
                 </p>
                 {adjustHere.length === 0 && (
                   <p className="mt-2 text-sm text-ink-3">この節には、任意の問いはありません。</p>
@@ -2444,38 +2545,48 @@ export function ProblemPage() {
                 </Card>
               )}
               <RequiresCard requires={problem.requires} />
-              <Card title="課題から行動までの筋道">
-                {problem.summary.length === 0 ? (
-                  <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
-                ) : (
-                  <>
-                    <ul
-                      id="summary-list"
-                      aria-label="筋道"
-                      className="flex list-disc flex-col gap-1 pl-5 text-sm"
-                    >
-                      {(pathOpen ? problem.summary : problem.summary.slice(0, PATH_HEAD)).map(
-                        (sentence) => (
+              {/* 要点の「書いた課題の形を読む」で focus を移す先 */}
+              <div id="summary-pane" tabIndex={-1} className="rounded-xl focus:outline-none">
+                <Card
+                  title={own ? '書いた課題の形' : '課題から行動までの筋道'}
+                  actions={
+                    problem.summary.length > 0 && <CopySummary sentences={problem.summary} />
+                  }
+                >
+                  {problem.summary.length === 0 ? (
+                    <p className="text-sm text-ink-3">答えると、ここに筋道がまとまります。</p>
+                  ) : (
+                    <>
+                      <ul
+                        id="summary-list"
+                        aria-label="筋道"
+                        className="flex list-disc flex-col gap-1 pl-5 text-sm"
+                      >
+                        {(pathOpen || own
+                          ? problem.summary
+                          : problem.summary.slice(0, PATH_HEAD)
+                        ).map((sentence) => (
                           <li key={sentence} className="whitespace-pre-line">
                             {sentence}
                           </li>
-                        ),
+                        ))}
+                      </ul>
+                      {/* 合う雛形の無い課題では, 書いた形そのものが残るものなので, 初めから全て出す */}
+                      {!own && problem.summary.length > PATH_HEAD && (
+                        <Button
+                          variant="ghost"
+                          className="mt-2"
+                          aria-expanded={pathOpen}
+                          aria-controls="summary-list"
+                          onClick={() => setPathOpenFor(pathOpen ? null : id)}
+                        >
+                          {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
+                        </Button>
                       )}
-                    </ul>
-                    {problem.summary.length > PATH_HEAD && (
-                      <Button
-                        variant="ghost"
-                        className="mt-2"
-                        aria-expanded={pathOpen}
-                        aria-controls="summary-list"
-                        onClick={() => setPathOpenFor(pathOpen ? null : id)}
-                      >
-                        {pathOpen ? '閉じる' : `全てを見る (${problem.summary.length} 件)`}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Card>
+                    </>
+                  )}
+                </Card>
+              </div>
               {shownPart ? (
                 <div className="flex flex-col gap-2">
                   {/* 受け渡しは段ごと. 見る段を選び, 段の問いの識別子は段の場所に戻して移る */}

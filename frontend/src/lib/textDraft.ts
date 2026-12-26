@@ -1,10 +1,10 @@
 /**
- * 書いて答える欄 (文, 数, 数の並び, 列, 並び) の書きかけ (まだ「確定」していない値) を, 問題と問いごとに
+ * 書いて答える欄 (文, 数, 数の並び, 列, 並び) と複数選ぶ欄の書きかけ (まだ「確定」していない値) を, 問題と問いごとに
  * localStorage に残す. 書きかけは確定するまで問題のファイルに保存しないので, 再読み込みや別の画面へ
  * 移ったときに消えないようにブラウザに置き, 開き直したときに欄へ戻す
  */
 
-import { listText } from './draft'
+import { listText, splitLines } from './draft'
 
 /** 書きかけのキーの頭 (後ろに問題の識別子と問いの識別子) */
 const PREFIX = 'pathfinder-draft:'
@@ -17,7 +17,8 @@ export interface TextDraft {
 
 /**
  * 欄の 2 つの文を同じ答えと見るか. 前後の空白の違いは同じと見る. 数の並び (`numbers`) は,
- * 区切りの前後の空白の違いも同じと見る. 欄が書きかけを残すかと, 問いを畳まないかの両方で使う
+ * 区切りの前後の空白の違いも同じと見る. 複数選ぶ問い (`choices`. 1 行に 1 つ) は, 選んだ順の違いも同じと
+ * 見る (ML-Quest が選択肢の順に並べ直すため). 欄が書きかけを残すかと, 問いを畳まないかの両方で使う
  * (2 か所で比べ方が違うと, 残した書きかけがあるのに畳むことがあるため)
  *
  * @param kind - 問いの形 (ML-Quest の kind)
@@ -26,7 +27,12 @@ export interface TextDraft {
  * @returns 同じ答えと見るか
  */
 export function sameDraft(kind: string, a: string, b: string): boolean {
-  const shape = (value: string) => (kind === 'numbers' ? listText(value.trim()) : value.trim())
+  const shape = (value: string) =>
+    kind === 'numbers'
+      ? listText(value.trim())
+      : kind === 'choices'
+        ? [...new Set(splitLines(value))].sort().join('\n')
+        : value.trim()
   return shape(a) === shape(b)
 }
 
@@ -39,6 +45,17 @@ export function sameDraft(kind: string, a: string, b: string): boolean {
  */
 export function draftKey(problemId: string, questionId: string): string {
   return `${PREFIX}${problemId}:${questionId}`
+}
+
+/**
+ * 複数選ぶ欄で, 自分の言葉を書く欄にある, まだ足していない文を残すキー. 選んだものの書きかけとは
+ * 分けて残す (足していない文は, まだ選んだものではないため)
+ *
+ * @param key - draftKey で作ったキー
+ * @returns localStorage のキー
+ */
+export function typedKey(key: string): string {
+  return `${key}#typed`
 }
 
 /**
@@ -85,6 +102,44 @@ export function dropDraft(key: string): void {
   }
 }
 
+/** 頭が head のキーを全て返す */
+function keysOf(head: string): string[] {
+  const keys: string[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (key?.startsWith(head)) keys.push(key)
+  }
+  return keys
+}
+
+/**
+ * 消した段の書きかけを消し, 後ろの段の書きかけの番号を 1 つ詰める (段を消すと後ろの段の問いの識別子が
+ * 詰まるので, そのままだと書きかけが別の段の欄に出るため)
+ *
+ * @param problemId - 問題の識別子
+ * @param index - 消した段の番号
+ */
+export function dropPartDrafts(problemId: string, index: number): void {
+  try {
+    const head = `${PREFIX}${problemId}:ml.parts.`
+    const drafts = keysOf(head)
+      .map((key) => {
+        const rest = key.slice(head.length)
+        return { key, part: Number.parseInt(rest, 10), tail: rest.slice(rest.indexOf('.')) }
+      })
+      .filter(({ part }) => part >= index)
+      // 前の段から詰める (詰めた先を, 後から消さないように)
+      .sort((a, b) => a.part - b.part)
+    for (const { key, part, tail } of drafts) {
+      const text = localStorage.getItem(key)
+      localStorage.removeItem(key)
+      if (part > index && text !== null) localStorage.setItem(`${head}${part - 1}${tail}`, text)
+    }
+  } catch {
+    // 直せない環境では残す (別の段の欄に出ても, 確定するまでは保存されない)
+  }
+}
+
 /**
  * 問題の書きかけを全て消す (問題を消したとき)
  *
@@ -92,13 +147,7 @@ export function dropDraft(key: string): void {
  */
 export function forgetDrafts(problemId: string): void {
   try {
-    const head = `${PREFIX}${problemId}:`
-    const keys: string[] = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      if (key?.startsWith(head)) keys.push(key)
-    }
-    for (const key of keys) localStorage.removeItem(key)
+    for (const key of keysOf(`${PREFIX}${problemId}:`)) localStorage.removeItem(key)
   } catch {
     // 消せない環境では残す (同じ識別子の問題は作られない)
   }

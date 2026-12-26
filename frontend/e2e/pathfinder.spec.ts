@@ -53,6 +53,14 @@ async function unfold(page: Page) {
   }
 }
 
+/** 節の一覧で節を開く (節の名前は ML-Quest が決めるので, 番号で探す) */
+async function openSection(page: Page, number: number) {
+  await page
+    .getByRole('navigation', { name: '問いの節' })
+    .getByRole('button', { name: new RegExp(`^${number}\\b`) })
+    .click()
+}
+
 /** 選択肢の問いの 1 つを選び, 保存を待つ (問いの題で探す) */
 async function choose(page: Page, title: string, label: string | RegExp) {
   await unfold(page)
@@ -140,7 +148,7 @@ test('答えの埋まった問題を開いて答えを変え, 学習のプロジ
   await expectOnlyNotice(page, FORECAST_NOTICE)
 
   // タスクを分類に変えると, 量を決める行動と食い違う
-  await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  await openSection(page, 5)
   await unfold(page)
   await page.getByRole('radio', { name: /分類/ }).check()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
@@ -404,7 +412,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
   await expect(known).toHaveValue('promo\nweather')
 })
 
-test('分解の欄は長い文を折り返して全て見せ, 機械学習の行が 2 つなら役割の問いの下に案内が出る', async ({
+test('分解の欄は長い文を折り返して全て見せ, 機械学習の行が 2 つなら段に分ける案内が出る', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -436,7 +444,7 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
 
-  // 5 の節で機械学習を使うと, 役割の問いの下に 2 つの行と案内が出る
+  // 5 の節で機械学習を使うと, 部品の最初の問いの下に 2 つの行と案内が出る
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
@@ -944,7 +952,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
 test('予測を後段の仕組みに渡すと, 後段が求めるものの問いが出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
-  await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  await openSection(page, 5)
   await unfold(page)
   const downstream = page.getByRole('textbox', { name: questionTitle('ml.parts.0.downstream') })
   await expect(downstream).toHaveCount(0)
@@ -967,7 +975,7 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
 test('相手をまとめる列を選ぶと, 分割がグループごとになって後ろの段階に渡る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, CLASSIFICATION_SAMPLE)
-  await page.getByRole('button', { name: /機械学習の役割/ }).click()
+  await openSection(page, 5)
   // 手元のデータを入れていないので, データの欄が次に答える問いになり, 後の任意の問いは畳まれる
   await unfold(page)
   await page
@@ -2922,6 +2930,11 @@ test('段の次にすることの行き先を開くと, その段の次に答え
   ).toHaveText(/傘/)
 })
 
+/** 画面が「次に答える問い」として出している問いの枠 */
+function nextQuestion(page: Page): Locator {
+  return page.locator('[data-next-question] [id^="field-"]').filter({ visible: true }).first()
+}
+
 /** 節の問いに答え終えたら, 流れで問う任意の問いは「答えない」にして, 「先へ進む」で次の節へ */
 async function forward(page: Page) {
   const skip = page.getByRole('button', { name: '答えない' })
@@ -3027,9 +3040,11 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
     name: questionTitle('ml.parts.0.method'),
     exact: true,
   })
-  // まだ選んでいない段は, カードを並べて問いを全て出す
+  // まだ選んでいない段は, 部品の最初の問いの前にカードを並べる. どれにも近くない人は,
+  // カードを押さずに次の問いへ進める
   await expect(area.getByRole('button', { name: /クラス分類/ })).toBeVisible()
-  await expect(role).toBeVisible()
+  await expect(area).toContainText('どれにも近くなければ、選ばずに次の問いへ進んでください。')
+  await expect(nextQuestion(page)).toHaveAttribute('id', 'field-ml.parts.0.keeps')
 
   // カードを押すと, 答えがまとめて入り, 型が入れた問いは閉じる
   await area.getByRole('button', { name: /時系列予測/ }).click()
@@ -3168,4 +3183,256 @@ test('リポジトリの ml-studio のファイルから問題を作ると, 書�
   await expect(
     page.getByRole('list', { name: '注意と参考', exact: true }).getByText(/isue は知らない項目/),
   ).toBeVisible()
+})
+
+/** 手元のデータの問いで, 場所を書いてファイルを入れる */
+async function enterData(page: Page, file: string) {
+  await page.getByRole('button', { name: 'データを入れる' }).click()
+  const picker = page.getByRole('dialog')
+  await picker.getByLabel('パス').fill(file)
+  await picker.getByRole('button', { name: '移動' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+  await expect(picker).toHaveCount(0)
+}
+
+/** 複数選べる問いで選択肢を順に押す (値で探す. 確定はしない) */
+async function pickValues(field: Locator, id: string, values: string[]) {
+  for (const value of values) await field.locator(`label:has([id="cn-${id}-${value}"])`).click()
+}
+
+/** 選択肢の名前 (説明の括弧より前) */
+function shortLabel(id: string, value: string): string {
+  return choiceLabel(id, value).split(' (')[0]
+}
+
+// 雛形の無い難しい課題 (写真から 3D を 1 回で出すモデル. 再描画の誤差で学ぶ) を, 事実と違う答えを
+// 選ばずに最後まで書ける. 学習のプロジェクトは書き出さず, 進捗は済み (done) になる
+test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書き出さずに済みになって文をコピーできる', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('数枚の写真から 3D を出す')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '数枚の写真から 3D を出す' })).toBeVisible()
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  const field = (question: string) => page.locator(`[id="field-${question}"]`)
+  const part = 'ml.parts.0'
+  /** 次に答える問いがこの問いであることを確かめて返す */
+  const asked = async (question: string) => {
+    await expect(nextQuestion(page)).toHaveAttribute('id', `field-${question}`)
+    return field(question)
+  }
+  const fill = async (question: string, text: string) => {
+    const box = await asked(question)
+    await box.getByRole('textbox').first().fill(text)
+    await box.getByRole('button', { name: '確定', exact: true }).click()
+  }
+  const pick = async (question: string, values: string[]) => {
+    const box = await asked(question)
+    await pickValues(box, question, values)
+    await box.getByRole('button', { name: '確定', exact: true }).click()
+  }
+
+  await (await asked('issue.kind')).locator('input[value="build"]').check()
+  await fill('issue.pain', '写真 2〜8 枚から、場面の 3D を 1 回の推論で出すモデル')
+  await page.getByRole('button', { name: '先へ進む' }).click()
+  await (await asked('ml.use')).getByLabel('はい').check()
+
+  // 型のカードは部品の最初の問いの前に出る. 押さずに答える. 複数選ぶ途中で次の問いへ移らない
+  const types = page.getByRole('region', { name: '型' })
+  await expect(types.getByRole('button', { name: /時系列予測/ })).toBeVisible()
+  const keeps = await asked(`${part}.keeps`)
+  await pickValues(keeps, `${part}.keeps`, ['scene'])
+  await expect(keeps.getByText('未保存')).toBeVisible()
+  await pickValues(keeps, `${part}.keeps`, ['model', 'work'])
+  // もう一度押すと外れ, 選んだものは上に選択肢の名前で並ぶ
+  await pickValues(keeps, `${part}.keeps`, ['work'])
+  const chosen = keeps.getByRole('list', { name: /選んだもの/ })
+  await expect(chosen.getByRole('listitem')).toHaveText([
+    shortLabel(`${part}.keeps`, 'scene'),
+    shortLabel(`${part}.keeps`, 'model'),
+  ])
+  await asked(`${part}.keeps`)
+  await keeps.getByRole('button', { name: '確定', exact: true }).click()
+  await fill(`${part}.receives`, '向きの分かる写真を 2 枚から 8 枚')
+  await fill(`${part}.what`, '場面の 3D (Gaussian の並び)')
+  await pick(`${part}.materials`, ['image'])
+  // 選択肢の多い問いは探して選べ, 無いものは自分の言葉で足して消せる (キーボードだけで)
+  const shapes = await asked(`${part}.shapes`)
+  await shapes.getByRole('searchbox').fill('3d')
+  await expect(shapes.getByRole('checkbox')).toHaveCount(1)
+  await shapes.getByRole('checkbox').focus()
+  await page.keyboard.press('Space')
+  await shapes.getByLabel('選択肢に無いもの').fill('カメラの位置')
+  await page.keyboard.press('Enter')
+  const added = shapes.getByRole('list', { name: /選んだもの/ })
+  await expect(added.getByRole('listitem')).toHaveCount(2)
+  await shapes.getByRole('button', { name: '「カメラの位置」を外す' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(added.getByRole('listitem')).toHaveText([shortLabel(`${part}.shapes`, 'three_d')])
+  await shapes.getByRole('button', { name: '確定', exact: true }).click()
+  await pick(`${part}.clues`, ['formula'])
+
+  // 近い雛形には, その雛形が使わない答えが付く. 合う雛形は無いを選ぶ
+  const role = await asked(`${part}.role`)
+  await expect(role).toContainText(shortLabel(`${part}.clues`, 'formula'))
+  await role.locator('input[value="own"]').check()
+  const summary = page.getByRole('region', { name: '要点' })
+  await expect(summary).toContainText('書き出さない')
+  await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toHaveCount(0)
+
+  await pick(`${part}.builds`, ['scratch'])
+  await fill(`${part}.baseline`, '場面ごとに時間をかけて最適化した 3D')
+  await page.getByRole('button', { name: '先へ進む' }).click()
+  // 7 の節は流れで問わない任意の問いだけなので, 答えずに進める
+  await expect(page.getByRole('heading', { level: 2, name: /^7\. / })).toBeVisible()
+  await page.getByRole('button', { name: '先へ進む' }).click()
+  await pick(`${part}.checks`, ['truth'])
+  await (await asked(`${part}.truth`)).getByRole('radio').first().check()
+  await pick(`${part}.held`, ['place'])
+  await page.getByRole('button', { name: '先へ進む' }).click()
+  await fill('verification.success', '見たことの無い場面で、最適化した 3D に近い画質で描ける')
+  await page.getByRole('button', { name: '先へ進む' }).click()
+  await pick('ml.upkeep', ['once'])
+
+  // 書き終えると, 書き出しを促さずに終わりを伝え, 書いた形を読んでコピーできる
+  const note = page.getByRole('group', { name: '答え終えたときの案内' })
+  await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
+  await expect(page.getByRole('button', { name: /書き出(す|し直す)$/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: '確認' })).toContainText('直すところも')
+  await note.getByRole('button', { name: 'コピーする' }).click()
+  await expect(note.getByRole('button', { name: 'コピーしました' })).toBeVisible()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toContain('場面の 3D (Gaussian の並び)')
+  expect(copied).toContain(shortLabel(`${part}.keeps`, 'scene'))
+  expect(copied).not.toMatch(/three_d|formula|scene/)
+  // 後続の段階に渡す値の欄は, 合わない表や案内を出さない
+  await openFold(page, '詳しく見る')
+  await expect(page.getByRole('region', { name: '後続の段階に渡す値' })).toContainText(
+    '渡すものなし',
+  )
+
+  const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
+  expect(progress).toMatchObject({ state: 'done', next: null })
+  await page.getByRole('link', { name: '問題の設定' }).first().click()
+  await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('課題の形を書き終えた')
+})
+
+// 普通の予測の人の手間を増やさない: 型のカードを押すと, 手元に残したいもの, 材料, 出すものの形,
+// 手がかりを聞かず, 列や先の長さなど, 型だけでは決まらない問いだけを聞いて書き出せる
+test('普通の予測は, 型のカードを押すと部品の問いを聞かずに, 列の問いだけで書き出せる', async ({
+  page,
+}) => {
+  // 60 日の傘の売上
+  const rows = ['date,sales,weather']
+  for (let day = 0; day < 60; day++) {
+    const date = new Date(Date.UTC(2025, 5, 1 + day)).toISOString().slice(0, 10)
+    const rain = day % 5 === 0 || day % 7 === 3
+    rows.push(`${date},${(rain ? 40 : 8) + ((day * 13) % 9)},${rain ? '雨' : '晴れ'}`)
+  }
+  const file = `${process.cwd()}/e2e/.work/umbrella.csv`
+  writeFileSync(file, rows.join('\n') + '\n')
+
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('傘の売上の予測')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '傘の売上の予測' })).toBeVisible()
+  const id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+  // 課題の節 (1 から 4) と損得は API で答える (型のカードより前と, 型で変わらない問い)
+  const front: [string, unknown][] = [
+    ['issue.kind', 'decide'],
+    ['issue.owner', '店長'],
+    ['issue.pain', '雨の日に傘が足りない'],
+    ['issue.current', '前の週と同じ数を発注する'],
+    ['issue.kpi.name', '売り逃した数'],
+    ['issue.kpi.better', 'lower'],
+    ['decomposition', [{ cause: '売れる数が分からない', lever: '売れる数を予測する', ml: true }]],
+    ['action.what', '傘の発注の数'],
+    ['action.who', '店長'],
+    ['action.when', '毎朝'],
+    ['action.decision', { type: 'quantity', under_cost: 300, over_cost: 50 }],
+  ]
+  for (const [question, value] of front) {
+    const saved = await page.request.put(`/api/problems/${id}/answers`, {
+      data: { id: question, value },
+    })
+    expect(saved.ok(), question).toBe(true)
+  }
+  await page.goto(`/problems/${id}?section=5`)
+  await nextQuestion(page).getByLabel('はい').check()
+  await page
+    .getByRole('region', { name: '型' })
+    .getByRole('button', { name: /時系列予測/ })
+    .click()
+  await expect(nextQuestion(page)).toHaveAttribute('id', 'field-ml.parts.0.what')
+
+  /** 必須の問いに書く答え (列は, 使えるデータの列から選ぶ) */
+  const texts: Record<string, string> = {
+    'ml.parts.0.what': '明日の傘の売れる数',
+    'ml.parts.0.target.column': 'sales',
+    'ml.parts.0.time_column': 'date',
+    'ml.parts.0.available_lag': '1',
+    'ml.parts.0.horizon': '1',
+    'ml.parts.0.baseline': '前の週の同じ曜日の売れた数',
+    'information.known': 'weather',
+    'information.unknown': 'sales',
+    'verification.success': '売り逃した数が半分になる',
+  }
+  const asked: string[] = []
+  const exported = page.getByRole('group', { name: '答え終えたときの案内' })
+  const forwardButton = page.getByRole('button', { name: '先へ進む' })
+  // 画面が次に出した問いに順に答え, 出た問いを控える
+  for (let i = 0; i < 40 && !(await exported.isVisible()); i++) {
+    const box = nextQuestion(page)
+    await expect(box.or(forwardButton).or(exported).first()).toBeVisible()
+    if (await exported.isVisible()) break
+    if (!(await box.isVisible())) {
+      // 次の節へ移るのを待つ (待たないと, 移る前の同じボタンをもう一度押そうとして止まる)
+      const from = page.url()
+      await forwardButton.click()
+      await expect(page).not.toHaveURL(from)
+      continue
+    }
+    const question = ((await box.getAttribute('id')) ?? '').replace('field-', '')
+    asked.push(question)
+    const skip = page.getByRole('button', { name: '答えない' })
+    if (question === 'data.source') await enterData(page, file)
+    else if (await skip.isVisible()) await skip.click()
+    else if ((await box.getByRole('radio').count()) > 0)
+      await box.getByRole('radio').first().check()
+    else if ((await box.locator('select').count()) > 0)
+      await box.locator('select').first().selectOption(texts[question])
+    else if ((await box.getByRole('checkbox').count()) > 0) {
+      // 選んでいる間は次の問いへ移らず, 「選び終えた」で移る
+      await box.getByRole('checkbox', { name: texts[question] }).check()
+      await page.getByRole('button', { name: '選び終えた' }).click()
+    } else {
+      await box.locator('input, textarea').first().fill(texts[question])
+      await box.getByRole('button', { name: '確定', exact: true }).click()
+    }
+    // 保存して次へ移るのを待つ (最後の問いの後は, 次に答える問いが無い)
+    await expect(page.locator(`[data-next-question] [id="field-${question}"]`)).toHaveCount(0)
+  }
+  // 部品の問い (keeps, receives, materials, shapes, clues) は 1 つも出ない
+  expect(asked).toEqual([
+    'ml.parts.0.what',
+    'data.source',
+    'ml.parts.0.target.column',
+    'ml.parts.0.target.extra',
+    'ml.parts.0.group_column',
+    'ml.parts.0.time_column',
+    'ml.parts.0.available_lag',
+    'ml.parts.0.horizon',
+    'ml.parts.0.horizon_mode',
+    'ml.parts.0.baseline',
+    'information.known',
+    'information.unknown',
+    'action.current',
+    'ml.parts.0.evaluation.metric',
+    'verification.success',
+  ])
+  await expect(exported).toContainText('これで学習のプロジェクトを書き出せます。')
+  await exportProject(page, 'umbrella-project')
 })

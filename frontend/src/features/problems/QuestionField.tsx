@@ -34,12 +34,14 @@ import {
   splitLines,
   toLevers,
 } from '../../lib/draft'
+import { orderedValues, typedValue } from '../../lib/choices'
 import { checkDuration, pickedCheck } from '../../lib/dataCheck'
 import { fileName } from '../../lib/format'
-import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft } from '../../lib/textDraft'
+import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft, typedKey } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
+import { ChoicesInput } from './ChoicesInput'
 
 /** 入力の共通の見た目 */
 const INPUT = 'w-full rounded-lg border border-line bg-surface px-2 text-sm'
@@ -78,6 +80,9 @@ function savedText(value: unknown, numbers = false): string {
 /** 打ち手の選択肢で「自分で書く」を選んだ印 (打ち手の文と重ならない値) */
 const OWN = '\u0000own'
 
+/** 複数選ぶ欄で, 選びかけたものと書きかけた文を捨てる前に確認する文 */
+const DISCARD_PICKED = '選んだものを捨てて、確定した答えに戻しますか。'
+
 /** 確定した答えを読むだけの形にしたときの見た目 */
 const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
 
@@ -94,6 +99,33 @@ interface TextState {
   result?: SaveResult
 }
 
+/** 書きかけがある間 (unsaved), 画面を離れる前にブラウザの確認を出す */
+function useLeaveWarning(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+}
+
+/**
+ * 複数選ぶ欄で, 自分の言葉を書く欄にある, まだ足していない文 (「足す」を押し忘れても, 確定で一緒に送る).
+ * 選んだものの書きかけと同じく localStorage に残し, 開き直したときに戻す
+ */
+function useTyped(storeKey?: string): [string, (text: string) => void] {
+  const key = storeKey ? typedKey(storeKey) : undefined
+  const [typed, setText] = useState(() => (key ? (loadDraft(key)?.text ?? '') : ''))
+  useLeaveWarning(typed.trim() !== '')
+  const setTyped = (text: string) => {
+    setText(text)
+    if (!key) return
+    if (text.trim() === '') dropDraft(key)
+    else saveDraft(key, { text, base: '' })
+  }
+  return [typed, setTyped]
+}
+
 /**
  * 文の欄の確定と修正. 答えの無い欄と「修正」で開いた欄は書ける形で,
  * 「確定」で保存して読み取り専用の表示にする. 書きかけは localStorage にも残し, 開き直したときに戻す.
@@ -101,7 +133,7 @@ interface TextState {
  * 確定した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
  * 書きかけを作り直す. 書いている間に別のタブや他の段階で答えが書き換えられたときは, 書きかけを残して
  * 変わったことを出す. 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は確定した答えと
- * 同じ文かを見る関数
+ * 同じ文かを見る関数. discard は書きかけを捨てる前に確認する文. open は, 初めから書ける形で開くか
  */
 function useConfirm(
   saved: string,
@@ -112,6 +144,8 @@ function useConfirm(
     result,
   }: { errorId?: string; storeKey?: string; own: number; result?: SaveResult },
   same: (a: string, b: string) => boolean,
+  discard = '書いた文を捨てて、確定した答えに戻しますか。',
+  open = false,
 ) {
   // 残した書きかけがあり, 確定した答えと違えば戻す (書き始めた後に答えが変わっていれば, それも出す)
   const [initial] = useState(() => {
@@ -121,7 +155,7 @@ function useConfirm(
     return null
   })
   const [draft, setText] = useState(initial?.draft ?? saved)
-  const [editing, setEditing] = useState(initial !== null || saved.trim() === '')
+  const [editing, setEditing] = useState(open || initial !== null || saved.trim() === '')
   // 書いている間に, 別のタブや他の段階で答えが書き換えられたか
   const [changed, setChanged] = useState(initial?.changed ?? false)
   // 前の描画の確定した答え, エラー, 保存中か, ユーザー自身の操作の回数 (変わったときだけ状態を直す)
@@ -171,33 +205,31 @@ function useConfirm(
     }
   }
   // 書きかけがある間と, 確定した文を送っている間は, 画面を離れる前にブラウザの確認を出す
-  const unsaved = (editing && dirty) || sent
-  useEffect(() => {
-    if (!unsaved) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [unsaved])
+  useLeaveWarning((editing && dirty) || sent)
   const setDraft = (text: string) => {
     setText(text)
     if (!storeKey) return
     if (same(text, saved)) dropDraft(storeKey)
     else saveDraft(storeKey, { text, base: saved })
   }
-  /** 確定する (send は書きかけを保存する関数. 確定した答えと同じなら送らない) */
-  const confirm = (send: (text: string) => void) => {
+  /**
+   * 確定する (send は書きかけを保存する関数. 確定した答えと同じなら送らない. text は, 押したときに書きかけへ
+   * 足して確定する文があるときだけ渡す)
+   */
+  const confirm = (send: (text: string) => void, text = draft) => {
     setEditing(false)
     setChanged(false)
-    if (!dirty) {
+    if (text !== draft) setDraft(text)
+    if (same(text, saved)) {
       if (storeKey) dropDraft(storeKey)
       return
     }
     setSent(true)
-    send(draft)
+    send(text)
   }
   /** 書きかけを捨てて, 確定した答えに戻す (書きかけが違うときは確認する. 戻したかを返す) */
   const cancel = () => {
-    if (dirty && !window.confirm('書いた文を捨てて、確定した答えに戻しますか。')) return false
+    if (dirty && !window.confirm(discard)) return false
     setDraft(saved)
     setEditing(saved.trim() === '')
     setChanged(false)
@@ -214,6 +246,7 @@ function ConfirmBar({
   dirty,
   changed,
   empty,
+  picking = false,
   onConfirm,
   onEdit,
   onCancel,
@@ -221,6 +254,8 @@ function ConfirmBar({
   question: Question
   saving: boolean
   editing: boolean
+  /** 選んで答える欄か (書いて答える欄と, 文とボタンの識別子を分ける) */
+  picking?: boolean
   dirty: boolean
   /** 書いている間に, 別のタブや他の段階で答えが書き換えられたか */
   changed: boolean
@@ -234,6 +269,8 @@ function ConfirmBar({
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2">
       <Button
+        // 選んで答える欄は, 確定した後に入力が無いので, 問いへ移ったときの focus をこのボタンが受ける
+        id={picking && !editing ? `q-${question.id}` : undefined}
         icon={editing ? Check : Pencil}
         disabled={saving || (editing && empty)}
         aria-describedby={`t-${question.id}`}
@@ -250,7 +287,9 @@ function ConfirmBar({
         {editing && dirty && <Badge tone="warn">未保存</Badge>}
         {editing && changed && (
           <span className="text-xs text-warning-text">
-            書いている間に、確定した答えが変わりました。「やめる」を押すと、書いた文を捨てて、変わった答えに替わります。
+            {picking
+              ? '選んでいる間に、確定した答えが変わりました。「やめる」を押すと、選んだものを捨てて、変わった答えに替わります。'
+              : '書いている間に、確定した答えが変わりました。「やめる」を押すと、書いた文を捨てて、変わった答えに替わります。'}
           </span>
         )}
       </span>
@@ -527,6 +566,105 @@ function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState
           答えを外す
         </button>
       )}
+    </div>
+  )
+}
+
+/**
+ * 複数選ぶ問い: 選び終えたら「確定」で保存する. 1 つ押すたびには保存しない (途中の組み合わせで次の問いへ
+ * 移ったり, 役割が自動で入ったりしないように). 選んでいる途中のものは, 文の欄の書きかけと同じく残す
+ */
+function PickInput({
+  question,
+  onAnswer,
+  saving,
+  errorId,
+  nextId,
+  storeKey,
+  own,
+  result,
+}: InputState & TextState) {
+  const [typed, setTyped] = useTyped(storeKey)
+  const { draft, setDraft, editing, setEditing, dirty, changed, confirm, cancel } = useConfirm(
+    savedText(question.value),
+    { errorId, storeKey, own, result },
+    (a, b) => sameDraft(question.kind, a, b),
+    DISCARD_PICKED,
+    typed !== '',
+  )
+  const values = splitLines(draft)
+  const waiting = typedValue(question.choices, typed)
+  return (
+    <div>
+      <ChoicesInput
+        question={question}
+        values={values}
+        typed={typed}
+        editing={editing}
+        saving={saving}
+        errorId={errorId}
+        nextId={nextId}
+        onChange={(next) => setDraft(next.join('\n'))}
+        onType={setTyped}
+      />
+      <ConfirmBar
+        picking
+        question={question}
+        saving={saving}
+        editing={editing}
+        dirty={dirty || waiting !== ''}
+        changed={changed}
+        empty={values.length === 0 && waiting === '' && !question.answered}
+        onConfirm={() => {
+          const all =
+            waiting === '' || values.includes(waiting)
+              ? values
+              : orderedValues(question.choices, [...values, waiting])
+          setTyped('')
+          confirm((text) => {
+            const picked = splitLines(text)
+            onAnswer(picked.length > 0 ? picked : null)
+          }, all.join('\n'))
+        }}
+        onEdit={() => setEditing(true)}
+        onCancel={() => {
+          // 選んだものが違うときは cancel が確認する. 足していない文だけのときも, 消す前に確認する
+          if (!dirty && waiting !== '' && !window.confirm(DISCARD_PICKED)) return
+          if (cancel()) setTyped('')
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * この画面が知らない形の問い (新しい ML-Quest が足した形). 今の答えを読むだけにする (別の形の欄を出すと,
+ * 押したときに答えの形が壊れるため)
+ */
+function UnknownInput({ question, nextId }: InputState) {
+  const { value } = question
+  const text =
+    value === null || value === undefined
+      ? ''
+      : Array.isArray(value) && value.every((item) => typeof item !== 'object')
+        ? value.join('\n')
+        : typeof value === 'object'
+          ? JSON.stringify(value, null, 2)
+          : String(value)
+  return (
+    <div>
+      <p className="text-xs text-warning-text">
+        この画面は、この問いの答え方にまだ対応していません。今の答えはそのまま残ります。アプリを更新すると、答えられます。
+      </p>
+      <textarea
+        id={`q-${question.id}`}
+        readOnly
+        value={text}
+        placeholder="まだ答えていません"
+        aria-describedby={nextId}
+        rows={2}
+        className={clsx(INPUT, READ_ONLY, 'mt-1 min-h-14 py-1.5 [field-sizing:content]')}
+      />
     </div>
   )
 }
@@ -1501,6 +1639,7 @@ export function QuestionField({
     input = <TextInput key={textKey} {...state} {...text} multiline={false} />
   else if (question.kind === 'choice' || question.kind === 'boolean')
     input = <ChoiceInput {...state} />
+  else if (question.kind === 'choices') input = <PickInput key={textKey} {...state} {...text} />
   else if (usesColumns && choices.length)
     input = <ColumnInput key={key} {...state} columns={choices} known={columns} />
   else if (usesColumns && candidates !== undefined && columns.length)
@@ -1531,11 +1670,17 @@ export function QuestionField({
     input = <BaselineInput key={key} {...state} columns={columns} />
   else if (question.kind === 'levers') input = <LeversInput key={key} {...state} />
   else if (question.kind === 'links') input = <LinksInput key={key} {...state} columns={columns} />
-  else input = <DecisionInput key={key} {...state} />
+  else if (question.kind === 'decision') input = <DecisionInput key={key} {...state} />
+  else input = <UnknownInput {...state} />
   return (
     <div id={`field-${question.id}`} className="border-b border-line py-4 last:border-b-0">
       <div className="mb-1 flex flex-wrap items-baseline gap-2">
-        <label id={`t-${question.id}`} htmlFor={`q-${question.id}`} className="font-medium">
+        <label
+          id={`t-${question.id}`}
+          // 複数選ぶ欄の最初の入力は探す欄か 1 つ目の選択肢なので, 題を押しても動かさない
+          htmlFor={question.kind === 'choices' ? undefined : `q-${question.id}`}
+          className="font-medium"
+        >
           {question.title}
         </label>
         <span className="text-xs text-ink-3">{question.required ? '必須' : '任意'}</span>

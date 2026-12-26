@@ -77,6 +77,18 @@ describe('typeCause', () => {
     expect(typeCause(before, after)).toBe('型を選んで 2 問に答えが入りました。この答えによって、')
   })
 
+  it('型の答えから決まっただけの問いは数えない', () => {
+    const before = problemOf([question('role', false), question('keeps', false)])
+    const after = problemOf([question('role', true), { ...question('keeps', true), derived: true }])
+    expect(typeCause(before, after)).toBe('型を選んで 1 問に答えが入りました。この答えによって、')
+  })
+
+  it('型を外したときは, 外したことを書く', () => {
+    const typed = (value: string | null) =>
+      ({ questions: [], part_types: [{ types: [], state: { value } }] }) as unknown as Problem
+    expect(typeCause(typed('forecasting'), typed(null))).toBe('型を外したので、')
+  })
+
   it('答えが入った問いが無ければ, 型を選んだことだけを書く', () => {
     const same = problemOf([question('a', true)])
     expect(typeCause(same, same)).toBe('型を選んだので、')

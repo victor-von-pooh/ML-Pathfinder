@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,7 +11,7 @@ afterEach(cleanup)
 /** 機械学習を使い, 全ての問いに答えた問題 (段は 1 つ) */
 const PROBLEM = {
   id: 'aaaaaaaaaaaa',
-  progress: { answered: 0, required: 0, sections: [{ number: 5, title: '機械学習の役割' }] },
+  progress: { answered: 0, required: 0, sections: [{ number: 5, title: '作るもの' }] },
   name: '総菜を作る量',
   uses_ml: true,
   finished: false,
@@ -137,9 +137,9 @@ describe('FinishNote', () => {
       problem: { ...PROBLEM, exportable: false, export_error: 'この型はまだ書き出せません' },
     })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。書き出せる形にするには、5 の「機械学習の役割」の節で、役割や作り方などの答えを見直します。',
+      '全ての問いに答えましたが、まだ書き出せません。この型はまだ書き出せません。書き出せる形にするには、5 の「作るもの」の節で、雛形や作り方などの答えを見直します。',
     )
-    fireEvent.click(screen.getByRole('button', { name: '「機械学習の役割」の節へ' }))
+    fireEvent.click(screen.getByRole('button', { name: '「作るもの」の節へ' }))
     expect(onSection).toHaveBeenCalledWith(5)
   })
 
@@ -199,5 +199,71 @@ describe('FinishNote', () => {
       '問いは全て済みましたが、直すところが 1 件残っています。直すと、問題の設定を終えられます。',
     )
     expect(screen.getByRole('button', { name: '直すところへ' })).toBeInTheDocument()
+  })
+
+  /** 合う雛形の無い課題を書き終えた問題 (近い雛形の有無は役割の問いの選択肢で決まる) */
+  const ownOf = (near: boolean): Problem =>
+    ({
+      ...PROBLEM,
+      exportable: false,
+      own: true,
+      written: true,
+      summary: ['作りたいもの: 3D を出すモデル。', '手がかり: 数式や観測の仕組み。'],
+      questions: [
+        {
+          id: 'ml.parts.0.role',
+          title: 'どの雛形から始めますか',
+          value: 'own',
+          choices: [
+            ...(near ? [{ value: 'predict', label: '予測する' }] : []),
+            { value: 'own', label: '合う雛形は無い' },
+          ],
+        },
+      ],
+    }) as unknown as Problem
+
+  it('合う雛形の無い課題を書き終えたら, 書き出しを促さずに終わりを伝え, 書いた形を読ませる', () => {
+    const { onJump } = show({ problem: ownOf(true) })
+    const note = screen.getByRole('group')
+    expect(note).toHaveTextContent('課題の形を書き終えました。問題の設定はこれで終わりです。')
+    expect(note).toHaveTextContent('合う雛形が無いので、学習のコードは書き出しません。')
+    expect(screen.queryByRole('button', { name: /書き出す/ })).toBeNull()
+    const written = screen.getByRole('list', { name: '書いた課題の形' })
+    expect(within(written).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'コピーする' })).toBeInTheDocument()
+    // 近い雛形から始めたいときは, 役割の問いで選び直せる
+    fireEvent.click(screen.getByRole('button', { name: '雛形を選び直す' }))
+    expect(onJump).toHaveBeenCalledWith('ml.parts.0.role')
+  })
+
+  it('近い雛形が無ければ, 選び直す案内を出さない', () => {
+    show({ problem: ownOf(false) })
+    expect(screen.getByRole('group')).not.toHaveTextContent('選び直せます')
+    expect(screen.queryByRole('button', { name: '雛形を選び直す' })).toBeNull()
+  })
+
+  it('合う雛形の無い課題に直すところが残れば, 直すと終えられると出す', () => {
+    show({
+      problem: { ...ownOf(true), written: false },
+      errorCount: 1,
+      firstError: 'ml.parts.0.keeps',
+    })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '直すところが 1 件残っています。直すと、問題の設定を終えられます。',
+    )
+    expect(screen.queryByRole('list', { name: '書いた課題の形' })).toBeNull()
+  })
+
+  it('段の中に合う雛形の無い段があれば, その段の書き出すボタンを出さず, 理由だけを書く', () => {
+    const parts = [
+      { index: 0, name: '潜在空間', exportable: false, export_error: '出さない理由', own: true },
+      { index: 1, name: '分類', exportable: true, export_error: null },
+    ] as unknown as ProblemPart[]
+    show({ problem: { ...PROBLEM, exportable: false, parts } })
+    expect(screen.queryByRole('button', { name: '「潜在空間」の段を書き出す' })).toBeNull()
+    expect(screen.getByRole('button', { name: '「分類」の段を書き出す' })).toBeEnabled()
+    expect(screen.getByRole('listitem')).toHaveTextContent(
+      '「潜在空間」の段は、合う雛形が無いので、書き出しません。',
+    )
   })
 })
