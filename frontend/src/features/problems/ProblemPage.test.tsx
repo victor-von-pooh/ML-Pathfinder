@@ -130,7 +130,7 @@ function problemOf(id: string, source: string | null = null): Problem {
       ...PROBLEM.progress,
       sections: [
         ...PROBLEM.progress.sections,
-        { number: 5, title: '機械学習の役割', answered: 0, required: 0 },
+        { number: 5, title: '作るもの', answered: 0, required: 0 },
       ],
     },
   }
@@ -301,20 +301,20 @@ describe('ProblemPage のパス', () => {
 
   it('問題をまたいで同じ節の引数へ移っても, その節を開く', async () => {
     renderAt('/problems/aaaaaaaaaaaa?section=5')
-    expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5. 作るもの' })).toBeInTheDocument()
     // 画面の中で別の節を選んでから, ML-Studio が同じ節の引数で別の問題へ移す
     fireEvent.click(screen.getByRole('button', { name: '前の節' }))
     expect(await screen.findByRole('heading', { name: /^2\./ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
     expect(await screen.findByRole('heading', { name: '解約の引き止め' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '5. 作るもの' })).toBeInTheDocument()
   })
 
   it('「前の節」と「次の節」は問いのある節へ移り, 移る先が無ければ押せない', async () => {
     // 見本の問題で問いがあるのは 1, 2, 5 の節
     renderAt('/problems/aaaaaaaaaaaa?section=2')
     fireEvent.click(await screen.findByRole('button', { name: '次の節' }))
-    expect(await screen.findByRole('heading', { name: '5. 機械学習の役割' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '5. 作るもの' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '次の節' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: '前の節' }))
     expect(
@@ -2524,16 +2524,16 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })
 
-  it('分解で機械学習で手伝う行が 2 つ以上なら, 役割の問いの下で残りの行を別の問題で書くよう案内する', async () => {
+  it('分解で機械学習で手伝う行が 2 つ以上なら, 手元に残したいものの問いの下で, 段に分けるか別の問題で書くよう案内する', async () => {
     const levers = (ml: boolean[]): Question => ({
       ...questionOf('decomposition', 3, '課題を生んでいる要因と、打ち手は何ですか'),
       kind: 'levers',
       value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
       answered: true,
     })
-    const role: Question = {
-      ...questionOf('ml.parts.0.role', 5, '機械学習はどの役割を担いますか'),
-      kind: 'choice',
+    const keeps: Question = {
+      ...questionOf('ml.parts.0.keeps', 5, '何が手元に残れば、次に進めますか'),
+      kind: 'choices',
     }
     const answer = { flags: [true, false, true], applies: true }
     vi.stubGlobal(
@@ -2544,7 +2544,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        // 手元のデータは入れた後 (役割の問いを次に答える問いにする)
+        // 手元のデータは入れた後 (手元に残したいものを次に答える問いにする)
         const problem = problemOf('aaaaaaaaaaaa', '/data/sales.csv')
         return Promise.resolve(
           Response.json({
@@ -2553,7 +2553,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
             questions: [
               ...problem.questions,
               { ...levers(answer.flags), applies: answer.applies },
-              role,
+              keeps,
             ],
           }),
         )
@@ -2607,12 +2607,6 @@ describe('段を足す入口と目的変数の他の列', () => {
     kind: 'columns',
     required: false,
   }
-  const levers = (ml: boolean[]): Question => ({
-    ...questionOf('decomposition', 3, '課題を生んでいる要因と、打ち手は何ですか'),
-    kind: 'levers',
-    value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
-    answered: true,
-  })
   /** 5 の節を開く (view で問題の設定を上書きする) */
   function renderRole(view: (problem: Problem) => Partial<Problem> = () => ({})) {
     Element.prototype.scrollIntoView = () => undefined
@@ -2642,7 +2636,7 @@ describe('段を足す入口と目的変数の他の列', () => {
       </QueryClientProvider>,
     )
   }
-  const ROLE_NOTE = '役割が 2 つ以上あるなら、段を足して分けます。'
+  const ROLE_NOTE = '先に作るものと、それを使って作るものがあるなら、段を足して分けます。'
 
   it('役割の問いの下に段を足す入口を出し, 押すと足す段の名前の欄へ移ってフォーカスする', async () => {
     renderRole()
@@ -2660,16 +2654,6 @@ describe('段を足す入口と目的変数の他の列', () => {
     expect(screen.getAllByText(reason)).toHaveLength(2)
     expect(screen.queryByText(ROLE_NOTE)).toBeNull()
     expect(screen.queryByRole('button', { name: '段を足す欄へ' })).toBeNull()
-  })
-
-  it('課題の分解の案内が出るときは, 入口の文を出さず, ボタンは案内の中の 1 つだけ', async () => {
-    renderRole((problem) => ({
-      questions: [...problem.questions, levers([true, true])],
-    }))
-    const note = await screen.findByRole('note')
-    expect(within(note).getByRole('button', { name: '段を足す欄へ' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toHaveLength(1)
-    expect(screen.queryByText(ROLE_NOTE)).toBeNull()
   })
 
   /** 段の一覧の 1 つ */
@@ -2793,7 +2777,7 @@ describe('段に分けた問題', () => {
       ...PROBLEM.progress,
       sections: [
         ...PROBLEM.progress.sections,
-        { number: 5, title: '機械学習の役割', answered: 0, required: 0 },
+        { number: 5, title: '作るもの', answered: 0, required: 0 },
       ],
     },
     parts: [partView(0, '天気'), partView(1, '傘')],

@@ -1,0 +1,343 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { Info, PartTypePair, Problem, Question } from '../../api/types'
+import { ProblemPage } from './ProblemPage'
+
+// 課題を部品の組み合わせで書く 5 の節の, 型のカードの位置, 自動で入った役割の説明, 合う雛形の無い
+// 課題の終わり方を確かめる
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined
+})
+
+function questionOf(id: string, section: number, title: string, extra: Partial<Question> = {}) {
+  const question: Question = {
+    id,
+    section,
+    kind: 'text',
+    title,
+    help: '',
+    required: true,
+    choices: [],
+    value: null,
+    answered: false,
+    applies: true,
+    multiline: false,
+    ...extra,
+  }
+  return question
+}
+
+const SECTIONS = [
+  { number: 1, title: '課題' },
+  { number: 5, title: '作るもの' },
+  { number: 9, title: '成功の基準' },
+]
+
+const INFO: Info = {
+  format_version: 3,
+  sections: SECTIONS,
+  home: '/Users/alice',
+  projects_dir: '/Users/alice/ml-projects',
+  splits: [],
+  sensitivity_fields: {},
+}
+
+const USE = questionOf('ml.use', 5, '機械学習を使いますか', {
+  kind: 'boolean',
+  value: true,
+  answered: true,
+})
+const KEEPS = questionOf('ml.parts.0.keeps', 5, '何が手元に残れば、次に進めますか', {
+  kind: 'choices',
+  choices: [
+    { value: 'answers', label: '1 件ごとの答え (推定、判定)' },
+    { value: 'scene', label: '観測の元になった状態 (場面の 3D)' },
+  ],
+})
+const ROLE = questionOf('ml.parts.0.role', 5, '学習のコードは、どの雛形から始めますか', {
+  kind: 'choice',
+  choices: [
+    {
+      value: 'predict',
+      label: '予測する',
+      note: 'この雛形が使わない答え: 手がかりの「数式や観測の仕組み」',
+    },
+    { value: 'own', label: '合う雛形は無い' },
+  ],
+})
+const SUCCESS = questionOf('verification.success', 9, 'どうなれば成功ですか')
+
+/** 型の欄の値 (value は選んだ型) */
+const typesOf = (value: string | null, types = 1): PartTypePair => ({
+  types: Array.from({ length: types }, () => ({
+    value: 'forecasting',
+    label: '時系列予測',
+    description: '将来の値を予測する。',
+    shown: ['役割: 予測する'],
+  })),
+  state: {
+    value,
+    chosen: value !== null,
+    manual: false,
+    keys: value ? [ROLE.id] : [],
+    changed: [],
+  },
+})
+
+function problemOf(questions: Question[], extra: Partial<Problem> = {}): Problem {
+  return {
+    id: 'aaaaaaaaaaaa',
+    name: '写真から 3D',
+    created_at: null,
+    updated_at: null,
+    uses_ml: true,
+    questions: [
+      questionOf('issue.pain', 1, '何を作りたいですか', { value: '3D', answered: true }),
+      USE,
+      ...questions,
+    ],
+    progress: {
+      answered: 2,
+      required: 4,
+      sections: SECTIONS.map((s) => ({ ...s, answered: 1, required: 1 })),
+    },
+    findings: [],
+    summary: [],
+    handoff: null,
+    handoff_error: null,
+    requires: [],
+    ready: false,
+    exportable: false,
+    export_error: null,
+    skeleton_type: null,
+    data_table: false,
+    open_errors: [],
+    finished: false,
+    file_version: 3,
+    version: 'v1',
+    through: 1,
+    left: 2,
+    parts: [],
+    part_types: [typesOf(null)],
+    ...extra,
+  }
+}
+
+/** 書き終えた, 合う雛形の無い課題 */
+const WRITTEN = problemOf(
+  [
+    { ...KEEPS, value: ['scene'], answered: true },
+    { ...ROLE, value: 'own', answered: true },
+    { ...SUCCESS, value: '速く描ける', answered: true },
+  ],
+  {
+    own: true,
+    written: true,
+    through: 10,
+    left: 0,
+    part_types: [typesOf(null, 0)],
+    summary: [
+      '作りたいもの: 3D。',
+      '手元に残したいもの: 観測の元になった状態。',
+      '三。',
+      '四。',
+      '五。',
+    ],
+  },
+)
+
+/** 今の検索の引数 */
+function Search() {
+  return <p data-testid="search">{useLocation().search}</p>
+}
+
+function renderPage(problem: Problem, entry = '/problems/aaaaaaaaaaaa?section=5') {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+      if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+      if (url.includes('/insight'))
+        return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
+      return Promise.resolve(Response.json(problem))
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[entry]}>
+        <Search />
+        <Routes>
+          <Route path="/problems/:id" element={<ProblemPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** 要素が文書の中で前にあるか */
+const before = (first: Element, second: Element) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+describe('型のカードの位置', () => {
+  it('機械学習を使うと答えた直後, 手元に残したいものの問いの前に出し, 押さずに答えられる', async () => {
+    renderPage(
+      problemOf([KEEPS, ROLE, SUCCESS], {
+        findings: [{ level: 'error', id: KEEPS.id, message: '手元に残したいものが空です。' }],
+      }),
+    )
+    const card = await screen.findByRole('region', { name: '型' })
+    const use = document.getElementById('field-ml.use')!
+    const keeps = document.getElementById(`field-${KEEPS.id}`)!
+    expect(before(use, card)).toBe(true)
+    expect(before(card, keeps)).toBe(true)
+    // カードを押さなくても, 次に答える問いは手元に残したいもの
+    expect(keeps.closest('[data-next-question]')).not.toBeNull()
+  })
+
+  it('選べる型が無く, 型も選んでいない段では出さない', async () => {
+    renderPage(problemOf([KEEPS, ROLE], { part_types: [typesOf(null, 0)] }))
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(document.getElementById(`field-${KEEPS.id}`)).toBeVisible()
+    expect(screen.queryByRole('region', { name: '型' })).toBeNull()
+  })
+
+  it('型を選んだ段では, 役割から決まった手元に残したいものを閉じる', async () => {
+    renderPage(
+      problemOf(
+        [
+          { ...KEEPS, answered: true, derived: true },
+          { ...ROLE, value: 'predict', answered: true },
+          questionOf('ml.parts.0.what', 5, '何を出させますか'),
+        ],
+        { part_types: [typesOf('forecasting')] },
+      ),
+    )
+    const card = await screen.findByRole('region', { name: '型' })
+    expect(within(card).getByRole('list', { name: '型の答え' })).toBeVisible()
+    expect(document.getElementById(`field-${KEEPS.id}`)).not.toBeVisible()
+    expect(document.getElementById(`field-${ROLE.id}`)).not.toBeVisible()
+    expect(document.getElementById('field-ml.parts.0.what')).toBeVisible()
+  })
+})
+
+describe('雛形を選ぶ問い', () => {
+  const AUTO = '上の答えの全てを使う雛形があったので、自動で入りました。'
+
+  it('上の答えから自動で入ったときだけ, そのことを出す', async () => {
+    const keeps = { ...KEEPS, value: ['answers'], answered: true }
+    renderPage(
+      problemOf([keeps, { ...ROLE, value: 'predict', answered: true, derived: true }, SUCCESS]),
+    )
+    expect(await screen.findByText(new RegExp(AUTO))).toBeInTheDocument()
+    cleanup()
+    renderPage(problemOf([keeps, { ...ROLE, value: 'predict', answered: true }, SUCCESS]))
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(screen.queryByText(new RegExp(AUTO))).toBeNull()
+  })
+
+  it('近い雛形も無くて自動で入ったときは, 書き出さずに形を残すことを出す', async () => {
+    const role = {
+      ...ROLE,
+      choices: ROLE.choices.slice(1),
+      value: 'own',
+      answered: true,
+      derived: true,
+    }
+    renderPage(problemOf([{ ...KEEPS, value: ['scene'], answered: true }, role], { own: true }))
+    expect(
+      await screen.findByText(
+        /上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。/,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('役割が決まった後も, 答えた部品は流れに残し, 答えていない部品は調整する欄に置く', async () => {
+    const part = { kind: 'choices' as const, required: false, ask: false }
+    renderPage(
+      problemOf([
+        { ...KEEPS, value: ['answers'], answered: true },
+        questionOf('ml.parts.0.materials', 5, '材料の種類はどれですか', {
+          ...part,
+          choices: [{ value: 'table', label: '表' }],
+          value: ['table'],
+          answered: true,
+        }),
+        questionOf('ml.parts.0.shapes', 5, 'どんな形で出しますか', part),
+        { ...ROLE, value: 'predict', answered: true, derived: true },
+        SUCCESS,
+      ]),
+    )
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(document.getElementById('field-ml.parts.0.materials')).toBeVisible()
+    expect(document.getElementById('field-ml.parts.0.shapes')).toBeNull()
+  })
+
+  it('選択肢に, その雛形が使わない答えを添える', async () => {
+    renderPage(problemOf([{ ...KEEPS, value: ['scene'], answered: true }, ROLE]))
+    expect(
+      await screen.findByText('この雛形が使わない答え: 手がかりの「数式や観測の仕組み」'),
+    ).toBeVisible()
+  })
+})
+
+describe('合う雛形の無い課題', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true
+    }
+  })
+
+  it('答え終えていなければ, 書き出しでなく残りの問いへ案内する', async () => {
+    renderPage(
+      problemOf(
+        [
+          { ...KEEPS, value: ['scene'], answered: true },
+          { ...ROLE, value: 'own', answered: true },
+          SUCCESS,
+        ],
+        {
+          own: true,
+          findings: [{ level: 'error', id: SUCCESS.id, message: '成功の基準が空です。' }],
+        },
+      ),
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent('書き出さない')
+    expect(summary).toHaveTextContent(
+      '合う雛形が無いので、学習のコードは書き出さず、課題の形を書き残します。',
+    )
+    expect(within(summary).queryByRole('button', { name: /書き出す/ })).toBeNull()
+    expect(within(summary).getByRole('button', { name: '答えていない問いへ' })).toBeVisible()
+  })
+
+  it('書き終えたら, 書いた形を読む道を出し, 書き出す, 直すと促さない', async () => {
+    renderPage(WRITTEN)
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent('課題の形を書き終えました。')
+    expect(screen.queryByRole('button', { name: /書き出す/ })).toBeNull()
+    expect(screen.queryByText(/直すところが/)).toBeNull()
+    fireEvent.click(within(summary).getByRole('button', { name: '書いた形を読む' }))
+    // 筋道の文は途中で切らずに全て出す
+    const written = await screen.findByRole('region', { name: '書いた課題の形' })
+    expect(within(written).getAllByRole('listitem')).toHaveLength(5)
+    await waitFor(() => expect(document.getElementById('summary-pane')).toHaveFocus())
+  })
+
+  it('export=0 で開いても, 書き出すダイアログも通知も出さずに引数を外す', async () => {
+    renderPage(WRITTEN, '/problems/aaaaaaaaaaaa?section=5&export=0')
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=5$/))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/書き出す段が見つかりませんでした/)).toBeNull()
+  })
+})

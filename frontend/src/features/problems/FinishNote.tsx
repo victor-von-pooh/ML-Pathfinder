@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { ArrowRight, FolderOutput, List } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -7,6 +8,7 @@ import { Button } from '../../components/common'
 import { withPeriod } from '../../lib/format'
 import { partLabel } from '../../lib/parts'
 import { STAGE_NAMES } from '../../lib/stage'
+import { CopySummary } from './CopySummary'
 import type { ExportAction } from './exportAndGo'
 
 /** 他の節に残っている, まだ答えていない問い */
@@ -24,7 +26,8 @@ export interface PendingQuestion {
  * 「先へ進む」の行き先が無い節 (機械学習を使わないと答えた 5 の節, 使うときの最後の節) で,
  * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
  * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
- * 「書き出す」と同じ流れ)
+ * 「書き出す」と同じ流れ). 合う雛形の無い課題では, 書き出す代わりに, 書いた課題の形を読んでコピーできる
+ * ようにする
  *
  * @param problem - 問題
  * @param pending - 他の節に残っている, まだ答えていない最初の必須の問い (無ければ null)
@@ -72,6 +75,8 @@ export function FinishNote({
   let action: ReactNode = null
   // 押せない段の理由 (ボタンの下に文で出す)
   let blockedParts: { index: number; label: string; reason: string }[] = []
+  // 書いた課題の形 (合う雛形の無い課題を書き終えたときだけ出す)
+  let written: string[] = []
   if (pending) {
     text = `この節の問いは全て済みました。${pending.section} の「${pending.title}」の節に、まだ答えていない問いがあります。`
     action = (
@@ -79,7 +84,23 @@ export function FinishNote({
         {`「${pending.title}」の節へ`}
       </Button>
     )
-  } else if (problem.uses_ml === false) {
+  } else if (problem.own && problem.written) {
+    // 近い雛形があるときだけ, 選び直す道を出す (無ければ, 選び直しても「合う雛形は無い」しか選べない)
+    const role = problem.questions.find(
+      (q) =>
+        /^ml\.parts\.\d+\.role$/.test(q.id) && q.choices.some((choice) => choice.value !== q.value),
+    )
+    written = problem.summary
+    text = `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。合う雛形が無いので、学習のコードは書き出しません。下の文をコピーして、自分で用意するコードの説明や記録に使えます。${
+      role ? `近い雛形から始めるときは、「${role.title}」で選び直せます。` : ''
+    }`
+    action = (
+      <>
+        <CopySummary id={id} sentences={problem.summary} />
+        {role && <Button onClick={() => onJump(role.id)}>雛形を選び直す</Button>}
+      </>
+    )
+  } else if (problem.uses_ml === false || problem.own) {
     // 後ろの段階は全て要らず, 学習のプロジェクトも組めないので, 書き出さずに終える.
     // 使わない判断はデータで確かめていないので, 確かめる道 (「使う」と比べる相手) も添える
     if (problem.finished) {
@@ -107,15 +128,19 @@ export function FinishNote({
       .map((part) => ({
         index: part.index,
         label: partLabel(part),
-        reason: withPeriod(part.export_error ?? '答えがそろうと書き出せます'),
+        reason: part.own
+          ? '合う雛形が無いので、書き出しません。'
+          : `まだ書き出せません。${withPeriod(part.export_error ?? '答えがそろうと書き出せます')}`,
       }))
+    // 書き出す段だけにボタンを出す (合う雛形の無い段は, 答えがそろっても書き出さないため)
+    const exporting = problem.parts.filter((part) => !part.own)
     action = (
       <>
         {fix}
-        {problem.parts.map((part) => (
+        {exporting.map((part, order) => (
           <Button
             key={part.index}
-            id={!fix && part.index === 0 ? id : undefined}
+            id={!fix && order === 0 ? id : undefined}
             icon={FolderOutput}
             disabled={!part.exportable}
             aria-describedby={part.exportable ? undefined : `finish-part-${part.index}`}
@@ -155,13 +180,15 @@ export function FinishNote({
     action = fix
   } else {
     // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の役割や作り方などの答えから決まる
-    const role = problem.progress.sections.find((s) => s.number === 5)?.title ?? '機械学習の役割'
+    // (節の名前は ML-Quest から来る. 名前が無い応答では番号だけで指す)
+    const title = problem.progress.sections.find((s) => s.number === 5)?.title
+    const place = title ? `5 の「${title}」の節` : '5 の節'
     text = `全ての問いに答えましたが、まだ書き出せません。${
       problem.export_error ? withPeriod(problem.export_error) : ''
-    }書き出せる形にするには、5 の「${role}」の節で、役割や作り方などの答えを見直します。`
+    }書き出せる形にするには、${place}で、役割や作り方などの答えを見直します。`
     action = (
       <Button id={id} icon={ArrowRight} onClick={() => onSection(5)}>
-        {`「${role}」の節へ`}
+        {title ? `「${title}」の節へ` : '5 の節へ'}
       </Button>
     )
   }
@@ -171,13 +198,29 @@ export function FinishNote({
       aria-label="答え終えたときの案内"
       className="mt-6 flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm"
     >
-      <p className="flex-1 text-ink-2">{text}</p>
+      {/* 文の幅が狭くなるときと, ボタンが 2 つ並ぶ終わりの案内では, ボタンを文の下に置く (文が細い列に
+        ならないように) */}
+      <p className={clsx('text-ink-2', written.length > 0 ? 'w-full' : 'flex-[1_1_18rem]')}>
+        {text}
+      </p>
       {action}
+      {written.length > 0 && (
+        <ul
+          aria-label="書いた課題の形"
+          className="flex w-full list-disc flex-col gap-1 rounded-lg border border-line bg-surface-2 py-3 pr-3 pl-7"
+        >
+          {written.map((sentence) => (
+            <li key={sentence} className="whitespace-pre-line">
+              {sentence}
+            </li>
+          ))}
+        </ul>
+      )}
       {blockedParts.length > 0 && (
         <ul className="w-full text-xs text-ink-2">
           {blockedParts.map((part) => (
             <li key={part.index} id={`finish-part-${part.index}`}>
-              {`「${part.label}」の段は、まだ書き出せません。${part.reason}`}
+              {`「${part.label}」の段は、${part.reason}`}
             </li>
           ))}
         </ul>

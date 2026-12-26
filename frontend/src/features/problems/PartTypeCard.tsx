@@ -34,8 +34,9 @@ function answerText(problem: Problem, id: string): string {
 }
 
 /**
- * 5 の節の段ごとの問いの頭に出す「型」の欄. よくある答えの組み合わせを
- * カードで選ぶと, 役割から問題の種類までの答えがまとめて入る. 7 問ほどを 1 つずつ選ぶのは重いため
+ * 5 の節の段ごとの問いの頭 (手元に残したいものの問いの前) に出す「型」の欄. よくある答えの組み合わせを
+ * カードで選ぶと, 役割から問題の種類までの答えがまとめて入る. 7 問ほどを 1 つずつ選ぶのは重いため.
+ * どの型にも近くない人は, 選ばずに次の問いへ進む. 問いに答え始めたら, カードは 1 行に畳む
  */
 export function PartTypeCard({
   problem,
@@ -94,7 +95,14 @@ export function PartTypeCard({
     choose.mutate(type)
   }
   const chosen = state.value === null ? undefined : types.find((t) => t.value === state.value)
-  const showCards = picking || (!chosen && !state.manual)
+  // 型を選ばずに, 手元に残したいものか役割に自分で答えたか
+  const answering = problem.questions.some(
+    (q) =>
+      (q.id === `ml.parts.${index}.keeps` || q.id === `ml.parts.${index}.role`) &&
+      q.answered &&
+      !q.derived,
+  )
+  const showCards = picking || (!chosen && !state.manual && !answering)
   return (
     <section
       aria-label="型"
@@ -106,6 +114,7 @@ export function PartTypeCard({
         <>
           <p className="text-xs text-ink-2">
             近い型を選ぶと、この段の問いの答えがまとめて入ります。
+            {!picking && 'どれにも近くなければ、選ばずに次の問いへ進んでください。'}
           </p>
           {former && <p className="mt-1 text-xs text-ink-2">{FORMER_NOTE}</p>}
           <ul aria-label="型の並び" className="mt-2 grid gap-2 @min-[26rem]:grid-cols-2">
@@ -132,16 +141,19 @@ export function PartTypeCard({
                 </button>
               </li>
             ))}
-            <li>
-              <button
-                type="button"
-                disabled={choose.isPending}
-                onClick={() => pick(null)}
-                className="h-full w-full rounded-lg border border-dashed border-line px-3 py-2 text-left text-ink-2 hover:border-accent disabled:opacity-60"
-              >
-                どれにも近くない（1 つずつ答える）
-              </button>
-            </li>
+            {/* 選んだ型が違ったときに, 型を外して, 手元に残したいものの問いから書く道 */}
+            {chosen && (
+              <li>
+                <button
+                  type="button"
+                  disabled={choose.isPending}
+                  onClick={() => pick(null)}
+                  className="h-full w-full rounded-lg border border-dashed border-line px-3 py-2 text-left text-ink-2 hover:border-accent disabled:opacity-60"
+                >
+                  どれにも近くない（型を外して、1 つずつ答える）
+                </button>
+              </li>
+            )}
           </ul>
           {picking && (
             <Button variant="ghost" className="mt-2" onClick={() => setPicking(false)}>

@@ -41,7 +41,7 @@ function questionOf(id: string, section: number, title: string, extra: Partial<Q
 const SECTIONS = [
   { number: 1, title: '課題' },
   { number: 2, title: '解けたと言える指標' },
-  { number: 5, title: '機械学習の役割' },
+  { number: 5, title: '作るもの' },
   { number: 7, title: '意思決定' },
 ]
 
@@ -296,7 +296,9 @@ describe('問題の画面の 3 つの欄', () => {
       '/problems/aaaaaaaaaaaa?section=5',
     )
     expect(
-      await screen.findByText('役割が 2 つ以上あるなら、段を足して分けます。'),
+      await screen.findByText(
+        '先に作るものと、それを使って作るものがあるなら、段を足して分けます。',
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByLabelText('足す段の名前')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '段を足す欄へ' }))

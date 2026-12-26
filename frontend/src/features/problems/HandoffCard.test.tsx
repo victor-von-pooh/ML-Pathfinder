@@ -229,6 +229,14 @@ describe('HandoffCard の要点と詳しく', () => {
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), handoff: null, uses_ml: true }} />)
     expect(screen.getByText('まだ渡せない')).toBeVisible()
   })
+
+  it('合う雛形の無い課題は, 渡すものが無いとだけ伝え, 値の表と既製の重みや監視の案内を出さない', () => {
+    render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true }} />)
+    expect(screen.getByText('渡すものなし')).toBeVisible()
+    expect(screen.getByText(/合う雛形が無いので、渡す値はありません。/)).toBeVisible()
+    expect(screen.queryByText('詳しく')).toBeNull()
+    expect(screen.queryByText(/既製の重み|監視/)).toBeNull()
+  })
 })
 
 describe('HandoffCard', () => {

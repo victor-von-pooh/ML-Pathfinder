@@ -45,9 +45,10 @@ export function PartsPanel({
     mutationFn: (index: number) => api.removePart(problem.id, index),
     onSuccess: onSaved,
   })
+  // 段の最初の問いか役割に答えるまでは足せない (ML-Quest の add_part は, 答えのある段の後ろに足すため)
+  const keeps = problem.questions.find((q) => q.id === 'ml.parts.0.keeps')
   const role = problem.questions.find((q) => q.id === 'ml.parts.0.role')
-  // 役割が無いうちは足せない (ML-Quest の add_part が役割から答える段を足すため)
-  const canAdd = role?.value !== null && role?.value !== undefined
+  const canAdd = [keeps, role].some((q) => q?.value !== null && q?.value !== undefined)
   return (
     <section
       aria-labelledby="parts-title"
@@ -57,12 +58,13 @@ export function PartsPanel({
         段
       </h3>
       <p className="text-xs text-ink-2">
-        1 回の予測で答えが出ない課題は、段に分けます。前の段の出力を、次の段の入力につなぎます。
+        1 回では答えが出ない課題は、段に分けます。前の段の出力を、次の段の入力につなぎます。
       </p>
       <details className="mb-2 text-xs text-ink-2">
         <summary className="cursor-pointer">詳しく</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
+          <li>例: 1 段目で声の潜在空間を作り、2 段目でその潜在空間を使って歌声を作る。</li>
           <li>学習は段ごとにする。</li>
           <li>最終の答えは、最後の段の出力から決める。</li>
         </ul>
@@ -88,7 +90,9 @@ export function PartsPanel({
                   {partTitle(part)}
                   {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
                   <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
-                    {part.project?.path ? (
+                    {part.own ? (
+                      <Badge tone="todo">合う雛形が無いので書き出さない</Badge>
+                    ) : part.project?.path ? (
                       <>
                         <Badge tone="done">書き出し済み</Badge>
                         <span className="text-xs text-ink-3" title={part.project.path}>
@@ -102,14 +106,16 @@ export function PartsPanel({
                     )}
                   </span>
                 </button>
-                <Button
-                  icon={FolderOutput}
-                  disabled={!part.exportable}
-                  title={part.exportable ? undefined : (part.export_error ?? undefined)}
-                  onClick={() => onExport(part.index)}
-                >
-                  書き出す
-                </Button>
+                {!part.own && (
+                  <Button
+                    icon={FolderOutput}
+                    disabled={!part.exportable}
+                    title={part.exportable ? undefined : (part.export_error ?? undefined)}
+                    onClick={() => onExport(part.index)}
+                  >
+                    書き出す
+                  </Button>
+                )}
                 <Button
                   variant="danger"
                   icon={Trash2}
@@ -151,7 +157,11 @@ export function PartsPanel({
           </Button>
         </form>
       ) : (
-        <p className="text-xs text-ink-3">機械学習の役割に答えると、段を足せます。</p>
+        <p className="text-xs text-ink-3">
+          {keeps
+            ? `「${keeps.title}」に答えると、段を足せます。`
+            : '段の問いに答えると、段を足せます。'}
+        </p>
       )}
       {add.error && <ErrorBox error={add.error} />}
       {remove.error && <ErrorBox error={remove.error} />}

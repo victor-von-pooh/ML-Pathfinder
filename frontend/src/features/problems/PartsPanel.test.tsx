@@ -49,6 +49,32 @@ describe('PartsPanel', () => {
     expect(screen.queryByLabelText('足す段の名前')).toBeNull()
   })
 
+  it('合う雛形の無い段には、書き出すボタンの代わりに書き出さないと出す', () => {
+    const part = (index: number, name: string, own: boolean) => ({
+      index,
+      name,
+      own,
+      exportable: !own,
+      export_error: null,
+      project: null,
+    })
+    renderPanel({
+      ...problemOf(null),
+      parts: [part(0, '潜在空間', true), part(1, '分類', false)],
+    } as unknown as Problem)
+    expect(screen.getByText('合う雛形が無いので書き出さない')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: '書き出す' })).toHaveLength(1)
+  })
+
+  it('最初の問いにも役割にも答えていなければ、答えると足せる問いの名前を出す', () => {
+    renderPanel({
+      ...problemOf(null),
+      questions: [{ id: 'ml.parts.0.keeps', title: '何が手元に残りますか', value: null }],
+    } as unknown as Problem)
+    expect(screen.getByText('「何が手元に残りますか」に答えると、段を足せます。')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '段を足す' })).toBeNull()
+  })
+
   it('足せるときは名前の欄と足すボタンを出す', () => {
     renderPanel(problemOf(null))
     expect(screen.getByLabelText('足す段の名前')).toBeInTheDocument()

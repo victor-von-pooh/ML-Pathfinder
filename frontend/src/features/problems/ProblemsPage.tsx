@@ -19,9 +19,10 @@ import { formatTime, nextSectionText } from '../../lib/format'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { RepositoryImport } from './RepositoryImport'
 
-/** 一覧の行の状態 (渡せる, 機械学習を使わないで終えた, 直すところ, 途中) */
+/** 一覧の行の状態 (渡せる, 課題の形を書き終えた, 機械学習を使わないで終えた, 直すところ, 途中) */
 function Status({ item }: { item: ProblemItem }) {
   if (item.ready) return <Badge tone="done">後続の段階に渡せる</Badge>
+  if (item.written) return <Badge tone="done">課題の形を書き終えた</Badge>
   if (item.finished) return <Badge tone="todo">機械学習を使わないで終えた</Badge>
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-ink-3">

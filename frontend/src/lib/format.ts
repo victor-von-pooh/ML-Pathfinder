@@ -68,7 +68,8 @@ export function nextSectionText(
 /**
  * 型を選んだときの, 答える問いの数が変わった理由の文 (後ろに「答える問いが <数> 問増えました。」が続く).
  * 型が答えた問いの数を書く. 型を選ぶと答えた問いに合わせて新しい問いが出て, 節の「残り」が増えることが
- * あり, 理由が分からないと答えたのに戻ったように見えるため
+ * あり, 理由が分からないと答えたのに戻ったように見えるため. 型の答えから決まっただけの問い (derived) は,
+ * 型のカードの一覧に並ばないので数えない. 型を外したときは, 外したことを書く
  *
  * @param before - 型を選ぶ前の問題
  * @param after - 型を選んだ後の問題
@@ -76,8 +77,11 @@ export function nextSectionText(
 export function typeCause(before: Problem, after: Problem): string {
   const old = new Map(before.questions.map((q) => [q.id, q]))
   const filled = after.questions.filter(
-    (q) => q.applies && q.answered && old.get(q.id)?.answered !== true,
+    (q) => q.applies && q.answered && !q.derived && old.get(q.id)?.answered !== true,
   ).length
+  const chosen = (problem: Problem) =>
+    (problem.part_types ?? []).filter(({ state }) => state.value !== null).length
+  if (chosen(after) < chosen(before)) return '型を外したので、'
   return filled > 0
     ? `型を選んで ${filled} 問に答えが入りました。この答えによって、`
     : '型を選んだので、'
