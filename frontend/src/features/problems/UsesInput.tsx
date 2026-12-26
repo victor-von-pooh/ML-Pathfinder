@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 
 import type { Question } from '../../api/types'
 import { Button, FieldError } from '../../components/common'
@@ -32,6 +32,7 @@ const OWN_WORDS = '\u0000own'
  * @param errorId - この問いの保存のエラーの id
  * @param nextId - 「次に答える問い」の印の id
  * @param onChange - 行を変える
+ * @param onSubmit - 確定する (1 行の欄で Enter を押したとき)
  */
 export function UsesInput({
   question,
@@ -42,6 +43,7 @@ export function UsesInput({
   errorId,
   nextId,
   onChange,
+  onSubmit,
 }: {
   question: Question
   rows: UseRow[]
@@ -51,6 +53,7 @@ export function UsesInput({
   errorId?: string
   nextId?: string
   onChange: (rows: UseRow[]) => void
+  onSubmit: () => void
 }) {
   const { choices } = question
   const parts = question.parts ?? []
@@ -84,10 +87,17 @@ export function UsesInput({
     )
   // 何も書いていなければ, 空の 1 件を出しておく (足すボタンを押さずに書き始められるように)
   const only = parts.length === 1 ? (parts[0] ?? '') : ''
-  const shown = (rows.length > 0 ? rows : [BLANK_USE]).map((row) => ({
-    ...row,
-    part: row.part || only,
-  }))
+  // 段を選んでいない行は, 選べる段が 1 つならその段にする. 書いた後に段が無くなった行は, 別の段のものに
+  // 替わらないように, 選んでいないまま出す
+  const shown = (rows.length > 0 ? rows : [BLANK_USE]).map((row) =>
+    blankUse(row, parts) ? { ...row, part: row.part || only } : row,
+  )
+  // 日本語の変換を確定する Enter では確定しない
+  const submit = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
+    event.preventDefault()
+    onSubmit()
+  }
   const update = (index: number, patch: Partial<UseRow>) =>
     onChange(shown.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   const add = () => {
@@ -139,11 +149,7 @@ export function UsesInput({
                     onChange={(event) => update(index, { part: event.target.value })}
                     className={FIELD}
                   >
-                    {!only && <option value="">選んでください</option>}
-                    {/* 無くなった段の名前が残っていても, 選んだまま出す */}
-                    {row.part !== '' && !parts.includes(row.part) && (
-                      <option value={row.part}>{row.part}</option>
-                    )}
+                    {(!only || row.part === '') && <option value="">選ぶ</option>}
                     {parts.map((part) => (
                       <option key={part} value={part}>
                         {part}
@@ -172,7 +178,7 @@ export function UsesInput({
                     }}
                     className={FIELD}
                   >
-                    <option value="">選んでください</option>
+                    <option value="">選ぶ</option>
                     {choices.map((choice) => (
                       <option key={choice.value} value={choice.value}>
                         {choice.label}
@@ -189,6 +195,7 @@ export function UsesInput({
                       value={row.gives}
                       placeholder="受け取るものを書く"
                       onChange={(event) => update(index, { gives: event.target.value, own: true })}
+                      onKeyDown={submit}
                       className={clsx(FIELD, 'mt-1.5')}
                     />
                   )}
@@ -209,6 +216,7 @@ export function UsesInput({
                     value={row.how}
                     placeholder="例: 固定して入力に"
                     onChange={(event) => update(index, { how: event.target.value })}
+                    onKeyDown={submit}
                     className={FIELD}
                   />
                 </div>

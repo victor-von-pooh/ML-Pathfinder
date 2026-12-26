@@ -1262,6 +1262,89 @@ describe('QuestionField', () => {
       expect(onAnswer).toHaveBeenCalledWith(null)
     })
 
+    it('「自分の言葉で書く」に替えると前に選んだ値は消え, 1 行の欄の Enter で確定する', () => {
+      const { onAnswer } = show(USES)
+      const gives = screen.getByLabelText('何を（1 件目）')
+      pick(gives, 'model')
+      const own = within(gives).getByRole('option', { name: '自分の言葉で書く' })
+      pick(gives, (own as HTMLOptionElement).value)
+      const box = screen.getByLabelText('受け取るもの（1 件目）')
+      expect(box).toHaveValue('')
+      pick(box, '話者の平均')
+      const how = screen.getByLabelText('どう使うか（任意）（1 件目）')
+      // 日本語の変換を確定する Enter では確定しない
+      fireEvent.keyDown(how, { key: 'Enter', isComposing: true })
+      expect(onAnswer).not.toHaveBeenCalled()
+      fireEvent.keyDown(how, { key: 'Enter' })
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: '話者の平均' }])
+    })
+
+    it('選んだものを全て空に戻すと, 未保存の印が消える', () => {
+      show(USES, { problemId: 'aaaaaaaaaaaa' })
+      const gives = screen.getByLabelText('何を（1 件目）')
+      pick(gives, 'model')
+      expect(screen.getByText('未保存')).toBeInTheDocument()
+      pick(gives, '')
+      expect(screen.queryByText('未保存')).toBeNull()
+      expect(localStorage.length).toBe(0)
+    })
+
+    it('足りない項目のエラーは, 「やめる」で消える', () => {
+      vi.stubGlobal('confirm', () => true)
+      show({ ...USES, parts: ['潜在空間', '教師'] })
+      pick(screen.getByLabelText('何を（1 件目）'), 'model')
+      confirm()
+      expect(screen.getByText('どの段から受け取るかを選んでください。')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '1 件目を消す' }))
+      expect(screen.queryByText('どの段から受け取るかを選んでください。')).toBeNull()
+      vi.unstubAllGlobals()
+    })
+
+    describe('書いている間に段が変わったとき', () => {
+      const field = (parts: string[], onAnswer = vi.fn()) => (
+        <QuestionField
+          question={{ ...USES, parts }}
+          columns={[]}
+          findings={[]}
+          saving={false}
+          error={null}
+          onAnswer={onAnswer}
+          problemId="aaaaaaaaaaaa"
+        />
+      )
+
+      it('段の名前を変えると, 書きかけも新しい名前になり, そのまま確定できる', () => {
+        const onAnswer = vi.fn()
+        const { rerender } = render(field(['1 段目', '教師'], onAnswer))
+        pick(screen.getByLabelText('どの段の（1 件目）'), '1 段目')
+        pick(screen.getByLabelText('何を（1 件目）'), 'model')
+        rerender(field(['潜在空間', '教師'], onAnswer))
+        expect(screen.getByLabelText('どの段の（1 件目）')).toHaveValue('潜在空間')
+        confirm()
+        expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: 'model' }])
+      })
+
+      it('受け取り元の段を消すと, 別の段に替えずに選び直させる. 書いた使い方は残す', () => {
+        const onAnswer = vi.fn()
+        const { rerender } = render(field(['潜在空間', '教師'], onAnswer))
+        pick(screen.getByLabelText('どの段の（1 件目）'), '教師')
+        pick(screen.getByLabelText('何を（1 件目）'), 'model')
+        pick(screen.getByLabelText('どう使うか（任意）（1 件目）'), '蒸留する')
+        rerender(field(['潜在空間'], onAnswer))
+        const part = screen.getByLabelText('どの段の（1 件目）')
+        expect(part).toHaveValue('')
+        expect(within(part).queryByRole('option', { name: '教師' })).toBeNull()
+        confirm()
+        expect(onAnswer).not.toHaveBeenCalled()
+        expect(part).toHaveFocus()
+        pick(part, '潜在空間')
+        confirm()
+        expect(onAnswer).toHaveBeenCalledWith([
+          { part: '潜在空間', gives: 'model', how: '蒸留する' },
+        ])
+      })
+    })
+
     it('確定していない行は, 開き直しても残る', () => {
       const { unmount } = show(USES, { problemId: 'aaaaaaaaaaaa' })
       pick(screen.getByLabelText('何を（1 件目）'), 'model')

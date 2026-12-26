@@ -5,9 +5,11 @@ import { sameDraft } from './textDraft'
 import {
   BLANK_USE,
   blankUse,
+  currentRows,
   missingIn,
   receivedList,
   receivedOf,
+  renamedRows,
   rowsText,
   textRows,
   usesText,
@@ -75,5 +77,22 @@ describe('uses', () => {
       field: 'gives',
       target: 'q-ml.parts.2.uses-1-own',
     })
+  })
+  it('段の名前が変わったら, 書きかけの行も新しい名前にする. 段の数が違えば触らない', () => {
+    const rows = [
+      { part: '1 段目', gives: 'model', how: '', own: false },
+      { part: '', gives: '', how: '', own: false },
+    ]
+    const renamed = renamedRows(rows, ['1 段目', '教師'], ['潜在空間', '教師'])
+    expect(renamed.map((row) => row.part)).toEqual(['潜在空間', ''])
+    expect(renamedRows(rows, ['1 段目', '教師'], ['教師'])).toEqual(rows)
+  })
+
+  it('今は無い段を指す行は, 段だけを選んでいない形に戻す', () => {
+    const rows = [
+      { part: '教師', gives: 'model', how: '蒸留する', own: false },
+      { part: '潜在空間', gives: 'model', how: '', own: false },
+    ]
+    expect(currentRows(rows, ['潜在空間'])).toEqual([{ ...rows[0]!, part: '' }, rows[1]])
   })
 })

@@ -437,7 +437,7 @@ describe('雛形を選ぶ問い', () => {
 
 describe('ほかの段から受け取るもの', () => {
   const UNUSED = '「潜在空間」の段で作ったものを、ほかのどの段も受け取っていません。'
-  const DECLINED = /この段は、何も受け取らないことにしました。変えるときは/
+  const DECLINED = /この段は何も受け取らないことにしました。変えるときは/
   const uses = questionOf('ml.parts.1.uses', 5, 'ほかの段から何を受け取りますか', {
     kind: 'uses',
     required: false,
@@ -484,7 +484,7 @@ describe('ほかの段から受け取るもの', () => {
     fireEvent.click(skip)
     expect(
       await screen.findByText(
-        'この段は、何も受け取らないことにしました。次は「何を出させますか」です。',
+        'この段は何も受け取らないことにしました。次は「何を出させますか」です。',
       ),
     ).toBeInTheDocument()
     await waitFor(() => {
@@ -494,6 +494,41 @@ describe('ほかの段から受け取るもの', () => {
     // 選んだことが問いに残り, 使う段の無いことは, ここから見直すところに出る
     expect(screen.getByText(DECLINED)).toBeVisible()
     expect(screen.getAllByText(UNUSED).length).toBeGreaterThan(0)
+  })
+
+  it('書きかけがあるまま「何も受け取らない」を押すと確認し, 進むときは書きかけを捨てる', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    renderPage(chained())
+    const gives = await screen.findByLabelText('何を（1 件目）')
+    fireEvent.change(gives, { target: { value: 'model' } })
+    const skip = screen.getByRole('button', { name: '何も受け取らない' })
+    fireEvent.click(skip)
+    expect(confirm).toHaveBeenCalledWith('書きかけを捨てて、次の問いへ進みますか。')
+    expect(screen.getByLabelText('何を（1 件目）')).toHaveValue('model')
+    expect(screen.queryByText(DECLINED)).toBeNull()
+    confirm.mockReturnValue(true)
+    fireEvent.click(skip)
+    expect(await screen.findByText(DECLINED)).toBeInTheDocument()
+    expect(screen.getByLabelText('何を（1 件目）')).toHaveValue('')
+    expect(screen.queryByText('未保存')).toBeNull()
+  })
+
+  it('ほかの段が受け取っている段を消すときは, その答えも消えることを確認する', async () => {
+    const confirm = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirm)
+    const answered = { ...uses, value: [{ part: '潜在空間', gives: 'model' }], answered: true }
+    const page = chained()
+    renderPage({
+      ...page,
+      questions: page.questions.map((question) => (question.id === uses.id ? answered : question)),
+    })
+    fireEvent.click(await screen.findByRole('button', { name: '「潜在空間」の段を消す' }))
+    expect(confirm).toHaveBeenLastCalledWith(
+      '「潜在空間」の段を消しますか。この段の答えと、ほかの段がこの段から受け取るものの答えも消えます。',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '「教師」の段を消す' }))
+    expect(confirm).toHaveBeenLastCalledWith('「教師」の段を消しますか。この段の答えも消えます。')
   })
 
   it('まだ聞いていない段があるうちは, 前の段で「何も受け取らない」にしても「見直す」を出さない', async () => {

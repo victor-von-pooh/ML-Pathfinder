@@ -43,8 +43,10 @@ import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
 import {
   blankUse,
+  currentRows,
   missingIn,
   receivedOf,
+  renamedRows,
   rowsText,
   textRows,
   usesText,
@@ -670,7 +672,13 @@ function PartUsesInput({
   )
   const [missing, setMissing] = useState<Missing | null>(null)
   const parts = question.parts ?? []
-  const rows = textRows(draft)
+  // 書いている間に段の名前が変わったら, 書きかけも同じ段を指すように直す
+  const [names, setNames] = useState(parts)
+  if (JSON.stringify(names) !== JSON.stringify(parts)) {
+    setNames(parts)
+    if (editing && dirty) setDraft(rowsText(renamedRows(textRows(draft), names, parts)))
+  }
+  const rows = editing ? currentRows(textRows(draft), parts) : textRows(draft)
   const blank = rows.every((row) => blankUse(row, parts))
   const commit = () => {
     const lacking = missingIn(question, rows)
@@ -693,8 +701,10 @@ function PartUsesInput({
         nextId={nextId}
         onChange={(next: UseRow[]) => {
           setMissing(null)
-          setDraft(rowsText(next))
+          // 全て空に戻したら, 書きかけの無い形にする (初めから選んである段だけが残ると, 未保存のままになるため)
+          setDraft(next.every((row) => blankUse(row, parts)) ? '' : rowsText(next))
         }}
+        onSubmit={commit}
       />
       <ConfirmBar
         picking

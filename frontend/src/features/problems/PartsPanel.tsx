@@ -10,6 +10,16 @@ import { isChained, partLabel, partTitle } from '../../lib/parts'
 import { dropPartDrafts } from '../../lib/textDraft'
 import { useShortPath } from '../../lib/useShortPath'
 
+/** ほかの段が, この段から受け取るものか列を答えているか (段を消すと, その答えも消える) */
+function givesTo(problem: Problem, part: Problem['parts'][number]): boolean {
+  return problem.questions.some(
+    ({ id, value }) =>
+      /^ml\.parts\.\d+\.(uses|from)$/.test(id) &&
+      Array.isArray(value) &&
+      value.some((row) => (row as { part?: unknown } | null)?.part === part.name),
+  )
+}
+
 /**
  * 段の一覧と, 段を足す, 消す, 段ごとに学習のプロジェクトを書き出す操作 (段が 1 つの問題では ② 調整する欄,
  * 段に分けた問題では 5 の節の頭に出す).
@@ -128,8 +138,9 @@ export function PartsPanel({
                   aria-label={`「${label}」の段を消す`}
                   disabled={remove.isPending}
                   onClick={() =>
-                    window.confirm(`「${label}」の段を消しますか。この段の答えも消えます。`) &&
-                    remove.mutate(part.index)
+                    window.confirm(
+                      `「${label}」の段を消しますか。${givesTo(problem, part) ? 'この段の答えと、ほかの段がこの段から受け取るものの答えも消えます。' : 'この段の答えも消えます。'}`,
+                    ) && remove.mutate(part.index)
                   }
                 />
               </li>

@@ -35,7 +35,14 @@ import {
 } from '../../components/common'
 import { PlaceDetails } from '../../components/PlaceDetails'
 import { forgetDeclined, useDeclined } from '../../lib/declined'
-import { draftKey, forgetDrafts, loadDraft, sameDraft, typedKey } from '../../lib/textDraft'
+import {
+  draftKey,
+  dropDraft,
+  forgetDrafts,
+  loadDraft,
+  sameDraft,
+  typedKey,
+} from '../../lib/textDraft'
 import { answerSummary } from '../../lib/summary'
 import { leverChoices, toLevers } from '../../lib/draft'
 import {
@@ -133,7 +140,8 @@ function extraMlRows(problem: Problem) {
 }
 
 /**
- * 「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す. 段が 1 つの問題では段の欄は ② 調整する欄にあるので, onGo が ② を開いてから移る
+ * 「段」の欄へ移るボタン. 足す段の名前の欄へスクロールし, フォーカスを移す. 段が 1 つの問題では段の欄は
+ * ② 調整する欄にあるので, onGo が ② を開いてから移る
  */
 function GoPartsButton({ onGo }: { onGo: () => void }) {
   return (
@@ -746,6 +754,8 @@ export function ProblemPage() {
   // 消した段の番号. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 消した段から後ろの
   // 問いの欄を作り直す (前の段の欄は, 選びかけが消えないように残す)
   const [removedParts, setRemovedParts] = useState<number[]>([])
+  // 「答えない」で書きかけを捨てた回数 (問いの識別子ごと. 欄を作り直して, 書きかけの無い形にする)
+  const [cleared, setCleared] = useState<Record<string, number>>({})
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
   // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
@@ -1762,7 +1772,9 @@ export function ProblemPage() {
       .filter((q) => q.section === question.section && partOf(q.id) === part)
       .every((q) => folded.has(q.id))
     return (
-      <Fragment key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}`}>
+      <Fragment
+        key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}:${cleared[question.id] ?? 0}`}
+      >
         {heading && (
           <h3
             hidden={question.section !== section || partFolded}
@@ -1927,6 +1939,14 @@ export function ProblemPage() {
               <Button
                 aria-describedby={`ask-${question.id}`}
                 onClick={() => {
+                  // 書きかけが残ると, 答えないことにした後も未保存のままになるので, 確認してから捨てる
+                  if (drafting(question)) {
+                    if (!window.confirm('書きかけを捨てて、次の問いへ進みますか。')) return
+                    const key = draftKey(id, question.id)
+                    dropDraft(key)
+                    dropDraft(typedKey(key))
+                    setCleared((now) => ({ ...now, [question.id]: (now[question.id] ?? 0) + 1 }))
+                  }
                   // 次に答える問いへ入力の位置を移す (押したボタンが消えるため). 無ければ
                   // 節を終えたときの「先へ進む」へ
                   const after = focused(
@@ -1940,7 +1960,7 @@ export function ProblemPage() {
                   decline(question.id)
                   setSaved(null)
                   setSkipNote(
-                    `${receiving ? 'この段は、何も受け取らないことにしました。' : `「${question.title}」は答えないことにしました。`}${after ? `次は「${after.title}」です。` : ''}`,
+                    `${receiving ? 'この段は何も受け取らないことにしました。' : `「${question.title}」は答えないことにしました。`}${after ? `次は「${after.title}」です。` : ''}`,
                   )
                 }}
               >
@@ -1951,7 +1971,7 @@ export function ProblemPage() {
           {/* 空の欄だけだと, まだ答えていないように見えるため */}
           {receiving && question.ask && !question.answered && declined.has(question.id) && (
             <p className="mt-2 text-xs text-ink-2">
-              この段は、何も受け取らないことにしました。変えるときは、上の欄で選びます。
+              この段は何も受け取らないことにしました。変えるときは、上の欄で選んで「確定」を押してください。
             </p>
           )}
           {isNext && choosingId === question.id && question.answered && (

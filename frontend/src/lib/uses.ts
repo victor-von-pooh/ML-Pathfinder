@@ -123,6 +123,31 @@ export function textRows(text: string): UseRow[] {
 }
 
 /**
+ * 段の並びが変わった後も, 書きかけの行が同じ段を指すようにする. 段の数が同じなら, 同じ位置の段の名前が
+ * 変わったとみなして新しい名前にする
+ *
+ * @param rows - 書きかけの行の並び
+ * @param before - 変わる前の選べる段の名前
+ * @param after - 変わった後の選べる段の名前
+ * @returns 行の並び (段の数が違えばそのまま)
+ */
+export function renamedRows(rows: UseRow[], before: string[], after: string[]): UseRow[] {
+  if (before.length !== after.length) return rows
+  return rows.map((row) => ({ ...row, part: after[before.indexOf(row.part)] ?? row.part }))
+}
+
+/**
+ * 今は無い段を指す行の段を, 選んでいない形に戻す (段を消した後に, 無い段のまま確定しないように)
+ *
+ * @param rows - 書きかけの行の並び
+ * @param parts - 選べる段の名前
+ * @returns 行の並び
+ */
+export function currentRows(rows: UseRow[], parts: string[]): UseRow[] {
+  return rows.map((row) => (parts.includes(row.part) ? row : { ...row, part: '' }))
+}
+
+/**
  * 何も選んでも書いてもいない行か. 選べる段が 1 つのときは, 初めから選んである段を数えない
  *
  * @param row - 行
