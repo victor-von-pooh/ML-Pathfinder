@@ -32,9 +32,10 @@ MAKING = ".making-"
 # 秒数. 大きなデータを写している, ほかに起動したアプリのものを消さない長さ
 LEFTOVER_SECONDS = 24 * 60 * 60
 
-# 一部の行だけを渡したデータの, 元のデータの場所を書く項目 (data の中).
-# origin に書くと, コピーが消えたときに元のデータの全ての行を読み, 評価に使う
-# 行まで学習に入るため, 別の項目にする
+# 前の問題のデータの代わりに渡したデータの, 元になった場所の並びを書く項目
+# (data の中). 使う人のファイルを消さないためだけに使う. origin に書くと,
+# コピーが消えたときに元のデータの全ての行を読み, 評価に使う行まで学習に入る
+# ため, 別の項目にする
 TAKEN_FROM = "taken_from"
 
 
@@ -590,7 +591,8 @@ def with_passed(
     PassedDataError
         読めない場合
     """
-    # 読み方と大きさなどは, 渡されたファイルから書き直す
+    # 読み方と大きさなどは, 渡されたファイルから書き直す. 書き出しの設定は
+    # 前のデータのフォルダを指すので, 下書きに戻す
     try:
         attached = ml_quest.attach_data(
             problem, passed.path, copy_to=copies, options=passed.options
@@ -598,17 +600,16 @@ def with_passed(
     except ValueError as error:
         raise PassedDataError(str(error)) from error
     data = {key: value for key, value in attached["data"].items()
-            if key not in ("origin", TAKEN_FROM)}
+            if key not in ("origin", "export", TAKEN_FROM)}
 
-    # 使う人の元のファイルの場所. 前の問題も一部の行だけなら, その元
+    # 使う人のファイルでありうる場所を全て残す (前の問題のデータの元と,
+    # 渡されたファイル). 前の問題の中のコピーは除く
     old = problem.get("data")
-    for key in (TAKEN_FROM, "origin", "source"):
-        value = old.get(key) if isinstance(old, dict) else None
-        if isinstance(value, str) and not any(
-            Path(value).is_relative_to(root) for root in copy_roots(previous)
-        ):
-            data[TAKEN_FROM] = value
-            break
+    places = [*original_places(old if isinstance(old, dict) else {}),
+              str(passed.path.expanduser().resolve())]
+    data[TAKEN_FROM] = list(dict.fromkeys(
+        place for place in places if copy_name(place, previous) is None
+    ))
     updated = {**problem, "data": data}
     if not ml_quest.get_value(problem, "information.columns"):
         updated = ml_quest.answer(
@@ -619,26 +620,60 @@ def with_passed(
     return updated
 
 
-def copy_roots(place: Path) -> tuple[Path, ...]:
+def original_places(data: dict[str, Any]) -> list[str]:
     """
-    問題のディレクトリの中のデータのコピーを置くディレクトリの, 書かれうる
-    場所を返す関数
+    手元のデータの記録から, 使う人のファイルでありうる場所を全て返す関数
 
     Parameters
     ----------
+    data: dict[str, Any]
+        問題か段の data
+
+    Returns
+    ----------
+    places: list[str]
+        source, origin と, taken_from の並びの場所 (文字でないものは除く)
+    """
+    taken = data.get(TAKEN_FROM)
+    values = [*(taken if isinstance(taken, list) else []),
+              data.get("origin"), data.get("source")]
+    places = [value for value in values if isinstance(value, str)]
+
+    return places
+
+
+def copy_name(value: str, place: Path) -> Optional[str]:
+    """
+    場所が問題のディレクトリの中のデータのコピーを指していれば, その名前を
+    返す関数
+
+    Parameters
+    ----------
+    value: str
+        場所
     place: Path
         問題の設定のディレクトリ
 
     Returns
     ----------
-    roots: tuple[Path, ...]
-        そのままの場所, 問題の設定のディレクトリまでのリンクをたどった場所,
-        データのディレクトリのリンクもたどった場所
+    name: Optional[str]
+        データのディレクトリの直下の名前. コピーでなければ None
     """
-    roots = (place / DATA_DIR, place.resolve() / DATA_DIR,
-             (place / DATA_DIR).resolve())
+    # 場所はリンクをたどった形でも書かれる
+    direct, real = place / DATA_DIR, place.resolve() / DATA_DIR
+    linked = (place / DATA_DIR).resolve()
+    for root in (direct, real, linked):
+        if not value.startswith(f"{root}/"):
+            continue
+        name = value[len(str(root)) + 1:].split("/")[0]
+        if name in ("", ".", ".."):
+            continue
+        # データのディレクトリがリンクなら, その先には使う人の元のファイルも
+        # ありうるので, コピーの名前の形だけ
+        if root in (direct, real) or ml_quest.COPY_NAME.fullmatch(name):
+            return name
 
-    return roots
+    return None
 
 
 def named_copies(problem: dict[str, Any], place: Path) -> set[str]:
@@ -660,7 +695,6 @@ def named_copies(problem: dict[str, Any], place: Path) -> set[str]:
     """
     # 設定の中の文字列を全て見る (場所の項目は段ごとの記録と書き出しの設定に
     # 分かれているため)
-    direct, real, linked = copy_roots(place)
     names = set()
     waiting: list[Any] = [problem]
     while waiting:
@@ -670,17 +704,9 @@ def named_copies(problem: dict[str, Any], place: Path) -> set[str]:
         elif isinstance(value, list):
             waiting.extend(value)
         elif isinstance(value, str):
-            for root in (direct, real, linked):
-                if not value.startswith(f"{root}/"):
-                    continue
-                name = value[len(str(root)) + 1:].split("/")[0]
-                # リンクの先には使う人の元のファイルもありうるので, コピーの
-                # 名前の形だけ
-                if name not in ("", ".", "..") and (
-                    root != linked or root == real
-                    or ml_quest.COPY_NAME.fullmatch(name)
-                ):
-                    names.add(name)
+            name = copy_name(value, place)
+            if name is not None:
+                names.add(name)
 
     return names
 

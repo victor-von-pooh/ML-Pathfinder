@@ -26,10 +26,10 @@ from ml_pathfinder.settings import get_projects_dir
 from ml_pathfinder.store import (
     ID_PATTERN,
     READ_ERRORS,
-    TAKEN_FROM,
     PassedData,
     PassedDataError,
     Store,
+    original_places,
 )
 from ml_pathfinder.unexpected import log_unexpected, message_of
 
@@ -51,6 +51,7 @@ NOT_COPIED = (
 )
 PASSED_UNREAD = (
     "渡されたデータを読めなかったので、次の問いの問題を作っていません。"
+    "ディスクの空きを確かめて、もう一度試してください。"
 )
 PASSED_PARTS = (
     "段に分けた問題では、別のデータを渡して次の問いの問題を作ることは"
@@ -3458,7 +3459,9 @@ def create_next(
     except KeyError as error:
         raise HTTPException(404, NO_PREVIOUS) from error
     except PassedDataError as error:
-        raise HTTPException(400, f"{PASSED_UNREAD}{error}") from error
+        # 使う人が選んだファイルではないので, 理由はログに残して固定の文
+        log_unexpected(error, "代わりに渡されたデータを読めませんでした")
+        raise HTTPException(400, PASSED_UNREAD) from error
     except READ_ERRORS as error:
         # ファイルごとの英語のエラーが並ぶので, ログに残して固定の文
         log_unexpected(error, "前の問題のデータを写せませんでした")
@@ -4747,8 +4750,8 @@ def owned_projects(
 
 def original_data(problem: dict[str, Any]) -> list[Path]:
     """
-    問題と全ての段の手元のデータの場所 (data.source, data.origin と, 一部の
-    行だけを渡したデータの元の data.taken_from) を返す関数
+    問題と全ての段の手元のデータの場所 (data.source, data.origin と,
+    代わりに渡したデータの元の data.taken_from) を返す関数
 
     Parameters
     ----------
@@ -4771,10 +4774,8 @@ def original_data(problem: dict[str, Any]) -> list[Path]:
         data = entry.get("data") if isinstance(entry, dict) else None
         if not isinstance(data, dict):
             continue
-        for key in ("source", "origin", TAKEN_FROM):
-            value = data.get(key)
-            if isinstance(value, str) and Path(value).is_absolute():
-                places.append(Path(value).resolve())
+        places += [Path(value).resolve() for value in original_places(data)
+                   if Path(value).is_absolute()]
 
     return places
 
