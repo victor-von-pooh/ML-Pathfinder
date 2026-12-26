@@ -26,8 +26,8 @@ export function PartsPanel({
   /** 受け渡しの欄で見ている段の番号 */
   selected: number
   onSelect: (index: number) => void
-  /** 段を足したか消した後の問題 */
-  onSaved: (view: Problem) => void
+  /** 段を足したか消した後の問題と, 消した段の番号 */
+  onSaved: (view: Problem, removed?: number) => void
   /** 段の学習のプロジェクトを書き出すダイアログを開く */
   onExport: (index: number) => void
 }) {
@@ -46,7 +46,7 @@ export function PartsPanel({
     mutationFn: (index: number) => api.removePart(problem.id, index),
     onSuccess: (view, index) => {
       dropPartDrafts(problem.id, index)
-      onSaved(view)
+      onSaved(view, index)
     },
   })
   // 段の最初の問いか役割に答えるまでは足せない (ML-Quest の add_part は, 答えのある段の後ろに足すため)

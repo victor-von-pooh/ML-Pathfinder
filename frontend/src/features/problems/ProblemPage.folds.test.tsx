@@ -164,7 +164,7 @@ describe('問題の画面の 3 つの欄', () => {
     expect(screen.queryByRole('textbox', { name: NOW })).toBeNull()
     expect(
       screen.getByText(
-        'この節には任意の問いが 1 問あります。答えなくても、書き出せます。下の「調整する」の欄で答えられます。',
+        'この節には任意の問いが 1 問あります。答えなくてもかまいません。下の「調整する」の欄で答えられます。',
       ),
     ).toBeInTheDocument()
     // 確認の欄はエラーと見直すところ. 参考は数だけを出し, ③ に並べる

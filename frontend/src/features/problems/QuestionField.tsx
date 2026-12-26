@@ -80,6 +80,9 @@ function savedText(value: unknown, numbers = false): string {
 /** 打ち手の選択肢で「自分で書く」を選んだ印 (打ち手の文と重ならない値) */
 const OWN = '\u0000own'
 
+/** 複数選ぶ欄で, 選びかけたものと書きかけた文を捨てる前に確認する文 */
+const DISCARD_PICKED = '選んだものを捨てて、確定した答えに戻しますか。'
+
 /** 確定した答えを読むだけの形にしたときの見た目 */
 const READ_ONLY = 'read-only:bg-surface-2 read-only:text-ink-2'
 
@@ -586,7 +589,7 @@ function PickInput({
     savedText(question.value),
     { errorId, storeKey, own, result },
     (a, b) => sameDraft(question.kind, a, b),
-    '選んだものを捨てて、確定した答えに戻しますか。',
+    DISCARD_PICKED,
     typed !== '',
   )
   const values = splitLines(draft)
@@ -625,6 +628,8 @@ function PickInput({
         }}
         onEdit={() => setEditing(true)}
         onCancel={() => {
+          // 選んだものが違うときは cancel が確認する. 足していない文だけのときも, 消す前に確認する
+          if (!dirty && waiting !== '' && !window.confirm(DISCARD_PICKED)) return
           if (cancel()) setTyped('')
         }}
       />

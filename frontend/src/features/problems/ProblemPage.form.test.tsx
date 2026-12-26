@@ -248,43 +248,126 @@ describe('型のカードの位置', () => {
 })
 
 describe('段を消したときの書きかけ', () => {
-  it('消した段の選びかけを残った段の欄に出さず, 残った段の選びかけを引き継ぐ', async () => {
-    const keepsOf = (part: number) => ({ ...KEEPS, id: `ml.parts.${part}.keeps`, part })
-    const entry = (index: number, name: string): Problem['parts'][number] => ({
-      index,
-      name,
-      final: false,
-      handoff: null,
-      handoff_error: null,
-      exportable: false,
-      export_error: null,
-      skeleton_type: null,
-      data_table: false,
-      open_errors: [],
-      requires: [],
-    })
-    const two = problemOf([keepsOf(0), keepsOf(1)], {
-      parts: [entry(0, '表現'), entry(1, '生成')],
-      part_types: [typesOf(null), typesOf(null)],
-    })
-    const one = problemOf([keepsOf(0)])
+  const keepsOf = (part: number) => ({ ...KEEPS, id: `ml.parts.${part}.keeps`, part })
+  const entry = (index: number, name: string): Problem['parts'][number] => ({
+    index,
+    name,
+    final: false,
+    handoff: null,
+    handoff_error: null,
+    exportable: false,
+    export_error: null,
+    skeleton_type: null,
+    data_table: false,
+    open_errors: [],
+    requires: [],
+  })
+  const field = (part: number) => within(document.getElementById(`field-ml.parts.${part}.keeps`)!)
+
+  /** 段のある問題を開く. 段を消すと after になる */
+  async function renderParts(problem: Problem, after: Problem) {
     vi.stubGlobal('confirm', () => true)
-    renderPage(two)
+    renderPage(problem)
     const fetched = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation((input, init) =>
-      init?.method === 'DELETE' ? Promise.resolve(Response.json(one)) : fetched(input, init),
+      init?.method === 'DELETE' ? Promise.resolve(Response.json(after)) : fetched(input, init),
     )
-    const field = (part: number) => {
-      const found = document.getElementById(`field-ml.parts.${part}.keeps`)!
-      return within(found)
-    }
     await screen.findByRole('list', { name: '段の並び' })
+  }
+
+  it('消した段より前の段の「保存」で送る欄は, 選びかけを残す', async () => {
+    // 「保存」で送る欄は, 選びかけを端末に残さないので, 欄を作り直すと消える
+    const finalOf = (part: number) =>
+      questionOf(`ml.parts.${part}.final`, 5, '最終の答えですか', {
+        kind: 'baseline',
+        part,
+        choices: [
+          { value: 'column', label: '列にある' },
+          { value: 'constant', label: '全ての行に同じ値' },
+        ],
+      })
+    const names = ['表現', '生成', '判定']
+    const parts = names.map((name, index) => entry(index, name))
+    await renderParts(
+      problemOf([finalOf(0), finalOf(1), finalOf(2)], {
+        parts,
+        part_types: [typesOf(null), typesOf(null), typesOf(null)],
+      }),
+      problemOf([finalOf(0), finalOf(1)], {
+        parts: parts.slice(0, 2),
+        part_types: [typesOf(null), typesOf(null)],
+      }),
+    )
+    const pick = (part: number) =>
+      within(document.getElementById(`field-ml.parts.${part}.final`)!).getByRole('combobox')
+    fireEvent.change(pick(0), { target: { value: 'constant' } })
+    fireEvent.change(pick(1), { target: { value: 'constant' } })
+    fireEvent.click(screen.getByRole('button', { name: '「生成」の段を消す' }))
+    await waitFor(() => expect(document.getElementById('field-ml.parts.2.final')).toBeNull())
+    expect(pick(0)).toHaveValue('constant')
+    // 消した段の選びかけは, 詰めて来た後ろの段に出さない
+    expect(pick(1)).toHaveValue('')
+  })
+
+  it('消した段の選びかけを残った段の欄に出さず, 残った段の選びかけを引き継ぐ', async () => {
+    await renderParts(
+      problemOf([keepsOf(0), keepsOf(1)], {
+        parts: [entry(0, '表現'), entry(1, '生成')],
+        part_types: [typesOf(null), typesOf(null)],
+      }),
+      problemOf([keepsOf(0)]),
+    )
     fireEvent.click(field(0).getByRole('checkbox', { name: '1 件ごとの答え' }))
     fireEvent.click(field(1).getByRole('checkbox', { name: '観測の元になった状態' }))
     fireEvent.click(screen.getByRole('button', { name: '「表現」の段を消す' }))
     await waitFor(() => expect(document.getElementById('field-ml.parts.1.keeps')).toBeNull())
     expect(field(0).getByRole('checkbox', { name: '1 件ごとの答え' })).not.toBeChecked()
     expect(field(0).getByRole('checkbox', { name: '観測の元になった状態' })).toBeChecked()
+  })
+})
+
+describe('流れで問う任意の問いの説明', () => {
+  const keeps = { ...KEEPS, value: ['scene'], answered: true }
+  const optional = (name: string) =>
+    questionOf(`ml.parts.0.${name}`, 5, '任意の問い', { required: false, ask: true })
+  const PICKS = /合う雛形を選ぶときにも使います/
+
+  it('雛形を選ぶ前の材料, 形, 手がかりの問いだけに, 雛形を選ぶのに使うことを言う', async () => {
+    renderPage(problemOf([keeps, optional('materials'), ROLE]))
+    expect(await screen.findByText(PICKS)).toBeVisible()
+    cleanup()
+    renderPage(problemOf([keeps, optional('traits'), ROLE]))
+    expect(await screen.findByText(/答えは、課題の形として残ります。/)).toBeVisible()
+    expect(screen.queryByText(PICKS)).toBeNull()
+    cleanup()
+    // 合う雛形が無いと決まった後は, 答えても雛形は変わらない
+    renderPage(
+      problemOf([keeps, { ...ROLE, value: 'own', answered: true }, optional('clues')], {
+        own: true,
+      }),
+    )
+    expect(await screen.findByText(/答えは、課題の形として残ります。/)).toBeVisible()
+    expect(screen.queryByText(PICKS)).toBeNull()
+  })
+})
+
+describe('答えた問いを畳むとき', () => {
+  it('選択肢に無いものを書いて足していない問いは畳まない', async () => {
+    const page = problemOf([{ ...KEEPS, value: ['scene'], answered: true }, ROLE], {
+      findings: [{ level: 'error', id: ROLE.id, message: '雛形が空です。' }],
+    })
+    const answer = () => document.getElementById(`answer-${KEEPS.id}`)
+    renderPage(page)
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(answer()).not.toBeVisible()
+    cleanup()
+    localStorage.setItem(
+      `pathfinder-draft:${page.id}:${KEEPS.id}#typed`,
+      JSON.stringify({ text: 'におい', base: '' }),
+    )
+    renderPage(page)
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(answer()).toBeVisible()
   })
 })
 

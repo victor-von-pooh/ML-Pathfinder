@@ -71,6 +71,9 @@ const OWN_ROLE = 'own'
 /** 雛形を決める部品の問い (手元に残したいものは必須なので, いつも ① に出る) */
 const SHAPE_ID = /^ml\.parts\.\d+\.(receives|materials|shapes|clues)$/
 
+/** 任意の問いのうち, 答えから合う雛形を選ぶもの (受け取るものは, 雛形を選ぶのには使わない) */
+const PICK_ID = /^ml\.parts\.\d+\.(materials|shapes|clues)$/
+
 /** 節の数 (ML-Quest の SECTIONS) */
 const SECTION_COUNT = 10
 
@@ -173,11 +176,12 @@ function DerivedRole({ question }: { question: Question }) {
 
 /**
  * 流れで問う任意の問いの, 「答えない」のボタンの上の文. 課題の形を書いている間 (雛形が決まる前と, 合う雛形
- * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う
+ * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う. 雛形が決まる前に, 雛形を選ぶのに使う問いでは,
+ * そのことも言う (picking)
  */
-function askText(shaping: boolean): string {
+function askText(shaping: boolean, picking: boolean): string {
   return shaping
-    ? '任意の問いです。答えは、課題の形として残り、合う雛形を選ぶときにも使います。決まっていないときは「答えない」を押すと、次の問いへ進みます。'
+    ? `任意の問いです。答えは、課題の形として残${picking ? 'り、合う雛形を選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
     : '任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。'
 }
 
@@ -742,8 +746,9 @@ export function ProblemPage() {
   const [typing, setTyping] = useState<string | null>(null)
   // 畳んだ答えた問いのうち, 押して開いた問い (キーは問題と問い. 画面を開いている間は開いたまま)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  // 段を消した回数. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 段の問いの欄を作り直す
-  const [removedParts, setRemovedParts] = useState(0)
+  // 消した段の番号. 後ろの段の問いは識別子の番号が詰まって消した段の欄を引き継ぐので, 消した段から後ろの
+  // 問いの欄を作り直す (前の段の欄は, 選びかけが消えないように残す)
+  const [removedParts, setRemovedParts] = useState<number[]>([])
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
   // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
@@ -1371,10 +1376,10 @@ export function ProblemPage() {
             .filter((q) => q.derived && q.id === `ml.parts.${index}.keeps`)
             .map((q) => q.id),
         ]
-  // 選べる型の無い段 (合う雛形の無い段など) では, 前に選んだ型が残っていても型の欄を出さないので, 型が答えを
-  // 入れた問いも閉じない (閉じると, 開く所が無くなるため)
+  // 前に選んだ型が, 後の答えで選べなくなった段 (合う雛形の無い段など) では, 型を選んでいないとみなす. 型の
+  // 答えを出さないので, 型が答えを入れた問いを閉じると, 開く所が無くなるため
   const typePairs = (problem.uses_ml === true ? (problem.part_types ?? []) : []).map((pair) =>
-    pair.types.length > 0
+    pair.state.value === null || pair.types.some((type) => type.value === pair.state.value)
       ? pair
       : { ...pair, state: { ...pair.state, value: null, keys: [], changed: [] } },
   )
@@ -1569,12 +1574,15 @@ export function ProblemPage() {
   const own = problem.own === true
   const exports = !withoutMl && !own
   // 問いのある段が, 課題の形を書いている間か (役割がまだ無いか, 合う雛形が無い)
+  const roleOf = (question: Question) =>
+    problem.questions.find((q) => q.id === `ml.parts.${localOf(question.id).part ?? 0}.role`)
   const shapingIn = (question: Question): boolean => {
-    const role = problem.questions.find(
-      (q) => q.id === `ml.parts.${localOf(question.id).part ?? 0}.role`,
-    )
+    const role = roleOf(question)
     return question.section >= 5 && (role?.answered !== true || role.value === OWN_ROLE)
   }
+  // 答えると, 合う雛形を選ぶのに使う問いか (雛形を選んだ後は使わない)
+  const pickingIn = (question: Question): boolean =>
+    PICK_ID.test(question.id) && roleOf(question)?.answered !== true
   // まだ答えていない最初の必須の問い (機械学習を使わない問題の要点の欄で, 残りへ案内する)
   const firstLeft = visible.find((q) => requiredLeft.has(q.id))
   const firstLeftTitle =
@@ -1697,8 +1705,8 @@ export function ProblemPage() {
         problem={problem}
         selected={shownPart?.index ?? 0}
         onSelect={selectPart}
-        onSaved={(view) => {
-          if (view.parts.length < problem.parts.length) setRemovedParts((count) => count + 1)
+        onSaved={(view, removed) => {
+          if (removed !== undefined) setRemovedParts((now) => [...now, removed])
           // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
           // バックエンドが記録に対して行う)
           dropHere(null)
@@ -1715,6 +1723,8 @@ export function ProblemPage() {
   // ② に置くか. ② の問いは次に答える問いより後でも畳まない)
   const questionBlock = (question: Question, index: number, list: Question[], adjust: boolean) => {
     const part = partOf(question.id)
+    // 段の番号 (段の項目でない問いは, どの段を消しても欄を作り直さない)
+    const at = localOf(question.id).part ?? -1
     const before = list
       .slice(0, index)
       .filter((q) => q.section === question.section)
@@ -1746,7 +1756,7 @@ export function ProblemPage() {
       .filter((q) => q.section === question.section && partOf(q.id) === part)
       .every((q) => folded.has(q.id))
     return (
-      <Fragment key={`${question.id}:${localOf(question.id).part === null ? 0 : removedParts}`}>
+      <Fragment key={`${question.id}:${removedParts.filter((removed) => removed <= at).length}`}>
         {heading && (
           <h3
             hidden={question.section !== section || partFolded}
@@ -1905,7 +1915,7 @@ export function ProblemPage() {
           {isNext && question.ask && !question.answered && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-2">
               <p id={`ask-${question.id}`} className="flex-1">
-                {askText(shapingIn(question))}
+                {askText(shapingIn(question), pickingIn(question))}
               </p>
               <Button
                 aria-describedby={`ask-${question.id}`}
@@ -2274,7 +2284,7 @@ export function ProblemPage() {
                 {adjustHere.length > 0 && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                     <p className="flex-1">
-                      {`この節には任意の問いが ${adjustHere.length} 問あります。答えなくても、${own ? '問題の設定を終えられます' : '書き出せます'}。下の「調整する」の欄で答えられます。`}
+                      {`この節には任意の問いが ${adjustHere.length} 問あります。答えなくてもかまいません。下の「調整する」の欄で答えられます。`}
                     </p>
                     <Button
                       onClick={() =>

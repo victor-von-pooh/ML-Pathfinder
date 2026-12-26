@@ -3389,7 +3389,10 @@ test('普通の予測は, 型のカードを押すと部品の問いを聞かず
     await expect(box.or(forwardButton).or(exported).first()).toBeVisible()
     if (await exported.isVisible()) break
     if (!(await box.isVisible())) {
+      // 次の節へ移るのを待つ (待たないと, 移る前の同じボタンをもう一度押そうとして止まる)
+      const from = page.url()
       await forwardButton.click()
+      await expect(page).not.toHaveURL(from)
       continue
     }
     const question = ((await box.getAttribute('id')) ?? '').replace('field-', '')
