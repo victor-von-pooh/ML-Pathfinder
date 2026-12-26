@@ -1747,8 +1747,8 @@ def import_problem(request: Request, body: PathRequest) -> dict[str, Any]:
 
 def importable(problem: dict[str, Any]) -> dict[str, Any]:
     """
-    取り込む問題の設定から元の場所を外し, 問題の画面に出せる形かを確かめる
-    関数
+    取り込む問題の設定から元の場所とテーマの写しを外し, 問題の画面に出せる
+    形かを確かめる関数
 
     Parameters
     ----------
@@ -1758,7 +1758,7 @@ def importable(problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        元の場所 (origin) を外した問題の設定
+        元の場所 (origin) とテーマの写し (theme) を外した問題の設定
 
     Raises
     ----------
@@ -1766,8 +1766,10 @@ def importable(problem: dict[str, Any]) -> dict[str, Any]:
         確認が落ちる形の場合は 400
     """
     # 取り込んだものが元になる. コピーの元の場所 (origin) を持ち込むと,
-    # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため
+    # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため.
+    # テーマの写しも外す. 残すと, 付いていないテーマの評価で測ってしまうため
     problem.pop("origin", None)
+    problem = ml_quest.without_theme(problem)
     try:
         problem_view("0" * 12, problem, with_requires=False)
     except USER_ERRORS as error:

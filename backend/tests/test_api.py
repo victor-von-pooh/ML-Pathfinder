@@ -2367,6 +2367,50 @@ def test_columns_import_and_download(
                        json={"path": str(bad)}).status_code == 400
 
 
+def test_import_drops_theme(client: TestClient, tmp_path: Path) -> None:
+    """
+    テーマの写しのある問題は, 答えを直しても写しが残り, 取り込むと写しが外れる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 保存場所の問題に, ML-Studio がテーマの写しを書いた状態
+    view = client.post("/api/problems", json={"name": "写し"}).json()
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    problem = ml_quest.with_theme(
+        yaml.safe_load(file.read_text(encoding="utf-8")), "0123456789ab",
+        {"text": "使ってよいか", "kind": "usable"},
+        {"method": "fixed",
+         "metric": {"name": "accuracy", "better": "higher"}, "guards": []}
+    )
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
+
+    # 答えを直しても写しは残る
+    answered = client.put(f"/api/problems/{view['id']}/answers",
+                          json={"id": "issue.pain", "value": "濡れる"})
+    assert answered.status_code == 200, answered.text
+    saved = yaml.safe_load(file.read_text(encoding="utf-8"))
+    assert saved["theme"] == problem["theme"]
+
+    # 取り込んだ問題には付いていないテーマの写しが無く, 元のファイルは変わらない
+    imported = client.post("/api/problems/import", json={"path": str(file)})
+    assert imported.status_code == 201, imported.text
+    text = client.get(
+        f"/api/problems/{imported.json()['id']}/download").text
+    assert "theme" not in yaml.safe_load(text)
+    assert yaml.safe_load(file.read_text(encoding="utf-8")) == saved
+
+
 def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
     """
     バージョン 1 のファイルを開くとバージョン 2 の問いで描け, 答えを保存すると
