@@ -8,6 +8,7 @@ import threading
 import uuid
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Collection
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -30,6 +31,17 @@ router = APIRouter()
 
 # 読んで答えて書く間を 1 つずつにする鍵 (答えが消えないように)
 EDIT_LOCK = threading.Lock()
+
+# 成功の基準の問い
+SUCCESS = "verification.success"
+
+# 次の問いの問題を作れない理由の文
+NO_PREVIOUS = "前の問題がありません。一覧を開き直してください。"
+NOT_COPIED = (
+    "前の問題のデータを写せなかったので、次の問いの問題を作っていません。"
+    "ディスクの空きと、前の問題のデータがあるかを確かめて、もう一度試して"
+    "ください。"
+)
 
 # 名前に使える長さ
 MAX_NAME = 80
@@ -141,6 +153,19 @@ class ProblemCreate(BaseModel):
 
 class NameRequest(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_NAME)
+
+
+class ThemeCopy(BaseModel):
+    # テーマの識別子, 問いの中身, 使う評価 (形は ML-Quest の with_theme が
+    # 確かめる)
+    id: str = Field(min_length=1, max_length=MAX_NAME)
+    question: dict[str, Any]
+    evaluation: dict[str, Any]
+
+
+class ThemeRequest(BaseModel):
+    # null は写しを外す. 欠けた本文で外さないよう必須 (欠ければ 422)
+    theme: Optional[ThemeCopy] = Field(...)
 
 
 class AnswerRequest(BaseModel):
@@ -3307,6 +3332,152 @@ def choose_type(
     view = view_of(store, problem_id)
 
     return view
+
+
+# 次の問いの問題に引き継がない項目 (作った時刻と, 前の問題だけの記録).
+# project (書き出したプロジェクトの場所) を残すと, 新しい問題を消したときに
+# 前の問題の学習の結果まで消えるため
+NOT_CARRIED = (
+    "created_at", "updated_at", "origin", "origin_part", "project"
+)
+
+
+def carried_problem(problem: dict[str, Any], name: str) -> dict[str, Any]:
+    """
+    前の問題の答えを引き継いだ, 次の問いの問題の設定を作る関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        前の問題の設定 (元は変えない)
+    name: str
+        次の問いの問題の名前
+
+    Returns
+    ----------
+    carried: dict[str, Any]
+        データの場所が前の問題のままの問題の設定. 成功の基準は問いごとに
+        違うので, 消して聞き直す
+    """
+    # 名前と時刻は新しいもの, 答えとファイルの形の番号は前のもの
+    fresh = ml_quest.new_problem(name)
+    carried: dict[str, Any] = {
+        **deepcopy({key: value
+                    for key, value in ml_quest.without_theme(problem).items()
+                    if key not in NOT_CARRIED}),
+        "name": fresh["name"], "created_at": fresh["created_at"],
+    }
+    for part in parts_of(carried):
+        if isinstance(part, dict):
+            part.pop("project", None)
+    if ml_quest.get_value(carried, SUCCESS) is not None:
+        carried = ml_quest.answer(carried, SUCCESS, None)
+
+    return carried
+
+
+@router.post("/problems/{problem_id}/next", status_code=201)
+def create_next(
+    request: Request, problem_id: str, body: NameRequest
+) -> dict[str, Any]:
+    """
+    前の問題の答えとデータを引き継いで, 次の問いの問題を作る関数
+
+    データのコピーは新しい問題の保存場所に写す (前の問題を消しても残る
+    ように)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        前の問題の識別子
+    body: NameRequest
+        次の問いの問題の名前
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        作った問題の設定
+
+    Raises
+    ----------
+    HTTPException
+        前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形か,
+        データを写せなければ 400 (問題は作らない)
+    """
+    # 前の問題は変えない
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(400, "問題の名前を書いてください。")
+    store = get_store(request)
+    try:
+        carried = carried_problem(load_or_404(store, problem_id), name)
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    except BROKEN_ERRORS as error:
+        raise broken_error(error) from error
+    carried = importable(carried)
+    try:
+        next_id = store.create_next(problem_id, carried)
+    except KeyError as error:
+        raise HTTPException(404, NO_PREVIOUS) from error
+    except (OSError, ValueError) as error:
+        # ファイルごとの英語のエラーが並ぶので, ログに残して固定の文
+        log_unexpected(error, "前の問題のデータを写せませんでした")
+        raise HTTPException(400, NOT_COPIED) from error
+    view = view_of(store, next_id)
+
+    return view
+
+
+@router.put("/problems/{problem_id}/theme")
+def write_theme(
+    request: Request, problem_id: str, body: ThemeRequest
+) -> dict[str, Any]:
+    """
+    ML-Studio が, 問題にテーマの写しを書くか外す関数
+
+    ほかの保存と同じ鍵の中で書く (問題のファイルに直接書くと, 重なった保存で
+    古い中身に戻るため)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: ThemeRequest
+        テーマの写し. null なら外す
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        theme (書いた写し. 外したら null)
+
+    Raises
+    ----------
+    HTTPException
+        問題が無ければ 404, 問いか評価の形が違えば 400
+    """
+    # 同じ写しなら書かない (更新の時刻を変えないため)
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        try:
+            updated = (
+                ml_quest.without_theme(problem) if body.theme is None
+                else ml_quest.with_theme(problem, body.theme.id,
+                                         body.theme.question,
+                                         body.theme.evaluation)
+            )
+        except USER_ERRORS as error:
+            raise user_error(error) from error
+        if updated != problem:
+            store.save(problem_id, updated)
+    result = {"theme": updated.get("theme")}
+
+    return result
 
 
 @router.put("/problems/{problem_id}/name")
