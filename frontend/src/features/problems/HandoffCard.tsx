@@ -2,6 +2,7 @@ import { createContext, Fragment, useContext, useState, type ReactNode } from 'r
 
 import type { Choice, Decision, Handoff, Problem } from '../../api/types'
 import { Badge, Card } from '../../components/common'
+import { asksDecision, buildsOrLearns } from '../../lib/decision'
 import { useShortPath } from '../../lib/useShortPath'
 import { STAGE_NAMES } from '../../lib/stage'
 import { useDecisionFieldName, useKindName, useNameOf } from '../../lib/useNames'
@@ -48,12 +49,16 @@ const NONE_REASONS: Record<string, string> = {
 
 /**
  * 意思決定しない予測の文. 「しない」を繰り返さず「なし」とし, 括弧に予測の使い道を書く.
- * 最後でない段は次の段に渡す. 使い道を答えていないか, 今は要らない答え (applies が偽) なら括弧を付けない
+ * 最後でない段は次の段に渡す. 使い道を答えていないか, 今は要らない答え (applies が偽) か, 今の課題の
+ * 種類では選べない古い答えなら括弧を付けない
  */
 function noneText(problem: Problem, handoff: Handoff): string {
   // ML-Quest と同じく, 今は要らない問いの古い答えは使わない
   const question = problem.questions.find((q) => q.id === `${PART}.consumer`)
-  const consumer = question?.applies ? question.value : null
+  const consumer =
+    question?.applies && question.choices?.some((choice) => choice.value === question.value)
+      ? question.value
+      : null
   const reason =
     handoff.chain?.final === false
       ? '予測を次の段に渡す'
@@ -702,6 +707,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
   // 検知では 7 の型の問いが出ず, ML-Quest が選択肢を列の予測の型に絞ると振り分けが無いため)
   const triage = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'triage')
   const triageName = triage?.label.split(' (')[0] ?? typeName('triage')
+  // 行動を決めない課題では, 件数を人の確認の上限でなく, 取り出す件数として書く (問いの題と同じ)
+  const picks = buildsOrLearns(problem)
   return (
     <HandoffShell>
       <div>
@@ -762,9 +769,13 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             異常スコアの決め方: {score ?? <Absent reason="まだ答えていません" />} (大きいほど異常)
           </span>
           <span>
-            {anomaly.capacity !== null
-              ? `人が 1 回に確認する件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
-              : '人が 1 回に確認する件数の上限はまだ答えていません'}
+            {picks
+              ? anomaly.capacity !== null
+                ? `異常スコアの高い順に取り出す件数は ${anomaly.capacity} 件`
+                : '異常スコアの高い順に取り出す件数はまだ答えていません'
+              : anomaly.capacity !== null
+                ? `人が 1 回に確認する件数の上限は ${anomaly.capacity} 件 (ガードレール指標)`
+                : '人が 1 回に確認する件数の上限はまだ答えていません'}
             {anomaly.k !== null && `、評価の上位 K 件の K は ${anomaly.k}`}
           </span>
           {distance && (
@@ -802,7 +813,7 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
       <div>
         <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
         <dd className="flex flex-col gap-1">
-          {decision && (
+          {decision && !picks && (
             <span className="flex flex-wrap items-center gap-1">
               意思決定: {triageName}
               {decision.capacity !== undefined && (
@@ -811,8 +822,9 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
             </span>
           )}
           <span>
-            異常スコアの高い順に、件数の上限まで人の確認に回します
-            (確率としきい値でなく、件数の上限で回す)
+            {picks
+              ? '異常スコアの高い順に、この件数を取り出します (確率としきい値でなく、件数で決める)'
+              : '異常スコアの高い順に、件数の上限まで人の確認に回します (確率としきい値でなく、件数の上限で回す)'}
           </span>
           <span>
             学習の後に、異常スコアを出す推論パッケージを実験の inference/ に作ります
@@ -855,6 +867,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
   const treat = choicesOf(problem, 'action.decision').find((choice) => choice.value === 'treat')
   const budget = treat?.fields?.find((field) => field.key === 'budget')
   const budgetName = budget?.label.split(' (')[0] ?? fieldName('budget', 'treat')
+  const asked = asksDecision(problem)
   const rows: [string, string | null][] = [
     ['役割', partLabel(problem, 'role', part.role)],
     ['出力の形', partLabel(problem, 'output', part.output)],
@@ -981,12 +994,12 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               )}
             </span>
           ) : (
-            <span>
-              意思決定: <Absent reason="まだ決めていません" />
-            </span>
+            <span>意思決定: {asked ? <Absent reason="まだ決めていません" /> : 'なし'}</span>
           )}
           <span>
-            効果の高い順に、{budgetName}まで配ります (確率としきい値でなく、数の上限で配ります)。
+            {asked
+              ? `効果の高い順に、${budgetName}まで配ります (確率としきい値でなく、数の上限で配ります)。`
+              : `推論のときに${budgetName}を書くと、効果の高い順にその数まで、配る相手を選びます。`}
           </span>
           <span>
             学習の後に、効果の決め方 (uplift_estimator.json) と行ごとの効果 (uplift_effects.csv)

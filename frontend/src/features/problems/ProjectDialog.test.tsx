@@ -566,7 +566,7 @@ describe('ProjectDialog', () => {
     unmount()
 
     // 正解が無く距離なら, 学習せず, 度合いの分布と上位の行の要約で見る
-    renderDialog({
+    const last = renderDialog({
       ...problem,
       skeleton_type: 'anomaly',
       data_table: false,
@@ -587,6 +587,30 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/異常スコアの分布と上位 K 行の要約/)).toBeInTheDocument()
     expect(screen.queryByText(/tabular_autoencoder/)).toBeNull()
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).not.toHaveTextContent('仮のモデル')
+    last.unmount()
+
+    // 知る課題では, 件数を人の確認の上限と書かない
+    renderDialog({
+      ...problem,
+      skeleton_type: 'anomaly',
+      data_table: false,
+      questions: [
+        kind,
+        role,
+        method,
+        source,
+        score,
+        OWNER,
+        { ...KIND, id: 'issue.kind', value: 'learn' },
+      ],
+    })
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    const pick = await screen.findByText(/異常スコアを出す推論パッケージ/)
+    expect(pick).toHaveTextContent('異常スコアの高い順に、答えた件数の行を取り出します。')
+    expect(pick).not.toHaveTextContent('確認')
   })
 
   it('効果の見積もりは, 介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
@@ -672,6 +696,30 @@ describe('ProjectDialog', () => {
       '配る相手を無作為に分けて試して確認します',
     )
     second.unmount()
+
+    // 損得を聞かない課題では上限を付けないので, 推論のときに書けることを伝える
+    const decision: Question = {
+      ...KIND,
+      id: 'action.decision',
+      kind: 'decision',
+      value: null,
+      applies: false,
+    }
+    const third = renderDialog({
+      ...problemWith([]),
+      skeleton_type: 'uplift',
+      data_table: false,
+      questions: [{ ...KIND, value: null }, role, method, autonomous, collect, decision, OWNER],
+    })
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), {
+      target: { value: '/x' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    expect(await screen.findByText(/uplift_estimator\.json/)).toHaveTextContent(
+      '推論のときに配る数の上限を書くと、効果の高い順にその数まで、配る相手を選びます',
+    )
+    expect(screen.getByText(/uplift_estimator\.json/)).not.toHaveTextContent('上限の数まで配ります')
+    third.unmount()
 
     // 方策と答えると, 効果の見積もりの説明にしない
     renderDialog({

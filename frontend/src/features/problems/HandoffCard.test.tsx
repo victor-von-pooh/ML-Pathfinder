@@ -164,14 +164,15 @@ describe('HandoffCard の要点と詳しく', () => {
   })
 
   it('意思決定しない予測は, 「なし」とし括弧に使い道ごとの理由を書く', () => {
-    const consumer = (value: string | null, applies = true): Question => ({
+    const uses = ['human', 'rule', 'system', 'model', 'deliver']
+    const consumer = (value: string | null, applies = true, open = uses): Question => ({
       id: 'ml.parts.0.consumer',
       section: 5,
       kind: 'choice',
       title: '予測を何に使いますか',
       help: '',
       required: false,
-      choices: [],
+      choices: open.map((use) => ({ value: use, label: use })),
       value,
       answered: value !== null,
       applies,
@@ -195,6 +196,9 @@ describe('HandoffCard の要点と詳しく', () => {
     // 使い道を答えていないか, 今は要らない答えなら括弧を付けない
     expect(text(COLUMN, [consumer(null)])).toBe('意思決定: なし')
     expect(text(COLUMN, [consumer('human', false)])).toBe('意思決定: なし')
+    // 今の課題の種類では選べない古い答えも同じ (損得を聞かないのに, 未入力とは書かない)
+    const others = uses.filter((use) => use !== 'rule')
+    expect(text(COLUMN, [consumer('rule', true, others)])).toBe('意思決定: なし')
     // 最後でない段は, 使い道によらず次の段に渡す. 最後の段は使い道のまま
     expect(text({ ...COLUMN, chain: { final: false } }, [consumer('human')])).toBe(
       '意思決定: なし (予測を次の段に渡す)',
@@ -658,6 +662,18 @@ describe('HandoffCard', () => {
     // 値の名前は出さない
     expect(screen.queryByText(/\bautoencoder\b/)).not.toBeInTheDocument()
 
+    // 作る課題と知る課題では, 件数を取り出す件数として書き, 人の確認と意思決定には触れない
+    for (const kind of ['build', 'learn']) {
+      const issue = choice('issue.kind', kind, [[kind, kind]])
+      rerender(
+        <HandoffCard problem={problemWith(anomaly, [...questions, issue])} splits={SPLITS} />,
+      )
+      expect(screen.getByText(/取り出す件数は 20 件/)).toHaveTextContent('K は 20')
+      expect(screen.getByText(/異常スコアの高い順に、この件数を取り出します/)).toBeInTheDocument()
+      expect(screen.queryByText(/意思決定:/)).toBeNull()
+      expect(screen.queryByText(/人の確認に回します|人が 1 回に確認する/)).toBeNull()
+    }
+
     // 正解が無く距離なら, 全てを正常と見なし, 分布と上位の行の要約で見て, モデルと学習の欄は無い
     rerender(
       <HandoffCard
@@ -832,6 +848,24 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^結果の列/)).toHaveTextContent('(量)')
     expect(screen.getByText(/^効果は処置したとき/)).toHaveTextContent('値の差')
     expect(screen.getByText(/^行の id の列/)).toHaveTextContent('- (行の位置で指す)')
+
+    // 損得を聞かない課題では, 決めていないとは書かず, 上限を推論のときに書けることを伝える
+    rerender(
+      <HandoffCard
+        problem={problemWith({ ...uplift, inference: { ...uplift.inference, decision: null } }, [
+          ...questions.filter((q) => q !== decision),
+          { ...decision, applies: false },
+        ])}
+        splits={SPLITS}
+      />,
+    )
+    expect(screen.getByText(/^意思決定:/)).toHaveTextContent(/^意思決定: なし$/)
+    expect(
+      screen.getByText(
+        '推論のときに配る数の上限を書くと、効果の高い順にその数まで、配る相手を選びます。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/効果の高い順に、配る数の上限まで/)).toBeNull()
 
     // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージ
     const learner = choice('ml.parts.0.uplift.learner', 's_learner', [

@@ -4,6 +4,7 @@ import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
 import type { Finding, Problem } from '../../api/types'
+import { asksDecision, buildsOrLearns } from '../../lib/decision'
 import { findingQuestion, laterUse, splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -627,10 +628,12 @@ export function ProjectDialog({
                   </li>
                   <li>
                     学習の後に、異常スコアを出す推論パッケージを実験の inference/ に作ります
-                    {!distance && ' (仮のモデルでは作りません)'}。推論の 1
-                    回で、異常スコアの高い順に、人が確認できる件数の上限まで行を確認に回します。
+                    {!distance && ' (仮のモデルでは作りません)'}
+                    {buildsOrLearns(problem)
+                      ? '。推論の 1 回で、異常スコアの高い順に、答えた件数の行を取り出します。'
+                      : '。推論の 1 回で、異常スコアの高い順に、人が確認できる件数の上限まで行を確認に回します。'}
                     {write.variables?.accept &&
-                      `推論パッケージは${STAGE_NAMES.infer}の段階で登録して使えます。件数の上限などは、README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。`}
+                      `推論パッケージは${STAGE_NAMES.infer}の段階で登録して使えます。件数などは、README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。`}
                   </li>
                 </ol>
               ) : type === 'uplift' ? (
@@ -651,7 +654,7 @@ export function ProjectDialog({
                     に書き、行ごとの効果 (uplift_effects.csv) を実験に残します。
                   </li>
                   <li>
-                    {`学習の後に、${STAGE_NAMES.infer}の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し、効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。' : ''}仮のモデルでは作りません)。推論の 1 回で、効果の高い順に上限の数まで配ります`}
+                    {`学習の後に、${STAGE_NAMES.infer}の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し、効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。' : ''}仮のモデルでは作りません)。${asksDecision(problem) ? '推論の 1 回で、効果の高い順に上限の数まで配ります' : '推論のときに配る数の上限を書くと、効果の高い順にその数まで、配る相手を選びます'}`}
                     。配った効果は、配る相手を無作為に分けて試して確認します。
                     {write.variables?.accept &&
                       'README.md の最後の一覧を直すまで問題にはつながりません。'}
