@@ -81,9 +81,9 @@ async function write(page: Page, title: string, text: string) {
   await expect(page.getByText(`「${title}」を保存しました`)).toBeVisible()
 }
 
-// テスト用の問題の設定で出る通知 (直すところではない. 時系列の予測で決める時点の値として使う列,
+// テスト用の問題の設定で出る通知 (直すところではない. 時系列の予測で, 予測の時点の値として使う列,
 // 介入の記録の割り当て方の偏り)
-const FORECAST_NOTICE = '目的の値は決める時点で 2 期前の分までしか分からないのに'
+const FORECAST_NOTICE = '目的の値は予測の時点で 2 期前の分までしか分からないのに'
 const EFFECT_NOTICE = '介入の記録から効果を見積もるときは'
 
 /** 確認が通知 1 つだけで, 食い違いも足りない答えも無いことを確かめる */
@@ -316,6 +316,8 @@ test('長い文の欄は「確定」で保存して次の問いへ進み, 確定
   await page.getByLabel(/問題の名前/).fill('確定と修正')
   await page.getByRole('button', { name: '作る', exact: true }).click()
   await expect(page.getByRole('heading', { name: '確定と修正' })).toBeVisible()
+  // 最初の問い (課題の種類) に答えると, 誰の課題かを聞く
+  await chooseValue(page, questionTitle('issue.kind'), 'decide')
   // 1 行の欄は Enter で確定し, 次に答える問い (長い文の欄) へ進む
   const owner = page.getByRole('textbox', { name: questionTitle('issue.owner'), exact: true })
   await owner.fill('通勤する本人')
@@ -522,9 +524,58 @@ test('確認の次に答える問いへ移ると, その入力に移る', async 
     .getByRole('button', { name: /^2\b/ })
     .click()
   const checks = page.getByRole('region', { name: '確認' })
+  const kinds = page.getByRole('radiogroup', { name: questionTitle('issue.kind'), exact: true })
+  await expect(checks).toContainText(`次は 1 の節の「${questionTitle('issue.kind')}」です。`)
+  await checks.getByRole('button', { name: 'この問いへ移る' }).click()
+  await expect(kinds.getByRole('radio').first()).toBeFocused()
+
+  // 答えると, 次は文の欄へ移る
+  await kinds.locator('input[value="decide"]').check()
   await expect(checks).toContainText(`次は 1 の節の「${questionTitle('issue.owner')}」です。`)
   await checks.getByRole('button', { name: 'この問いへ移る' }).click()
   await expect(page.getByRole('textbox', { name: questionTitle('issue.owner') })).toBeFocused()
+})
+
+test('課題の種類で前半の問いが変わり, 決める課題に戻すと前の答えが出る', async ({ page }) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, '解約の引き止め')
+  const nav = page.getByRole('navigation', { name: '問いの節' })
+  const front = [2, 3, 4].map((n) => nav.getByRole('button', { name: new RegExp(`^${n}\\b`) }))
+  const summary = page.getByRole('region', { name: '課題から行動までの筋道' })
+  const kind = questionTitle('issue.kind')
+  const what = questionTitle('action.what')
+  for (const button of front) await expect(button).not.toContainText('問いなし')
+  await openFold(page, '詳しく見る')
+  await expect(summary).toContainText('解けたと言える指標: ')
+
+  // 作る課題では 2 から 4 の節の問いが無くなり, 1 の節は作りたいものだけを聞く
+  await chooseValue(page, kind, 'build')
+  for (const button of front) await expect(button).toContainText('問いなし')
+  await expect(page.getByRole('textbox', { name: '何を作りたいですか', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: questionTitle('issue.owner') })).toHaveCount(0)
+  await expect(summary).toContainText('作りたいもの: ')
+  await expect(summary).not.toContainText('解けたと言える指標: ')
+
+  // 前に答えた損得が残るので, 種類か損得を見直すよう伝える
+  await expect(page.getByRole('region', { name: '確認' })).toContainText(
+    '7 の節に行動の損得が書かれています',
+  )
+
+  // 次の節へ進むと, 問いの無い節を飛ばして 5 の節を出す
+  await page.getByRole('button', { name: '次の節', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 2, name: /^5\. / })).toBeVisible()
+
+  // 知る課題では題が変わり, 決める課題に戻すと前の答えがそのまま出る
+  await nav.getByRole('button', { name: /^1\b/ }).click()
+  await chooseValue(page, kind, 'learn')
+  await expect(page.getByRole('textbox', { name: '何を知りたいですか', exact: true })).toBeVisible()
+  await chooseValue(page, kind, 'decide')
+  await expect(summary).toContainText('解けたと言える指標: ')
+  await front[2].click()
+  await unfold(page)
+  await expect(page.getByRole('textbox', { name: what, exact: true })).toHaveValue(
+    '引き止めの連絡をする会員',
+  )
 })
 
 test('手元のデータを入れると, 答えの候補が出て押すと答えになる', async ({ page }) => {

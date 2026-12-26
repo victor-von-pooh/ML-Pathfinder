@@ -2535,7 +2535,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
       ...questionOf('ml.parts.0.role', 5, '機械学習はどの役割を担いますか'),
       kind: 'choice',
     }
-    const answer = { flags: [true, false, true] }
+    const answer = { flags: [true, false, true], applies: true }
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -2550,7 +2550,11 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
           Response.json({
             ...problem,
             uses_ml: true,
-            questions: [...problem.questions, levers(answer.flags), role],
+            questions: [
+              ...problem.questions,
+              { ...levers(answer.flags), applies: answer.applies },
+              role,
+            ],
           }),
         )
       }),
@@ -2574,6 +2578,14 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
 
     // 1 つだけなら出さない
     answer.flags = [true, false]
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(screen.queryByRole('note')).toBeNull())
+
+    // 分解を聞かない課題に変えたら, 前の答えが残っていても出さない
+    answer.flags = [true, true]
+    await act(() => client.invalidateQueries())
+    expect(await screen.findByRole('note')).toBeInTheDocument()
+    answer.applies = false
     await act(() => client.invalidateQueries())
     await waitFor(() => expect(screen.queryByRole('note')).toBeNull())
   })

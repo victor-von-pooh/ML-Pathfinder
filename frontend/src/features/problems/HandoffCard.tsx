@@ -1467,7 +1467,7 @@ function HandoffBody({
           {data.min_lag !== null && data.min_lag !== undefined && (
             <span>
               過去の値の列は {data.min_lag} 期前より古い値だけで作ります
-              (決める時点で分からない値は使いません)。
+              (予測の時点で分からない値は使いません)。
             </span>
           )}
           {data.series_by.length > 0 && (
