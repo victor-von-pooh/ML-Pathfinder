@@ -23,7 +23,14 @@ from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
 from ml_pathfinder.settings import get_projects_dir
-from ml_pathfinder.store import ID_PATTERN, READ_ERRORS, Store
+from ml_pathfinder.store import (
+    ID_PATTERN,
+    READ_ERRORS,
+    PassedData,
+    PassedDataError,
+    Store,
+    original_places,
+)
 from ml_pathfinder.unexpected import log_unexpected, message_of
 
 # 頭なしの router (頭は mount する側が決める)
@@ -41,6 +48,14 @@ NOT_COPIED = (
     "前の問題のデータを写せなかったので、次の問いの問題を作っていません。"
     "ディスクの空きと、前の問題のデータがあるかを確かめて、もう一度試して"
     "ください。"
+)
+PASSED_UNREAD = (
+    "渡されたデータを読めなかったので、次の問いの問題を作っていません。"
+    "ディスクの空きを確かめて、もう一度試してください。"
+)
+PASSED_PARTS = (
+    "段に分けた問題では、別のデータを渡して次の問いの問題を作ることは"
+    "できません。"
 )
 
 # 名前に使える長さ
@@ -153,6 +168,18 @@ class ProblemCreate(BaseModel):
 
 class NameRequest(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_NAME)
+
+
+class PassedDataRequest(BaseModel):
+    # 渡すデータの場所と, ML-EDA の読み方の設定 (無ければ推定のまま)
+    path: str = Field(min_length=1)
+    options: Optional[dict[str, Any]] = None
+
+
+class NextRequest(NameRequest):
+    # 前の問題のデータの代わりに渡すデータ (評価に使う行を除いた残りの行など.
+    # 無ければ前の問題のデータを写す)
+    data: Optional[PassedDataRequest] = None
 
 
 class ThemeCopy(BaseModel):
@@ -3382,13 +3409,13 @@ def carried_problem(problem: dict[str, Any], name: str) -> dict[str, Any]:
 
 @router.post("/problems/{problem_id}/next", status_code=201)
 def create_next(
-    request: Request, problem_id: str, body: NameRequest
+    request: Request, problem_id: str, body: NextRequest
 ) -> dict[str, Any]:
     """
     前の問題の答えとデータを引き継いで, 次の問いの問題を作る関数
 
     データのコピーは新しい問題の保存場所に写す (前の問題を消しても残る
-    ように)
+    ように). 代わりのデータを渡されたら, 前の問題のデータは引き継がない
 
     Parameters
     ----------
@@ -3396,8 +3423,8 @@ def create_next(
         リクエスト
     problem_id: str
         前の問題の識別子
-    body: NameRequest
-        次の問いの問題の名前
+    body: NextRequest
+        次の問いの問題の名前と, 代わりのデータ
 
     Returns
     ----------
@@ -3408,12 +3435,15 @@ def create_next(
     ----------
     HTTPException
         前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形か,
-        データを写せなければ 400 (問題は作らない)
+        データを写せないか, 代わりのデータを読めなければ 400 (問題は
+        作らない)
     """
     # 前の問題は変えない
     name = body.name.strip()
     if not name:
         raise HTTPException(400, "問題の名前を書いてください。")
+    passed = (None if body.data is None
+              else PassedData(local_path(body.data.path), body.data.options))
     store = get_store(request)
     try:
         carried = carried_problem(load_or_404(store, problem_id), name)
@@ -3422,11 +3452,17 @@ def create_next(
     except BROKEN_ERRORS as error:
         raise broken_error(error) from error
     carried = importable(carried)
+    if passed is not None and ml_quest.is_chained(carried):
+        raise HTTPException(400, PASSED_PARTS)
     try:
-        next_id = store.create_next(problem_id, carried)
+        next_id = store.create_next(problem_id, carried, passed)
     except KeyError as error:
         raise HTTPException(404, NO_PREVIOUS) from error
-    except (OSError, ValueError) as error:
+    except PassedDataError as error:
+        # 使う人が選んだファイルではないので, 理由はログに残して固定の文
+        log_unexpected(error, "代わりに渡されたデータを読めませんでした")
+        raise HTTPException(400, PASSED_UNREAD) from error
+    except READ_ERRORS as error:
         # ファイルごとの英語のエラーが並ぶので, ログに残して固定の文
         log_unexpected(error, "前の問題のデータを写せませんでした")
         raise HTTPException(400, NOT_COPIED) from error
@@ -4714,8 +4750,8 @@ def owned_projects(
 
 def original_data(problem: dict[str, Any]) -> list[Path]:
     """
-    問題と全ての段の手元のデータの場所 (data.source と data.origin) を返す
-    関数
+    問題と全ての段の手元のデータの場所 (data.source, data.origin と,
+    代わりに渡したデータの元の data.taken_from) を返す関数
 
     Parameters
     ----------
@@ -4738,10 +4774,8 @@ def original_data(problem: dict[str, Any]) -> list[Path]:
         data = entry.get("data") if isinstance(entry, dict) else None
         if not isinstance(data, dict):
             continue
-        for key in ("source", "origin"):
-            value = data.get(key)
-            if isinstance(value, str) and Path(value).is_absolute():
-                places.append(Path(value).resolve())
+        places += [Path(value).resolve() for value in original_places(data)
+                   if Path(value).is_absolute()]
 
     return places
 

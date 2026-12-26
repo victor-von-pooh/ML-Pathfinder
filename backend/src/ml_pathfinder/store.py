@@ -3,10 +3,11 @@ import json
 import re
 import shutil
 import threading
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NamedTuple, Optional
 
 import ml_quest
 import yaml
@@ -23,6 +24,30 @@ DECLINED_FILE = "declined.json"
 
 # データのコピーを置くディレクトリ (問題の設定のディレクトリの中)
 DATA_DIR = "data"
+
+# 作っている途中の問題の設定のディレクトリの名前の頭 (一覧に出ない)
+MAKING = ".making-"
+
+# 作っている途中のディレクトリを, アプリが止まって残ったものとみなすまでの
+# 秒数. 大きなデータを写している, ほかに起動したアプリのものを消さない長さ
+LEFTOVER_SECONDS = 24 * 60 * 60
+
+# 前の問題のデータの代わりに渡したデータの, 元になった場所の並びを書く項目
+# (data の中). 使う人のファイルを消さないためだけに使う. origin に書くと,
+# コピーが消えたときに元のデータの全ての行を読み, 評価に使う行まで学習に入る
+# ため, 別の項目にする
+TAKEN_FROM = "taken_from"
+
+
+class PassedData(NamedTuple):
+    # 前の問題のデータの代わりに渡すファイル (絶対パス) と, ML-EDA の読み方の
+    # 設定 (None なら推定のまま)
+    path: Path
+    options: Optional[dict[str, Any]]
+
+
+class PassedDataError(ValueError):
+    """代わりに渡されたデータを読めないときのエラー"""
 
 
 class Store:
@@ -229,7 +254,10 @@ class Store:
 
         return problem_id
 
-    def create_next(self, previous_id: str, problem: dict[str, Any]) -> str:
+    def create_next(
+        self, previous_id: str, problem: dict[str, Any],
+        passed: Optional[PassedData] = None
+    ) -> str:
         """
         前の問題のデータのコピーと「答えない」の記録を写して, 次の問いの
         問題の設定を作る関数
@@ -237,7 +265,7 @@ class Store:
         データは読み直さずにファイルのまま写し, 前の問題の中を指す場所だけを
         書き換える. 使う人の元のファイルの場所は変えない (書き出した
         フォルダを消すときに, 元のファイルのあるフォルダを残す判断に使う
-        ため)
+        ため). 代わりのデータを渡されたら, 前のコピーは写さずにそれを入れる
 
         Parameters
         ----------
@@ -245,6 +273,8 @@ class Store:
             前の問題の識別子
         problem: dict[str, Any]
             次の問いの問題の設定 (データの場所は前の問題のまま)
+        passed: Optional[PassedData] = None
+            前の問題のデータの代わりに渡すデータ (段に分けていない問題だけ)
 
         Returns
         ----------
@@ -254,33 +284,75 @@ class Store:
         Raises
         ----------
         KeyError
-            前の問題が無い場合
+            前の問題が無い場合 (写している途中で消えた場合も)
+        PassedDataError
+            代わりのデータを読めない場合
         OSError
-            写せない場合 (写している途中で前の問題が消えた場合も)
+            写せない場合 (写している途中で前の問題のデータが外されたか,
+            替えられた場合も)
         ValueError
             ディスクの空きが足りない場合
         """
         # 一覧に出ない名前で作り, 全て写し終えてから識別子の名前に変える
         # (途中で止まっても, 半分だけの問題が一覧に残らないように)
         previous = self.place(previous_id)
+        self.clear_unfinished()
         problem_id = uuid.uuid4().hex[:12]
-        making = self.problems_dir / f".making-{uuid.uuid4().hex}"
+        place = self.problems_dir / problem_id
+        making = self.problems_dir / f"{MAKING}{uuid.uuid4().hex}"
         making.mkdir()
         try:
-            for name in used_copies(problem, previous):
+            if passed is not None:
+                problem = with_passed(problem, passed, previous,
+                                      making / DATA_DIR)
+            names = used_copies(problem, previous)
+            for name in names:
                 copy_data(previous / DATA_DIR / name, making / DATA_DIR)
             declined = previous / DECLINED_FILE
             if declined.is_file():
                 shutil.copy2(declined, making / DECLINED_FILE)
-            ml_quest.save_problem(
-                moved_paths(problem, previous, self.problems_dir / problem_id),
-                making / "problem.yaml"
-            )
-            making.rename(self.problems_dir / problem_id)
+
+            # 写し終えたときに前の問題が同じコピーを指していれば, 写している間に
+            # 外されていない
+            if not named_copies(problem, previous) <= named_copies(
+                self.load(previous_id), previous
+            ):
+                raise OSError("写している間に前の問題のデータが替わりました")
+            moved = moved_paths(problem, previous, place)
+            moved = moved_paths(moved, making, place)
+            for name in names:
+                # データのディレクトリがリンクなら, 場所はリンクの先で書かれる
+                moved = moved_paths(moved, previous / DATA_DIR / name,
+                                    place / DATA_DIR / name)
+            ml_quest.save_problem(moved, making / "problem.yaml")
+            making.rename(place)
         finally:
             shutil.rmtree(making, ignore_errors=True)
 
         return problem_id
+
+    def clear_unfinished(self) -> None:
+        """
+        次の問いの問題を作っている途中でアプリが止まり, 残ったディレクトリを
+        消す関数
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        ----------
+        None
+        """
+        # 新しいものは, 今作っている途中のことがあるので残す
+        limit = time.time() - LEFTOVER_SECONDS
+        for child in self.problems_dir.glob(f"{MAKING}*"):
+            try:
+                old = child.lstat().st_mtime < limit
+            except OSError:
+                continue
+            if old and child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child, ignore_errors=True)
 
     def names(self) -> set[str]:
         """
@@ -491,7 +563,125 @@ def moved_paths(value: Any, before: Path, after: Path) -> Any:
     return value
 
 
-def used_copies(problem: dict[str, Any], place: Path) -> list[str]:
+def with_passed(
+    problem: dict[str, Any], passed: PassedData, previous: Path, copies: Path
+) -> dict[str, Any]:
+    """
+    前の問題のデータの代わりに, 渡されたデータを写して読み, 問題の設定に
+    入れる関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        次の問いの問題の設定 (段に分けていない. 元は変えない)
+    passed: PassedData
+        渡されたデータ
+    previous: Path
+        前の問題の設定のディレクトリ
+    copies: Path
+        コピー先のディレクトリ
+
+    Returns
+    ----------
+    updated: dict[str, Any]
+        データを入れた問題の設定. 使えるデータの列に前の答えがあれば残す
+
+    Raises
+    ----------
+    PassedDataError
+        読めない場合
+    """
+    # 読み方と大きさなどは, 渡されたファイルから書き直す
+    try:
+        attached = ml_quest.attach_data(
+            problem, passed.path, copy_to=copies, options=passed.options
+        )
+    except ValueError as error:
+        raise PassedDataError(str(error)) from error
+    data = {key: value for key, value in attached["data"].items()
+            if key not in ("origin", TAKEN_FROM)}
+
+    # 書き出しの入力と正解は前のデータのフォルダを指すので, 下書きに戻す.
+    # 分割とグループの対応は残す (外すと無作為の分割に替わり, 同じ人の
+    # 写真などが学習と検証の両方に入るため)
+    if isinstance(data.get("export"), dict):
+        data["export"] = {**data["export"], "inputs": None, "targets": None}
+
+    # 使う人のファイルでありうる場所を全て残す (前の問題のデータの元と,
+    # 渡されたファイル). 前の問題の中のコピーは除く
+    old = problem.get("data")
+    places = [*original_places(old if isinstance(old, dict) else {}),
+              str(passed.path.expanduser().resolve())]
+    data[TAKEN_FROM] = list(dict.fromkeys(
+        place for place in places if copy_name(place, previous) is None
+    ))
+    updated = {**problem, "data": data}
+    if not ml_quest.get_value(problem, "information.columns"):
+        updated = ml_quest.answer(
+            updated, "information.columns",
+            ml_quest.get_value(attached, "information.columns")
+        )
+
+    return updated
+
+
+def original_places(data: dict[str, Any]) -> list[str]:
+    """
+    手元のデータの記録から, 使う人のファイルでありうる場所を全て返す関数
+
+    Parameters
+    ----------
+    data: dict[str, Any]
+        問題か段の data
+
+    Returns
+    ----------
+    places: list[str]
+        source, origin と, taken_from の並びの場所 (文字でないものは除く)
+    """
+    taken = data.get(TAKEN_FROM)
+    values = [*(taken if isinstance(taken, list) else []),
+              data.get("origin"), data.get("source")]
+    places = [value for value in values if isinstance(value, str)]
+
+    return places
+
+
+def copy_name(value: str, place: Path) -> Optional[str]:
+    """
+    場所が問題のディレクトリの中のデータのコピーを指していれば, その名前を
+    返す関数
+
+    Parameters
+    ----------
+    value: str
+        場所
+    place: Path
+        問題の設定のディレクトリ
+
+    Returns
+    ----------
+    name: Optional[str]
+        データのディレクトリの直下の名前. コピーでなければ None
+    """
+    # 場所はリンクをたどった形でも書かれる
+    direct, real = place / DATA_DIR, place.resolve() / DATA_DIR
+    linked = (place / DATA_DIR).resolve()
+    for root in (direct, real, linked):
+        if not value.startswith(f"{root}/"):
+            continue
+        name = value[len(str(root)) + 1:].split("/")[0]
+        if name in ("", ".", ".."):
+            continue
+        # データのディレクトリがリンクなら, その先には使う人の元のファイルも
+        # ありうるので, コピーの名前の形だけ
+        if root in (direct, real) or ml_quest.COPY_NAME.fullmatch(name):
+            return name
+
+    return None
+
+
+def named_copies(problem: dict[str, Any], place: Path) -> set[str]:
     """
     問題の設定が指している, 問題のディレクトリの中のデータのコピーの名前を
     返す関数
@@ -505,12 +695,11 @@ def used_copies(problem: dict[str, Any], place: Path) -> list[str]:
 
     Returns
     ----------
-    names: list[str]
-        データのディレクトリの直下の名前 (今あるものだけ. 名前の順)
+    names: set[str]
+        データのディレクトリの直下の名前 (もう無いものも含む)
     """
     # 設定の中の文字列を全て見る (場所の項目は段ごとの記録と書き出しの設定に
     # 分かれているため)
-    roots = (place / DATA_DIR, place.resolve() / DATA_DIR)
     names = set()
     waiting: list[Any] = [problem]
     while waiting:
@@ -520,12 +709,31 @@ def used_copies(problem: dict[str, Any], place: Path) -> list[str]:
         elif isinstance(value, list):
             waiting.extend(value)
         elif isinstance(value, str):
-            for root in roots:
-                if value.startswith(f"{root}/"):
-                    names.add(value[len(str(root)) + 1:].split("/")[0])
-    found = sorted(name for name in names
-                   if name not in ("", ".", "..")
-                   and (place / DATA_DIR / name).exists())
+            name = copy_name(value, place)
+            if name is not None:
+                names.add(name)
+
+    return names
+
+
+def used_copies(problem: dict[str, Any], place: Path) -> list[str]:
+    """
+    問題の設定が指しているデータのコピーのうち, 今あるものの名前を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    place: Path
+        問題の設定のディレクトリ
+
+    Returns
+    ----------
+    names: list[str]
+        データのディレクトリの直下の名前 (名前の順)
+    """
+    found = sorted(name for name in named_copies(problem, place)
+                   if (place / DATA_DIR / name).exists())
 
     return found
 

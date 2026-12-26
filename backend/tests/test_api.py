@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import types
 import wave
 from collections.abc import Callable
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient
 from ml_eda import synthetic
 from ml_quest import sensitivity
 from ml_quest.examples import EXAMPLES
+from ml_quest.problem import data_location
 from samples import (
     CLASSIFICATION_SAMPLE,
     EFFECT_SAMPLE,
@@ -31,7 +33,7 @@ from samples import (
 
 from ml_pathfinder import api, finder
 from ml_pathfinder.app import cookie_name, create_api, create_app
-from ml_pathfinder.store import Store
+from ml_pathfinder.store import Store, used_copies
 from ml_pathfinder.unexpected import UNEXPECTED_REASON
 
 # テストのトークン
@@ -2772,6 +2774,374 @@ def test_next_problem_chained(client: TestClient, tmp_path: Path) -> None:
     assert all("project" not in part for part in new["ml"]["parts"])
     assert new["issue"] == old["issue"]
     assert "success" not in new.get("verification", {})
+
+
+def problem_with_data(client: TestClient, original: Path) -> str:
+    """
+    答えの埋まった問題に, 使う人の表を入れる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    original: Path
+        書く表の場所
+
+    Returns
+    ----------
+    problem_id: str
+        問題の識別子
+    """
+    original.parent.mkdir(parents=True, exist_ok=True)
+    original.write_text("date,sales\n2026-01-01,1\n2026-01-02,2\n"
+                        "2026-01-03,3\n")
+    problem_id: str = client.post(
+        "/api/problems", json={"example": FORECAST_SAMPLE}).json()["id"]
+    assert client.post(f"/api/problems/{problem_id}/data",
+                       json={"path": str(original)}).is_success
+
+    return problem_id
+
+
+def link_copies(place: Path, outside: Path) -> Path:
+    """
+    問題のデータのコピーを別の場所へ移し, コピーのディレクトリをそこへの
+    リンクにする関数
+
+    Parameters
+    ----------
+    place: Path
+        問題の設定のディレクトリ
+    outside: Path
+        移す先
+
+    Returns
+    ----------
+    source: Path
+        移した後のデータの場所 (問題の設定にも書く)
+    """
+    outside.mkdir(parents=True, exist_ok=True)
+    for copy in (place / "data").iterdir():
+        copy.rename(outside / copy.name)
+    (place / "data").rmdir()
+    (place / "data").symlink_to(outside)
+    file = place / "problem.yaml"
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    old = Path(problem["data"]["source"])
+    source = outside.resolve() / old.parent.name / old.name
+    problem["data"]["source"] = str(source)
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
+
+    return source
+
+
+def test_next_problem_passed_data(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    代わりのデータを渡すと, 次の問いの問題がその行だけを持ち, コピーが消えても
+    元のデータの全ての行を読まないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 前の問題のデータのうち, 評価に使う行を除いた残り
+    original = tmp_path / "work" / "sales.csv"
+    first = problem_with_data(client, original)
+    assert client.put(f"/api/problems/{first}/answers", json={
+        "id": "information.columns", "value": ["date"]}).is_success
+    home = tmp_path / "home" / "problems"
+    before = (home / first / "problem.yaml").read_text(encoding="utf-8")
+    rest = tmp_path / "aside" / "sales_rest.csv"
+    rest.parent.mkdir()
+    rest.write_text("date;sales\n2026-01-01;1\n2026-01-03;3\n")
+    body = {"name": "次", "data": {"path": str(rest),
+                                  "options": {"sep": ";"}}}
+    made = client.post(f"/api/problems/{first}/next", json=body)
+    assert made.status_code == 201, made.text
+    second = made.json()["id"]
+    assert (home / first / "problem.yaml").read_text(
+        encoding="utf-8") == before
+
+    # 渡したデータだけを写す. 読み方と大きさも渡したもの
+    file = home / second / "problem.yaml"
+    new = yaml.safe_load(file.read_text(encoding="utf-8"))
+    old = yaml.safe_load(before)
+    copied = Path(new["data"]["source"])
+    assert copied.is_relative_to((home / second).resolve())
+    assert copied.name == "sales_rest.csv"
+    assert copied.read_text() == rest.read_text()
+    assert len(list((home / second / "data").iterdir())) == 1
+    assert new["data"]["options"]["sep"] == ";"
+    assert new["data"]["size"] == rest.stat().st_size
+    assert new["information"] == old["information"]
+    assert new["ml"] == old["ml"]
+    assert ml_quest.inspect_data(new) is not None
+
+    # コピーが消えても, 評価に使う行のある元のデータは読まない
+    assert "origin" not in new["data"]
+    assert new["data"]["taken_from"] == [str(original.resolve()),
+                                         str(rest.resolve())]
+    copied.unlink()
+    assert data_location(new) == str(copied)
+
+
+@pytest.mark.parametrize("kept", ["original", "replaced", "passed"])
+@pytest.mark.parametrize("linked", [False, True])
+def test_next_problem_passed_data_keeps_files(
+    client: TestClient, tmp_path: Path, kept: str, linked: bool
+) -> None:
+    """
+    代わりのデータを渡した問題を, 書き出したフォルダごと消しても, 同じ
+    フォルダにある使う人のファイルが残ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    kept: str
+        書き出したフォルダにあるファイル (最初に入れた元のファイル, 2 つ目の
+        問題に入れ直したファイル, 代わりに渡したファイルのどれか)
+    linked: bool
+        前の問題のデータのディレクトリが, そのフォルダへのリンクか
+
+    Returns
+    ----------
+    None
+    """
+    # 2 つ目は代わりのデータを渡してから別のファイルを入れ直し, 3 つ目は
+    # また代わりのデータを渡す
+    work = tmp_path / "work"
+    places = {name: (work if name == kept else tmp_path / name) / f"{name}.csv"
+              for name in ("original", "replaced", "passed")}
+    first = problem_with_data(client, places["original"])
+    for name in ("replaced", "passed"):
+        places[name].parent.mkdir(exist_ok=True)
+        places[name].write_text("date,sales\n2026-01-01,1\n2026-01-03,3\n")
+    home = tmp_path / "home" / "problems"
+    if linked:
+        link_copies(home / first, work)
+    body = {"name": "次", "data": {"path": str(places["passed"])}}
+    second = client.post(f"/api/problems/{first}/next", json=body)
+    assert second.status_code == 201, second.text
+    second_id = second.json()["id"]
+    assert client.post(f"/api/problems/{second_id}/data", json={
+        "path": str(places["replaced"])}).is_success
+    third = client.post(f"/api/problems/{second_id}/next",
+                        json={**body, "name": "その次"}).json()["id"]
+    record_place(tmp_path, third, work)
+    owned = client.get(f"/api/problems/{third}/owned").json()
+    assert [item["reason"] for item in owned["projects"]] == [
+        "手元のデータが入っているので残ります。"
+    ]
+    assert client.delete(
+        f"/api/problems/{third}?projects=true").status_code == 204
+    assert places[kept].is_file()
+
+
+def test_next_problem_passed_data_resets_export(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    代わりのデータを渡すと, 書き出しの設定のうち前のデータのフォルダだけを
+    引き継がず, 分割とグループの対応は残すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 使う人が選んだフォルダを入力と正解にした, 画像と塗り分けの組
+    first = problem_with_data(client, tmp_path / "work" / "sales.csv")
+    file = tmp_path / "home" / "problems" / first / "problem.yaml"
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    problem["data"]["export"] = {
+        "function": "export_masks", "inputs": str(tmp_path / "photos"),
+        "targets": str(tmp_path / "answers"),
+        "split": {"method": "group", "valid": 0.1, "test": 0.1, "seed": 0},
+        "groups": {"a.png": "人 1", "b.png": "人 1"},
+    }
+    file.write_text(yaml.safe_dump(problem, allow_unicode=True),
+                    encoding="utf-8")
+    rest = tmp_path / "rest.csv"
+    rest.write_text("date,sales\n2026-01-01,1\n")
+    exports = []
+    for data in (None, {"path": str(rest)}):
+        made = client.post(f"/api/problems/{first}/next",
+                           json={"name": "次", "data": data})
+        assert made.status_code == 201, made.text
+        place = file.parent.parent / made.json()["id"] / "problem.yaml"
+        new = yaml.safe_load(place.read_text(encoding="utf-8"))
+        exports.append(new["data"]["export"])
+    before = problem["data"]["export"]
+    assert exports == [before, {**before, "inputs": None, "targets": None}]
+
+
+def test_next_problem_refuses_passed_data(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    代わりのデータを読めないか, 段に分けた問題に渡されたら, 理由を返して
+    問題を作らないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    first = problem_with_data(client, tmp_path / "work" / "sales.csv")
+    home = tmp_path / "home" / "problems"
+    broken = tmp_path / "broken.csv"
+    broken.write_text("")
+    good = tmp_path / "good.csv"
+    good.write_text("date,sales\n2026-01-01,1\n")
+    before = sorted(place.name for place in home.iterdir())
+    for data in ({"path": str(broken)}, {"path": str(tmp_path / "none.csv")},
+                 {"path": str(good), "options": {"無い設定": 1}}):
+        failed = client.post(f"/api/problems/{first}/next",
+                             json={"name": "次", "data": data})
+        assert failed.status_code == 400, failed.text
+        assert failed.json()["detail"] == api.PASSED_UNREAD
+    assert client.post(f"/api/problems/{first}/parts",
+                       json={"name": "判定"}).is_success
+    chained = client.post(f"/api/problems/{first}/next", json={
+        "name": "次", "data": {"path": str(good)}})
+    assert chained.status_code == 400
+    assert "段に分けた問題" in chained.text
+    assert sorted(place.name for place in home.iterdir()) == before
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_next_problem_data_detached(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    removed: bool
+) -> None:
+    """
+    写す直前に前の問題のデータが外されるか, 前の問題が消されたら, データの
+    無い問題を作らずに断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+    removed: bool
+        前の問題ごと消すか (偽ならデータだけ外す)
+
+    Returns
+    ----------
+    None
+    """
+    original = tmp_path / "work" / "sales.csv"
+    first = problem_with_data(client, original)
+    home = tmp_path / "home" / "problems"
+
+    # 前の問題を読んだ後, 写す前に外す
+    def detach(problem: dict[str, Any], place: Path) -> list[str]:
+        url = f"/api/problems/{first}"
+        done = client.delete(url if removed else f"{url}/data")
+        assert done.is_success
+        original.unlink()
+
+        return used_copies(problem, place)
+
+    monkeypatch.setattr("ml_pathfinder.store.used_copies", detach)
+    failed = client.post(f"/api/problems/{first}/next", json={"name": "次"})
+    assert failed.status_code == (404 if removed else 400), failed.text
+    left = [] if removed else [first]
+    assert [place.name for place in home.iterdir()] == left
+
+
+def test_next_problem_linked_data(client: TestClient, tmp_path: Path) -> None:
+    """
+    データのコピーのディレクトリがリンクでも, 次の問いの問題が自分のコピーを
+    持ち, 使う人の元のファイルの場所は変えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 別のディスクなどに移し, リンクにしたコピーの置き場. 元のファイルも同じ所
+    outside = tmp_path / "disk"
+    first = problem_with_data(client, outside / "sales.csv")
+    home = tmp_path / "home" / "problems"
+    source = link_copies(home / first, outside)
+    old = yaml.safe_load(
+        (home / first / "problem.yaml").read_text(encoding="utf-8"))
+
+    made = client.post(f"/api/problems/{first}/next", json={"name": "次"})
+    assert made.status_code == 201, made.text
+    second = home / made.json()["id"]
+    new = yaml.safe_load((second / "problem.yaml").read_text(encoding="utf-8"))
+    copied = Path(new["data"]["source"])
+    assert copied.is_relative_to(second.resolve()) and copied.is_file()
+    assert new["data"]["origin"] == old["data"]["origin"]
+    assert [place.name for place in (second / "data").iterdir()] == [
+        source.parent.name]
+
+
+def test_next_problem_clears_unfinished(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    途中でアプリが止まって残ったディレクトリを次に作るときに消し, 作っている
+    途中かもしれない新しいものは残すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    first = problem_with_data(client, tmp_path / "work" / "sales.csv")
+    home = tmp_path / "home" / "problems"
+    for name, days in ((".making-old", 2), (".making-new", 0)):
+        (home / name / "data").mkdir(parents=True)
+        (home / name / "data" / "part.csv").write_text("a\n")
+        past = time.time() - days * 24 * 60 * 60
+        os.utime(home / name, (past, past))
+    made = client.post(f"/api/problems/{first}/next", json={"name": "次"})
+    assert made.status_code == 201, made.text
+    assert sorted(place.name for place in home.iterdir()) == sorted(
+        [first, made.json()["id"], ".making-new"])
 
 
 def test_version_one_file(client: TestClient, tmp_path: Path) -> None:
