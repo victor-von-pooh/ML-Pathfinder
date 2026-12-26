@@ -50,7 +50,6 @@ function problemOf(): Problem {
 function renderCard(
   state: PartTypeState,
   options: {
-    former?: boolean
     opened?: boolean
     response?: Problem
     /** 問題に足す問い (答えたか) */
@@ -75,7 +74,6 @@ function renderCard(
         }
         index={0}
         pair={pair}
-        former={options.former ?? false}
         opened={options.opened ?? false}
         onOpen={onOpen}
         onSaved={onSaved}
@@ -190,13 +188,6 @@ describe('PartTypeCard', () => {
     expect(screen.queryByRole('button', { name: /時系列予測/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '型から選ぶ' }))
     expect(screen.getByRole('button', { name: /時系列予測/ })).toBeInTheDocument()
-  })
-
-  it('後ろに段がある段は、選べる型が少ない理由を出す', () => {
-    renderCard(NONE, { former: true })
-    expect(
-      screen.getByText('この段の結果を後ろの段が受け取るので、表の列を予測する型だけを選べます。'),
-    ).toBeInTheDocument()
   })
 
   it('型を入れて新しく出た直すところだけを並べ、まだ答えていない問いは並べない', async () => {

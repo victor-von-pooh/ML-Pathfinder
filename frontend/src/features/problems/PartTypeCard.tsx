@@ -10,9 +10,6 @@ import { isTodo } from '../../lib/findings'
 /** 答えを直した段で型を入れ直す前の確認の文 */
 export const RESET_CONFIRM = '直した答えを、型の答えに戻します。よろしいですか。'
 
-/** 後ろに段がある段で, 選べる型が少ない理由 */
-const FORMER_NOTE = 'この段の結果を後ろの段が受け取るので、表の列を予測する型だけを選べます。'
-
 /**
  * 問いの答えを, 型の答えの一覧と同じ「<短い名前>: <答え>」の形で書く. 短い名前は問いの題の
  * 括弧の中 (無ければ題), 答えは選択肢の文そのまま
@@ -42,7 +39,6 @@ export function PartTypeCard({
   problem,
   index,
   pair,
-  former,
   opened,
   onOpen,
   onSaved,
@@ -53,8 +49,6 @@ export function PartTypeCard({
   index: number
   /** 段で選べる型と選んでいる型 */
   pair: PartTypePair
-  /** 後ろに段がある段か */
-  former: boolean
   /** 型が答えを入れた問いを開いているか */
   opened: boolean
   /** 「答えを直す」で, 型が答えを入れた問いを開く */
@@ -116,7 +110,6 @@ export function PartTypeCard({
             近い型を選ぶと、この段の問いの答えがまとめて入ります。
             {!picking && 'どれにも近くなければ、選ばずに次の問いへ進んでください。'}
           </p>
-          {former && <p className="mt-1 text-xs text-ink-2">{FORMER_NOTE}</p>}
           <ul aria-label="型の並び" className="mt-2 grid gap-2 @min-[26rem]:grid-cols-2">
             {types.map((type: PartType) => (
               <li key={type.value}>

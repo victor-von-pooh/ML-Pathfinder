@@ -1777,7 +1777,6 @@ export function ProblemPage() {
               problem={problem}
               index={typeIndex}
               pair={typePair}
-              former={chained && typeIndex < problem.parts.length - 1}
               opened={typeOpened[`${id}:${typeIndex}`] === true}
               onOpen={() => setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))}
               onSaved={(view) => {

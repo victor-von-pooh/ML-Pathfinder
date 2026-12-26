@@ -6531,8 +6531,8 @@ def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
 
 def test_add_part_after_any_role(client: TestClient) -> None:
     """
-    どの雛形の段の後ろにも段を足せて, 列を渡せない組み合わせは, 足した段の
-    雛形を決めた後の確認で伝えることを確かめる関数
+    どの雛形の段の後ろにも段を足せて, 列を渡せない組み合わせでは, 前の段から
+    何を受け取るかを聞くことを確かめる関数
 
     Parameters
     ----------
@@ -6552,15 +6552,17 @@ def test_add_part_after_any_role(client: TestClient) -> None:
     added = client.post(f"{url}/parts", json={"name": "判定"})
     assert added.status_code == 200, added.text
 
-    # 足した段の雛形を決めるまでは, 前の段に置けないとは伝えない
-    key = "ml.parts.0.role"
-    assert [item for item in added.json()["findings"]
-            if item["level"] == "error" and item["id"] == key] == []
+    # 足した段の雛形を決めても, 前の段の雛形を直すようには求めない. 出力の列の
+    # 無い段なので, 列の代わりに受け取るものを聞く
     decided = client.put(f"{url}/answers", json={
         "id": "ml.parts.1.role", "value": "predict"
     }).json()
-    assert [item for item in decided["findings"]
-            if item["level"] == "error" and item["id"] == key]
+    for view in (added.json(), decided):
+        assert [item for item in view["findings"]
+                if item["level"] == "error"
+                and item["id"] == "ml.parts.0.role"] == []
+    asked = {item["id"] for item in decided["questions"] if item["applies"]}
+    assert "ml.parts.1.uses" in asked and "ml.parts.1.from" not in asked
 
 
 def test_part_type(client: TestClient) -> None:
@@ -6623,7 +6625,7 @@ def test_part_type(client: TestClient) -> None:
 
 def test_part_type_former(client: TestClient) -> None:
     """
-    後ろに段がある段では, 表の列を予測する型だけを選べることを確かめる関数
+    後ろに段がある段でも, 全ての型を選べることを確かめる関数
 
     Parameters
     ----------
@@ -6634,7 +6636,7 @@ def test_part_type_former(client: TestClient) -> None:
     ----------
     None
     """
-    # 段を足すと, 前の段は時系列予測とクラス分類だけ
+    # 段を足しても, どの段でも全ての型が並ぶ
     view = client.post("/api/problems", json={"name": "段の型"}).json()
     url = f"/api/problems/{view['id']}"
     client.put(f"{url}/parts/0/type", json={"type": "forecasting"})
@@ -6642,15 +6644,14 @@ def test_part_type_former(client: TestClient) -> None:
     assert added.status_code == 200, added.text
     pairs = added.json()["part_types"]
     assert len(pairs) == 2
-    assert [item["value"] for item in pairs[0]["types"]] == [
-        "forecasting", "classification"]
-    assert len(pairs[1]["types"]) == len(ml_quest.PART_TYPES)
+    assert [len(pair["types"]) for pair in pairs] == [
+        len(ml_quest.PART_TYPES)] * 2
     assert pairs[0]["state"]["value"] == "forecasting"
 
-    # 前の段に置けない型は 400. 最後の段は選べる
-    refused = client.put(f"{url}/parts/0/type", json={"type": "uplift"})
-    assert refused.status_code == 400
-    assert "後ろに段がある段では選べません" in refused.json()["detail"]
+    # 表の列を予測しない型も, 前の段で選べる
+    former = client.put(f"{url}/parts/0/type", json={"type": "uplift"})
+    assert former.status_code == 200, former.text
+    assert former.json()["part_types"][0]["state"]["value"] == "uplift"
     last = client.put(f"{url}/parts/1/type",
                       json={"type": "classification"})
     assert last.status_code == 200, last.text
