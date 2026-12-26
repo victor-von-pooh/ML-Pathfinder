@@ -42,6 +42,7 @@ import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
 import { useKindName } from '../../lib/useNames'
 import {
+  BLANK_USE,
   blankUse,
   currentRows,
   missingIn,
@@ -680,10 +681,14 @@ function PartUsesInput({
   }
   const rows = editing ? currentRows(textRows(draft), parts) : textRows(draft)
   const blank = rows.every((row) => blankUse(row, parts))
+  const empty = blank && !question.answered
+  // 選んだ段が消えて何も残らなければ, 書きかけの無い形にする (空の欄が未保存のままになるため)
+  if (editing && dirty && empty) setDraft('')
   const commit = () => {
     const lacking = missingIn(question, rows)
     setMissing(lacking)
-    if (lacking) return
+    // 空の欄の Enter では確定しない (「確定」のボタンも押せない)
+    if (lacking || empty) return
     const uses = rows
       .filter((row) => !blankUse(row, parts))
       .map((row) => receivedOf(question.choices, row))
@@ -701,8 +706,8 @@ function PartUsesInput({
         nextId={nextId}
         onChange={(next: UseRow[]) => {
           setMissing(null)
-          // 全て空に戻したら, 書きかけの無い形にする (初めから選んである段だけが残ると, 未保存のままになるため)
-          setDraft(next.every((row) => blankUse(row, parts)) ? '' : rowsText(next))
+          // 空に戻した行は, 初めから選んである段も除く (段だけが残ると, 未保存のままになるため)
+          setDraft(rowsText(next.map((row) => (blankUse(row, parts) ? BLANK_USE : row))))
         }}
         onSubmit={commit}
       />
@@ -713,7 +718,7 @@ function PartUsesInput({
         editing={editing}
         dirty={dirty}
         changed={changed}
-        empty={blank && !question.answered}
+        empty={empty}
         onConfirm={commit}
         onEdit={() => setEditing(true)}
         onCancel={() => {

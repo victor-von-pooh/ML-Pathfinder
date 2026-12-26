@@ -1271,12 +1271,21 @@ describe('QuestionField', () => {
       const box = screen.getByLabelText('受け取るもの（1 件目）')
       expect(box).toHaveValue('')
       pick(box, '話者の平均')
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: '話者の平均' }])
+    })
+
+    it('使い方の欄の Enter でも確定する. 日本語の変換中と, 何も書いていない欄では確定しない', () => {
+      const { onAnswer } = show(USES)
       const how = screen.getByLabelText('どう使うか（任意）（1 件目）')
-      // 日本語の変換を確定する Enter では確定しない
+      fireEvent.keyDown(how, { key: 'Enter' })
+      expect(how).toBeInTheDocument()
+      expect(onAnswer).not.toHaveBeenCalled()
+      pick(screen.getByLabelText('何を（1 件目）'), 'model')
       fireEvent.keyDown(how, { key: 'Enter', isComposing: true })
       expect(onAnswer).not.toHaveBeenCalled()
       fireEvent.keyDown(how, { key: 'Enter' })
-      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: '話者の平均' }])
+      expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: 'model' }])
     })
 
     it('選んだものを全て空に戻すと, 未保存の印が消える', () => {
@@ -1287,6 +1296,14 @@ describe('QuestionField', () => {
       pick(gives, '')
       expect(screen.queryByText('未保存')).toBeNull()
       expect(localStorage.length).toBe(0)
+    })
+
+    it('1 件目を空に戻しても, 足した 2 件目の欄は残る', () => {
+      show(USES)
+      pick(screen.getByLabelText('何を（1 件目）'), 'model')
+      fireEvent.click(screen.getByRole('button', { name: /もう 1 つ足す/ }))
+      pick(screen.getByLabelText('何を（1 件目）'), '')
+      expect(screen.getByLabelText('何を（2 件目）')).toBeInTheDocument()
     })
 
     it('足りない項目のエラーは, 「やめる」で消える', () => {
@@ -1322,6 +1339,14 @@ describe('QuestionField', () => {
         expect(screen.getByLabelText('どの段の（1 件目）')).toHaveValue('潜在空間')
         confirm()
         expect(onAnswer).toHaveBeenCalledWith([{ part: '潜在空間', gives: 'model' }])
+      })
+
+      it('段だけを選んで, その段を消すと, 未保存の印が消える', () => {
+        const { rerender } = render(field(['潜在空間', '教師']))
+        pick(screen.getByLabelText('どの段の（1 件目）'), '教師')
+        expect(screen.getByText('未保存')).toBeInTheDocument()
+        rerender(field(['潜在空間']))
+        expect(screen.queryByText('未保存')).toBeNull()
       })
 
       it('受け取り元の段を消すと, 別の段に替えずに選び直させる. 書いた使い方は残す', () => {

@@ -86,6 +86,8 @@ describe('uses', () => {
     const renamed = renamedRows(rows, ['1 段目', '教師'], ['潜在空間', '教師'])
     expect(renamed.map((row) => row.part)).toEqual(['潜在空間', ''])
     expect(renamedRows(rows, ['1 段目', '教師'], ['教師'])).toEqual(rows)
+    // 消した段の位置に後ろの段が詰めて来たときは, 名前の変更とみなさない
+    expect(renamedRows(rows, ['1 段目', '教師'], ['教師', '生徒'])).toEqual(rows)
   })
 
   it('今は無い段を指す行は, 段だけを選んでいない形に戻す', () => {

@@ -123,8 +123,8 @@ export function textRows(text: string): UseRow[] {
 }
 
 /**
- * 段の並びが変わった後も, 書きかけの行が同じ段を指すようにする. 段の数が同じなら, 同じ位置の段の名前が
- * 変わったとみなして新しい名前にする
+ * 段の並びが変わった後も, 書きかけの行が同じ段を指すようにする. 段の数が同じで, 同じ位置に前は無かった名前が
+ * あれば, 段の名前が変わったとみなして新しい名前にする
  *
  * @param rows - 書きかけの行の並び
  * @param before - 変わる前の選べる段の名前
@@ -133,7 +133,11 @@ export function textRows(text: string): UseRow[] {
  */
 export function renamedRows(rows: UseRow[], before: string[], after: string[]): UseRow[] {
   if (before.length !== after.length) return rows
-  return rows.map((row) => ({ ...row, part: after[before.indexOf(row.part)] ?? row.part }))
+  return rows.map((row) => {
+    const name = after[before.indexOf(row.part)]
+    // 前からある名前なら, 段が消えて後ろの段が詰めて来ている
+    return name === undefined || before.includes(name) ? row : { ...row, part: name }
+  })
 }
 
 /**
