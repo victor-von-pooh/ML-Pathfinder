@@ -3591,6 +3591,32 @@ def rename_problem(
     return view
 
 
+def data_place(problem: dict[str, Any]) -> tuple[Any, Any, Any]:
+    """
+    入れたデータの場所と読み方を返す関数
+
+    同じファイルの読み方だけを変えたときも, 別のデータとして見分けるため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    place: tuple[Any, Any, Any]
+        場所, 読み込みの名前, 読み方の設定
+    """
+    # 無い値は None
+    source, loader, options = (
+        ml_quest.get_value(problem, f"data.{key}")
+        for key in ("source", "loader", "options")
+    )
+    place = (source, loader, options)
+
+    return place
+
+
 def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
     """
     入れたデータを, 入れたときと同じ読み方で読み, 列の名前を返す関数
@@ -3616,8 +3642,8 @@ def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
     ValueError
         列の無いデータセットの場合と, 読めない場合
     """
-    # 読み方の記録が無い問題 (手で書いたファイルなど) は, 1 行目を列の名前と
-    # して読む
+    # 読み込みの名前が無い問題 (手で書いて取り込んだファイルなど) は, ML-EDA の
+    # 推定で読む (データの確認と同じ読み方)
     loader = ml_quest.get_value(problem, "data.loader")
     options = ml_quest.get_value(problem, "data.options") or {}
     if loader == ITEMS_LOADER:
@@ -3625,9 +3651,6 @@ def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
             "入れたデータは画像などのファイルを組にしたデータセットで、列が"
             "ありません。"
         )
-    if not loader:
-        columns: list[str] = ml_quest.read_columns(path)
-        return columns
     if not isinstance(options, dict):
         raise ValueError("データの読み方の設定が崩れています。データを入れ直して"
                          "ください。")
@@ -3636,7 +3659,7 @@ def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
     # 出るので, 画面に文を出せる ValueError にそろえる
     eda = importlib.import_module("ml_eda")
     try:
-        data = eda.load_data(path, loader=loader, **options)
+        data = eda.load_data(path, loader=loader or None, **options)
     except USER_ERRORS:
         raise
     except Exception as error:
@@ -3673,7 +3696,7 @@ def read_columns(
     # 問題があることを先に確かめる. 読む間は鍵を持たない (大きなデータを読む
     # 間に, 他の答えの保存を待たせないため)
     store = get_store(request)
-    source = None
+    place = None
     try:
         if body.path is None:
             with EDIT_LOCK:
@@ -3681,6 +3704,7 @@ def read_columns(
             source = ml_quest.get_value(snapshot, "data.source")
             if not isinstance(source, str) or not source:
                 raise HTTPException(400, "手元のデータが入っていません。")
+            place = data_place(snapshot)
             columns = attached_columns(snapshot, local_path(source))
         else:
             exists_or_404(store, problem_id)
@@ -3690,11 +3714,10 @@ def read_columns(
     with EDIT_LOCK:
         whole = load_or_404(store, problem_id)
         problem = scoped(whole, body.part)
-        now = ml_quest.get_value(problem, "data.source")
-        if source is not None and now != source:
+        if place is not None and data_place(problem) != place:
             raise HTTPException(
-                409, "列を読んでいる間に、データが外されたか別のデータが入れられ"
-                "ました。もう一度読んでください。"
+                409, "列を読んでいる間に、入れたデータかその読み方が変わりました。"
+                "もう一度読んでください。"
             )
         try:
             updated = ml_quest.answer(problem, "information.columns",

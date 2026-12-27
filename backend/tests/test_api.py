@@ -5467,11 +5467,13 @@ def test_columns_of_items_dataset(
     assert columns == ["x"]
 
 
+@pytest.mark.parametrize("same_file", [False, True])
 def test_columns_while_data_changes(
-    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    same_file: bool
 ) -> None:
     """
-    列を読んでいる間に別のデータを入れたら, 前のデータの列を書かずに
+    列を読んでいる間に別のデータを入れるか読み方を変えたら, 前の列を書かずに
     エラーになることを確かめる関数
 
     Parameters
@@ -5482,24 +5484,30 @@ def test_columns_while_data_changes(
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
         列を読む関数の差し替え
+    same_file: bool
+        同じファイルの読み方だけを変えるか
 
     Returns
     ----------
     None
     """
-    view = client.post("/api/problems", json={"name": "列"}).json()
-    url = f"/api/problems/{view['id']}"
-    client.post(f"{url}/data", json={"path": str(write_json(tmp_path))})
+    first = tmp_path / "first.csv"
+    pd.DataFrame({"a": [1, 2], "b": [3, 4]}).to_csv(first, index=False)
     other = tmp_path / "other.csv"
     pd.DataFrame({"c": [1], "d": [2]}).to_csv(other, index=False)
+    changes = {"path": str(other)}, {"path": str(first),
+                                     "options": {"names": ["c", "d"]}}
+    view = client.post("/api/problems", json={"name": "列"}).json()
+    url = f"/api/problems/{view['id']}"
+    client.post(f"{url}/data", json={"path": str(first)})
     read_attached = api.attached_columns
 
     def slow(problem: dict[str, Any], path: Path) -> list[str]:
         """
-        列を読み終えた直後に, 別のデータを入れる関数
+        列を読み終えた直後に, 入れたデータを変える関数
         """
         columns: list[str] = read_attached(problem, path)
-        changed = client.post(f"{url}/data", json={"path": str(other)})
+        changed = client.post(f"{url}/data", json=changes[same_file])
         assert changed.status_code == 200, changed.text
 
         return columns
@@ -5507,11 +5515,30 @@ def test_columns_while_data_changes(
     monkeypatch.setattr(api, "attached_columns", slow)
     read = client.post(f"{url}/columns", json={})
     assert read.status_code == 409
-    assert "別のデータ" in read.json()["detail"]
+    assert "もう一度読んでください" in read.json()["detail"]
     columns = next(item["value"] for item in
                    client.get(url).json()["questions"]
                    if item["id"] == "information.columns")
     assert columns == ["c", "d"]
+
+
+def test_columns_without_loader(tmp_path: Path) -> None:
+    """
+    読み込みの名前が無い問題でも, 読み方の設定で列を読むことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 手で書いて取り込んだ問題の形
+    path = write_semicolon(tmp_path)
+    problem = {"data": {"source": str(path), "options": {"sep": ";"}}}
+    assert api.attached_columns(problem, path) == ["a", "b"]
 
 
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:
