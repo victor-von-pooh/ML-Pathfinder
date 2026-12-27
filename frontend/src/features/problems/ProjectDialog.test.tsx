@@ -375,7 +375,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('部品の組の型は, 文, 時間の区間, 雑音を除いた音声を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
+  it('部品の組の型は, 文, 時間の区間, 雑音を除いた音声, 数値の配列を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
     // 手順の名前はバックエンド (/api/names) から読む
     const fetchMock = vi.fn(async (url: string) =>
       url.endsWith('/names')
@@ -383,6 +383,7 @@ describe('ProjectDialog', () => {
             steps: {
               segment_frames: '区間を刻みごとのクラスに変換',
               align_audio: '正解の音声を入力にそろえる',
+              align_array: '正解の配列をそろえる',
             },
           })
         : Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
@@ -412,8 +413,14 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/tokenizer で番号にする手順/)).toHaveTextContent(
       '正解の音声に「正解の音声を入力にそろえる」の手順をかけ',
     )
+    expect(screen.getByText(/tokenizer で番号にする手順/)).toHaveTextContent(
+      '正解の配列に「正解の配列をそろえる」の手順をかけ、入力をチャンネルごとに標準化する',
+    )
     expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toHaveTextContent(
       '入力をそのまま返すモデルと比べます',
+    )
+    expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toHaveTextContent(
+      '数値の配列を出す課題では、位置ごとの平均を返すモデルなどと、チャンネルごとに比べます',
     )
     expect(screen.getByText(/意思決定の既定値は付きません/)).toBeInTheDocument()
   })
