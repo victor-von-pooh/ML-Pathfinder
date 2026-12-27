@@ -1035,6 +1035,20 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
+  it('確認の一覧を作れないときは, 全て答えた節を「確認できません」と出す', async () => {
+    renderMixed({
+      ...optionalOnly([{ ...FORBIDDEN, value: 'rain', answered: true }]),
+      failed: [{ key: 'findings', name: '確認の一覧', reason: '理由。' }],
+    })
+    const nav = await screen.findByRole('navigation', { name: '問いの節' })
+    const section = within(nav).getByRole('button', { name: /^6\b/ })
+    expect(section).toHaveTextContent('確認できません')
+    expect(section).not.toHaveTextContent('任意')
+    expect(
+      screen.getByRole('option', { name: /^6\. 予測の時点で使える情報（確認できません）$/ }),
+    ).toBeInTheDocument()
+  })
+
   it('任意の問いだけの節は, 全て答えたか「答えない」にしたら回答済みの印を出す', async () => {
     // 答えた後
     renderMixed(optionalOnly([{ ...FORBIDDEN, value: 'rain', answered: true }]))

@@ -2541,6 +2541,45 @@ def get_progress(
     # 状態は変えずに次にすることを添える
     store = get_store(request)
     current = load_or_404(store, problem)
+    try:
+        progress = progress_for(store, problem, current, part)
+    except HTTPException:
+        raise
+    except Exception as error:
+        # 確認の中の想定外の例外で帯ごと出せなくならないように, 進みを確認
+        # できないことを返す. 直せるのは問題の画面なので, そこを指す
+        failure_reason(error, "問題の設定の段階の進みを作れませんでした")
+        summary = ("問題の設定の進みを確認できません。問題を開いて、画面の上の"
+                   "案内を見てください。")
+        progress = {"state": "partial", "summary": summary, "back": None,
+                    "next": {"label": "問題を開く", "detail": summary,
+                             "path": f"/problems/{problem}"}}
+
+    return progress
+
+
+def progress_for(
+    store: Store, problem: str, current: dict[str, Any], part: Optional[str]
+) -> dict[str, Any]:
+    """
+    問題の設定の段階の進みを, 問題の設定から決める関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem: str
+        問題の識別子
+    current: dict[str, Any]
+        今の問題の設定
+    part: Optional[str]
+        段に分けた問題で見る段の名前
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        get_progress と同じ形
+    """
     declined = declined_of(store, problem)
     if ml_quest.get_value(current, "ml.use") is False:
         progress = declined_progress(problem, current, declined)

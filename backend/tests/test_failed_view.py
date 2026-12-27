@@ -231,3 +231,44 @@ def test_progress_without_stage_needs(
     response = client.get(f"/api/progress?problem={created['id']}")
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["plain", "declined", "chained"])
+def test_progress_without_findings(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """
+    確認の一覧を作れなくても, 段階の進みは確認できないことを返すことのテスト
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        差し替えの道具
+    kind: str
+        問題の形 (そのまま, 機械学習を使わない, 段に分ける)
+
+    Returns
+    ----------
+    None
+    """
+    body = ({"example": next(iter(ml_quest.EXAMPLES))} if kind == "chained"
+            else {"name": "総菜の量"})
+    created = client.post("/api/problems", json=body).json()
+    path = f"/api/problems/{created['id']}"
+    if kind == "chained":
+        client.post(f"{path}/parts", json={"name": "判定"})
+    if kind == "declined":
+        client.put(f"{path}/answers", json={"id": "ml.use", "value": False})
+    monkeypatch.setattr(ml_quest, "check", fail)
+    monkeypatch.setattr(ml_quest, "project_finding", fail)
+
+    found = client.get("/api/progress", params={"problem": created["id"]})
+
+    assert found.status_code == 200
+    progress = found.json()
+    assert progress["state"] == "partial"
+    assert "確認できません" in progress["summary"]
+    assert progress["next"]["path"] == f"/problems/{created['id']}"
+    assert "pi" not in progress["summary"]
