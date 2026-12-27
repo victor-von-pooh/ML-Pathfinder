@@ -477,10 +477,11 @@ def test_part_receives_any(client: TestClient) -> None:
     assert uses["ask"] and not uses["required"] and not uses["answered"]
     assert not question(view, "ml.parts.0.uses")["ask"]
 
-    # 答えなくても終えられるが, 使わない段があることは確認で伝える
+    # 答えなくても終えられるが, ほかの段の出力を使わない段として扱うことは
+    # 参考として伝える (作る課題では, 使わない段があってもよいため)
     assert view["written"]
     assert [item["level"] for item in view["findings"]
-            if item["id"] == "ml.parts.1.uses"] == ["warning"]
+            if item["id"] == "ml.parts.1.uses"] == ["info"]
 
     # 選択肢の値も自分の言葉も残り, 要約に言葉で出る
     given = [{"part": "潜在空間", "gives": "representation",
