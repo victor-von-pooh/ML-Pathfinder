@@ -241,6 +241,10 @@ function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
 
+/** 段の名前の並び (前後で名前が変わったかを比べるために, 文字にする) */
+const partNames = (problem: Problem | undefined) =>
+  JSON.stringify((problem?.parts ?? []).map((part) => part.name))
+
 /** 確認の重大度のラベルの色 */
 const LEVEL_TONE: Record<Finding['level'], BadgeTone> = {
   error: 'fail',
@@ -808,6 +812,9 @@ export function ProblemPage() {
   // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
   const store = (view: Problem, reason?: string) => {
     if (reason) setCause({ version: view.version, text: reason })
+    // 段を増減したり段の名前を変えたりすると, 問題の一覧の各行に出る段が変わるので, 一覧が変わった
+    // ことを先に通知する (ML-Studio が段の欄を出し直し, 今の段の名前で進みを読むため)
+    if (partNames(client.getQueryData(['problem', id])) !== partNames(view)) onProjectsChange()
     client.setQueryData(['problem', id], view)
     client.setQueryData(['problem-version', id], { version: view.version })
     setReloaded(false)
@@ -1762,9 +1769,6 @@ export function ProblemPage() {
           // 段を足すと, 足した段の最初の問いが次に答える問いになる (段の欄は画面の下にあるので,
           // 動かさないと新しい問いが画面の外に出る). 消したときは動かさない
           advanceFrom(view, removed === undefined ? (nextHere?.id ?? '') : null)
-          // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に通知する
-          // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
-          onProjectsChange()
           store(view, '段を変えたので、')
           note(view, '段')
         }}
