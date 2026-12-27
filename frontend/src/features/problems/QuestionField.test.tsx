@@ -904,6 +904,12 @@ describe('QuestionField', () => {
     expect(screen.getByText('回答済み')).toBeInTheDocument()
   })
 
+  it('確認の一覧を作れないときは, 答えた問いに回答済みの印を出さない', () => {
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    render(<QuestionField question={OUTPUT} unchecked {...props} />)
+    expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
+  })
+
   it('答えた問いには回答済みの印 (読み上げは「回答済み」) を出し, 答えていない問いには出さない', () => {
     const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
     const { rerender } = render(<QuestionField question={OUTPUT} {...props} />)

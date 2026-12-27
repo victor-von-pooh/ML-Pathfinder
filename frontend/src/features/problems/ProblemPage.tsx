@@ -53,6 +53,7 @@ import {
   pendingSummary,
   sourceFirst,
   splitTodo,
+  isUnchecked,
 } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
 import { fileName, formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
@@ -283,11 +284,6 @@ const isColumns = (id: string) => localOf(id).local === 'information.columns'
 function askedHandoff(text: string | null, count: number): number | null {
   const number = Number(text)
   return text && Number.isInteger(number) && number >= 0 && number < count ? number : null
-}
-
-/** 確認の一覧を作れなかったか (空の一覧を「直すところが無い」と出さないため) */
-function isUnchecked(problem: Problem): boolean {
-  return (problem.failed ?? []).some((item) => item.key === 'findings')
 }
 
 /** 節ごとの確認の数 (findings の確認を, 確認の問いの節で数える) */
@@ -578,7 +574,9 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : blockingTarget
                 ? '必須の問いには全て答えました。'
-                : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
+                : isUnchecked(problem)
+                  ? '必須の問いには全て答えました。'
+                  : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
           </p>
           {blockingTarget ? (
             <p className="mt-1">
@@ -610,7 +608,9 @@ function FindingsCard({
         </div>
       )}
       {isUnchecked(problem) ? (
-        <p className="text-sm text-warning-text">直すところを確認できませんでした。</p>
+        <p className="text-sm text-warning-text">
+          直すところを確認できませんでした。画面の上の案内を見て、答えを直してください。
+        </p>
       ) : findings.length > 0 ? (
         <ul aria-label={name} className="flex flex-col gap-2">
           {findings.map(item)}
@@ -2018,6 +2018,7 @@ export function ProblemPage() {
           <div id={`answer-${question.id}`} hidden={collapsed}>
             <QuestionField
               question={question}
+              unchecked={isUnchecked(problem)}
               problemId={id}
               nextId={isNext ? `n-${question.id}` : undefined}
               columns={columnNamesOf(part)}
@@ -2393,7 +2394,7 @@ export function ProblemPage() {
                             : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
                         }答えると、${STAGE_NAMES.problem}を終えられます。`
                       : isUnchecked(problem)
-                        ? `直すところを確認できないので、${STAGE_NAMES.problem}を終えられません。`
+                        ? `直すところを確認できないので、${STAGE_NAMES.problem}を終えられません。画面の上の案内を見て、答えを直してください。`
                         : errorCount > 0
                           ? `直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
                               firstErrorQuestion === undefined

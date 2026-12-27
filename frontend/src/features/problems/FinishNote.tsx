@@ -9,6 +9,7 @@ import { withPeriod } from '../../lib/format'
 import { localOf, partLabel } from '../../lib/parts'
 import { STAGE_NAMES } from '../../lib/stage'
 import { lacking, noCodeCause, splittable } from '../../lib/support'
+import { isUnchecked } from '../../lib/findings'
 import { CopySummary } from './CopySummary'
 import type { ExportAction } from './exportAndGo'
 
@@ -135,9 +136,11 @@ export function FinishNote({
         </Link>
       )
     } else {
-      text = errors
-        ? `問いは全て済みましたが、${errors}直すと、${STAGE_NAMES.problem}を終えられます。${unlinked}`
-        : `問いは全て済みましたが、まだ終えられません。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`
+      text = isUnchecked(problem)
+        ? `問いは全て済みましたが、直すところを確認できないので、${STAGE_NAMES.problem}を終えられません。画面の上の案内を見て、答えを直してください。`
+        : errors
+          ? `問いは全て済みましたが、${errors}直すと、${STAGE_NAMES.problem}を終えられます。${unlinked}`
+          : `問いは全て済みましたが、まだ終えられません。確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`
       action = fix
     }
   } else if (problem.parts.length > 0) {

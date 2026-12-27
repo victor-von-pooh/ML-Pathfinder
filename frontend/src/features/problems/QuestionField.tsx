@@ -1656,6 +1656,7 @@ export function QuestionField({
   problemId,
   result,
   levers,
+  unchecked = false,
 }: {
   question: Question
   columns: string[]
@@ -1679,6 +1680,8 @@ export function QuestionField({
   result?: SaveResult
   /** 文の欄の上に出して選べる, 3 の節の打ち手の文 (4 の節の「何を決めますか」だけ) */
   levers?: string[]
+  /** 確認の一覧を作れなかったか (直すところがあるか分からないので, 緑の印を付けない) */
+  unchecked?: boolean
 }) {
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
   // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
@@ -1781,7 +1784,7 @@ export function QuestionField({
         </label>
         <span className="text-xs text-ink-3">{question.required ? '必須' : '任意'}</span>
         {/* 直すところが残る答えは, 済んだと読める緑の印を付けない (下に確認の文が出る) */}
-        {question.answered && !findings.some((f) => f.level === 'error') && (
+        {question.answered && !unchecked && !findings.some((f) => f.level === 'error') && (
           <DoneMark label="回答済み" />
         )}
         {saving && <Badge tone="running">保存しています…</Badge>}

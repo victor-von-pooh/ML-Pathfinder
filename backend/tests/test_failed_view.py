@@ -93,6 +93,7 @@ def test_open_with_failed_value(
     assert view["questions"]
     assert key in {item["key"] for item in view["failed"]}
     assert all("pi" not in item["reason"] for item in view["failed"])
+    assert all("再実行" not in item["reason"] for item in view["failed"])
     assert not view["ready"] and not view["written"]
 
     answered = client.put(f"{path}/answers", json={
@@ -159,6 +160,74 @@ def test_refuse_answer_that_cannot_open(
             "id": question, "value": "作る量を決めたい",
         })
     assert refused.status_code == 400
-    assert "問いの一覧を作れません" in refused.json()["detail"]
+    assert "画面を開けなくなります" in refused.json()["detail"]
     assert ml_quest.section_titles is original
     assert not pain_of(client.get(path).json())["answered"]
+
+
+@pytest.mark.parametrize("chained", [False, True])
+def test_count_unanswered_without_findings(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, chained: bool
+) -> None:
+    """
+    確認の一覧を作れなくても, まだ答えていない必須の問いの項目は返すことの
+    テスト
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        差し替えの道具
+    chained: bool
+        段に分けるか
+
+    Returns
+    ----------
+    None
+    """
+    # 段に分けるのは, 答えの埋まった見本に段を足して
+    body = ({"example": next(iter(ml_quest.EXAMPLES))} if chained
+            else {"name": "総菜の量"})
+    created = client.post("/api/problems", json=body).json()
+    path = f"/api/problems/{created['id']}"
+    if chained:
+        client.post(f"{path}/parts", json={"name": "判定"})
+    monkeypatch.setattr(ml_quest, "check", fail)
+
+    view = client.get(path).json()
+
+    waiting = [
+        item["id"] for item in view["questions"]
+        if item["applies"] and item["required"] and not item["answered"]
+    ]
+    assert waiting
+    assert [item["id"] for item in view["findings"]] == waiting
+    assert bool(view["parts"]) == chained
+
+
+def test_progress_without_stage_needs(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    データの分析が要るかを調べられなくても, 進みを返すことのテスト
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        差し替えの道具
+
+    Returns
+    ----------
+    None
+    """
+    created = client.post(
+        "/api/problems", json={"example": next(iter(ml_quest.EXAMPLES))}
+    ).json()
+    monkeypatch.setattr(ml_quest, "stage_needs", fail)
+
+    response = client.get(f"/api/progress?problem={created['id']}")
+
+    assert response.status_code == 200

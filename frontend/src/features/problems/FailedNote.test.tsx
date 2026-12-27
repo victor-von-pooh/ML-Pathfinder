@@ -13,7 +13,7 @@ test('同じ理由で作れなかったものは 1 つにまとめる', () => {
     />,
   )
 
-  expect(screen.getByRole('alert').textContent).toContain('答えは保存してあります。')
+  expect(screen.getByRole('alert').textContent).toContain('これまでに保存した答えは残っています。')
   expect(screen.getByText('作れなかったもの: 要約、確認の一覧')).toBeTruthy()
   expect(screen.getAllByText('想定していないエラーです。')).toHaveLength(1)
 })

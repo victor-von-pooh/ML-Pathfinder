@@ -37,7 +37,11 @@ from ml_pathfinder.store import (
     Store,
     original_places,
 )
-from ml_pathfinder.unexpected import log_unexpected, message_of
+from ml_pathfinder.unexpected import (
+    is_unexpected,
+    log_unexpected,
+    message_of,
+)
 
 # 頭なしの router (頭は mount する側が決める)
 router = APIRouter()
@@ -791,6 +795,63 @@ def requires_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
+# 画面の値を作れない理由が想定外のときの文. 画面に「再実行」する操作は無いので,
+# 他の想定外のエラーの文 (UNEXPECTED_REASON) とは分ける
+FAILED_REASON = (
+    "想定していないエラーが起きたためで、不具合の可能性があります。直らない"
+    "ときは、サーバーを起動した端末に出ているログを確認してください。"
+)
+
+
+def failure_reason(error: Exception, action: str) -> str:
+    """
+    画面の値を作れなかった理由の文を返す関数
+
+    想定外の例外は, 文を出さずにログに残す
+
+    Parameters
+    ----------
+    error: Exception
+        起きた例外
+    action: str
+        ログに残す, 起きたことの文
+
+    Returns
+    ----------
+    reason: str
+        画面に出す理由の文
+    """
+    if is_unexpected(error):
+        log_unexpected(error, action)
+        return FAILED_REASON
+    detail = user_error(error).detail.rstrip("。")
+
+    return f"{detail}。"
+
+
+def part_head(problem: dict[str, Any], index: int) -> str:
+    """
+    段に分けた問題で, 値の名前の前に添える段の呼び方を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    index: int
+        段の番号
+
+    Returns
+    ----------
+    head: str
+        「<段の名前>」の段の, 名前が無ければ「段 <番号> の」
+    """
+    entry = problem["ml"]["parts"][index]
+    name = entry.get("id") if isinstance(entry, dict) else None
+
+    return (f"「{name}」の段の" if isinstance(name, str) and name
+            else f"段 {index + 1} の")
+
+
 def note_failure(
     failed: list[dict[str, str]], key: str, name: str, error: Exception
 ) -> str:
@@ -813,13 +874,9 @@ def note_failure(
     message: str
         何を作れなかったかと, 理由の文
     """
-    # 想定外の例外の文は出さずに, ログに残して固定の文にする. 理由は画面が
-    # まとめて出せるように, 名前と分けて持つ
+    # 理由は画面がまとめて出せるように, 名前と分けて持つ
     action = f"{name}を作れませんでした"
-    detail = user_error(error).detail.rstrip("。")
-    reason = message_of(error, action, f"{detail}。").removeprefix(
-        f"{action}。"
-    )
+    reason = failure_reason(error, action)
     item = {"key": key, "name": name, "reason": reason}
     if item not in failed:
         failed.append(item)
@@ -896,21 +953,27 @@ def summary_of(
     return lines
 
 
-def data_needed_of(problem: dict[str, Any]) -> bool:
+def data_needed_of(
+    problem: dict[str, Any], part: Optional[int] = None
+) -> bool:
     """
     データの分析の段階が要るかを返す関数
 
     Parameters
     ----------
     problem: dict[str, Any]
-        段が 1 つの問題の設定
+        問題の設定
+    part: Optional[int] = None
+        段に分けた問題で見る段の番号
 
     Returns
     ----------
     needed: bool
         ML-Quest の stage_needs の結果
     """
-    needed = bool(ml_quest.stage_needs(problem)["data"]["needed"])
+    needs = (ml_quest.stage_needs(problem) if part is None
+             else ml_quest.stage_needs(problem, part=part))
+    needed = bool(needs["data"]["needed"])
 
     return needed
 
@@ -945,19 +1008,24 @@ def problem_view(
     """
     # 機械学習を使わない出口と, 直すところの残る問題の設定は受け渡し不可.
     # 段に分けた問題の受け渡しと書き出しは段ごと (parts)
-    derived = made(failed, "derived", "自動で決まった答えの印", set(),
+    derived = made(failed, "derived", "自動で決まった答えの表示", set(),
                    derived_ids, problem)
     items = [{**item, "gate": is_gate(item["id"]),
               "derived": item["answered"] and item["id"] in derived}
              for item in ml_quest.questions(problem)]
     findings = made(failed, "findings", "確認の一覧", [], findings_of,
                     problem)
+    # 確認の一覧を作れないときも, 画面は残りの問いをこの一覧から数えるので,
+    # まだ答えていない必須の問いの項目は残す
+    if any(item["key"] == "findings" for item in failed or []):
+        findings = unanswered_findings(items)
     uses = ml_quest.get_value(problem, "ml.use")
     chained = ml_quest.is_chained(problem)
     # 段ごとの要約は, 画面が段を選んで見せる
     parts = ([{**part_view(problem_id, problem, index, with_requires, failed),
-               "summary": made(failed, "summary", "要約", [], summary_of,
-                               problem, index)}
+               "summary": made(failed, "summary",
+                               f"{part_head(problem, index)}要約", [],
+                               summary_of, problem, index)}
               for index in range(len(problem["ml"]["parts"]))]
              if chained else [])
     if chained:
@@ -1009,6 +1077,32 @@ def problem_view(
     view["failed"] = list(failed or [])
 
     return view
+
+
+def unanswered_findings(
+    questions: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """
+    まだ答えていない必須の問いの, 確認の項目を作る関数
+
+    Parameters
+    ----------
+    questions: list[dict[str, Any]]
+        問いの並び (ml_quest.questions の結果)
+
+    Returns
+    ----------
+    findings: list[dict[str, Any]]
+        今要る問いのうち, 答えが空のものの error の項目
+    """
+    findings = [
+        {"level": "error", "id": item["id"],
+         "message": f"「{item['title']}」に答えてください。"}
+        for item in questions
+        if item["applies"] and item["required"] and not item["answered"]
+    ]
+
+    return findings
 
 
 def derived_ids(problem: dict[str, Any]) -> set[str]:
@@ -1131,9 +1225,8 @@ def part_view(
     entry = problem["ml"]["parts"][index] if chained else None
     name = entry.get("id") if isinstance(entry, dict) else None
     name = name if isinstance(name, str) else None
-    # 作れなかった値の名前には, 段の名前を添える
-    head = ("" if not chained
-            else f"「{name or f'段 {index + 1}'}」の段の")
+    # 作れなかった値の名前には, 段の呼び方を添える
+    head = part_head(problem, index) if chained else ""
     try:
         handoff: Optional[dict[str, Any]] = (
             ml_quest.handoff(problem, part=index) if chained
@@ -1438,11 +1531,15 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
         raise read_failure(store, problem_id, error) from error
     # 「答えない」を選んだ問い (読む間に消えた問題は空)
     declined = declined_of(store, problem_id)
-    view = {**problem_view(problem_id, problem, failed=[]),
+    failed: list[dict[str, str]] = []
+    view = {**problem_view(problem_id, problem, failed=failed),
             "version": version,
             "file_version": written, "declined": declined,
-            "environment": environment_view(
+            "environment": made(
+                failed, "environment", "引き継いだ環境の説明", None,
+                environment_view,
                 store.problems_dir / problem_id / ENVIRONMENT_DIR, problem)}
+    view["failed"] = failed
     # 要点の進み具合 (一覧の行と同じ数え方)
     view["through"], view["left"] = answered_through(
         view["questions"], view["progress"]["sections"])
@@ -3145,9 +3242,11 @@ def part_step(
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
-    if data is not None and not ml_quest.stage_needs(
-        current, part=part
-    )["data"]["needed"]:
+    # 要るかを調べられないときは, 要るものとして進める (進みの表示を止めないため)
+    if data is not None and not made(
+        [], "data_needed", "データの分析が要るかの確認", True,
+        data_needed_of, current, part
+    ):
         data = None
 
     def answer_step(
@@ -3399,7 +3498,8 @@ def refuse_unopenable(problem: dict[str, Any]) -> None:
     """
     保存すると画面で開けなくなる問題の設定を, 保存の前に断る関数
 
-    問いの一覧を作れないと, 画面には答えの欄が出ず, 直せなくなる
+    問いの一覧を作れないと, 画面には答えの欄が出ず, 直せなくなる. どの操作の
+    保存でも断れるように, 保存場所 (Store) が保存のたびに呼ぶ
 
     Parameters
     ----------
@@ -3419,10 +3519,10 @@ def refuse_unopenable(problem: dict[str, Any]) -> None:
         ml_quest.questions(problem)
         ml_quest.section_titles(problem)
     except Exception as error:
-        action = "この答えでは問いの一覧を作れません"
-        detail = user_error(error).detail.rstrip("。")
+        reason = failure_reason(error, "問いの一覧を作れません")
         raise HTTPException(
-            400, message_of(error, action, f"{action}。{detail}。")
+            400, "この答えを保存すると画面を開けなくなります。答えを直して、"
+                 f"もう一度保存してください。{reason}"
         ) from error
 
 
@@ -3461,7 +3561,6 @@ def put_answer(
             updated = ml_quest.answer(problem, body.id, body.value)
         except ValueError as error:
             raise user_error(error) from error
-        refuse_unopenable(updated)
         store.save(problem_id, updated)
     view = view_of(store, problem_id)
 

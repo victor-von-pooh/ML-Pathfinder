@@ -16,9 +16,9 @@ export function FailedNote({ failed }: { failed: ViewFailure[] }) {
       className="mb-4 rounded-lg border border-label-warn-border bg-label-warn-bg px-4 py-3 text-sm"
     >
       <p className="font-bold text-label-warn-text">
-        画面の一部を作れませんでした。答えは保存してあります。
+        画面の一部を作れませんでした。これまでに保存した答えは残っています。
       </p>
-      <p className="mt-1">問いの欄で答えを直せます。</p>
+      <p className="mt-1">直前に保存した式や答えを見直して、保存し直してください。</p>
       <ul aria-label="作れなかったもの" className="mt-2 flex flex-col gap-2">
         {[...names].map(([reason, list]) => (
           <li key={reason}>

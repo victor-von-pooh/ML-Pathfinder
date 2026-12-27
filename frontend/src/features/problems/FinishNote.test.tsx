@@ -338,4 +338,18 @@ describe('FinishNote', () => {
       '「潜在空間」の段は、合う雛形が無いので、書き出しません。',
     )
   })
+
+  it('確認の一覧を作れないときは, 確認の欄を見直すようには案内しない', () => {
+    show({
+      problem: {
+        ...PROBLEM,
+        uses_ml: false,
+        exportable: false,
+        failed: [{ key: 'findings', name: '確認の一覧', reason: '理由。' }],
+      },
+    })
+
+    expect(screen.getByText(/直すところを確認できないので/)).toBeInTheDocument()
+    expect(screen.queryByText(/確認の欄に残っている項目/)).not.toBeInTheDocument()
+  })
 })

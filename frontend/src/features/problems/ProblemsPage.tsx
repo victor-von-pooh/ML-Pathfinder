@@ -19,9 +19,8 @@ import { formatTime, nextSectionText } from '../../lib/format'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { RepositoryImport } from './RepositoryImport'
 
-/** 一覧の行の状態 (画面の値の一部を作れない, 渡せる, 課題の形を書き終えた, 機械学習を使わないで終えた, 直すところ, 途中) */
+/** 一覧の行の状態 (渡せる, 課題の形を書き終えた, 機械学習を使わないで終えた, 直すところ, 途中) */
 function Status({ item }: { item: ProblemItem }) {
-  if (item.failed?.length) return <Badge tone="fail">画面の一部を作れない</Badge>
   if (item.ready) return <Badge tone="done">後続の段階に渡せる</Badge>
   if (item.written) return <Badge tone="done">課題の形を書き終えた</Badge>
   if (item.finished) return <Badge tone="todo">機械学習を使わないで終えた</Badge>
@@ -35,6 +34,8 @@ function Status({ item }: { item: ProblemItem }) {
         item.progress.answered > 0,
       )}
       {item.errors > 0 && <Badge tone="fail">直すところ {item.errors}</Badge>}
+      {/* 直すところと次の節を隠さないように, 後ろに添える */}
+      {!!item.failed?.length && <Badge tone="fail">画面の一部を作れない</Badge>}
     </span>
   )
 }

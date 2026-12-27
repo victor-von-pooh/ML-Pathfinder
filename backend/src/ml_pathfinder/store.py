@@ -5,6 +5,7 @@ import shutil
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple, Optional
@@ -58,9 +59,14 @@ class PassedDataError(ValueError):
 
 
 class Store:
-    def __init__(self, problems_dir: Path):
+    def __init__(
+        self, problems_dir: Path,
+        check: Optional[Callable[[dict[str, Any]], None]] = None
+    ):
         # 問題の設定の保存場所を保存
         self.problems_dir = problems_dir
+        # 保存の前の確認 (断るときは例外を出す)
+        self.check = check
         self.lock = threading.Lock()
 
     def place(self, problem_id: str) -> Path:
@@ -409,6 +415,9 @@ class Store:
         saved: dict[str, Any]
             更新の時刻を入れた問題の設定
         """
+        # 開けなくなる問題の設定は書かない
+        if self.check is not None:
+            self.check(problem)
         # 書き換えは 1 つずつ
         with self.lock:
             place = self.place(problem_id)
