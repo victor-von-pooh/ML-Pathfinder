@@ -246,7 +246,7 @@ describe('FinishNote', () => {
   })
 
   it('足りないものがある課題だけで, 雛形の状況の行を指す', () => {
-    const POINT = '足りないものは、下の「雛形の状況」の行に書いてあります。'
+    const POINT = '詳しくは、下の「雛形の状況」の行に書いてあります。'
     for (const support of [ROBOT, supportOf('partial'), DEFECT, PARTLY]) {
       show({ problem: { ...ownOf(true), support } })
       expect(screen.getByRole('group')).toHaveTextContent(`学習のコードは書き出しません。${POINT}`)
@@ -256,7 +256,7 @@ describe('FinishNote', () => {
     for (const support of [supportOf('ready'), supportOf('untrained'), null, undefined]) {
       show({ problem: { ...ownOf(true), support } })
       expect(screen.getByRole('group')).toHaveTextContent('学習のコードは書き出しません。')
-      expect(screen.getByRole('group')).not.toHaveTextContent('足りないものは')
+      expect(screen.getByRole('group')).not.toHaveTextContent('雛形の状況')
       cleanup()
     }
   })

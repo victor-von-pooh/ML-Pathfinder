@@ -253,6 +253,10 @@ const SUPPORT = 'support-'
 /** 段の, 学習のコードを書き出せるかの案内へ移るときの目印の識別子 */
 const supportId = (index: number) => `${SUPPORT}${index}`
 
+/** 段の, 学習のコードを書き出せるかの答え (段に分けていなければ, 問題の答え) */
+const supportAt = (problem: Problem | undefined, index: number) =>
+  problem && problem.parts.length > 0 ? problem.parts[index]?.support : problem?.support
+
 /** 段の名前の並び (前後で名前が変わったかを比べるために, 文字にする) */
 const partNames = (problem: Problem | undefined) =>
   JSON.stringify((problem?.parts ?? []).map((part) => part.name))
@@ -924,7 +928,8 @@ export function ProblemPage() {
   // 次に答える問いに答えて保存できたとき, 画面を動かすための記録 (動かす所は advancing の効果の欄).
   // 保存できた答えの問題のバージョンと, 答える前の次に答える問い (次に答える問いが無かったときは空の
   // 文字. 次に答える問いへ動かさないときは null). 保存に失敗したときは入れない. stay は, 次に答える問いへ
-  // 動かさないときに見せる要素. note は, 学習のコードを書き出せるかの案内が出ていない段 (保存で出たら見せる)
+  // 動かさないときに見せる要素. note は, 保存の前に学習のコードを書き出せるかの案内が出ていないか, 案内の文が
+  // 変わった段 (保存の後に案内が出ていれば見せる)
   const advancing = useRef<{
     from: string | null
     version: string
@@ -969,8 +974,13 @@ export function ProblemPage() {
       record(problem, question, false)
       if (problem === id) {
         const part = localOf(question).part
-        const noted = part === null || document.getElementById(`field-${supportId(part)}`) !== null
-        advanceFrom(view, advance === true ? question : null, { note: noted ? undefined : part })
+        const before = client.getQueryData<Problem>(['problem', problem])
+        // 案内が出ていて, 文も変わらなければ動かさない (関係の無い問いに答えた所から離さないため)
+        const kept =
+          part === null ||
+          (document.getElementById(`field-${supportId(part)}`) !== null &&
+            supportAt(before, part)?.text === supportAt(view, part)?.text)
+        advanceFrom(view, advance === true ? question : null, { note: kept ? undefined : part })
       }
       const saved = view.questions.find((q) => q.id === question)
       const title = saved?.title ?? ''
@@ -1294,7 +1304,7 @@ export function ProblemPage() {
   // 次に答える問いに答えて保存できたら, 次に答える問いが替わったとき, その問いの頭 (無ければ節を終えた
   // ときの「先へ進む」) を見える所に出す. 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 動かさない
   // と次の問いが画面の外に出るため. 頭が見えていれば動かさない. 前の答えを直したときも, 直した所を
-  // 見ているので, 案内が新しく出たときのほかは動かさない. 描く前に動かす (隠れた形が一瞬見えないように).
+  // 見ているので, 案内が新しく出たか文が変わったときのほかは動かさない. 描く前に動かす (隠れた形が一瞬見えないように).
   // advancing は保存できた結果が描かれたときだけ 1 回使う. 保存に失敗したときは入れないので, 後の他の
   // 読み直しで画面を動かさない
   useLayoutEffect(() => {
@@ -1320,7 +1330,7 @@ export function ProblemPage() {
         document.getElementById('field-section-forward')
       head?.scrollIntoView({ block: 'nearest' })
     }
-    // 保存で新しく出た案内は, 答えた問いと次の問いの間に入るので, 前の答えを直したときも見える所に出す. 画面
+    // 保存で新しく出たか文が変わった案内は, 答えた問いと次の問いの間に入るので, 前の答えを直したときも見える所に出す. 画面
     // より高い案内を nearest で出すと下の端に揃うので, 見出しを出す
     if (asked.note !== undefined)
       document
@@ -2346,7 +2356,10 @@ export function ProblemPage() {
                   <p className="flex-[1_1_16rem]">
                     {withoutMl
                       ? '機械学習を使わないと決めました。'
-                      : `${noCodeCause(problem.support)}、学習のコードは書き出さず、課題の形を書き残します。`}
+                      : `${
+                          // 段に分けた問題では, 理由は段ごとに違うので段の並びに任せる
+                          problem.parts.length > 0 ? '' : `${noCodeCause(problem.support)}、`
+                        }学習のコードは書き出さず、課題の形を書き残します。`}
                     {firstLeft
                       ? `${
                           firstLeft.section === section

@@ -12,7 +12,8 @@ import { splittable } from '../../lib/support'
  * @param id - 要素の id (最後の案内から移る先)
  * @param support - 書き出せるかの答え
  * @param shapesTitle - 出すものの形を選ぶ問いの題
- * @param part - 段の名前 (段に分けた後だけ. 段ごとに出る欄の名前を分け, 見出しを段の見出しの下の階層にする)
+ * @param part - 段の名前 (段に分けた後だけ. どの段の案内かが分かるように見出しに入れ, 見出しを段の見出しの下の
+ *   階層にする)
  * @param onParts - 段を足す欄へ移る
  * @param onShapes - 出すものの形を選ぶ問いへ移る (段に分けた後だけ. 次にすることなので, 段を足すボタンより
  *   目立たせる)
@@ -32,14 +33,14 @@ export function SupportNote({
   onParts: () => void
   onShapes?: () => void
 }) {
-  const title = '学習のコードを書き出せるか'
+  const title = `${part === undefined ? '' : `「${part}」の段で、`}学習のコードを書き出せるか`
   const Title = part === undefined ? 'h3' : 'h4'
   const Heading = part === undefined ? 'h4' : 'h5'
   return (
     <section
       id={id}
       tabIndex={-1}
-      aria-label={part === undefined ? title : `「${part}」の段の${title}`}
+      aria-labelledby={`${id}-title`}
       className="mt-4 flex scroll-mt-20 flex-col gap-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
     >
       <div>

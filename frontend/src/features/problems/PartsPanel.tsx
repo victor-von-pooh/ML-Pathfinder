@@ -110,7 +110,11 @@ export function PartsPanel({
                   {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
                   <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
                     {part.own ? (
-                      <Badge tone="todo">{`${noCodeCause(part.support)}書き出さない`}</Badge>
+                      // 理由は狭い画面で折り返すように, 折り返さない印の外に置く
+                      <>
+                        <span className="text-xs text-ink-3">{noCodeCause(part.support)}</span>
+                        <Badge tone="todo">書き出さない</Badge>
+                      </>
                     ) : part.project?.path ? (
                       <>
                         <Badge tone="done">書き出し済み</Badge>

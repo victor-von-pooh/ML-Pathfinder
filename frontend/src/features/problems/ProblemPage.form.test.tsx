@@ -12,6 +12,7 @@ import { ProblemPage } from './ProblemPage'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -552,6 +553,36 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.getByTestId('search')).toHaveTextContent('section=5')
   })
 
+  it('答えて案内の文が変わったときだけ, 案内の見出しを見える所に出す', async () => {
+    const moved: string[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      moved.push(this.id)
+    })
+    const chosen = { ...ROLE, value: 'own', answered: true }
+    // 答えた後も案内の文が同じ問いと, 案内の文が変わる問い
+    for (const after of [DEFECT, ROBOT]) {
+      renderPage(problemOf([keeps, shapes, ROLE, SUCCESS], { findings: todo, support: DEFECT }))
+      const heading = await screen.findByRole('heading', { name: NAME })
+      const fetched = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        String(input).endsWith('/answers')
+          ? Promise.resolve(
+              Response.json(
+                problemOf([keeps, shapes, chosen, SUCCESS], { version: 'v2', support: after }),
+              ),
+            )
+          : fetched(input, init),
+      )
+      moved.length = 0
+      fireEvent.click(screen.getByRole('radio', { name: /^合う雛形は無い/ }))
+      await waitFor(() => expect(screen.queryByText('次に答える問い')).toBeNull())
+      expect(screen.getByRole('region', { name: NAME })).toHaveTextContent(after.text)
+      if (after === DEFECT) expect(moved).not.toContain(heading.id)
+      else expect(moved).toContain(heading.id)
+      cleanup()
+    }
+  })
+
   it('学習しない課題では, 要点にも合う雛形が無いとは書かない', async () => {
     renderPage(
       problemOf([keeps, own, SUCCESS], {
@@ -563,6 +594,24 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(await screen.findByRole('region', { name: '要点' })).toHaveTextContent(
       '学ばない課題なので、学習のコードは書き出さず、課題の形を書き残します。',
     )
+  })
+
+  it('段に分けた課題では, 理由が段ごとに違うので, 要点に理由を書かない', async () => {
+    const part = { name: '', own: true, exportable: false, open_errors: [], requires: [] }
+    renderPage(
+      problemOf([keeps, own, SUCCESS], {
+        own: true,
+        support: null,
+        parts: [
+          { ...part, index: 0, name: '種類', support: supportOf('ready') },
+          { ...part, index: 1, name: '領域', support: DEFECT },
+        ] as unknown as Problem['parts'],
+        findings: [{ level: 'error', id: SUCCESS.id, message: '成功の基準が空です。' }],
+      }),
+    )
+    const summary = await screen.findByRole('region', { name: '要点' })
+    expect(summary).toHaveTextContent('学習のコードは書き出さず、課題の形を書き残します。')
+    expect(summary).not.toHaveTextContent('合う雛形が無いので')
   })
 
   it('段の分け方が出ているときは, 雛形の問いの下に段を足す欄へのボタンを重ねない', async () => {
@@ -613,7 +662,7 @@ describe('学習のコードを書き出せるかの案内', () => {
         },
       )
     const noteOf = (name: string) =>
-      screen.getByRole('region', { name: `「${name}」の段の${NAME}` })
+      screen.getByRole('region', { name: `「${name}」の段で、${NAME}` })
 
     /** 段を足すか消す操作の応答を after にして, 問題を開く */
     const open = (problem: Problem, after: Problem) => {
@@ -689,7 +738,6 @@ describe('学習のコードを書き出せるかの案内', () => {
       expect(moved).not.toHaveBeenCalled()
       expect(noteOf('種類')).not.toHaveFocus()
       expect(noteOf('領域')).not.toHaveFocus()
-      moved.mockRestore()
     })
   })
 })

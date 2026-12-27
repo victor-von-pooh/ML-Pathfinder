@@ -105,15 +105,15 @@ describe('SupportNote', () => {
     ])
   })
 
-  it('段に分けた後は, 欄の名前に段の名前を入れ, 見出しを段の見出しの下の階層にする', () => {
+  it('段に分けた後は, 見出しと欄の名前に段の名前を入れ, 見出しを段の見出しの下の階層にする', () => {
     const level = (name: string, at: number) => screen.getByRole('heading', { name, level: at })
     show(DEFECT)
     expect(level('学習のコードを書き出せるか', 3)).toBeVisible()
     expect(level('段の分け方', 4)).toBeVisible()
     cleanup()
     const { note } = show(DEFECT, () => undefined, '傷の領域')
-    expect(note).toHaveAccessibleName('「傷の領域」の段の学習のコードを書き出せるか')
-    expect(level('学習のコードを書き出せるか', 4)).toBeVisible()
+    expect(note).toHaveAccessibleName('「傷の領域」の段で、学習のコードを書き出せるか')
+    expect(level('「傷の領域」の段で、学習のコードを書き出せるか', 4)).toBeVisible()
     expect(level('段の分け方', 5)).toBeVisible()
     expect(level('次にできること', 5)).toBeVisible()
   })

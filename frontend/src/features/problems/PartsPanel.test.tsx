@@ -63,9 +63,9 @@ describe('PartsPanel', () => {
         part(2, '予測', true, supportOf('ready')),
       ],
     } as unknown as Problem)
-    expect(screen.getByText('合う雛形が無いので書き出さない')).toBeInTheDocument()
+    expect(screen.getByText('合う雛形が無いので')).toBeInTheDocument()
     // 合う雛形があるのに選ばなかった段では, 合う雛形が無いとは言わない
-    expect(screen.getByText('「合う雛形は無い」を選んだので書き出さない')).toBeInTheDocument()
+    expect(screen.getByText('「合う雛形は無い」を選んだので')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: '書き出す' })).toHaveLength(1)
   })
 

@@ -3305,7 +3305,7 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   // 雛形に足りないものは, 案内の文が指す行に ML-Quest の文で出る
   const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
   const lines = note.getByRole('list', { name: '書いた課題の形' }).getByRole('listitem')
-  await expect(note).toContainText('足りないものは、下の「雛形の状況」の行に書いてあります。')
+  await expect(note).toContainText('詳しくは、下の「雛形の状況」の行に書いてあります。')
   await expect(lines.filter({ hasText: /^学習のコード: / })).toHaveCount(1)
   const state = lines.filter({ hasText: /^雛形の状況: / })
   await expect(state).toHaveCount(1)
