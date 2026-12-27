@@ -890,6 +890,20 @@ describe('QuestionField', () => {
     expect(screen.getByRole('textbox')).toHaveValue('店長\n副店長')
   })
 
+  it('直すところが残る答えには回答済みの印を出さず, 見直すところだけなら出す', () => {
+    const props = { columns: [], saving: false, error: null, onAnswer: vi.fn() }
+    const finding = { id: OUTPUT.id, message: '出力の形を見直してください。' }
+    const { rerender } = render(
+      <QuestionField question={OUTPUT} findings={[{ ...finding, level: 'error' }]} {...props} />,
+    )
+    expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
+
+    rerender(
+      <QuestionField question={OUTPUT} findings={[{ ...finding, level: 'warning' }]} {...props} />,
+    )
+    expect(screen.getByText('回答済み')).toBeInTheDocument()
+  })
+
   it('答えた問いには回答済みの印 (読み上げは「回答済み」) を出し, 答えていない問いには出さない', () => {
     const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
     const { rerender } = render(<QuestionField question={OUTPUT} {...props} />)

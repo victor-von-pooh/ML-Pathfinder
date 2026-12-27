@@ -1780,7 +1780,10 @@ export function QuestionField({
           {question.title}
         </label>
         <span className="text-xs text-ink-3">{question.required ? '必須' : '任意'}</span>
-        {question.answered && <DoneMark label="回答済み" />}
+        {/* 直すところが残る答えは, 済んだと読める緑の印を付けない (下に確認の文が出る) */}
+        {question.answered && !findings.some((f) => f.level === 'error') && (
+          <DoneMark label="回答済み" />
+        )}
         {saving && <Badge tone="running">保存しています…</Badge>}
       </div>
       <p className="mb-2 text-xs text-ink-2">{question.help}</p>
