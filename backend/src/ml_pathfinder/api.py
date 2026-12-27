@@ -819,6 +819,7 @@ def problem_view(
     if chained:
         whole: dict[str, Any] = {
             "own": all(part["own"] for part in parts),
+            "support": None,
             "handoff": None,
             "handoff_error": ("段に分けた問題です。後続の段階に渡す値は"
                               "段ごとに見ます。"),
@@ -961,10 +962,11 @@ def part_view(
     ----------
     view: dict[str, Any]
         index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
-        段か), own (合う雛形が無い段か), handoff, handoff_error, exportable,
-        export_error, skeleton_type, data_table, data_needed (データの分析の
-        段階が要るか. ML-Quest の stage_needs), column_examples, open_errors,
-        project, requires
+        段か), own (合う雛形が無い段か), support (課題の形の答えで学習の
+        コードを書き出せるか. support_of の結果), handoff, handoff_error,
+        exportable, export_error, skeleton_type, data_table, data_needed
+        (データの分析の段階が要るか. ML-Quest の stage_needs),
+        column_examples, open_errors, project, requires
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
     # を足した ML-Quest の handoff(part=...)
@@ -994,6 +996,7 @@ def part_view(
         "final": index == len(problem["ml"]["parts"]) - 1 if chained
         else True,
         "own": ml_quest.is_own(single),
+        "support": support_of(single),
         "handoff": handoff,
         "handoff_error": reason,
         "exportable": export_error is None,
@@ -1011,6 +1014,33 @@ def part_view(
     }
 
     return view
+
+
+def support_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    課題の形の答えで学習のコードを書き出せるかと, 書き出せないときに足りない
+    ものを返す関数
+
+    判定も画面の文も ML-Quest の form_support だけが持ち, ここでは変えない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    support: Optional[dict[str, Any]]
+        form_support の結果 (残したいもの, 出すものの形, 手がかりの 3 つに
+        答えるまでは None)
+    """
+    # form_support を持たない ML-Quest では, 画面に何も出さない
+    form_support = getattr(ml_quest, "form_support", None)
+    support: Optional[dict[str, Any]] = (
+        form_support(problem) if form_support is not None else None
+    )
+
+    return support
 
 
 def shaped_of(problem: dict[str, Any]) -> bool:

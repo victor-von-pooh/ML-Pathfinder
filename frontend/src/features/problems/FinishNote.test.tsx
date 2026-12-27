@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Problem, ProblemPart } from '../../api/types'
+import { DEFECT, ROBOT, supportOf } from '../../test/supportSample'
 import type { ExportAction } from './exportAndGo'
 import { FinishNote } from './FinishNote'
 
@@ -41,6 +42,7 @@ function goOf(state: 'none' | 'done' | 'stale'): ExportAction {
 function show(props: Partial<Parameters<typeof FinishNote>[0]> = {}) {
   const onJump = vi.fn()
   const onSection = vi.fn()
+  const onSupport = vi.fn()
   const onExport = vi.fn()
   render(
     <MemoryRouter>
@@ -53,12 +55,13 @@ function show(props: Partial<Parameters<typeof FinishNote>[0]> = {}) {
         go={null}
         onJump={onJump}
         onSection={onSection}
+        onSupport={onSupport}
         onExport={onExport}
         {...props}
       />
     </MemoryRouter>,
   )
-  return { onJump, onSection, onExport }
+  return { onJump, onSection, onSupport, onExport }
 }
 
 describe('FinishNote', () => {
@@ -240,6 +243,59 @@ describe('FinishNote', () => {
     show({ problem: ownOf(false) })
     expect(screen.getByRole('group')).not.toHaveTextContent('選び直せます')
     expect(screen.queryByRole('button', { name: '雛形を選び直す' })).toBeNull()
+  })
+
+  it('書き出さない理由は一番のものだけを言い, 足りないものの全ては 5 の節の案内へ移って読む', () => {
+    const { onSupport } = show({ problem: { ...ownOf(false), support: ROBOT } })
+    const note = screen.getByRole('group')
+    expect(note).toHaveTextContent(
+      '手がかりの「人の実演や好み」に合う雛形がまだ無いので、学習のコードは書き出しません。',
+    )
+    // 案内と同じ文と, 組み合わせて使えない答えは繰り返さない
+    expect(note).not.toHaveTextContent(ROBOT.text)
+    expect(note).not.toHaveTextContent('動き方')
+    fireEvent.click(screen.getByRole('button', { name: '足りないものを見る' }))
+    expect(onSupport).toHaveBeenCalledWith(0)
+  })
+
+  it('段に分ければ学べる課題では, 分けると学べることを言い, 段の分け方へ移れる', () => {
+    const { onSupport } = show({ problem: { ...ownOf(true), support: DEFECT } })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '出すものの全てを 1 つの段で学べる雛形が無いので、学習のコードは書き出しません。段に分けると、出すものの全てを学べます。',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '段の分け方を見る' }))
+    expect(onSupport).toHaveBeenCalledWith(0)
+    cleanup()
+    show({ problem: { ...ownOf(true), support: supportOf('some_stages') } })
+    expect(screen.getByRole('group')).toHaveTextContent('段に分けると、出すものの一部を学べます。')
+  })
+
+  it('学習しない課題と, 合う雛形があるのに選ばなかった課題では, 足りないものへ案内しない', () => {
+    show({ problem: { ...ownOf(false), support: supportOf('untrained') } })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      '学習をしないので、学習のコードは書き出しません。',
+    )
+    expect(screen.queryByRole('button', { name: '足りないものを見る' })).toBeNull()
+    cleanup()
+    show({ problem: { ...ownOf(true), support: supportOf('ready') } })
+    expect(screen.getByRole('group')).toHaveTextContent('合う雛形から始めるときは')
+    expect(screen.queryByRole('button', { name: '足りないものを見る' })).toBeNull()
+  })
+
+  it('全ての段に合う雛形が無ければ, 段ごとの理由を添える', () => {
+    const parts = [
+      { index: 0, name: '潜在空間', own: true, support: null },
+      { index: 1, name: '動作', own: true, support: ROBOT },
+    ] as unknown as ProblemPart[]
+    show({ problem: { ...ownOf(false), parts, support: null } })
+    expect(
+      screen.getByText('「潜在空間」の段は、合う雛形が無いので、書き出しません。'),
+    ).toBeVisible()
+    expect(
+      screen.getByText(
+        '「動作」の段は、手がかりの「人の実演や好み」に合う雛形がまだ無いので、書き出しません。',
+      ),
+    ).toBeVisible()
   })
 
   it('合う雛形の無い課題に直すところが残れば, 直すと終えられると出す', () => {

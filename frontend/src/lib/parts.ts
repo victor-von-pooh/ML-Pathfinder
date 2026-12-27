@@ -96,6 +96,7 @@ export function partProblem(problem: Problem, part: ProblemPart): Problem {
     // 合う雛形の無い段は, 書き終えても後続の段階に渡す物が無い
     ready: part.handoff !== null && part.own !== true,
     own: part.own,
+    support: part.support,
     summary: part.summary ?? problem.summary,
     parts: [],
   }

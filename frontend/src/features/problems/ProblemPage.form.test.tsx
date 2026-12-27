@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Info, PartTypePair, Problem, Question } from '../../api/types'
+import { DEFECT, ROBOT, supportOf } from '../../test/supportSample'
 import { ProblemPage } from './ProblemPage'
 
 // 課題を部品の組み合わせで書く 5 の節の, 型のカードの位置, 自動で入った役割の説明, 合う雛形の無い
@@ -432,6 +433,137 @@ describe('雛形を選ぶ問い', () => {
     expect(
       await screen.findByText('この雛形が使わない答え: 手がかりの「数式や観測の仕組み」'),
     ).toBeVisible()
+  })
+})
+
+describe('学習のコードを書き出せるかの案内', () => {
+  const NAME = '学習のコードを書き出せるか'
+  const keeps = { ...KEEPS, value: ['scene'], answered: true }
+  const shapes = questionOf('ml.parts.0.shapes', 5, 'どんな形で出しますか', {
+    kind: 'choices',
+    required: false,
+    ask: true,
+    value: ['class', 'dense'],
+    answered: true,
+    choices: [
+      { value: 'class', label: 'クラス' },
+      { value: 'dense', label: '位置ごとのクラス' },
+    ],
+  })
+  const own = { ...ROLE, value: 'own', answered: true, derived: true }
+  const todo = [{ level: 'error' as const, id: ROLE.id, message: '雛形が空です。' }]
+
+  it('課題の形の問いの後, 雛形の問いの前に出す', async () => {
+    renderPage(problemOf([keeps, shapes, ROLE], { findings: todo, support: ROBOT }))
+    const note = await screen.findByRole('region', { name: NAME })
+    expect(before(document.getElementById(`field-${shapes.id}`)!, note)).toBe(true)
+    expect(before(note, document.getElementById(`field-${ROLE.id}`)!)).toBe(true)
+    // ほかの節では出さない
+    cleanup()
+    renderPage(
+      problemOf([keeps, shapes, ROLE], { findings: todo, support: ROBOT }),
+      '/problems/aaaaaaaaaaaa?section=1',
+    )
+    await screen.findByRole('heading', { name: '1. 課題' })
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull()
+  })
+
+  it('答えの全てを使う雛形がある課題と, 課題の形を答え終えていない課題では出さない', async () => {
+    const role = { ...ROLE, value: 'predict', answered: true, derived: true }
+    for (const support of [supportOf('ready'), null, undefined]) {
+      renderPage(problemOf([keeps, role, SUCCESS], { support }))
+      await screen.findByRole('heading', { name: '5. 作るもの' })
+      expect(screen.queryByRole('region', { name: NAME })).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('近い雛形を選んだ後は出さない', async () => {
+    renderPage(
+      problemOf([keeps, { ...ROLE, value: 'predict', answered: true }, SUCCESS], {
+        support: supportOf('partial'),
+      }),
+    )
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull()
+  })
+
+  it('案内を出しているときは, 自動で入った答えの下に同じ理由を繰り返さない', async () => {
+    renderPage(problemOf([keeps, shapes, own], { own: true, support: ROBOT }))
+    expect(
+      await screen.findByText('上の理由で、「合う雛形は無い」が自動で入りました。'),
+    ).toBeVisible()
+    expect(screen.queryByText(/近い雛形が無いので/)).toBeNull()
+  })
+
+  it('最後の案内のボタンで, 案内のある節へ移って focus を移す', async () => {
+    renderPage(
+      { ...WRITTEN, questions: [...WRITTEN.questions, shapes], support: ROBOT },
+      '/problems/aaaaaaaaaaaa?section=9',
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '足りないものを見る' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toHaveFocus())
+    expect(screen.getByTestId('search')).toHaveTextContent('section=5')
+  })
+
+  it('学習しない課題では, 要点にも合う雛形が無いとは書かない', async () => {
+    renderPage(
+      problemOf([keeps, own, SUCCESS], {
+        own: true,
+        support: supportOf('untrained'),
+        findings: [{ level: 'error', id: SUCCESS.id, message: '成功の基準が空です。' }],
+      }),
+    )
+    expect(await screen.findByRole('region', { name: '要点' })).toHaveTextContent(
+      '学習をしないので、学習のコードは書き出さず、課題の形を書き残します。',
+    )
+  })
+
+  it('段に分けると, 段ごとの答えで案内を出し, 足した後は前の段の案内へ戻す', async () => {
+    const entry = (index: number, name: string, support: typeof DEFECT | null) => ({
+      index,
+      name,
+      final: index === 1,
+      support,
+      handoff: null,
+      handoff_error: null,
+      exportable: false,
+      export_error: null,
+      skeleton_type: null,
+      data_table: false,
+      open_errors: [],
+      requires: [],
+    })
+    const second = { ...KEEPS, id: 'ml.parts.1.keeps', part: 1 }
+    const first = [keeps, shapes, ROLE].map((question) => ({ ...question, part: 0 }))
+    const after = problemOf([...first, second, { ...ROLE, id: 'ml.parts.1.role', part: 1 }], {
+      version: 'v2',
+      findings: todo,
+      support: null,
+      parts: [entry(0, '種類', DEFECT), entry(1, '領域', null)],
+      part_types: [typesOf(null, 0), typesOf(null, 0)],
+    })
+    renderPage(problemOf([keeps, shapes, ROLE], { findings: todo, support: DEFECT }))
+    const fetched = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      String(input).endsWith('/parts')
+        ? Promise.resolve(Response.json(after))
+        : fetched(input, init),
+    )
+    const note = await screen.findByRole('region', { name: NAME })
+    fireEvent.click(within(note).getByRole('button', { name: '段を足す欄へ' }))
+    const name = await screen.findByLabelText('足す段の名前')
+    fireEvent.change(name, { target: { value: '領域' } })
+    fireEvent.click(screen.getByRole('button', { name: '段を足す' }))
+    await screen.findByRole('list', { name: '段の並び' })
+    // 段が答え終えていない 2 段目には出さず, 1 段目の案内へ戻って, 形を選び直せる
+    await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toHaveFocus())
+    fireEvent.click(screen.getByRole('button', { name: '「どんな形で出しますか」を選び直す' }))
+    await waitFor(() =>
+      expect(document.getElementById(`field-${shapes.id}`)).toContainElement(
+        document.activeElement as HTMLElement,
+      ),
+    )
   })
 })
 

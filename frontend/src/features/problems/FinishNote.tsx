@@ -3,11 +3,12 @@ import { ArrowRight, FolderOutput, List } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import type { Problem } from '../../api/types'
+import type { Problem, ProblemPart } from '../../api/types'
 import { Button } from '../../components/common'
 import { withPeriod } from '../../lib/format'
 import { partLabel } from '../../lib/parts'
 import { STAGE_NAMES } from '../../lib/stage'
+import { noCodeCause, splittable } from '../../lib/support'
 import { CopySummary } from './CopySummary'
 import type { ExportAction } from './exportAndGo'
 
@@ -21,13 +22,22 @@ export interface PendingQuestion {
   title: string
 }
 
+/** 書き出せない段の番号, 名前, 理由の文 */
+const unwritten = (part: ProblemPart) => ({
+  index: part.index,
+  label: partLabel(part),
+  reason: part.own
+    ? `${noCodeCause(part.support)}、書き出しません。`
+    : `まだ書き出せません。${withPeriod(part.export_error ?? '答えがそろうと書き出せます')}`,
+})
+
 /**
  * 最後の節の問いに答え終えたときに, 節の問いの下に出す終わりの案内.
  * 「先へ進む」の行き先が無い節 (機械学習を使わないと答えた 5 の節, 使うときの最後の節) で,
  * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
  * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
  * 「書き出す」と同じ流れ). 合う雛形の無い課題では, 書き出す代わりに, 書いた課題の形を読んでコピーできる
- * ようにする
+ * ようにする. 書き出さない理由は一番のものだけを言い, 足りないものの全ては 5 の節の案内へ移って読む
  *
  * @param problem - 問題
  * @param pending - 他の節に残っている, まだ答えていない最初の必須の問い (無ければ null)
@@ -37,6 +47,7 @@ export interface PendingQuestion {
  * @param go - ML-Studio の下で答えがそろったときの主なボタンの動き (無ければ null)
  * @param onJump - 問いへ移る
  * @param onSection - 節へ移る
+ * @param onSupport - 学習のコードを書き出せるかの案内へ移る (段の番号)
  * @param onExport - 書き出すダイアログを開く (段に分けた問題は段の番号)
  */
 export function FinishNote({
@@ -48,6 +59,7 @@ export function FinishNote({
   go,
   onJump,
   onSection,
+  onSupport,
   onExport,
 }: {
   problem: Problem
@@ -58,6 +70,7 @@ export function FinishNote({
   go: ExportAction | null
   onJump: (questionId: string) => void
   onSection: (section: number) => void
+  onSupport: (index: number) => void
   onExport: (index: true | number) => void
 }) {
   // 「答えない」を押した後に focus を移す先 (節を終えたときの「先へ進む」と同じ識別子). 最初のボタンに付ける
@@ -90,16 +103,32 @@ export function FinishNote({
       (q) =>
         /^ml\.parts\.\d+\.role$/.test(q.id) && q.choices.some((choice) => choice.value !== q.value),
     )
+    const { support } = problem
+    const ready = support?.status === 'ready'
     written = problem.summary
-    text = `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。合う雛形が無いので、学習のコードは書き出しません。下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。${
-      role ? `近い雛形から始めるときは、「${role.title}」で選び直せます。` : ''
-    }`
+    text = [
+      `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。`,
+      `${noCodeCause(support)}、学習のコードは書き出しません。`,
+      support && splittable(support)
+        ? `段に分けると、${support.status === 'stages' ? '出すものの全てを学べます' : '出すものの一部を学べます'}。`
+        : '',
+      '下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。',
+      role
+        ? `${ready ? '合う' : '近い'}雛形から始めるときは、「${role.title}」で選び直せます。`
+        : '',
+    ].join('')
     action = (
       <>
         <CopySummary id={id} sentences={problem.summary} />
         {role && <Button onClick={() => onJump(role.id)}>雛形を選び直す</Button>}
+        {support && !ready && support.status !== 'untrained' && (
+          <Button onClick={() => onSupport(0)}>
+            {splittable(support) ? '段の分け方を見る' : '足りないものを見る'}
+          </Button>
+        )}
       </>
     )
+    blockedParts = problem.parts.map(unwritten)
   } else if (problem.uses_ml === false || problem.own) {
     // 後ろの段階は全て要らず, 学習のプロジェクトも組めないので, 書き出さずに終える.
     // 使わない判断はデータで確かめていないので, 確かめる道 (「使う」と比べる相手) も添える
@@ -123,15 +152,7 @@ export function FinishNote({
     }
   } else if (problem.parts.length > 0) {
     text = `全ての問いに答えました。${errors}学習のプロジェクトは段ごとに書き出します。${unlinked}`
-    blockedParts = problem.parts
-      .filter((part) => !part.exportable)
-      .map((part) => ({
-        index: part.index,
-        label: partLabel(part),
-        reason: part.own
-          ? '合う雛形が無いので、書き出しません。'
-          : `まだ書き出せません。${withPeriod(part.export_error ?? '答えがそろうと書き出せます')}`,
-      }))
+    blockedParts = problem.parts.filter((part) => !part.exportable).map(unwritten)
     // 書き出す段だけにボタンを出す (合う雛形の無い段は, 答えがそろっても書き出さないため)
     const exporting = problem.parts.filter((part) => !part.own)
     action = (

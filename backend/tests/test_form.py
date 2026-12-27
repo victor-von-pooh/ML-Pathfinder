@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_quest
 import pytest
 from fastapi.testclient import TestClient
 from ml_quest import OWN
@@ -265,6 +266,68 @@ def test_own_problem_with_error(client: TestClient) -> None:
     assert found["state"] == "none" and not broken["written"]
     assert found["next"]["label"] == "直すところを直す"
     assert "書き出" not in found["next"]["detail"]
+
+
+def sample_support(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    ML-Quest の form_support の代わりに, 決まった形の答えを返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    support: Optional[dict[str, Any]]
+        出すものの形を材料にした答え (形に答えていなければ None)
+    """
+    # 渡された問題の段を見分けられるように, 出すものの形を文に入れる
+    shapes = ml_quest.get_value(problem, "ml.parts.0.shapes")
+    if not shapes:
+        return None
+
+    return {"status": "missing", "templates": [], "values": [], "needs": [],
+            "stages": [], "text": f"{shapes[0]} の文。", "next": []}
+
+
+def test_support_returned(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    課題の形で学習のコードを書き出せるかの答えを, ML-Quest の値のまま段ごと
+    に返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    monkeypatch: pytest.MonkeyPatch
+        ML-Quest の関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 形に答えるまでは無い. 答えると ML-Quest の値をそのまま返す
+    monkeypatch.setattr(ml_quest, "form_support", sample_support,
+                        raising=False)
+    url = started(client)
+    view = shaped(client, url, {"keeps": ["representation"]})
+    assert view["support"] is None
+    view = shaped(client, url, LATENT)
+    assert view["support"]["text"] == "latent の文。"
+    assert set(view["support"]) == {
+        "status", "templates", "values", "needs", "stages", "text", "next"}
+
+    # 段に分けると段ごとの値だけになり, 答えていない段は無い
+    client.post(f"{url}/parts", json={"name": "分類"})
+    view = shaped(client, url, {"keeps": ["answers"]}, part=1)
+    assert view["support"] is None
+    assert view["parts"][0]["support"]["text"] == "latent の文。"
+    assert view["parts"][1]["support"] is None
+    view = shaped(client, url, CLASSIFY, part=1)
+    assert view["parts"][1]["support"]["text"] == "class の文。"
 
 
 def test_role_filled_from_form(client: TestClient) -> None:
