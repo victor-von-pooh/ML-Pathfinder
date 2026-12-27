@@ -256,7 +256,7 @@ def test_own_problem_with_error(client: TestClient) -> None:
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
-    view = shaped(client, url, LATENT)
+    view = shaped(client, url, LATENT, role=OWN)
     assert view["own"]
     better = question(view, "issue.kpi.better")["value"]
     current, target = (1, 5) if better == "lower" else (5, 1)
@@ -289,7 +289,7 @@ def test_support_returned(client: TestClient) -> None:
     url = started(client)
     view = shaped(client, url, {"keeps": ["representation"]})
     assert view["support"] is None
-    view = shaped(client, url, LATENT)
+    view = shaped(client, url, LATENT, role=OWN)
     support = view["support"]
     assert support["status"] == "missing"
     assert set(support) >= {
@@ -400,10 +400,11 @@ def test_role_filled_from_form(client: TestClient) -> None:
                      "ml.parts.0.role")
     assert again["value"] == "predict" and not again["derived"]
 
-    # 近い雛形も無い課題は, 合う雛形は無いが自動で入る
+    # 近い雛形も無い課題は, 式で組み立てるか合う雛形は無いかを選んでもらう
     latent = started(client)
     own = question(shaped(client, latent, LATENT), "ml.parts.0.role")
-    assert own["value"] == OWN and own["derived"]
+    assert own["value"] is None and not own["derived"]
+    assert [item["value"] for item in own["choices"]] == ["compose", OWN]
 
 
 def test_type_removed(client: TestClient) -> None:
@@ -453,7 +454,7 @@ def test_own_parts_finish(client: TestClient) -> None:
     # 合う雛形の無い段の後ろにも段を足せる
     url = started(client)
     first = shaped(client, url, LATENT, what="声の潜在空間",
-                   baseline="乱数の表現")
+                   baseline="乱数の表現", role=OWN)
     assert first["parts"] == []
     assert client.post(f"{url}/parts",
                        json={"name": "生成"}).status_code == 200
@@ -510,7 +511,8 @@ def test_own_part_beside_template(
     """
     # 前の段が潜在空間, 後ろの段がクラス分類
     url = started(client)
-    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現")
+    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現",
+           role=OWN)
     client.post(f"{url}/parts", json={"name": "判定"})
     reply(client, url, {"verification.success": "話者が分かる",
                         "action.part": "判定"})
@@ -565,7 +567,8 @@ def test_part_receives_any(client: TestClient) -> None:
     """
     # 2 段目からは流れで聞き, 1 段目では聞かずに答えられるようにする
     url = started(client)
-    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現")
+    shaped(client, url, LATENT, what="声の潜在空間", baseline="乱数の表現",
+           role=OWN)
     client.post(f"{url}/parts", json={"name": "読み上げ"})
     reply(client, url, {"ml.parts.0.id": "潜在空間",
                         "verification.success": "聞き分けられない",
