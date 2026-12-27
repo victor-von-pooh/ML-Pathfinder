@@ -33,8 +33,10 @@
     "fix_length": "長さの統一",
     "pretrained_feature_extractor": "既製のモデルの特徴の抽出",
     "pretrained_image_processor": "既製のモデルの画像の前処理",
+    "standardize_array": "配列の標準化",
     "segment_frames": "区間を刻みごとのクラスに変換",
-    "align_audio": "正解の音声を入力にそろえる"
+    "align_audio": "正解の音声を入力にそろえる",
+    "align_array": "正解の配列をそろえる"
   },
   "kinds": {
     "table": "表",
@@ -44,6 +46,7 @@
     "pointcloud": "点群",
     "capture": "多視点の撮影",
     "audio": "音声",
+    "array": "数値の配列",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
   },
@@ -65,7 +68,11 @@
     "columns": "列の名前",
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
-    "min_confidence": "深度の信頼度の下限"
+    "min_confidence": "深度の信頼度の下限",
+    "input": "入力の配列",
+    "target": "正解の配列",
+    "input_axis": "入力のチャンネルの軸",
+    "target_axis": "正解のチャンネルの軸"
   },
   "params": {
     "columns": "列",
@@ -172,6 +179,7 @@
     "wer": "WER",
     "segment_error": "区間の誤り率",
     "si_sdr": "SI-SDR",
+    "relative_l2": "相対 L2 誤差",
     "bleu": "BLEU",
     "chrf": "chrF",
     "pass_rate": "要件を満たした割合",
