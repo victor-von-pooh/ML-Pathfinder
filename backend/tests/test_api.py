@@ -15,6 +15,7 @@ from typing import Any, Optional
 
 import ml_eda
 import ml_quest
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -5204,7 +5205,8 @@ def test_read_columns_from_attached(
     assert client.get(url).json()["data_table"] is False
     copied.with_name("moved.csv").rename(copied)
 
-    # ディレクトリ (画像のフォルダ) は表ではない
+    # ディレクトリ (画像のフォルダ) は表ではない. 列は, 入れたときと同じ
+    # 読み込みが作る列の名前になる
     folder = tmp_path / "images" / "a"
     folder.mkdir(parents=True)
     (folder / "0.png").write_bytes(b"x")
@@ -5212,7 +5214,7 @@ def test_read_columns_from_attached(
                            json={"path": str(tmp_path / "images")})
     assert attached.status_code == 200, attached.text
     assert attached.json()["data_table"] is False
-    assert client.post(f"{url}/columns", json={}).status_code == 400
+    assert_same_columns(client, url)
 
     # 入っていなければエラーで, 場所を渡せば今まで通り読める (否定)
     detached = client.delete(f"{url}/data").json()
@@ -5225,6 +5227,140 @@ def test_read_columns_from_attached(
     other = client.post(f"{url}/columns",
                         json={"path": str(tmp_path / "d.csv")})
     assert other.status_code == 200
+
+
+def assert_same_columns(client: TestClient, url: str) -> None:
+    """
+    「入れたデータから読む」で, 書き換えた列の答えが, データを入れたときの
+    列の名前に戻ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        データを入れた問題の API の場所
+
+    Returns
+    ----------
+    None
+    """
+    def columns() -> Any:
+        return next(item["value"] for item in
+                    client.get(url).json()["questions"]
+                    if item["id"] == "information.columns")
+
+    # 入れたときの列を書き換えてから, 場所を渡さずに読み直す
+    first = columns()
+    assert first
+    client.put(f"{url}/answers",
+               json={"id": "information.columns", "value": ["x"]})
+    assert columns() == ["x"]
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 200, read.text
+    assert columns() == first
+
+
+def write_array(tmp_path: Path) -> Path:
+    """
+    1 次元の波形と, 件ごとのクラスを 1 つの .npz に書く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        .npz のファイル
+    """
+    # 32 点の波形が 6 件で, クラスは 0 と 1
+    path = tmp_path / "wave.npz"
+    values = np.arange(6 * 32, dtype=np.float32).reshape(6, 1, 32)
+    np.savez(path, inputs=values, label=np.arange(6) % 2)
+
+    return path
+
+
+def write_json(tmp_path: Path) -> Path:
+    """
+    1 行目が列の名前でない表 (JSON) を書く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        .json のファイル
+    """
+    path = tmp_path / "rows.json"
+    pd.DataFrame({"a": [1, 2], "b": [3, 4]}).to_json(path, orient="records")
+
+    return path
+
+
+@pytest.mark.parametrize("write", [write_array, write_json])
+def test_columns_from_data_without_header(
+    client: TestClient, tmp_path: Path, write: Callable[[Path], Path]
+) -> None:
+    """
+    1 行目を列の名前として読めないデータでも, 「入れたデータから読む」で
+    入れたときと同じ列になり, コピーを増やさないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    write: Callable[[Path], Path]
+        データのファイルを書く関数
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems", json={"name": "列"}).json()
+    url = f"/api/problems/{view['id']}"
+    path = write(tmp_path)
+    attached = client.post(f"{url}/data", json={"path": str(path)})
+    assert attached.status_code == 200, attached.text
+    source = next(item["value"] for item in attached.json()["questions"]
+                  if item["id"] == "data.source")
+    assert_same_columns(client, url)
+    copies = [item for item in (tmp_path / "home").rglob(path.name)]
+    assert copies == [Path(source)]
+
+
+def test_header_suffixes(tmp_path: Path) -> None:
+    """
+    1 行目を列の名前として読む拡張子が, ML-Quest の read_columns が読む形式と
+    同じことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 読めない形式の文は「csv、tsv、Excel、parquet」を挙げる
+    other = tmp_path / "a.json"
+    other.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"csv、tsv、Excel、parquet"):
+        ml_quest.read_columns(other)
+    for suffix in api.HEADER_SUFFIXES:
+        path = tmp_path / f"a{suffix}"
+        path.write_bytes(b"")
+        with pytest.raises(Exception) as caught:
+            ml_quest.read_columns(path)
+        assert "列を読めません" not in str(caught.value), suffix
 
 
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:

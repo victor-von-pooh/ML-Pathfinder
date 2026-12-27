@@ -77,6 +77,10 @@ ATTACHING: Counter[str] = Counter()
 # 同じ. 大文字と小文字は区別しない)
 SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 
+# 1 行目を列の名前として読める表のファイルの拡張子 (ML-Quest の read_columns
+# と同じ. 食い違いはテストで確かめる)
+HEADER_SUFFIXES = (".csv", ".tsv", ".xlsx", ".xls", ".parquet")
+
 def condition_ids(node: Any) -> set[str]:
     """
     問いの条件 (when, ask_when) が見る問いの識別子を集める関数
@@ -3596,7 +3600,8 @@ def read_columns(
 
     場所が無ければ, 手元のデータとして入れたファイルから読む. 入れたときに
     読み方 (data.options) を決めていれば, その読み方で読んだ列の名前 (作る
-    列を含む) にする
+    列を含む) にする. 1 行目が列の名前でないデータ (画像, 音声, 点群, 数値の
+    配列など) は, 入れたときと同じ読み込みが作る列の名前にする
 
     Parameters
     ----------
@@ -3612,11 +3617,12 @@ def read_columns(
     view: dict[str, Any]
         答えた後の全て
     """
-    # 問題の設定があってから読む. 入れたデータに読み方があれば, 1 行目は
-    # 列の名前でないので, 読み方で読み直した列の名前にする. 読み方が無ければ
-    # 先頭の行だけ読む
+    # 問題の設定があってから読む. 入れたデータに読み方があるか, 1 行目を列の
+    # 名前として読める形式でなければ, 入れたときと同じく全体を読み直した列の
+    # 名前にする. 他は先頭の行だけ読む (大きな表でも待たせないため)
     store = get_store(request)
     options = None
+    whole_read = False
     if body.path is None:
         with EDIT_LOCK:
             snapshot = scoped(load_or_404(store, problem_id), body.part)
@@ -3625,11 +3631,14 @@ def read_columns(
             raise HTTPException(400, "手元のデータが入っていません。")
         path = local_path(source)
         options = ml_quest.get_value(snapshot, "data.options")
+        whole_read = bool(options) or path.is_dir() or (
+            path.suffix.lower() not in HEADER_SUFFIXES
+        )
     else:
         exists_or_404(store, problem_id)
         path = local_path(body.path)
     try:
-        if isinstance(options, dict) and options:
+        if whole_read:
             read = ml_quest.attach_data(snapshot, str(path), options=options)
             columns = ml_quest.get_value(read, "information.columns")
         else:
