@@ -16,6 +16,9 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "ml-eda", extras = ["image", "audio"], git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=fe82051df8f60263baf2df74392fc1a43181d27d" }]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.6"
@@ -436,8 +439,8 @@ wheels = [
 
 [[package]]
 name = "ml-eda"
-version = "0.1.2"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=36709da#36709da1dc6dbc59e9a15f36f97626459c2251f6" }
+version = "0.1.4"
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=fe82051df8f60263baf2df74392fc1a43181d27d#fe82051df8f60263baf2df74392fc1a43181d27d" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },

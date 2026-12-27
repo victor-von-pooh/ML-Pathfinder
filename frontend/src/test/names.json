@@ -72,7 +72,11 @@
     "input": "入力の配列",
     "target": "正解の配列",
     "input_axis": "入力のチャンネルの軸",
-    "target_axis": "正解のチャンネルの軸"
+    "target_axis": "正解のチャンネルの軸",
+    "chunk": "まとめて出す行動の歩数",
+    "episode_end": "実演の終わりで足りない行動",
+    "every": "何行おきに使うか",
+    "cameras": "使うカメラ"
   },
   "params": {
     "columns": "列",
