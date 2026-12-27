@@ -1,7 +1,6 @@
 from pathlib import Path
 from typing import Any, Optional
 
-import ml_quest
 import pytest
 from fastapi.testclient import TestClient
 from ml_quest import OWN
@@ -24,6 +23,11 @@ LATENT = {"keeps": ["representation"], "materials": ["wave"],
 # 表のクラス分類の課題. 答えの全てを使う雛形が 1 つある
 CLASSIFY = {"keeps": ["answers"], "materials": ["table"],
             "shapes": ["class"], "clues": ["labels"]}
+
+# 写真から種類と場所の両方を出す課題. 役割は 1 つに決まるが, 1 つの学習の
+# コードでは片方しか学べない
+BOTH = {"keeps": ["answers"], "materials": ["image"],
+        "shapes": ["class", "located"], "clues": ["labels"]}
 
 # 書き終えた問題の, 問題の設定の段階の短い文
 WRITTEN_SUMMARY = ("課題の形を書き終えました。合う雛形が無いので、学習の"
@@ -268,66 +272,66 @@ def test_own_problem_with_error(client: TestClient) -> None:
     assert "書き出" not in found["next"]["detail"]
 
 
-def sample_support(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+def test_support_returned(client: TestClient) -> None:
     """
-    ML-Quest の form_support の代わりに, 決まった形の答えを返す関数
-
-    Parameters
-    ----------
-    problem: dict[str, Any]
-        段が 1 つの問題の設定
-
-    Returns
-    ----------
-    support: Optional[dict[str, Any]]
-        出すものの形を材料にした答え (形に答えていなければ None)
-    """
-    # 渡された問題の段を見分けられるように, 出すものの形を文に入れる
-    shapes = ml_quest.get_value(problem, "ml.parts.0.shapes")
-    if not shapes:
-        return None
-
-    return {"status": "missing", "templates": [], "values": [], "needs": [],
-            "stages": [], "text": f"{shapes[0]} の文。", "next": []}
-
-
-def test_support_returned(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """
-    課題の形で学習のコードを書き出せるかの答えを, ML-Quest の値のまま段ごと
-    に返すことを確かめる関数
+    課題の形で学習のコードを書き出せるかを, 形に答えた段だけに返すことを
+    確かめる関数
 
     Parameters
     ----------
     client: TestClient
         ユーザー
-    monkeypatch: pytest.MonkeyPatch
-        ML-Quest の関数の差し替え
 
     Returns
     ----------
     None
     """
     # 形に答えるまでは無い. 答えると ML-Quest の値をそのまま返す
-    monkeypatch.setattr(ml_quest, "form_support", sample_support,
-                        raising=False)
     url = started(client)
     view = shaped(client, url, {"keeps": ["representation"]})
     assert view["support"] is None
     view = shaped(client, url, LATENT)
-    assert view["support"]["text"] == "latent の文。"
-    assert set(view["support"]) == {
+    support = view["support"]
+    assert support["status"] == "missing"
+    assert set(support) == {
         "status", "templates", "values", "needs", "stages", "text", "next"}
+
+    # 要約の文にも同じ理由が入るので, 画面は最後の案内で繰り返さない
+    assert "潜在ベクトル" in support["text"]
+    assert any("潜在ベクトル" in text and "雛形" in text
+               for text in view["summary"])
 
     # 段に分けると段ごとの値だけになり, 答えていない段は無い
     client.post(f"{url}/parts", json={"name": "分類"})
     view = shaped(client, url, {"keeps": ["answers"]}, part=1)
     assert view["support"] is None
-    assert view["parts"][0]["support"]["text"] == "latent の文。"
+    assert view["parts"][0]["support"] == support
     assert view["parts"][1]["support"] is None
     view = shaped(client, url, CLASSIFY, part=1)
-    assert view["parts"][1]["support"]["text"] == "class の文。"
+    assert view["parts"][1]["support"]["status"] == "ready"
+
+
+def test_support_with_derived_role(client: TestClient) -> None:
+    """
+    使わない答えがあるのに役割が自動で入る課題でも, 一部だけ合うと返すこと
+    を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 1 つの雛形にある形でも, 学ぶ出力は 1 つだけ
+    url = started(client)
+    view = shaped(client, url, BOTH)
+    role = next(item for item in view["questions"]
+                if item["id"] == "ml.parts.0.role")
+    assert (role["value"], role["derived"]) == ("predict", True)
+    assert view["support"]["status"] == "partial"
 
 
 def test_role_filled_from_form(client: TestClient) -> None:

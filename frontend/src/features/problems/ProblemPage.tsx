@@ -60,7 +60,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { splittable, supportShown } from '../../lib/support'
+import { noCodeCause, splittable, supportShown } from '../../lib/support'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
@@ -168,8 +168,8 @@ function RoleParts({ onGo }: { onGo: () => void }) {
 
 /**
  * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
- * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合う雛形の
- * 無い理由を繰り返さない
+ * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合う雛形が
+ * あるか無いかを案内に任せる
  */
 function DerivedRole({ question, explained }: { question: Question; explained: boolean }) {
   if (!question.derived) return null
@@ -179,7 +179,7 @@ function DerivedRole({ question, explained }: { question: Question; explained: b
         ? explained
           ? '上の理由で、「合う雛形は無い」が自動で入りました。'
           : '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
-        : '上の答えの全てを使う雛形があったので、この答えは自動で入りました。違うときは、選び直せます。'}
+        : `${explained ? '' : '上の答えの全てを使う雛形があったので、'}この答えは自動で入りました。違うときは、選び直せます。`}
     </p>
   )
 }
@@ -1835,9 +1835,8 @@ export function ProblemPage() {
     // 次にすることが分かるように)
     const isRole = /^ml\.parts\.\d+\.role$/.test(question.id)
     const found = isRole ? (part === null ? problem : problem.parts[part])?.support : undefined
-    const support = supportShown(found, question.answered && question.value !== OWN_ROLE)
-      ? found
-      : undefined
+    const chosen = question.answered && !question.derived && question.value !== OWN_ROLE
+    const support = supportShown(found, chosen) ? found : undefined
     const shapesQuestion = problem.questions.find((q) => q.id === `ml.parts.${typeIndex}.shapes`)
     const collapsed = question.section === section && collapsedOf(question)
     // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
@@ -2316,7 +2315,7 @@ export function ProblemPage() {
                   <p className="flex-[1_1_16rem]">
                     {withoutMl
                       ? '機械学習を使わないと決めました。'
-                      : `${problem.support?.status === 'untrained' ? '学習をしない' : '合う雛形が無い'}ので、学習のコードは書き出さず、課題の形を書き残します。`}
+                      : `${noCodeCause(problem.support)}、学習のコードは書き出さず、課題の形を書き残します。`}
                     {firstLeft
                       ? `${
                           firstLeft.section === section

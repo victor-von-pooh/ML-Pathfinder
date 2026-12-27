@@ -3301,6 +3301,12 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
   await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
   await expect(page.getByRole('button', { name: /書き出(す|し直す)$/ })).toHaveCount(0)
+  // 書き出さない理由は, 案内の文が指す行と, その次の行に ML-Quest の文で出る
+  const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
+  const lines = note.getByRole('list', { name: '書いた課題の形' }).getByRole('listitem')
+  await expect(note).toContainText('理由は、下の「学習のコード」の行に書いてあります。')
+  await expect(lines.filter({ hasText: /^学習のコード: / })).toHaveCount(1)
+  await expect(lines.filter({ hasText: reason })).toHaveCount(1)
   await expect(page.getByRole('region', { name: '確認' })).toContainText('直すところも')
   await note.getByRole('button', { name: 'コピーする' }).click()
   await expect(note.getByRole('button', { name: 'コピーしました' })).toBeVisible()
@@ -3318,6 +3324,104 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   expect(progress).toMatchObject({ state: 'done', next: null })
   await page.getByRole('link', { name: '問題の設定' }).first().click()
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('課題の形を書き終えた')
+})
+
+// 課題の形に答えた所で, 学習のコードを書き出せるかと足りないものが分かる. 文は ML-Quest のものを
+// そのまま出すので, API の値と比べる
+test.describe('学習のコードを書き出せるかの案内', () => {
+  /**
+   * 手がかりの手前までを API で答え, 手がかりを画面で選ぶ
+   *
+   * @returns 案内の欄と, 答えた後に API が返す答え
+   */
+  const shape = async (page: Page, name: string, form: Record<string, string[]>) => {
+    await page.goto('/api/auth?token=e2e-token')
+    const made = await page.request.post('/api/problems', { data: { name } })
+    const url = `/api/problems/${(await made.json()).id}`
+    const { clues, ...others } = form
+    const front: [string, unknown][] = [
+      ['issue.kind', 'build'],
+      ['issue.pain', `${name}モデル`],
+      ['ml.use', true],
+      ['ml.parts.0.receives', '使うときに受け取るもの'],
+      ['ml.parts.0.what', '出すもの'],
+      ...Object.entries(others).map(([axis, value]): [string, unknown] => [
+        `ml.parts.0.${axis}`,
+        value,
+      ]),
+    ]
+    for (const [id, value] of front)
+      expect((await page.request.put(`${url}/answers`, { data: { id, value } })).ok()).toBe(true)
+
+    await page.goto(`${url.replace('/api', '')}?section=5`)
+    const note = page.getByRole('region', { name: '学習のコードを書き出せるか' })
+    const field = page.locator('[id="field-ml.parts.0.clues"]')
+    await expect(nextQuestion(page)).toHaveAttribute('id', 'field-ml.parts.0.clues')
+    // 課題の形を答え終えるまでは出さない
+    await expect(note).toHaveCount(0)
+    await pickValues(field, 'ml.parts.0.clues', clues)
+    await field.getByRole('button', { name: '確定', exact: true }).click()
+    await expect(nextQuestion(page)).not.toHaveAttribute('id', 'field-ml.parts.0.clues')
+    const { support } = await (await page.request.get(url)).json()
+    return { note, support: support as { status: string; text: string; next: string[] } }
+  }
+  /** 案内に, 結論の文と次にできることが, 画面の中に見える形で 1 回ずつ出ていることを確かめる */
+  const expectShown = async (note: Locator, support: { text: string; next: string[] }) => {
+    await expect(note.getByText(support.text, { exact: true })).toBeInViewport()
+    await expect(
+      note.getByRole('list', { name: '次にできること' }).getByRole('listitem'),
+    ).toHaveText(support.next)
+  }
+
+  test('答えの全てに合う雛形がある課題では, 案内を出さない', async ({ page }) => {
+    const { note, support } = await shape(page, '表から来月の売上を出す', {
+      keeps: ['answers'],
+      materials: ['table'],
+      shapes: ['value'],
+      clues: ['labels'],
+    })
+    expect(support.status).toBe('ready')
+    await expect(page.getByText(/この答えは自動で入りました/)).toBeVisible()
+    await expect(note).toHaveCount(0)
+  })
+
+  test('一部だけ合う課題では, 一緒に使えない材料を伝え, 近い雛形を選ぶと案内を閉じる', async ({
+    page,
+  }) => {
+    const { note, support } = await shape(page, '表と紹介文から家の値段を出す', {
+      keeps: ['answers'],
+      materials: ['table', 'text'],
+      shapes: ['value'],
+      clues: ['labels'],
+    })
+    expect(support.status).toBe('partial')
+    await expectShown(note, support)
+    await expect(note).toContainText('「表」「テキスト」')
+    const role = page.locator('[id="field-ml.parts.0.role"]')
+    await role.locator('input[value="predict"]').check()
+    await expect(nextQuestion(page)).not.toHaveAttribute('id', 'field-ml.parts.0.role')
+    await expect(note).toHaveCount(0)
+  })
+
+  test('合う雛形が無い課題では, 足りないものを伝え, 理由を繰り返さずに次の問いへ進む', async ({
+    page,
+  }) => {
+    const { note, support } = await shape(page, '人の手本をまねて荷物を棚に置く', {
+      keeps: ['behavior'],
+      materials: ['image', 'text'],
+      shapes: ['motion'],
+      clues: ['human'],
+    })
+    expect(support.status).toBe('missing')
+    await expectShown(note, support)
+    await expect(note).toContainText('「人の実演や好み」')
+    await expect(page.getByText('上の理由で、「合う雛形は無い」が自動で入りました。')).toBeVisible()
+    await expect(page.getByText(/上の答えに近い雛形が無いので/)).toHaveCount(0)
+  })
+
+  // ML-Quest が段の分け方を返すようになったら書く: 段ごとに出すものと書き出せるかが並び, 段を足す欄へ
+  // 移って段を足せ, 出すものの形を選び直すと案内が段ごとの答えに替わる
+  test.fixme('段に分ければ学べる課題では, 段の分け方を伝え, 段を足す欄へ移れる', async () => {})
 })
 
 // 先に作ったものを後の段で使う難しい課題を, 段に分けて最後まで書ける. 1 段目で声の潜在空間を作り,

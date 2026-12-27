@@ -488,6 +488,16 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
   })
 
+  it('一部だけ合う雛形が自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
+    renderPage(
+      problemOf([keeps, { ...ROLE, value: 'predict', answered: true, derived: true }, SUCCESS], {
+        support: supportOf('partial'),
+      }),
+    )
+    expect(await screen.findByRole('region', { name: NAME })).toBeVisible()
+    expect(screen.getByText('この答えは自動で入りました。違うときは、選び直せます。')).toBeVisible()
+  })
+
   it('案内を出しているときは, 自動で入った答えの下に同じ理由を繰り返さない', async () => {
     renderPage(problemOf([keeps, shapes, own], { own: true, support: ROBOT }))
     expect(
@@ -498,10 +508,10 @@ describe('学習のコードを書き出せるかの案内', () => {
 
   it('最後の案内のボタンで, 案内のある節へ移って focus を移す', async () => {
     renderPage(
-      { ...WRITTEN, questions: [...WRITTEN.questions, shapes], support: ROBOT },
+      { ...WRITTEN, questions: [...WRITTEN.questions, shapes], support: DEFECT },
       '/problems/aaaaaaaaaaaa?section=9',
     )
-    fireEvent.click(await screen.findByRole('button', { name: '足りないものを見る' }))
+    fireEvent.click(await screen.findByRole('button', { name: '段の分け方を見る' }))
     await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toHaveFocus())
     expect(screen.getByTestId('search')).toHaveTextContent('section=5')
   })
@@ -515,7 +525,7 @@ describe('学習のコードを書き出せるかの案内', () => {
       }),
     )
     expect(await screen.findByRole('region', { name: '要点' })).toHaveTextContent(
-      '学習をしないので、学習のコードは書き出さず、課題の形を書き残します。',
+      '学ばない課題なので、学習のコードは書き出さず、課題の形を書き残します。',
     )
   })
 

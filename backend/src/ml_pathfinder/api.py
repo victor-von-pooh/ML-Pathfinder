@@ -1034,11 +1034,7 @@ def support_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
         form_support の結果 (残したいもの, 出すものの形, 手がかりの 3 つに
         答えるまでは None)
     """
-    # form_support を持たない ML-Quest では, 画面に何も出さない
-    form_support = getattr(ml_quest, "form_support", None)
-    support: Optional[dict[str, Any]] = (
-        form_support(problem) if form_support is not None else None
-    )
+    support: Optional[dict[str, Any]] = ml_quest.form_support(problem)
 
     return support
 

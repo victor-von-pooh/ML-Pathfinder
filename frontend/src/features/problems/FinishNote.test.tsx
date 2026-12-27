@@ -229,7 +229,9 @@ describe('FinishNote', () => {
     const { onJump } = show({ problem: ownOf(true) })
     const note = screen.getByRole('group')
     expect(note).toHaveTextContent('課題の形を書き終えました。問題の設定はこれで終わりです。')
-    expect(note).toHaveTextContent('合う雛形が無いので、学習のコードは書き出しません。')
+    expect(note).toHaveTextContent(
+      '学習のコードは書き出しません。理由は、下の「学習のコード」の行に書いてあります。',
+    )
     expect(screen.queryByRole('button', { name: /書き出す/ })).toBeNull()
     const written = screen.getByRole('list', { name: '書いた課題の形' })
     expect(within(written).getAllByRole('listitem')).toHaveLength(2)
@@ -245,24 +247,18 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button', { name: '雛形を選び直す' })).toBeNull()
   })
 
-  it('書き出さない理由は一番のものだけを言い, 足りないものの全ては 5 の節の案内へ移って読む', () => {
-    const { onSupport } = show({ problem: { ...ownOf(false), support: ROBOT } })
-    const note = screen.getByRole('group')
-    expect(note).toHaveTextContent(
-      '手がかりの「人の実演や好み」に合う雛形がまだ無いので、学習のコードは書き出しません。',
-    )
-    // 案内と同じ文と, 組み合わせて使えない答えは繰り返さない
-    expect(note).not.toHaveTextContent(ROBOT.text)
-    expect(note).not.toHaveTextContent('動き方')
-    fireEvent.click(screen.getByRole('button', { name: '足りないものを見る' }))
-    expect(onSupport).toHaveBeenCalledWith(0)
+  it('書き出さない理由は書いた課題の形に任せ, 案内の文では繰り返さない', () => {
+    const reason = `雛形の状況: ${ROBOT.text}`
+    const problem = { ...ownOf(false), support: ROBOT }
+    show({ problem: { ...problem, summary: [...problem.summary, reason] } })
+    expect(screen.getByRole('list', { name: '書いた課題の形' })).toHaveTextContent(reason)
+    expect(screen.getByRole('group').textContent?.split('人の実演や好み')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: '段の分け方を見る' })).toBeNull()
   })
 
   it('段に分ければ学べる課題では, 分けると学べることを言い, 段の分け方へ移れる', () => {
     const { onSupport } = show({ problem: { ...ownOf(true), support: DEFECT } })
-    expect(screen.getByRole('group')).toHaveTextContent(
-      '出すものの全てを 1 つの段で学べる雛形が無いので、学習のコードは書き出しません。段に分けると、出すものの全てを学べます。',
-    )
+    expect(screen.getByRole('group')).toHaveTextContent('段に分けると、出すものの全てを学べます。')
     fireEvent.click(screen.getByRole('button', { name: '段の分け方を見る' }))
     expect(onSupport).toHaveBeenCalledWith(0)
     cleanup()
@@ -270,32 +266,9 @@ describe('FinishNote', () => {
     expect(screen.getByRole('group')).toHaveTextContent('段に分けると、出すものの一部を学べます。')
   })
 
-  it('学習しない課題と, 合う雛形があるのに選ばなかった課題では, 足りないものへ案内しない', () => {
-    show({ problem: { ...ownOf(false), support: supportOf('untrained') } })
-    expect(screen.getByRole('group')).toHaveTextContent(
-      '学習をしないので、学習のコードは書き出しません。',
-    )
-    expect(screen.queryByRole('button', { name: '足りないものを見る' })).toBeNull()
-    cleanup()
+  it('合う雛形があるのに選ばなかった課題では, 近い雛形と言わない', () => {
     show({ problem: { ...ownOf(true), support: supportOf('ready') } })
     expect(screen.getByRole('group')).toHaveTextContent('合う雛形から始めるときは')
-    expect(screen.queryByRole('button', { name: '足りないものを見る' })).toBeNull()
-  })
-
-  it('全ての段に合う雛形が無ければ, 段ごとの理由を添える', () => {
-    const parts = [
-      { index: 0, name: '潜在空間', own: true, support: null },
-      { index: 1, name: '動作', own: true, support: ROBOT },
-    ] as unknown as ProblemPart[]
-    show({ problem: { ...ownOf(false), parts, support: null } })
-    expect(
-      screen.getByText('「潜在空間」の段は、合う雛形が無いので、書き出しません。'),
-    ).toBeVisible()
-    expect(
-      screen.getByText(
-        '「動作」の段は、手がかりの「人の実演や好み」に合う雛形がまだ無いので、書き出しません。',
-      ),
-    ).toBeVisible()
   })
 
   it('合う雛形の無い課題に直すところが残れば, 直すと終えられると出す', () => {

@@ -1,26 +1,4 @@
-import type { FormState, FormSupport } from '../api/types'
-
-/** 答えた所の画面の名前 */
-const AXIS_NAMES: Record<string, string> = {
-  keeps: '手元に残したいもの',
-  materials: '材料',
-  shapes: '出すものの形',
-  clues: '手がかり',
-}
-
-/** 課題の形の答えの 1 つ */
-export const formValue = (axis: string, label: string) => ({
-  axis,
-  axis_name: AXIS_NAMES[axis] ?? axis,
-  value: label,
-  label,
-})
-
-/** 雛形が使えるかを付けた, 課題の形の答えの 1 つ */
-export const formState = (axis: string, label: string, state: FormState) => ({
-  ...formValue(axis, label),
-  state,
-})
+import type { FormSupport } from '../api/types'
 
 /** 学習のコードを書き出せるかの答え (ML-Quest の form_support の形) */
 export const supportOf = (
@@ -39,19 +17,29 @@ export const supportOf = (
 
 /** 写真と指示の文からロボットの次の動作を出す課題 (始点にできる雛形も無い) */
 export const ROBOT = supportOf('missing', {
-  values: [
-    formState('keeps', '動き方', 'apart'),
-    formState('materials', '画像', 'apart'),
-    formState('materials', 'テキスト', 'apart'),
-    formState('clues', '人の実演や好み', 'absent'),
+  text: 'この課題に使える雛形は、まだありません。手がかりの「人の実演や好み」に対応する雛形は、まだ 1 つもありません。「画像」と「テキスト」を受け取り、「動作の系列」を出す雛形も、まだありません。',
+  next: [
+    '学習のコードは、自分で用意してください。',
+    '残りの問いに答えると、書いた形を要約の文で残せます。',
   ],
-  text: '学習のコードの始点にできる雛形がまだありません。',
-  next: ['課題の形を最後まで書けます。'],
+})
+
+/** 数値の観測と報酬から次の行動を選ぶ課題 (雛形はあるが, 試す環境が答えに無い) */
+export const POLICY = supportOf('ready', {
+  needs: [
+    {
+      axis: 'materials',
+      axis_name: '材料',
+      value: 'environment',
+      label: '環境やシミュレータ',
+    },
+  ],
+  text: '「効果を見積もる」の雛形 (強化学習) が、答えの全てに合います。学習には、材料の「環境やシミュレータ」も要ります。',
+  next: ['材料の「環境やシミュレータ」があれば、答えに足してください。'],
 })
 
 /** 傷の種類と傷の領域の両方を出す課題 (段に分ければ全て学べる) */
 export const DEFECT = supportOf('stages', {
-  values: [formState('shapes', 'クラス', 'used'), formState('shapes', '位置ごとのクラス', 'used')],
   stages: [
     {
       shapes: ['class'],
