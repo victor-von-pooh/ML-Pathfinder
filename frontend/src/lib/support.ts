@@ -4,6 +4,10 @@ import type { FormSupport } from '../api/types'
 export const splittable = (support: FormSupport) =>
   support.status === 'stages' || support.status === 'some_stages'
 
+/** 雛形に足りないものがあるか (要約に「雛形の状況」の行が出る課題と同じ) */
+export const lacking = (support: FormSupport) =>
+  support.status !== 'ready' && support.status !== 'untrained'
+
 /**
  * 学習のコードを書き出さない理由の, 文の前半 (後ろに「、書き出しません。」などをつなぐ). 何が足りないかは
  * 課題の形の問いの下の案内と要約に ML-Quest の文で出るので, ここでは繰り返さない

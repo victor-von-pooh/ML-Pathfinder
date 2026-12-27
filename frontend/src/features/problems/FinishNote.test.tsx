@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Problem, ProblemPart } from '../../api/types'
+import type { FormSupport, Problem, ProblemPart } from '../../api/types'
 import { DEFECT, PARTLY, ROBOT, supportOf } from '../../test/supportSample'
 import type { ExportAction } from './exportAndGo'
 import { FinishNote } from './FinishNote'
@@ -229,9 +229,7 @@ describe('FinishNote', () => {
     const { onJump } = show({ problem: ownOf(true) })
     const note = screen.getByRole('group')
     expect(note).toHaveTextContent('課題の形を書き終えました。問題の設定はこれで終わりです。')
-    expect(note).toHaveTextContent(
-      '学習のコードは書き出しません。理由は、下の「学習のコード」の行に書いてあります。',
-    )
+    expect(note).toHaveTextContent('学習のコードは書き出しません。')
     expect(screen.queryByRole('button', { name: /書き出す/ })).toBeNull()
     const written = screen.getByRole('list', { name: '書いた課題の形' })
     expect(within(written).getAllByRole('listitem')).toHaveLength(2)
@@ -247,7 +245,52 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button', { name: '雛形を選び直す' })).toBeNull()
   })
 
-  it('書き出さない理由は書いた課題の形に任せ, 案内の文では繰り返さない', () => {
+  it('足りないものがある課題だけで, 雛形の状況の行を指す', () => {
+    const POINT = '足りないものは、下の「雛形の状況」の行に書いてあります。'
+    for (const support of [ROBOT, supportOf('partial'), DEFECT, PARTLY]) {
+      show({ problem: { ...ownOf(true), support } })
+      expect(screen.getByRole('group')).toHaveTextContent(`学習のコードは書き出しません。${POINT}`)
+      cleanup()
+    }
+    // 要約に雛形の状況の行が無い課題
+    for (const support of [supportOf('ready'), supportOf('untrained'), null, undefined]) {
+      show({ problem: { ...ownOf(true), support } })
+      expect(screen.getByRole('group')).toHaveTextContent('学習のコードは書き出しません。')
+      expect(screen.getByRole('group')).not.toHaveTextContent('足りないものは')
+      cleanup()
+    }
+  })
+
+  it('段に分けた課題では, 段の書き出せるかの答えを見て, その段の分け方へ移れる', () => {
+    const own = ownOf(true)
+    const partsOf = (...supports: FormSupport[]) =>
+      supports.map((support, index) => ({ index, name: '', own: true, support }))
+    const { onSupport } = show({
+      problem: {
+        ...own,
+        questions: own.questions.map((question) => ({ ...question, id: 'ml.parts.1.role' })),
+        support: null,
+        parts: partsOf(ROBOT, DEFECT) as unknown as ProblemPart[],
+      },
+    })
+    expect(screen.getByRole('group')).toHaveTextContent('下の「雛形の状況」の行')
+    expect(screen.getByRole('group')).toHaveTextContent('近い雛形から始めるときは')
+    fireEvent.click(screen.getByRole('button', { name: '段の分け方を見る' }))
+    expect(onSupport).toHaveBeenCalledWith(1)
+    // 選び直せる段に合う雛形があれば, 近い雛形と言わない
+    cleanup()
+    show({
+      problem: {
+        ...own,
+        support: null,
+        parts: partsOf(supportOf('ready'), ROBOT) as unknown as ProblemPart[],
+      },
+    })
+    expect(screen.getByRole('group')).toHaveTextContent('合う雛形から始めるときは')
+    expect(screen.queryByRole('button', { name: '段の分け方を見る' })).toBeNull()
+  })
+
+  it('足りないものは書いた課題の形に任せ, 案内の文では繰り返さない', () => {
     // 要約は, 上の行と重なる 1 文目を省く
     const reason = `雛形の状況: ${ROBOT.text.replace(/^.*?。/, '')}`
     const problem = { ...ownOf(false), support: ROBOT }

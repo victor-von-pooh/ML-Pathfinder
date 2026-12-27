@@ -5,6 +5,7 @@ import { Badge, Card } from '../../components/common'
 import { asksDecision, buildsOrLearns } from '../../lib/decision'
 import { useShortPath } from '../../lib/useShortPath'
 import { STAGE_NAMES } from '../../lib/stage'
+import { noCodeCause } from '../../lib/support'
 import { useDecisionFieldName, useKindName, useNameOf } from '../../lib/useNames'
 
 /** 欄の「詳しく」を開いているか (答えで欄の形が替わっても, 開いたままにするため) */
@@ -1431,7 +1432,8 @@ function HandoffBody({
       <Card title="後続の段階に渡す値">
         <Badge tone="todo">渡すものなし</Badge>
         <p className="mt-2 text-sm text-ink-3">
-          合う雛形が無いので、渡す値はありません。データの分析から推論までの段階は、自分で用意するコードで進めます。
+          {noCodeCause(problem.support)}
+          、渡す値はありません。データの分析から推論までの段階は、自分で用意するコードで進めます。
         </p>
       </Card>
     )

@@ -16,18 +16,19 @@ import { SupportNote, TemplateNotes } from './SupportNote'
 
 afterEach(cleanup)
 
-function show(support: FormSupport, onShapes?: () => void) {
+function show(support: FormSupport, onShapes?: () => void, part?: string) {
   const onParts = vi.fn()
   render(
     <SupportNote
       id="note"
       support={support}
       shapesTitle="どんな形で出しますか"
+      part={part}
       onParts={onParts}
       onShapes={onShapes}
     />,
   )
-  return { onParts, note: screen.getByRole('region', { name: '学習のコードを書き出せるか' }) }
+  return { onParts, note: screen.getByRole('region', { name: /学習のコードを書き出せるか$/ }) }
 }
 
 describe('SupportNote', () => {
@@ -78,7 +79,7 @@ describe('SupportNote', () => {
     show(ORDER)
     expect(stageTexts()).toEqual([
       '「順列やルート」を出す段学習できる残したいもの: 1 件ごとの答え手がかり: 正解がある雛形: ランキング',
-      '「分布」を出す段学習できる残したいもの: 良い解手がかり: 正解がある、報酬や目的関数雛形: 予測する',
+      '「分布」を出す段学習できる残したいもの: 良い解手がかり: 「正解がある」か「報酬や目的関数」雛形: 予測する',
     ])
   })
 
@@ -100,13 +101,30 @@ describe('SupportNote', () => {
     show(PARTLY)
     expect(stageTexts()).toEqual([
       '「クラス」を出す段学習できる雛形: 予測する',
-      '「時系列や波形」を出す段使える雛形がまだ無い',
+      '「時系列や波形」を出す段この答えで使える雛形がまだ無い',
     ])
   })
 
-  it('段に分けた後は, 出すものの形を選び直す問いへも移れる', () => {
+  it('段に分けた後は, 欄の名前に段の名前を入れ, 見出しを段の見出しの下の階層にする', () => {
+    const level = (name: string, at: number) => screen.getByRole('heading', { name, level: at })
+    show(DEFECT)
+    expect(level('学習のコードを書き出せるか', 3)).toBeVisible()
+    expect(level('段の分け方', 4)).toBeVisible()
+    cleanup()
+    const { note } = show(DEFECT, () => undefined, '傷の領域')
+    expect(note).toHaveAccessibleName('「傷の領域」の段の学習のコードを書き出せるか')
+    expect(level('学習のコードを書き出せるか', 4)).toBeVisible()
+    expect(level('段の分け方', 5)).toBeVisible()
+    expect(level('次にできること', 5)).toBeVisible()
+  })
+
+  it('段に分けた後は, 出すものの形を選び直す問いへ移るボタンを, 段を足すボタンより先に出す', () => {
     const onShapes = vi.fn()
     show(DEFECT, onShapes)
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '「どんな形で出しますか」を選び直す',
+      '段を足す欄へ',
+    ])
     fireEvent.click(screen.getByRole('button', { name: '「どんな形で出しますか」を選び直す' }))
     expect(onShapes).toHaveBeenCalledOnce()
   })

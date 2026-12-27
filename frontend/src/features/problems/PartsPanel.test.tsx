@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Problem } from '../../api/types'
+import type { FormSupport, Problem } from '../../api/types'
+import { ROBOT, supportOf } from '../../test/supportSample'
 import { PartsPanel } from './PartsPanel'
 
 afterEach(() => {
@@ -45,19 +46,26 @@ describe('PartsPanel', () => {
   })
 
   it('合う雛形の無い段には、書き出すボタンの代わりに書き出さないと出す', () => {
-    const part = (index: number, name: string, own: boolean) => ({
+    const part = (index: number, name: string, own: boolean, support?: FormSupport) => ({
       index,
       name,
       own,
+      support,
       exportable: !own,
       export_error: null,
       project: null,
     })
     renderPanel({
       ...PROBLEM,
-      parts: [part(0, '潜在空間', true), part(1, '分類', false)],
+      parts: [
+        part(0, '潜在空間', true, ROBOT),
+        part(1, '分類', false),
+        part(2, '予測', true, supportOf('ready')),
+      ],
     } as unknown as Problem)
     expect(screen.getByText('合う雛形が無いので書き出さない')).toBeInTheDocument()
+    // 合う雛形があるのに選ばなかった段では, 合う雛形が無いとは言わない
+    expect(screen.getByText('「合う雛形は無い」を選んだので書き出さない')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: '書き出す' })).toHaveLength(1)
   })
 

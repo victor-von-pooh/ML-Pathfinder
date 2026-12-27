@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import type { FormStage, FormSupport } from '../../api/types'
 import { Badge, Button } from '../../components/common'
@@ -12,38 +12,45 @@ import { splittable } from '../../lib/support'
  * @param id - 要素の id (最後の案内から移る先)
  * @param support - 書き出せるかの答え
  * @param shapesTitle - 出すものの形を選ぶ問いの題
+ * @param part - 段の名前 (段に分けた後だけ. 段ごとに出る欄の名前を分け, 見出しを段の見出しの下の階層にする)
  * @param onParts - 段を足す欄へ移る
- * @param onShapes - 出すものの形を選ぶ問いへ移る (段に分けた後だけ)
+ * @param onShapes - 出すものの形を選ぶ問いへ移る (段に分けた後だけ. 次にすることなので, 段を足すボタンより
+ *   目立たせる)
  */
 export function SupportNote({
   id,
   support,
   shapesTitle,
+  part,
   onParts,
   onShapes,
 }: {
   id: string
   support: FormSupport
   shapesTitle: string
+  part?: string
   onParts: () => void
   onShapes?: () => void
 }) {
-  const titleId = useId()
+  const title = '学習のコードを書き出せるか'
+  const Title = part === undefined ? 'h3' : 'h4'
+  const Heading = part === undefined ? 'h4' : 'h5'
   return (
     <section
       id={id}
       tabIndex={-1}
-      aria-labelledby={titleId}
+      aria-label={part === undefined ? title : `「${part}」の段の${title}`}
       className="mt-4 flex scroll-mt-20 flex-col gap-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
     >
       <div>
-        <h3 id={titleId} className="scroll-mt-24 font-medium">
-          学習のコードを書き出せるか
-        </h3>
+        {/* 下の余白は, 見出しだけでなく, 文の初めも見える幅にする */}
+        <Title id={`${id}-title`} className="scroll-mt-24 scroll-mb-[40vh] font-medium">
+          {title}
+        </Title>
         <p className="mt-1">{support.text}</p>
       </div>
       {splittable(support) && support.stages.length > 0 && (
-        <Block title="段の分け方">
+        <Block title="段の分け方" as={Heading}>
           {/* 後ろに置く段があるので, 返ってきた順のまま番号を付ける */}
           <ol aria-label="段の分け方" className="flex list-decimal flex-col gap-1.5 pl-5">
             {support.stages.map((stage) => (
@@ -59,7 +66,7 @@ export function SupportNote({
         </Block>
       )}
       {support.next.length > 0 && (
-        <Block title="次にできること">
+        <Block title="次にできること" as={Heading}>
           <ul aria-label="次にできること" className="list-disc pl-5">
             {support.next.map((sentence) => (
               <li key={sentence}>{sentence}</li>
@@ -69,14 +76,18 @@ export function SupportNote({
       )}
       {splittable(support) && (
         <div className="flex flex-wrap gap-2">
-          <Button className="h-7 px-2 text-xs" onClick={onParts}>
-            段を足す欄へ
-          </Button>
           {onShapes && (
             <Button className="h-7 px-2 text-xs" onClick={onShapes}>
               {`「${shapesTitle}」を選び直す`}
             </Button>
           )}
+          <Button
+            variant={onShapes ? 'ghost' : 'secondary'}
+            className="h-7 px-2 text-xs"
+            onClick={onParts}
+          >
+            段を足す欄へ
+          </Button>
         </div>
       )}
     </section>
@@ -103,8 +114,12 @@ export function TemplateNotes({ notes }: { notes: string[] }) {
 /** 段のモデルを今ある雛形で学習できるかの短い語 */
 function stageState(stage: FormStage): string {
   if (stage.ready) return '学習できる'
-  return stage.role_name ? 'まだ学習できない' : '使える雛形がまだ無い'
+  return stage.role_name ? 'まだ学習できない' : 'この答えで使える雛形がまだ無い'
 }
+
+/** どれか 1 つを選べばよい答えの並び */
+const anyOf = (labels: string[]) =>
+  labels.length > 1 ? labels.map((label) => `「${label}」`).join('か') : labels.join('')
 
 /**
  * 段で使うものと, 始点にする雛形. 残したいものと手がかりは, 段によって違うときだけ出す (どの段も同じなら,
@@ -115,7 +130,7 @@ function stageState(stage: FormStage): string {
  */
 function StageDetail({ stage, stages }: { stage: FormStage; stages: FormStage[] }) {
   const parted = (axis: 'keeps' | 'clues') => {
-    const chosen = stages.map((one) => one[axis].map(({ label }) => label).join('、'))
+    const chosen = stages.map((one) => anyOf(one[axis].map(({ label }) => label)))
     const used = chosen.filter((text) => text !== '')
     return new Set(used).size > 1 ? chosen[stages.indexOf(stage)] : ''
   }
@@ -135,10 +150,18 @@ function StageDetail({ stage, stages }: { stage: FormStage; stages: FormStage[] 
 }
 
 /** 案内の中の, 見出しの付いたまとまり */
-function Block({ title, children }: { title: string; children: ReactNode }) {
+function Block({
+  title,
+  as: Heading,
+  children,
+}: {
+  title: string
+  as: 'h4' | 'h5'
+  children: ReactNode
+}) {
   return (
     <div>
-      <h4 className="text-xs font-medium text-ink-2">{title}</h4>
+      <Heading className="text-xs font-medium text-ink-2">{title}</Heading>
       <div className="mt-0.5">{children}</div>
     </div>
   )

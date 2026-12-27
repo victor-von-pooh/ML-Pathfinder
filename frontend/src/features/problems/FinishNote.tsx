@@ -6,9 +6,9 @@ import { Link } from 'react-router'
 import type { Problem } from '../../api/types'
 import { Button } from '../../components/common'
 import { withPeriod } from '../../lib/format'
-import { partLabel } from '../../lib/parts'
+import { localOf, partLabel } from '../../lib/parts'
 import { STAGE_NAMES } from '../../lib/stage'
-import { noCodeCause, splittable } from '../../lib/support'
+import { lacking, noCodeCause, splittable } from '../../lib/support'
 import { CopySummary } from './CopySummary'
 import type { ExportAction } from './exportAndGo'
 
@@ -28,7 +28,8 @@ export interface PendingQuestion {
  * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
  * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
  * 「書き出す」と同じ流れ). 合う雛形の無い課題では, 書き出す代わりに, 書いた課題の形を読んでコピーできる
- * ようにする. 書き出さない理由は書いた課題の形に入っているので, 案内の文では繰り返さない
+ * ようにする. 雛形に足りないものは, 書いた課題の形の「雛形の状況」の行に ML-Quest の文で出るので, 案内の文では
+ * その行を指す
  *
  * @param problem - 問題
  * @param pending - 他の節に残っている, まだ答えていない最初の必須の問い (無ければ null)
@@ -94,23 +95,28 @@ export function FinishNote({
       (q) =>
         /^ml\.parts\.\d+\.role$/.test(q.id) && q.choices.some((choice) => choice.value !== q.value),
     )
-    const { support } = problem
+    // 段に分けた問題では, 書き出せるかの答えは段ごとにある. 選び直す道と段の分け方は, 当てはまる最初の段のもの
+    const supports =
+      problem.parts.length > 0 ? problem.parts.map((part) => part.support) : [problem.support]
+    const near = supports[localOf(role?.id ?? '').part ?? 0]
+    const split = supports.findIndex((support) => support && splittable(support))
     written = problem.summary
     text = [
       `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。`,
-      '学習のコードは書き出しません。理由は、下の「学習のコード」の行に書いてあります。',
+      '学習のコードは書き出しません。',
+      supports.some((support) => support && lacking(support))
+        ? '足りないものは、下の「雛形の状況」の行に書いてあります。'
+        : '',
       '下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。',
       role
-        ? `${support?.status === 'ready' ? '合う' : '近い'}雛形から始めるときは、「${role.title}」で選び直せます。`
+        ? `${near?.status === 'ready' ? '合う' : '近い'}雛形から始めるときは、「${role.title}」で選び直せます。`
         : '',
     ].join('')
     action = (
       <>
         <CopySummary id={id} sentences={problem.summary} />
         {role && <Button onClick={() => onJump(role.id)}>雛形を選び直す</Button>}
-        {support && splittable(support) && (
-          <Button onClick={() => onSupport(0)}>段の分け方を見る</Button>
-        )}
+        {split >= 0 && <Button onClick={() => onSupport(split)}>段の分け方を見る</Button>}
       </>
     )
   } else if (problem.uses_ml === false || problem.own) {

@@ -30,8 +30,7 @@ BOTH = {"keeps": ["answers"], "materials": ["image"],
         "shapes": ["class", "located"], "clues": ["labels"]}
 
 # 書き終えた問題の, 問題の設定の段階の短い文
-WRITTEN_SUMMARY = ("課題の形を書き終えました。合う雛形が無いので、学習の"
-                   "コードは書き出しません。")
+WRITTEN_SUMMARY = "課題の形を書き終えました。学習のコードは書き出しません。"
 
 
 @pytest.fixture

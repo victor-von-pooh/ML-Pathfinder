@@ -2307,10 +2307,11 @@ def own_state(waiting: bool) -> tuple[str, str]:
     result: tuple[str, str]
         状態 (none, done) と短い文
     """
-    result = (("none", "合う雛形の無い課題です。残りの問いに答え、直すところを"
-               "直すと、課題の形を書き終えられます。") if waiting
-              else ("done", "課題の形を書き終えました。合う雛形が無いので、"
-                    "学習のコードは書き出しません。"))
+    # 合う雛形があっても「合う雛形は無い」を選べるので, 理由は言わない
+    result = (("none", "残りの問いに答え、直すところを直すと、課題の形を書き"
+               "終えられます。") if waiting
+              else ("done", "課題の形を書き終えました。学習のコードは書き出し"
+                    "ません。"))
 
     return result
 

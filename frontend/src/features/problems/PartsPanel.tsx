@@ -7,6 +7,7 @@ import { useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
 import { Badge, Button, ErrorBox } from '../../components/common'
 import { isChained, partLabel, partTitle } from '../../lib/parts'
+import { noCodeCause } from '../../lib/support'
 import { dropPartDrafts } from '../../lib/textDraft'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -109,7 +110,7 @@ export function PartsPanel({
                   {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
                   <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
                     {part.own ? (
-                      <Badge tone="todo">合う雛形が無いので書き出さない</Badge>
+                      <Badge tone="todo">{`${noCodeCause(part.support)}書き出さない`}</Badge>
                     ) : part.project?.path ? (
                       <>
                         <Badge tone="done">書き出し済み</Badge>

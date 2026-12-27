@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render as plainRender, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as plainRender, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { Choice, Handoff, Info, Names, Problem, Question } from '../../api/types'
 import names from '../../test/names.json'
+import { supportOf } from '../../test/supportSample'
 import { HandoffCard } from './HandoffCard'
 
 /** 名前の表 (/api/names. バックエンドのテストが /api/names と同じ中身かを確かめる) */
@@ -233,9 +234,14 @@ describe('HandoffCard の要点と詳しく', () => {
   it('合う雛形の無い課題は, 渡すものが無いとだけ伝え, 値の表と既製の重みや監視の案内を出さない', () => {
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true }} />)
     expect(screen.getByText('渡すものなし')).toBeVisible()
-    expect(screen.getByText(/合う雛形が無いので、渡す値はありません。/)).toBeVisible()
+    expect(screen.getByText(/^合う雛形が無いので、渡す値はありません。/)).toBeVisible()
     expect(screen.queryByText('詳しく')).toBeNull()
     expect(screen.queryByText(/既製の重み|監視/)).toBeNull()
+    // 合う雛形があるのに選ばなかった課題では, 合う雛形が無いとは言わない
+    cleanup()
+    const support = supportOf('ready')
+    render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true, support }} />)
+    expect(screen.getByText(/^「合う雛形は無い」を選んだので、渡す値はありません。/)).toBeVisible()
   })
 })
 

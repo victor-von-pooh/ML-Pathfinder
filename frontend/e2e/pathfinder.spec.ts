@@ -3302,10 +3302,10 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
   await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
   await expect(page.getByRole('button', { name: /書き出(す|し直す)$/ })).toHaveCount(0)
-  // 書き出さない理由は, 案内の文が指す行と, その次の行に ML-Quest の文で出る
+  // 雛形に足りないものは, 案内の文が指す行に ML-Quest の文で出る
   const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
   const lines = note.getByRole('list', { name: '書いた課題の形' }).getByRole('listitem')
-  await expect(note).toContainText('理由は、下の「学習のコード」の行に書いてあります。')
+  await expect(note).toContainText('足りないものは、下の「雛形の状況」の行に書いてあります。')
   await expect(lines.filter({ hasText: /^学習のコード: / })).toHaveCount(1)
   const state = lines.filter({ hasText: /^雛形の状況: / })
   await expect(state).toHaveCount(1)
@@ -3437,6 +3437,34 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(last).toContainText('残したいもの: 良い解')
     await expect(note.getByRole('button', { name: '段を足す欄へ' })).not.toBeInViewport()
   })
+
+  // 広い画面では案内が次の問いの上に, 狭い画面では画面より高く出る
+  for (const [name, width, height] of [
+    ['広い', 1440, 900],
+    ['狭い', 390, 700],
+  ] as const)
+    test(`${name}画面で前の答えを直して案内が出たら, 案内の見出しを見える所に出す`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      const { note } = await shape(page, '製品の写真から傷の種類を出す', {
+        keeps: ['answers'],
+        materials: ['image'],
+        shapes: ['class'],
+        clues: ['labels'],
+      })
+      await expect(note).toHaveCount(0)
+      await page.getByRole('button', { name: /^どんな形で出しますか、答え: クラス/ }).click()
+      const id = 'ml.parts.0.shapes'
+      const shapes = page.locator(`[id="field-${id}"]`)
+      await shapes.getByRole('button', { name: '修正' }).click()
+      await pickValues(shapes, id, ['dense'])
+      await shapes.getByRole('button', { name: '確定', exact: true }).click()
+      await expect(
+        note.getByRole('heading', { name: '学習のコードを書き出せるか' }),
+      ).toBeInViewport()
+      await expect(note.getByText(/^課題を「クラス」を出す段と/)).toBeInViewport()
+    })
 
   test('段に分ければ学べる課題では, 段の分け方を伝え, 段ごとに答えると 2 つとも書き出せる', async ({
     page,

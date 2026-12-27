@@ -518,6 +518,12 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
   })
 
+  it('一部だけ合う雛形が自動で入ったときは, 自分で選んだときと違って案内を出す', async () => {
+    const role = { ...ROLE, value: 'predict', answered: true, derived: true }
+    renderPage(problemOf([keeps, role, SUCCESS], { support: supportOf('partial') }))
+    expect(await screen.findByRole('region', { name: NAME })).toBeVisible()
+  })
+
   it('段に分ける課題で雛形が自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
     renderPage(
       problemOf([keeps, { ...ROLE, value: 'predict', answered: true, derived: true }, SUCCESS], {
@@ -559,11 +565,24 @@ describe('学習のコードを書き出せるかの案内', () => {
     )
   })
 
-  it('段に分けると, 段ごとの答えで案内を出し, 足した後は前の段の案内へ戻す', async () => {
+  it('段の分け方が出ているときは, 雛形の問いの下に段を足す欄へのボタンを重ねない', async () => {
+    const role = { ...ROLE, value: 'predict', answered: true, derived: true }
+    renderPage(problemOf([keeps, shapes, role, SUCCESS], { support: DEFECT }))
+    const note = await screen.findByRole('region', { name: NAME })
+    expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toEqual([
+      within(note).getByRole('button', { name: '段を足す欄へ' }),
+    ])
+    // 段の分け方が出ない課題では, 雛形の問いの下に出す
+    cleanup()
+    renderPage(problemOf([keeps, shapes, role, SUCCESS], { support: supportOf('ready') }))
+    expect(await screen.findByRole('button', { name: '段を足す欄へ' })).toBeVisible()
+  })
+
+  describe('段に分けた課題', () => {
     const entry = (index: number, name: string, support: typeof DEFECT | null) => ({
       index,
       name,
-      final: index === 1,
+      final: false,
       support,
       handoff: null,
       handoff_error: null,
@@ -574,36 +593,104 @@ describe('学習のコードを書き出せるかの案内', () => {
       open_errors: [],
       requires: [],
     })
-    const second = { ...KEEPS, id: 'ml.parts.1.keeps', part: 1 }
-    const first = [keeps, shapes, ROLE].map((question) => ({ ...question, part: 0 }))
-    const after = problemOf([...first, second, { ...ROLE, id: 'ml.parts.1.role', part: 1 }], {
-      version: 'v2',
-      findings: todo,
-      support: null,
-      parts: [entry(0, '種類', DEFECT), entry(1, '領域', null)],
-      part_types: [typesOf(null, 0), typesOf(null, 0)],
+    /** 段ごとの問い (形まで答えた段か, 答えていない段) */
+    const questionsOf = (part: number, answered: boolean) =>
+      (answered ? [keeps, shapes, ROLE] : [KEEPS, ROLE]).map((question) => ({
+        ...question,
+        id: question.id.replace('.0.', `.${part}.`),
+        part,
+      }))
+    /** 段に分けた問題 (名前ごとの段. support のある段は形まで答えてある) */
+    const chainOf = (version: string, parts: [string, typeof DEFECT | null][]) =>
+      problemOf(
+        parts.flatMap(([, support], index) => questionsOf(index, support !== null)),
+        {
+          version,
+          findings: todo,
+          support: null,
+          parts: parts.map(([name, support], index) => entry(index, name, support)),
+          part_types: parts.map(() => typesOf(null, 0)),
+        },
+      )
+    const noteOf = (name: string) =>
+      screen.getByRole('region', { name: `「${name}」の段の${NAME}` })
+
+    /** 段を足すか消す操作の応答を after にして, 問題を開く */
+    const open = (problem: Problem, after: Problem) => {
+      vi.stubGlobal('confirm', () => true)
+      renderPage(problem)
+      const fetched = vi.mocked(fetch).getMockImplementation()!
+      vi.mocked(fetch).mockImplementation((input, init) =>
+        /\/parts(\/\d+)?$/.test(String(input))
+          ? Promise.resolve(Response.json(after))
+          : fetched(input, init),
+      )
+    }
+    /** 案内のボタンで段を足す欄へ移り, 段を足す */
+    const add = async (note: HTMLElement, name: string) => {
+      fireEvent.click(within(note).getByRole('button', { name: '段を足す欄へ' }))
+      fireEvent.change(await screen.findByLabelText('足す段の名前'), { target: { value: name } })
+      fireEvent.click(screen.getByRole('button', { name: '段を足す' }))
+    }
+
+    it('段ごとの答えで案内を出し, 足した後は前の段の案内へ戻す', async () => {
+      open(
+        problemOf([keeps, shapes, ROLE], { findings: todo, support: DEFECT }),
+        chainOf('v2', [
+          ['種類', DEFECT],
+          ['領域', null],
+        ]),
+      )
+      await add(await screen.findByRole('region', { name: NAME }), '領域')
+      await screen.findByRole('list', { name: '段の並び' })
+      // 段が答え終えていない 2 段目には出さず, 1 段目の案内へ戻って, 形を選び直せる
+      await waitFor(() => expect(noteOf('種類')).toHaveFocus())
+      expect(screen.getAllByRole('region', { name: new RegExp(NAME) })).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: '「どんな形で出しますか」を選び直す' }))
+      await waitFor(() =>
+        expect(document.getElementById(`field-${shapes.id}`)).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      )
     })
-    renderPage(problemOf([keeps, shapes, ROLE], { findings: todo, support: DEFECT }))
-    const fetched = vi.mocked(fetch).getMockImplementation()!
-    vi.mocked(fetch).mockImplementation((input, init) =>
-      String(input).endsWith('/parts')
-        ? Promise.resolve(Response.json(after))
-        : fetched(input, init),
-    )
-    const note = await screen.findByRole('region', { name: NAME })
-    fireEvent.click(within(note).getByRole('button', { name: '段を足す欄へ' }))
-    const name = await screen.findByLabelText('足す段の名前')
-    fireEvent.change(name, { target: { value: '領域' } })
-    fireEvent.click(screen.getByRole('button', { name: '段を足す' }))
-    await screen.findByRole('list', { name: '段の並び' })
-    // 段が答え終えていない 2 段目には出さず, 1 段目の案内へ戻って, 形を選び直せる
-    await waitFor(() => expect(screen.getByRole('region', { name: NAME })).toHaveFocus())
-    fireEvent.click(screen.getByRole('button', { name: '「どんな形で出しますか」を選び直す' }))
-    await waitFor(() =>
-      expect(document.getElementById(`field-${shapes.id}`)).toContainElement(
-        document.activeElement as HTMLElement,
-      ),
-    )
+
+    it('2 段目の案内から段を足すと, 2 段目の案内へ戻す', async () => {
+      const parts: [string, typeof DEFECT | null][] = [
+        ['種類', DEFECT],
+        ['領域', DEFECT],
+      ]
+      open(chainOf('v1', parts), chainOf('v2', [...parts, ['場所', null]]))
+      await screen.findByRole('list', { name: '段の並び' })
+      await add(noteOf('領域'), '場所')
+      await screen.findByRole('button', { name: '「場所」の段を消す' })
+      await waitFor(() => expect(noteOf('領域')).toHaveFocus())
+    })
+
+    it('段を消した後は, 案内へ動かさない', async () => {
+      open(
+        chainOf('v1', [
+          ['種類', DEFECT],
+          ['領域', DEFECT],
+          ['場所', null],
+        ]),
+        chainOf('v2', [
+          ['種類', DEFECT],
+          ['領域', DEFECT],
+        ]),
+      )
+      await screen.findByRole('list', { name: '段の並び' })
+      // 案内から段の欄へ移っていても, 消した後は動かさない
+      fireEvent.click(within(noteOf('領域')).getByRole('button', { name: '段を足す欄へ' }))
+      const moved = vi.spyOn(Element.prototype, 'scrollIntoView')
+      fireEvent.click(screen.getByRole('button', { name: '「場所」の段を消す' }))
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: '「場所」の段を消す' })).toBeNull(),
+      )
+      expect(moved).not.toHaveBeenCalled()
+      expect(noteOf('種類')).not.toHaveFocus()
+      expect(noteOf('領域')).not.toHaveFocus()
+      moved.mockRestore()
+    })
   })
 })
 
