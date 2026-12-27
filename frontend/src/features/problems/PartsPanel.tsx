@@ -7,6 +7,7 @@ import { useApi } from '../../api/client'
 import type { Problem } from '../../api/types'
 import { Badge, Button, ErrorBox } from '../../components/common'
 import { isChained, partLabel, partTitle } from '../../lib/parts'
+import { noCodeCause } from '../../lib/support'
 import { dropPartDrafts } from '../../lib/textDraft'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -73,7 +74,8 @@ export function PartsPanel({
         段
       </h3>
       <p className="text-xs text-ink-2">
-        1 回では答えが出ない課題は、段に分けます。前の段で作ったものを、次の段で使います。
+        1
+        回では答えが出ない課題と、出すものごとに別々に学ぶ課題は、段に分けます。前の段で作ったものを、次の段で使えます。
       </p>
       <details className="mb-2 text-xs text-ink-2">
         <summary className="cursor-pointer">詳しく</summary>
@@ -81,6 +83,7 @@ export function PartsPanel({
           <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
           <li>例: 1 段目で声の潜在空間を作り、2 段目でその潜在空間を使って歌声を作る。</li>
           <li>例: 1 段目で教師のモデルを作り、2 段目で小さいモデルに蒸留する。</li>
+          <li>例: 1 段目で傷の種類を出し、2 段目で傷の領域を出す。</li>
           <li>学習は段ごとにする。</li>
           <li>最終の答えは、最後の段の出力から決める。</li>
         </ul>
@@ -107,7 +110,11 @@ export function PartsPanel({
                   {part.final && <span className="ml-1 text-xs text-ink-3">（最終の答え）</span>}
                   <span className="ml-2 inline-flex flex-wrap items-center gap-1.5 align-middle">
                     {part.own ? (
-                      <Badge tone="todo">合う雛形が無いので書き出さない</Badge>
+                      // 理由は狭い画面で折り返すように, 折り返さない印の外に置く
+                      <>
+                        <span className="text-xs text-ink-3">{noCodeCause(part.support)}</span>
+                        <Badge tone="todo">書き出さない</Badge>
+                      </>
                     ) : part.project?.path ? (
                       <>
                         <Badge tone="done">書き出し済み</Badge>

@@ -819,6 +819,7 @@ def problem_view(
     if chained:
         whole: dict[str, Any] = {
             "own": all(part["own"] for part in parts),
+            "support": None,
             "handoff": None,
             "handoff_error": ("段に分けた問題です。後続の段階に渡す値は"
                               "段ごとに見ます。"),
@@ -865,8 +866,9 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
 
     課題の形の答えの全てを使う雛形が 1 つなら, ML-Quest が役割を自動で入れる.
     近い雛形が無いときも「合う雛形は無い」が入る. 反対に, 型か役割から先に
-    答えた段では, 手元に残したいものが役割から決まる. 答えた覚えの無い答え
-    が入っている理由を, 画面で伝えるため
+    答えた段では, 手元に残したいものが役割から決まる. 観測から動作を決める
+    役割は, 部品の答えで雛形が決まると, その雛形の役割に替わる. 答えた覚えの
+    無い答えが入っている理由を, 画面で伝えるため
 
     Parameters
     ----------
@@ -879,7 +881,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         役割と, 手元に残したいもののうち, 自動で決まった問いの識別子
     """
     # 役割は, ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
-    # 直した役割は, 記録と違うか記録が無い)
+    # 直した役割は, 記録と違うか記録が無い. 観測から動作を決める役割から替
+    # わったときの記録は act)
     ids: set[str] = set()
     chained = ml_quest.is_chained(problem)
     for index, part in enumerate(parts_of(problem)):
@@ -887,13 +890,13 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         role = part.get("role") if isinstance(part, dict) else None
         if role is None:
             continue
+        found = []
         if part.get("keeps") is None:
-            found = "ml.parts.0.keeps"
-        elif part.get(ml_quest.PART_SETTLED) == role:
-            found = "ml.parts.0.role"
-        else:
-            continue
-        ids.add(chained_key(problem, index, found) if chained else found)
+            found.append("ml.parts.0.keeps")
+        if part.get(ml_quest.PART_SETTLED) in (role, "act"):
+            found.append("ml.parts.0.role")
+        ids.update(chained_key(problem, index, key) if chained else key
+                   for key in found)
 
     return ids
 
@@ -961,10 +964,11 @@ def part_view(
     ----------
     view: dict[str, Any]
         index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
-        段か), own (合う雛形が無い段か), handoff, handoff_error, exportable,
-        export_error, skeleton_type, data_table, data_needed (データの分析の
-        段階が要るか. ML-Quest の stage_needs), column_examples, open_errors,
-        project, requires
+        段か), own (合う雛形が無い段か), support (課題の形の答えで学習の
+        コードを書き出せるか. support_of の結果), handoff, handoff_error,
+        exportable, export_error, skeleton_type, data_table, data_needed
+        (データの分析の段階が要るか. ML-Quest の stage_needs),
+        column_examples, open_errors, project, requires
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
     # を足した ML-Quest の handoff(part=...)
@@ -994,6 +998,7 @@ def part_view(
         "final": index == len(problem["ml"]["parts"]) - 1 if chained
         else True,
         "own": ml_quest.is_own(single),
+        "support": support_of(single),
         "handoff": handoff,
         "handoff_error": reason,
         "exportable": export_error is None,
@@ -1011,6 +1016,29 @@ def part_view(
     }
 
     return view
+
+
+def support_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    課題の形の答えで学習のコードを書き出せるかと, 書き出せないときに足りない
+    ものを返す関数
+
+    判定も画面の文も ML-Quest の form_support だけが持ち, ここでは変えない
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    support: Optional[dict[str, Any]]
+        form_support の結果 (残したいもの, 出すものの形, 手がかりの 3 つに
+        答えるまでは None)
+    """
+    support: Optional[dict[str, Any]] = ml_quest.form_support(problem)
+
+    return support
 
 
 def shaped_of(problem: dict[str, Any]) -> bool:
@@ -2279,10 +2307,11 @@ def own_state(waiting: bool) -> tuple[str, str]:
     result: tuple[str, str]
         状態 (none, done) と短い文
     """
-    result = (("none", "合う雛形の無い課題です。残りの問いに答え、直すところを"
-               "直すと、課題の形を書き終えられます。") if waiting
-              else ("done", "課題の形を書き終えました。合う雛形が無いので、"
-                    "学習のコードは書き出しません。"))
+    # 合う雛形があっても「合う雛形は無い」を選べるので, 理由は言わない
+    result = (("none", "残りの問いに答え、直すところを直すと、課題の形を書き"
+               "終えられます。") if waiting
+              else ("done", "課題の形を書き終えました。学習のコードは書き出し"
+                    "ません。"))
 
     return result
 

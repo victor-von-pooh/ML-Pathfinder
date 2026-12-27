@@ -60,6 +60,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { noCodeCause, readyNotes, splittable, supportShown } from '../../lib/support'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
@@ -71,6 +72,7 @@ import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
 import { ShapeDialog } from './ShapeDialog'
+import { SupportNote, TemplateNotes } from './SupportNote'
 
 /** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
 const OWN_ROLE = 'own'
@@ -166,15 +168,18 @@ function RoleParts({ onGo }: { onGo: () => void }) {
 
 /**
  * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
- * ことが分かるようにする
+ * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合う雛形が
+ * あるか無いかを案内に任せる
  */
-function DerivedRole({ question }: { question: Question }) {
+function DerivedRole({ question, explained }: { question: Question; explained: boolean }) {
   if (!question.derived) return null
   return (
     <p className="mt-2 text-xs text-ink-2">
       {question.value === OWN_ROLE
-        ? '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
-        : '上の答えの全てを使う雛形があったので、この答えは自動で入りました。違うときは、選び直せます。'}
+        ? explained
+          ? '上の理由で、「合う雛形は無い」が自動で入りました。'
+          : '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
+        : `${explained ? '' : '上の答えの全てを使う雛形があったので、'}この答えは自動で入りました。違うときは、選び直せます。`}
     </p>
   )
 }
@@ -237,9 +242,20 @@ function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   jumping.current = null
   const field = document.getElementById(`field-${target.id}`)
   if (!field || field.closest('[hidden]')) return
-  field.scrollIntoView({ block: 'center' })
+  // 案内は狭い画面の高さに収まらないことがあるので, 頭から見せる
+  field.scrollIntoView({ block: target.id.startsWith(SUPPORT) ? 'start' : 'center' })
   ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
+
+/** 学習のコードを書き出せるかの案内へ移るときの目印の識別子の頭 */
+const SUPPORT = 'support-'
+
+/** 段の, 学習のコードを書き出せるかの案内へ移るときの目印の識別子 */
+const supportId = (index: number) => `${SUPPORT}${index}`
+
+/** 段の, 学習のコードを書き出せるかの答え (段に分けていなければ, 問題の答え) */
+const supportAt = (problem: Problem | undefined, index: number) =>
+  problem && problem.parts.length > 0 ? problem.parts[index]?.support : problem?.support
 
 /** 段の名前の並び (前後で名前が変わったかを比べるために, 文字にする) */
 const partNames = (problem: Problem | undefined) =>
@@ -911,11 +927,24 @@ export function ProblemPage() {
   }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
   // 次に答える問いに答えて保存できたとき, 画面を動かすための記録 (動かす所は advancing の効果の欄).
   // 保存できた答えの問題のバージョンと, 答える前の次に答える問い (次に答える問いが無かったときは空の
-  // 文字). 保存に失敗したときは入れない
-  const advancing = useRef<{ from: string; version: string } | null>(null)
-  const advanceFrom = (view: Problem, from: string | null) => {
-    advancing.current = from === null ? null : { from, version: view.version }
+  // 文字. 次に答える問いへ動かさないときは null). 保存に失敗したときは入れない. stay は, 次に答える問いへ
+  // 動かさないときに見せる要素. note は, 保存の前に学習のコードを書き出せるかの案内が出ていないか, 案内の文が
+  // 変わった段 (保存の後に案内が出ていれば見せる)
+  const advancing = useRef<{
+    from: string | null
+    version: string
+    stay?: string
+    note?: number
+  } | null>(null)
+  const advanceFrom = (
+    view: Problem,
+    from: string | null,
+    show: { stay?: string; note?: number } = {},
+  ) => {
+    advancing.current = { from, version: view.version, ...show }
   }
+  // 段を足す欄へ移るボタンを押した, 学習のコードを書き出せるかの案内の段 (案内から移っていなければ null)
+  const addingFrom = useRef<number | null>(null)
   const answer = useMutation({
     mutationKey: editing,
     // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
@@ -943,7 +972,16 @@ export function ProblemPage() {
     onError: (error, { problem, question }) => record(problem, question, true, error.message),
     onSuccess: (view, { problem, question, advance }) => {
       record(problem, question, false)
-      if (problem === id) advanceFrom(view, advance === true ? question : null)
+      if (problem === id) {
+        const part = localOf(question).part
+        const before = client.getQueryData<Problem>(['problem', problem])
+        // 案内が出ていて, 文も変わらなければ動かさない (関係の無い問いに答えた所から離さないため)
+        const kept =
+          part === null ||
+          (document.getElementById(`field-${supportId(part)}`) !== null &&
+            supportAt(before, part)?.text === supportAt(view, part)?.text)
+        advanceFrom(view, advance === true ? question : null, { note: kept ? undefined : part })
+      }
       const saved = view.questions.find((q) => q.id === question)
       const title = saved?.title ?? ''
       // 流れで問う任意の問いの答えを消したら, 「答えない」を選んだことにする (次に答える問いに
@@ -1226,8 +1264,10 @@ export function ProblemPage() {
       pane?.focus({ preventScroll: true })
     })
   }
-  // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある)
-  const goParts = () => {
+  // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある). from は, 案内の
+  // ボタンで移るときの, 案内の段
+  const goParts = (from: number | null = null) => {
+    addingFrom.current = from
     const go = () => {
       const input = document.getElementById('part-name')
       const panel = document.getElementById('parts-title')
@@ -1264,7 +1304,7 @@ export function ProblemPage() {
   // 次に答える問いに答えて保存できたら, 次に答える問いが替わったとき, その問いの頭 (無ければ節を終えた
   // ときの「先へ進む」) を見える所に出す. 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 動かさない
   // と次の問いが画面の外に出るため. 頭が見えていれば動かさない. 前の答えを直したときも, 直した所を
-  // 見ているので動かさない. 描く前に動かす (隠れた形が一瞬見えないように).
+  // 見ているので, 案内が新しく出たか文が変わったときのほかは動かさない. 描く前に動かす (隠れた形が一瞬見えないように).
   // advancing は保存できた結果が描かれたときだけ 1 回使う. 保存に失敗したときは入れないので, 後の他の
   // 読み直しで画面を動かさない
   useLayoutEffect(() => {
@@ -1277,12 +1317,25 @@ export function ProblemPage() {
     }
     advancing.current = null
     const next = document.querySelector<HTMLElement>('[data-next-question] [id^="field-"]')
-    const stays = asked.from === '' ? next === null : next?.id === `field-${asked.from}`
-    if (stays) return
-    const head =
-      next?.closest('[data-next-question]')?.querySelector('[id^="n-"]') ??
-      document.getElementById('field-section-forward')
-    head?.scrollIntoView({ block: 'nearest' })
+    const stays =
+      asked.from === null ||
+      (asked.from === '' ? next === null : next?.id === `field-${asked.from}`)
+    if (stays) {
+      const kept = asked.stay === undefined ? null : document.getElementById(asked.stay)
+      kept?.scrollIntoView({ block: 'start' })
+      kept?.focus({ preventScroll: true })
+    } else {
+      const head =
+        next?.closest('[data-next-question]')?.querySelector('[id^="n-"]') ??
+        document.getElementById('field-section-forward')
+      head?.scrollIntoView({ block: 'nearest' })
+    }
+    // 保存で新しく出たか文が変わった案内は, 答えた問いと次の問いの間に入るので, 前の答えを直したときも見える所に出す. 画面
+    // より高い案内を nearest で出すと下の端に揃うので, 見出しを出す
+    if (asked.note !== undefined)
+      document
+        .getElementById(`field-${supportId(asked.note)}-title`)
+        ?.scrollIntoView({ block: 'nearest' })
   }, [query.data])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
@@ -1476,6 +1529,14 @@ export function ProblemPage() {
     if (adjusting) openAdjust()
     if (target.section !== section) select(target.section)
     else if (!unfold && !opening && !adjusting) focusJumpTo(jumping, section)
+  }
+  // 学習のコードを書き出せるかの案内 (雛形の問いの前) へ移る
+  const goSupport = (index: number) => {
+    const target = problem.questions.find((q) => q.id === `ml.parts.${index}.role`)
+    if (!target) return
+    jumping.current = { id: supportId(index), section: target.section }
+    if (target.section !== section) select(target.section)
+    else focusJumpTo(jumping, section)
   }
   const closeRename = () => {
     setRenaming(null)
@@ -1768,7 +1829,18 @@ export function ProblemPage() {
           dropHere(null)
           // 段を足すと, 足した段の最初の問いが次に答える問いになる (段の欄は画面の下にあるので,
           // 動かさないと新しい問いが画面の外に出る). 消したときは動かさない
-          advanceFrom(view, removed === undefined ? (nextHere?.id ?? '') : null)
+          // 段の分け方の案内から足したときは, 足した後にすることを書いた, その案内へ戻す. 案内から足して
+          // いなくても, 次に答える問いが前の段のまま替わらなければ, 前の段の案内を見せる
+          const pressed = addingFrom.current
+          addingFrom.current = null
+          const at = pressed ?? localOf(nextHere?.id ?? '').part ?? 0
+          const support = view.parts[at]?.support
+          const guided = support !== undefined && support !== null && splittable(support)
+          if (removed !== undefined) advanceFrom(view, null)
+          else
+            advanceFrom(view, guided && pressed !== null ? null : (nextHere?.id ?? ''), {
+              stay: guided ? `field-${supportId(at)}` : undefined,
+            })
           store(view, '段を変えたので、')
           note(view, '段')
         }}
@@ -1797,6 +1869,14 @@ export function ProblemPage() {
     const typeIndex = localOf(question.id).part ?? 0
     const pairHere = /^ml\.parts\.\d+\.keeps$/.test(question.id) ? typePairs[typeIndex] : undefined
     const typePair = pairHere && pairHere.types.length > 0 ? pairHere : undefined
+    // 雛形の問いの前に, 課題の形の答えで学習のコードを書き出せるかを出す (形に答え終えた所で, 足りないものと
+    // 次にすることが分かるように)
+    const isRole = /^ml\.parts\.\d+\.role$/.test(question.id)
+    const split = part === null ? undefined : problem.parts[part]
+    const found = isRole ? (part === null ? problem : split)?.support : undefined
+    const chosen = question.answered && !question.derived && question.value !== OWN_ROLE
+    const support = supportShown(found, chosen) ? found : undefined
+    const shapesQuestion = problem.questions.find((q) => q.id === `ml.parts.${typeIndex}.shapes`)
     const collapsed = question.section === section && collapsedOf(question)
     // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
     // 名前を書く欄のときは, 「確定」で全ての名前をまとめて保存するので, 文の問いと
@@ -1846,6 +1926,20 @@ export function ProblemPage() {
                 const target = findingQuestion(problem, findingId)
                 if (target) jump(target.id)
               }}
+            />
+          </div>
+        )}
+        {support && (
+          <div hidden={question.section !== section}>
+            <SupportNote
+              id={`field-${supportId(typeIndex)}`}
+              support={support}
+              shapesTitle={shapesQuestion?.title ?? ''}
+              part={split && partLabel(split)}
+              onParts={() => goParts(typeIndex)}
+              onShapes={
+                chained && shapesQuestion !== undefined ? () => jump(shapesQuestion.id) : undefined
+              }
             />
           </div>
         )}
@@ -2056,12 +2150,14 @@ export function ProblemPage() {
               </Button>
             </div>
           )}
-          {/^ml\.parts\.\d+\.role$/.test(question.id) && <DerivedRole question={question} />}
+          {isRole && <DerivedRole question={question} explained={support !== undefined} />}
+          {isRole && <TemplateNotes notes={readyNotes(found, question.value)} />}
           {question.id === 'ml.parts.0.keeps' && !chained && (
-            <ExtraMlRows problem={problem} onGo={goParts} />
+            <ExtraMlRows problem={problem} onGo={() => goParts()} />
           )}
-          {/^ml\.parts\.\d+\.role$/.test(question.id) && question.answered && (
-            <RoleParts onGo={goParts} />
+          {/* 段の分け方を上に出しているときは, 段を足す欄へのボタンを重ねない */}
+          {isRole && question.answered && !(support && splittable(support)) && (
+            <RoleParts onGo={() => goParts()} />
           )}
           {/^ml\.parts\.\d+\.target\.column$/.test(question.id) && (
             <TargetExtra
@@ -2246,7 +2342,7 @@ export function ProblemPage() {
               {problem.written && (
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
                   <p className="flex-[1_1_16rem]">
-                    課題の形を書き終えました。合う雛形が無いので、学習のコードは書き出しません。
+                    課題の形を書き終えました。学習のコードは書き出しません。
                   </p>
                   <Button icon={ArrowRight} onClick={goSummary}>
                     書いた課題の形を読む
@@ -2260,7 +2356,10 @@ export function ProblemPage() {
                   <p className="flex-[1_1_16rem]">
                     {withoutMl
                       ? '機械学習を使わないと決めました。'
-                      : '合う雛形が無いので、学習のコードは書き出さず、課題の形を書き残します。'}
+                      : `${
+                          // 段に分けた問題では, 理由は段ごとに違うので段の並びに任せる
+                          problem.parts.length > 0 ? '' : `${noCodeCause(problem.support)}、`
+                        }学習のコードは書き出さず、課題の形を書き残します。`}
                     {firstLeft
                       ? `${
                           firstLeft.section === section
@@ -2431,6 +2530,7 @@ export function ProblemPage() {
                     go={go}
                     onJump={jump}
                     onSection={select}
+                    onSupport={goSupport}
                     onExport={(index) => {
                       // ダイアログで書き出すので, 主なボタンで出たエラーは消す
                       goWrite.reset()

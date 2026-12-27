@@ -499,6 +499,65 @@ export type SkeletonType =
   | 'assembly'
   | 'column'
 
+/** 課題の形の答えの 1 つ (axis は手元に残したいもの, 材料などの答えた所. 名前はどれも画面の言葉) */
+export interface FormValue {
+  axis: string
+  axis_name: string
+  value: string
+  label: string
+}
+
+/**
+ * 課題の形の答えを雛形が使えるか. used は今の候補の雛形が使う, apart は使う雛形があるがほかの答えとの
+ * 組み合わせではまだ使えない, absent は使う雛形が 1 つも無い, own_words は自分の言葉の答えなので判定できない
+ */
+export type FormState = 'used' | 'apart' | 'absent' | 'own_words'
+
+/** 段で使う, 課題の形の答えの 1 つ */
+export type StageValue = Pick<FormValue, 'value' | 'label'>
+
+/** 出すものごとに分けた段の案の 1 つ */
+export interface FormStage {
+  /** この段が出すものの形 (値と画面の名前) */
+  shapes: string[]
+  labels: string[]
+  /** この段で使う, 残したいものと手がかり (段ごとに選び直すものが無いか, 始点の雛形が無ければ空) */
+  keeps: StageValue[]
+  clues: StageValue[]
+  /** この段の始点にする雛形の役割 (無ければ null) */
+  role: string | null
+  role_name: string | null
+  /** この段だけの課題にすれば, 答えの全てを使う雛形があるか */
+  ready: boolean
+}
+
+/** 課題の形の答えで学習のコードを書き出せるかと, 書き出せないときに足りないもの (ML-Quest の form_support) */
+export interface FormSupport {
+  /**
+   * ready は答えの全てを使う雛形がある, partial は近い雛形があるが使わない答えがある, stages と some_stages は
+   * 段に分ければ出すものの全てか一部を学べる, untrained は学習しない, missing は始点にできる雛形も無い
+   */
+  status: 'ready' | 'partial' | 'stages' | 'some_stages' | 'untrained' | 'missing'
+  /** 使えるか始点にできる雛形と, その雛形が使わない答え (答えた所の名前から値) */
+  templates: {
+    role: string
+    role_name: string
+    kind: string | null
+    unused: Record<string, string[]>
+  }[]
+  values: (FormValue & { state: FormState })[]
+  /** 雛形が要るのに, 答えに無いもの */
+  needs: FormValue[]
+  /** 段の分け方 (stages と some_stages のときだけ. ほかでは空). 後ろに置く段があるので, 並べ替えない */
+  stages: FormStage[]
+  /** 雛形が出せないものなど, ready でも必ず見せる注意の文 (ほかでは空) */
+  notes: string[]
+  /** 結論の文 */
+  text: string
+  /** 次にできることの文 */
+  next: string[]
+}
+
 /** 問題の設定の全て */
 export interface Problem {
   id: string
@@ -557,6 +616,11 @@ export interface Problem {
    * プロジェクトは書き出さず, 書いた課題の形を残して終える. 古いバックエンドでは無い
    */
   own?: boolean
+  /**
+   * 課題の形の答えで学習のコードを書き出せるか (残したいもの, 出すものの形, 手がかりに答えるまでは null.
+   * 段に分けた問題では null で, 段ごとの parts の値を見る). 古いバックエンドでは無い
+   */
+  support?: FormSupport | null
   /** 合う雛形の無い課題の形を書き終えたか (必須の問いと直すところが残っていないか) */
   written?: boolean
   /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
@@ -624,6 +688,8 @@ export interface ProblemPart {
   final: boolean
   /** 合う雛形の無い段か (学習のプロジェクトを書き出さない). 古いバックエンドでは無い */
   own?: boolean
+  /** この段の課題の形の答えで学習のコードを書き出せるか. 古いバックエンドでは無い */
+  support?: FormSupport | null
   /** 段の筋道の文 (ML-Quest の describe に段を渡した結果). 古いバックエンドでは無い */
   summary?: string[]
   handoff: Handoff | null
