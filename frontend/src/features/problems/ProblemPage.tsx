@@ -634,6 +634,8 @@ interface Sent {
   problem: string
   question: string
   value: unknown
+  /** 次に答える問いへの答えか (保存できたら, 替わった次の問いを見える所に出す) */
+  advance?: boolean
 }
 
 /** 読み方を取った他の段の名前 (無ければ null) */
@@ -900,6 +902,13 @@ export function ProblemPage() {
     for (const q of ids) if (!done.has(q) && asked.has(q)) sendDecline(q)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- まだ送っていない記録とバックエンドの記録が変わったときだけ送り直す
   }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
+  // 次に答える問いに答えて保存できたとき, 画面を動かすための記録 (動かす所は advancing の効果の欄).
+  // 保存できた答えの問題のバージョンと, 答える前の次に答える問い (次に答える問いが無かったときは空の
+  // 文字). 保存に失敗したときは入れない
+  const advancing = useRef<{ from: string; version: string } | null>(null)
+  const advanceFrom = (view: Problem, from: string | null) => {
+    advancing.current = from === null ? null : { from, version: view.version }
+  }
   const answer = useMutation({
     mutationKey: editing,
     // problem は答えの送り先の問題 (保存の途中で別の問題へ移っても, 取り違えないため)
@@ -925,8 +934,9 @@ export function ProblemPage() {
           : rest
       }),
     onError: (error, { problem, question }) => record(problem, question, true, error.message),
-    onSuccess: (view, { problem, question }) => {
+    onSuccess: (view, { problem, question, advance }) => {
       record(problem, question, false)
+      if (problem === id) advanceFrom(view, advance === true ? question : null)
       const saved = view.questions.find((q) => q.id === question)
       const title = saved?.title ?? ''
       // 流れで問う任意の問いの答えを消したら, 「答えない」を選んだことにする (次に答える問いに
@@ -957,6 +967,8 @@ export function ProblemPage() {
     }: {
       path: string
       part: number | null
+      /** 次に答える問いへの答えのとき, その問いの識別子 */
+      advance?: string
     }): Promise<{ view: Problem } | { shaping: Shaping }> => {
       const found = await api.shape(id, path, part).catch(() => null)
       const shape = found?.shape ?? null
@@ -994,11 +1006,12 @@ export function ProblemPage() {
     },
     // 前の「読み方を変える」のエラーを片付ける
     onMutate: () => reshape.reset(),
-    onSuccess: (result) => {
+    onSuccess: (result, { advance }) => {
       if ('shaping' in result) {
         setShaping(result.shaping)
         return
       }
+      advanceFrom(result.view, advance ?? null)
       store(result.view, '手元のデータを入れたので、')
       note(result.view, '手元のデータはどこにありますか')
     },
@@ -1241,17 +1254,24 @@ export function ProblemPage() {
   useEffect(() => {
     focusJumpTo(jumping, section)
   }, [section, revealed, declinedCount, choosing, expanded, forced])
-  // 次に答える問いに答えて, 次に答える問いが替わったら, その問いの頭 (無ければ節を終えたときの
-  // 「先へ進む」) を見える所に出す. 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 出さないと次の
-  // 問いが画面の上に隠れるため. 頭が見えていれば動かさない. 前の答えを直したときも, 直した所を
-  // 見ているので動かさない. 描く前に動かす (隠れた形が一瞬見えないように). advancing の値は, 答える
-  // 前の次に答える問い (次に答える問いが無かったときは空の文字. 動かさないときは null)
-  const advancing = useRef<string | null>(null)
+  // 次に答える問いに答えて保存できたら, 次に答える問いが替わったとき, その問いの頭 (無ければ節を終えた
+  // ときの「先へ進む」) を見える所に出す. 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 動かさない
+  // と次の問いが画面の外に出るため. 頭が見えていれば動かさない. 前の答えを直したときも, 直した所を
+  // 見ているので動かさない. 描く前に動かす (隠れた形が一瞬見えないように).
+  // advancing は保存できた結果が描かれたときだけ 1 回使う. 保存に失敗したときは入れないので, 後の他の
+  // 読み直しで画面を動かさない
   useLayoutEffect(() => {
-    if (advancing.current === null) return
-    const next = document.querySelector<HTMLElement>('[data-next-question] [id^="field-"]')
-    if (advancing.current !== '' && next?.id === `field-${advancing.current}`) return
+    const asked = advancing.current
+    if (asked === null) return
+    // 別の結果が描かれたときは, 保存した結果のことでなくなっているので動かさない
+    if (query.data?.version !== asked.version) {
+      advancing.current = null
+      return
+    }
     advancing.current = null
+    const next = document.querySelector<HTMLElement>('[data-next-question] [id^="field-"]')
+    const stays = asked.from === '' ? next === null : next?.id === `field-${asked.from}`
+    if (stays) return
     const head =
       next?.closest('[data-next-question]')?.querySelector('[id^="n-"]') ??
       document.getElementById('field-section-forward')
@@ -1740,8 +1760,8 @@ export function ProblemPage() {
           // バックエンドが記録に対して行う)
           dropHere(null)
           // 段を足すと, 足した段の最初の問いが次に答える問いになる (段の欄は画面の下にあるので,
-          // そのままでは新しい問いが画面の外に出る)
-          advancing.current = nextHere?.id ?? ''
+          // 動かさないと新しい問いが画面の外に出る). 消したときは動かさない
+          advanceFrom(view, removed === undefined ? (nextHere?.id ?? '') : null)
           // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に通知する
           // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
           onProjectsChange()
@@ -1812,7 +1832,7 @@ export function ProblemPage() {
               onOpen={() => setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))}
               onSaved={(view) => {
                 // 初めて型を選ぶと, 型が答えを入れるので次に答える問いが替わる
-                advancing.current = typePair.state.value === null ? (nextHere?.id ?? '') : null
+                advanceFrom(view, typePair.state.value === null ? (nextHere?.id ?? '') : null)
                 // 型を入れ直したら, 開いていた問いを閉じ直す
                 setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
                 store(view, typeCause(problem, view))
@@ -1843,7 +1863,7 @@ export function ProblemPage() {
           className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
         >
           {isNext && (
-            // 余白は, 上は前の答えの終わりが, 下は問いの題と欄の初めが見える幅
+            // 上の余白は前の答えの終わりが, 下の余白は問いの題と欄の初めが見える幅にする
             <p
               id={`n-${question.id}`}
               className="mt-3 scroll-mt-20 scroll-mb-[40vh] text-xs font-medium text-accent-text"
@@ -1909,10 +1929,7 @@ export function ProblemPage() {
               candidates={candidatesOf(question.id)}
               onAttach={
                 isSource(question.id)
-                  ? (path) => {
-                      advancing.current = isNext ? question.id : null
-                      pick.mutate({ path, part })
-                    }
+                  ? (path) => pick.mutate({ path, part, advance: isNext ? question.id : undefined })
                   : undefined
               }
               onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
@@ -1935,8 +1952,7 @@ export function ProblemPage() {
                 if (checkable && (isNext || choosingId === question.id))
                   setChoosing(value === null ? null : `${id}:${question.id}`)
                 setLastAnswered(`${id}:${question.id}`)
-                advancing.current = isNext ? question.id : null
-                answer.mutate({ problem: id, question: question.id, value })
+                answer.mutate({ problem: id, question: question.id, value, advance: isNext })
               }}
               onReadColumns={
                 isColumns(question.id)
