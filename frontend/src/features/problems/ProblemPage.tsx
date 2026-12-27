@@ -576,7 +576,7 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : blockingTarget
                 ? '必須の問いには全て答えました。'
-                : isUnchecked(problem)
+                : isUnchecked(problem) || problem.reread?.length
                   ? '必須の問いには全て答えました。'
                   : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
           </p>
@@ -1432,9 +1432,10 @@ export function ProblemPage() {
           ? 0
           : null
       // 機械学習を使わない問題は書き出さず, 要点の欄に終えたことか残りを出すので, ダイアログも通知も出さない
-      // 合う雛形の無い問題と段も同じ
+      // 合う雛形の無い問題と段も同じ. データの読み直しが要る間も, 書き出せない理由を要点の欄に出す
       const own = loaded.own === true || (index !== null && loaded.parts[index]?.own === true)
-      if (loaded.uses_ml === false || own) setExportMissed(null)
+      const stale = loaded.reread?.some((item) => (item.part ?? 0) === index)
+      if (loaded.uses_ml === false || own || stale) setExportMissed(null)
       else if (index === null) setExportMissed(loaded.id)
       else if (isChained(loaded)) setExporting(index)
       else setExporting(true)
