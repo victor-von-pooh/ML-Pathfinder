@@ -9,6 +9,7 @@ from typing import Any
 import ml_quest
 import pandas as pd
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from ml_pathfinder.app import create_app
@@ -198,6 +199,32 @@ def attached(client: TestClient, url: str, path: Path) -> dict:
     view: dict = response.json()
 
     return view
+
+
+def exported(client: TestClient, url: str, path: Path) -> tuple[int, dict]:
+    """
+    直すところが残っていても, 学習のプロジェクトを書き出す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+    path: Path
+        書き出す場所
+
+    Returns
+    ----------
+    result: tuple[int, dict]
+        返った番号と中身
+    """
+    response = client.post(f"{url}/project", json={
+        "path": str(path), "accept_errors": True
+    })
+    result = response.status_code, response.json()
+
+    return result
 
 
 def values_of(view: dict, keys: list[str]) -> dict[str, Any]:
@@ -454,3 +481,71 @@ def test_missing_data_is_told(client: TestClient, tmp_path: Path) -> None:
     assert keys[0] != keys[1]
     assert client.post("/api/problems/none/data/reread",
                        json={}).status_code == 404
+
+
+def test_stale_data_is_not_exported(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    読み方に関わる答えが変わったら, 読み直すまで書き出せない. 答えを元に戻す
+    か, 読み直すと書き出せる. 読み直しが要るかを確認できないだけなら止めない
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替えの道具
+
+    Returns
+    ----------
+    None
+    """
+    url = opened(client)
+    attached(client, url, write_table(tmp_path / "s.csv"))
+    answered(client, url, {**FORECAST, f"{PART}.target.column": "sales",
+                           f"{PART}.horizon": 1,
+                           f"{PART}.method": "scratch",
+                           f"{PART}.unit": "row",
+                           f"{PART}.output": "value",
+                           f"{PART}.target.source": "column",
+                           f"{PART}.available_lag": 1,
+                           "information.known": ["month"],
+                           f"{PART}.evaluation.metric": "mae"})
+    ready = client.post(f"{url}/data/reread", json={}).json()["view"]
+    assert ready["exportable"], ready["export_error"]
+
+    column = f"{PART}.time_column"
+    view = answered(client, url, {column: "day"})
+    assert not view["exportable"]
+    for words in ("「時刻の列はどれですか」", "データを読み直してから",
+                  "答えを元に戻すか、データを入れ直す"):
+        assert words in view["export_error"]
+    assert exported(client, url, tmp_path / "early") == (
+        400, {"detail": view["export_error"]}
+    )
+    assert not (tmp_path / "early").exists()
+
+    # 元のデータが消えていても, 答えを元に戻せば書き出せる
+    assert answered(client, url, {column: "month"})["exportable"]
+    answered(client, url, {column: "day"})
+    with monkeypatch.context() as patch:
+        patch.setattr(ml_quest, "stale_reading", lambda _: {}["key"])
+        view = client.get(url).json()
+        assert view["exportable"]
+        assert [item["key"] for item in view["failed"]] == ["reread"]
+        assert exported(client, url, tmp_path / "unknown")[0] == 200
+
+    assert client.post(f"{url}/data/reread", json={}).json()["view"][
+        "exportable"
+    ]
+    assert exported(client, url, tmp_path / "read")[0] == 200
+    saved = yaml.safe_load(
+        (tmp_path / "read" / "problem.yaml").read_text(encoding="utf-8")
+    )
+    recipe = ml_quest.recipe_from(saved)["recipe"]
+    assert "86400s" in json.dumps(recipe) and "2678400s" not in json.dumps(
+        recipe
+    )

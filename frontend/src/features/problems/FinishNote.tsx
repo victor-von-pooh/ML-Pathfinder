@@ -200,6 +200,11 @@ export function FinishNote({
   } else if (errorCount > 0) {
     text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。${unlinked}`
     action = fix
+  } else if (problem.reread?.length) {
+    // データを読み直すまで書き出せない. 読み直すボタンは, 問いのカードの下の端の案内に出ている
+    text = `全ての問いに答えましたが、まだ書き出せません。${
+      problem.export_error ? withPeriod(problem.export_error) : ''
+    }`
   } else {
     // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の雛形や作り方などの答えから決まる
     // (節の名前は ML-Quest から来る. 名前が無い応答では番号だけで指す)

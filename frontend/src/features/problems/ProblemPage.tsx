@@ -543,7 +543,7 @@ function FindingsCard({
     return (
       <li
         key={`${finding.id}:${finding.message}`}
-        className="rounded-lg border border-line px-3 py-2 text-sm"
+        className="rounded-lg border border-line px-3 py-2 text-sm [overflow-wrap:anywhere]"
       >
         <span className="mr-1.5 align-middle">
           <Badge tone={LEVEL_TONE[finding.level]}>{LEVEL_NAMES[finding.level]}</Badge>

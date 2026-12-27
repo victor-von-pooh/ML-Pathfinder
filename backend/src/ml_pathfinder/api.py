@@ -313,6 +313,9 @@ def get_store(request: Request) -> Store:
 # ML-Quest が既にあるファイルの文に添える, 上書きの引数の名前
 OVERWRITE_HINT = " (上書きするなら overwrite)"
 
+# 入れたデータの読み直しが要るかを確認できなかったときに, 画面に出す名前
+REREAD_CHECK = "読み直しの要るデータの確認"
+
 
 def user_error(error: Exception) -> HTTPException:
     """
@@ -1075,8 +1078,8 @@ def problem_view(
         "written": not failed and whole["own"] and not any(
             item["level"] == "error" for item in findings),
         "parts": parts,
-        "reread": made(failed, "reread", "読み直しの要るデータの確認", [],
-                       reread_parts, problem),
+        "reread": made(failed, "reread", REREAD_CHECK, [], reread_parts,
+                       problem),
         "part_types": made(failed, "part_types", "型の一覧", [],
                            part_types_of, problem),
         "finished": not failed and finished_without_ml(problem, findings),
@@ -1148,6 +1151,36 @@ def reread_parts(problem: dict[str, Any]) -> list[dict[str, Any]]:
             parts.append({"part": number, "ids": ids, "key": key})
 
     return parts
+
+
+def stale_message(problem: dict[str, Any]) -> Optional[str]:
+    """
+    入れたデータを読み直すまで書き出せない理由を返す関数
+
+    前の答えで読んだ列や時刻の間隔のまま書き出すと, 学習の設定が今の答えと食
+    い違うため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分けた問題は, 段を取り出したもの)
+
+    Returns
+    ----------
+    message: Optional[str]
+        画面の文 (読み直しが要らなければ None)
+    """
+    stale = ml_quest.stale_reading(problem)
+    if not stale:
+        return None
+    titles = {item["id"]: item["title"]
+              for item in ml_quest.questions(problem)}
+    names = "".join(f"「{titles[key]}」" for key in stale)
+    message = (f"入れたデータの読み方が、{names}の今の答えと合っていません。"
+               "データを読み直してから書き出してください。読み直せないときは、"
+               "答えを元に戻すか、データを入れ直すと書き出せます。")
+
+    return message
 
 
 def derived_ids(problem: dict[str, Any]) -> set[str]:
@@ -1300,6 +1333,9 @@ def part_view(
             raise
         export_error = note_failure(failed, "open_errors",
                                     f"{head}書き出せるかの確認", error)
+    if export_error is None:
+        export_error = made(failed, "reread", REREAD_CHECK, None,
+                            stale_message, single)
     view = {
         "index": index,
         "name": name,
@@ -3460,6 +3496,18 @@ def part_step(
                                "直します。"),
                     "path": (f"{base}?handoff={part}" if section is None
                              else section_path(base, section, part))}
+    # 読み直しが要る間は書き出せないので, 読み方に関わる問いのある節を指す
+    # (読み直すボタンは, どの節にも出る)
+    chosen = current if part is None else scoped(current, part)
+    reason = stale_message(chosen)
+    if reason is not None:
+        key = ml_quest.stale_reading(chosen)[0]
+        key = key if part is None else chained_key(current, part, key)
+        return {"label": "データを読み直す", "detail": reason,
+                "path": section_path(base, next(
+                    item["section"] for item in every if item["id"] == key
+                ), part)}
+
     # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数 export
     # に段の番号. 段が 1 つの問題は 0). 段に分けた問題は, 段の欄のある 5 の節と,
     # 受け渡しの欄でその段を開く
@@ -4950,6 +4998,8 @@ def write_project(
         inspected = (insight_of(problem_id, problem)
                      if ml_quest.project_error(problem) is None else None)
         try:
+            if inspected is not None:
+                refuse_stale_data(problem)
             refuse_open_errors(problem, inspected, body.accept_errors)
             # コピーが保存場所の元の問題の設定を指すように, 元の場所を渡す
             place = store.place(problem_id)
@@ -4973,6 +5023,32 @@ def write_project(
               "project": scoped(recorded, part)["project"]}
 
     return result
+
+
+def refuse_stale_data(problem: dict[str, Any]) -> None:
+    """
+    入れたデータの読み直しが要る間の書き出しを断る関数
+
+    読み直しが要るかを確認できないときは断らない (書き出せないままにしないた
+    め. 確認できないことは, 画面の値の failed で伝える)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分けた問題は, 書き出す段を取り出したもの)
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    HTTPException
+        400 (理由の文)
+    """
+    reason = made([], "reread", REREAD_CHECK, None, stale_message, problem)
+    if reason is not None:
+        raise HTTPException(400, reason)
 
 
 def refuse_open_errors(
