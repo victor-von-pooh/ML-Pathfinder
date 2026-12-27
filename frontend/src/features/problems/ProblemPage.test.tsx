@@ -1834,6 +1834,125 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.queryByRole('button', { name: '選び終えた' })).toBeNull()
   })
 
+  it('「次に答える問い」に答えると, 新しく次になった問いの頭を見える所に出す', async () => {
+    // 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 画面を動かさないと次の問いが画面の外に出る
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const left = {
+      level: 'error' as const,
+      id: 'issue.owner',
+      message: '「誰の課題ですか」に答えてください。',
+    }
+    const before = {
+      ...MIXED,
+      questions: [MIXED.questions[0]!, owner, MIXED.questions[1]!],
+      findings: [MIXED.findings[0]!, left],
+    }
+    const after = {
+      ...before,
+      questions: [
+        { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true },
+        owner,
+        MIXED.questions[1]!,
+      ],
+      findings: [left],
+    }
+    renderMixed(before, after, '/problems/aaaaaaaaaaaa?section=1')
+    confirmText(await screen.findByRole('textbox', { name: '何に困っていますか' }), '廃棄が多い')
+    await screen.findByText('「何に困っていますか」を保存しました。次は「誰の課題ですか」です。')
+    const mark = screen.getByText('次に答える問い')
+    expect(mark.parentElement).toHaveTextContent('誰の課題ですか')
+    expect(scrolled).toContain(mark)
+  })
+
+  it('前の答えを直したときは, 次に答える問いへ画面を動かさない', async () => {
+    // 直した所を見ているので, 次の問いへ連れて行かない
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const findings = [
+      {
+        level: 'error' as const,
+        id: 'issue.owner',
+        message: '「誰の課題ですか」に答えてください。',
+      },
+    ]
+    const before = { ...MIXED, questions: [pain, owner, MIXED.questions[1]!], findings }
+    const after = {
+      ...before,
+      questions: [{ ...pain, value: '売れ残りが多い' }, owner, MIXED.questions[1]!],
+    }
+    renderMixed(before, after, '/problems/aaaaaaaaaaaa?section=1')
+    await openAnswered('何に困っていますか')
+    confirmText(screen.getByRole('textbox', { name: '何に困っていますか' }), '売れ残りが多い')
+    await screen.findByText('「何に困っていますか」を保存しました。次は「誰の課題ですか」です。')
+    expect(scrolled.filter((element) => element.id.startsWith('n-'))).toEqual([])
+  })
+
+  it('保存に失敗した後に他の読み直しで次の問いが替わっても, 画面を動かさない', async () => {
+    // 動かすのは, 保存できた答えが描かれたときだけ
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    const owner = questionOf('issue.owner', 1, '誰の課題ですか')
+    const left = {
+      level: 'error' as const,
+      id: 'issue.owner',
+      message: '「誰の課題ですか」に答えてください。',
+    }
+    const before = {
+      ...MIXED,
+      questions: [MIXED.questions[0]!, owner, MIXED.questions[1]!],
+      findings: [MIXED.findings[0]!, left],
+    }
+    const later = {
+      ...before,
+      version: 'v2',
+      questions: [
+        { ...MIXED.questions[0]!, value: '他のアプリで書いた', answered: true },
+        owner,
+        MIXED.questions[1]!,
+      ],
+      findings: [left],
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers') && init?.method === 'PUT')
+          return Promise.resolve(Response.json({ detail: '保存できません' }, { status: 400 }))
+        return Promise.resolve(Response.json(before))
+      }),
+    )
+    const client = new QueryClient()
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=1']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    confirmText(await screen.findByRole('textbox', { name: '何に困っていますか' }), '廃棄が多い')
+    await screen.findByText(/保存できませんでした。/)
+    // 他のアプリの書き換えで, 次に答える問いが替わった結果が届く
+    act(() => client.setQueryData(['problem', 'aaaaaaaaaaaa'], later))
+    await waitFor(() =>
+      expect(screen.getByText('次に答える問い').parentElement).toHaveTextContent('誰の課題ですか'),
+    )
+    expect(scrolled.filter((element) => element.id.startsWith('n-'))).toEqual([])
+  })
+
   it('必須の問いに全て答えても, 流れで問う任意の問いが残れば先へ進むを出さない', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined
