@@ -53,6 +53,7 @@ import {
   pendingSummary,
   sourceFirst,
   splitTodo,
+  isUnchecked,
 } from '../../lib/findings'
 import { CSV_PATTERN, isShaped } from '../../lib/shape'
 import { fileName, formatTime, nextSectionText, typeCause, withPeriod } from '../../lib/format'
@@ -67,6 +68,7 @@ import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
 import { HandoffCard } from './HandoffCard'
 import { PartsPanel } from './PartsPanel'
+import { FailedNote } from './FailedNote'
 import { PartTypeCard } from './PartTypeCard'
 import { ProjectDialog } from './ProjectDialog'
 import { QuestionField, type SaveResult } from './QuestionField'
@@ -387,7 +389,9 @@ function SectionList({
                   ? `（直す ${errors[s.number]}）`
                   : remainingOf(s)
                     ? `（残り ${remainingOf(s)}）`
-                    : (s.required > 0 || settled(s.number)) && !askLeft(s.number)
+                    : !isUnchecked(problem) &&
+                        (s.required > 0 || settled(s.number)) &&
+                        !askLeft(s.number)
                       ? '（回答済み）'
                       : '（任意）'}
             </option>
@@ -404,6 +408,7 @@ function SectionList({
             const count = errors[section.number] ?? 0
             const remaining = remainingOf(section)
             const done =
+              !isUnchecked(problem) &&
               (section.required > 0 || settled(section.number)) &&
               !askLeft(section.number) &&
               count === 0 &&
@@ -558,7 +563,10 @@ function FindingsCard({
   }
   return (
     // 件数で見出しが変わるので, 区域の名前は変わらない名前にする
-    <Card title={`${name} (${findings.length + reviews.length})`} name={name}>
+    <Card
+      title={isUnchecked(problem) ? name : `${name} (${findings.length + reviews.length})`}
+      name={name}
+    >
       {(next || blockingTarget) && (
         <div className="mb-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <p>
@@ -566,7 +574,9 @@ function FindingsCard({
               ? `まだ答えていない問いが ${left} 問あります。`
               : blockingTarget
                 ? '必須の問いには全て答えました。'
-                : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
+                : isUnchecked(problem)
+                  ? '必須の問いには全て答えました。'
+                  : `必須の問いには全て答えました。任意の問いに答えなくても、${problem.own ? '問題の設定を終えられます' : '書き出せます'}。`}
           </p>
           {blockingTarget ? (
             <p className="mt-1">
@@ -597,7 +607,11 @@ function FindingsCard({
           )}
         </div>
       )}
-      {findings.length > 0 ? (
+      {isUnchecked(problem) ? (
+        <p className="text-sm text-warning-text">
+          直すところを確認できませんでした。画面の上の案内を見て、答えを直してください。
+        </p>
+      ) : findings.length > 0 ? (
         <ul aria-label={name} className="flex flex-col gap-2">
           {findings.map(item)}
         </ul>
@@ -2004,6 +2018,7 @@ export function ProblemPage() {
           <div id={`answer-${question.id}`} hidden={collapsed}>
             <QuestionField
               question={question}
+              unchecked={isUnchecked(problem)}
               problemId={id}
               nextId={isNext ? `n-${question.id}` : undefined}
               columns={columnNamesOf(part)}
@@ -2179,6 +2194,7 @@ export function ProblemPage() {
         title={problem.name}
         subtitle="問いに答え、機械学習に任せる所を決める。"
       />
+      <FailedNote failed={problem.failed ?? []} />
       {/* ① 決める欄. 幅が足りれば, 左の列に節の問い, 右の列 (20rem) に要点と確認を置く (要点が問いを
           押し下げず, 問いの続く間も右の列を使うため). 幅が足りなければ要点, 節の問い, 確認の順に縦に並べる.
           境目は画面の幅でなく, この並びの幅で決める (ML-Studio でチュートリアルの欄を開くと, 段階の画面が
@@ -2195,7 +2211,9 @@ export function ProblemPage() {
                 <StatTile
                   label="確認"
                   value={
-                    errorCount > 0 ? (
+                    isUnchecked(problem) ? (
+                      <span className="text-label-warn-text">確認できません</span>
+                    ) : errorCount > 0 ? (
                       <span className="text-label-fail-text">直す {errorCount} 件</span>
                     ) : warningCount > 0 ? (
                       <span className="text-label-warn-text">見直す {warningCount} 件</span>
@@ -2375,14 +2393,16 @@ export function ProblemPage() {
                             ? 'この節に、まだ答えていない問いがあります。'
                             : `${firstLeft.section} の「${firstLeftTitle}」の節に、まだ答えていない問いがあります。`
                         }答えると、${STAGE_NAMES.problem}を終えられます。`
-                      : errorCount > 0
-                        ? `直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
-                            firstErrorQuestion === undefined
-                              ? '直すところは、確認の欄の一覧から開けます。'
-                              : ''
-                          }`
-                        : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
-                          `確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
+                      : isUnchecked(problem)
+                        ? `直すところを確認できないので、${STAGE_NAMES.problem}を終えられません。画面の上の案内を見て、答えを直してください。`
+                        : errorCount > 0
+                          ? `直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
+                              firstErrorQuestion === undefined
+                                ? '直すところは、確認の欄の一覧から開けます。'
+                                : ''
+                            }`
+                          : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)
+                            `確認の欄に残っている項目を見直すと、${STAGE_NAMES.problem}を終えられます。`}
                   </p>
                   {/* 節の下の答え終えたときの案内と同じ画面に並ぶので, ボタンの名前を分ける */}
                   {firstLeft ? (

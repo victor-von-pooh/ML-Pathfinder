@@ -915,3 +915,31 @@ describe('合う雛形の無い課題', () => {
     expect(screen.queryByText(/書き出す段が見つかりませんでした/)).toBeNull()
   })
 })
+
+describe('確認の一覧を作れないとき', () => {
+  it('合う雛形の無い問題で, 任意の問いに答えなくても終えられるとは案内しない', async () => {
+    const optional = questionOf('constraints.note', 7, '制約はありますか', {
+      required: false,
+      ask: true,
+    })
+    renderPage(
+      problemOf(
+        [
+          { ...KEEPS, value: ['scene'], answered: true },
+          { ...ROLE, value: 'own', answered: true },
+          { ...SUCCESS, value: '速く描ける', answered: true },
+          optional,
+        ],
+        {
+          own: true,
+          left: 0,
+          part_types: [typesOf(null, 0)],
+          failed: [{ key: 'findings', name: '確認の一覧', reason: '理由。' }],
+        },
+      ),
+    )
+
+    expect(await screen.findByText('必須の問いには全て答えました。')).toBeInTheDocument()
+    expect(screen.queryByText(/任意の問いに答えなくても/)).not.toBeInTheDocument()
+  })
+})

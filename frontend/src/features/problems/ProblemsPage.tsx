@@ -34,6 +34,8 @@ function Status({ item }: { item: ProblemItem }) {
         item.progress.answered > 0,
       )}
       {item.errors > 0 && <Badge tone="fail">直すところ {item.errors}</Badge>}
+      {/* 直すところと次の節を隠さないように, 後ろに添える */}
+      {!!item.failed?.length && <Badge tone="fail">画面の一部を作れない</Badge>}
     </span>
   )
 }

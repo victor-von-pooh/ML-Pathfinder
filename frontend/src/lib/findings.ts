@@ -1,6 +1,11 @@
 import type { Finding, Problem, Question } from '../api/types'
 import { localOf, partKey } from './parts'
 
+/** 確認の一覧を作れなかったか (空の一覧を「直すところが無い」と出さないため) */
+export function isUnchecked(problem: Pick<Problem, 'failed'>): boolean {
+  return (problem.failed ?? []).some((item) => item.key === 'findings')
+}
+
 /**
  * 確認の場所の問い. 手元のデータの項目そのもの (data) と元の場所 (data.origin) の確認は,
  * それを直す欄の 5 の「手元のデータはどこにありますか」(data.source) の問い

@@ -14,7 +14,7 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
 from ml_pathfinder import finder
-from ml_pathfinder.api import router
+from ml_pathfinder.api import refuse_unopenable, router
 from ml_pathfinder.settings import get_data_dir
 from ml_pathfinder.store import Store
 from ml_pathfinder.unexpected import install as install_unexpected
@@ -375,7 +375,7 @@ def create_api(
     if problems_dir is None:
         problems_dir = (data_dir or get_data_dir()) / "problems"
     app.state.problems_dir = problems_dir
-    app.state.store = Store(problems_dir)
+    app.state.store = Store(problems_dir, check=refuse_unopenable)
 
     # API の登録
     app.include_router(router)

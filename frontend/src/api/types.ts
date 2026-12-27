@@ -653,11 +653,23 @@ export interface Problem {
   left: number
   /** 段に分けた問題の段ごとの様子 (段が 1 つの問題では空) */
   parts: ProblemPart[]
+  /** 作れなかった画面の値 (無ければ空). 古いバックエンドでは無い */
+  failed?: ViewFailure[]
   /**
    * 段ごとの型 (段の順に並ぶ. 段が 1 つの問題と, 役割にまだ答えていない問題では, 要素は 1 つ).
    * 古いバックエンドでは無い
    */
   part_types?: PartTypePair[]
+}
+
+/** 作れなかった画面の値の 1 つ */
+export interface ViewFailure {
+  /** 作れなかった値を見分ける名前 ('findings' は確認の一覧) */
+  key: string
+  /** 画面に出す値の名前 */
+  name: string
+  /** 作れなかった理由の文 */
+  reason: string
 }
 
 /** 段の型の 1 つ (ML-Quest の PART_TYPES の項目) */
@@ -738,6 +750,8 @@ export interface ProblemItem {
   through: number
   /** 書き出しに要る問いの残りの数 (全ての節を終えていれば 0. 流れで問う任意の問いは数えない. 節の一覧の「残り」の合計) */
   left: number
+  /** 作れなかった画面の値 (無ければ空). 古いバックエンドでは無い */
+  failed?: ViewFailure[]
 }
 
 /** 節, 問題の設定の形のバージョン, 受け渡しの分割など */
