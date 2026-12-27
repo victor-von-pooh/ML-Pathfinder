@@ -2887,6 +2887,11 @@ describe('段に分けた問題', () => {
           sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        // 段を足した応答は段が 1 つ増えた形 (段の並びが変わったことを画面が知るため)
+        if (url.endsWith('/parts') && method === 'POST')
+          return Promise.resolve(
+            Response.json({ ...CHAINED, parts: [...CHAINED.parts, partView(2, '服')] }),
+          )
         return Promise.resolve(Response.json(CHAINED))
       }),
     )
@@ -3012,6 +3017,65 @@ describe('段に分けた問題', () => {
     expect(within(summary).queryByText(/段ごとに書き出します/)).toBeNull()
     expect(within(summary).queryByRole('button', { name: /書き出/ })).toBeNull()
     expect(summary).toHaveTextContent('機械学習を使わないと決めて終えました。')
+  })
+
+  it('段の名前を変える答えを保存したときだけ, 問題の一覧が変わったことを通知する', async () => {
+    // ML-Studio は一覧の段の名前で段の欄と次にすることの帯を出すので, 名前が変わったら知らせる
+    Element.prototype.scrollIntoView = () => undefined
+    let current: Problem = {
+      ...CHAINED,
+      questions: CHAINED.questions.map((q) => ({ ...q, answered: q.value !== null })),
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
+        if (url.endsWith('/answers') && init?.method === 'PUT') {
+          const { id: asked, value } = JSON.parse(String(init.body)) as {
+            id: string
+            value: unknown
+          }
+          current = {
+            ...current,
+            questions: current.questions.map((q) => (q.id === asked ? { ...q, value } : q)),
+            parts:
+              asked === 'ml.parts.0.id'
+                ? [partView(0, String(value)), ...current.parts.slice(1)]
+                : current.parts,
+          }
+        }
+        return Promise.resolve(Response.json(current))
+      }),
+    )
+    const stage: StageValue = {
+      project: null,
+      onProjectChange: () => undefined,
+      onProjectsChange: vi.fn(),
+      embedded: false,
+      onProgressChange: vi.fn(),
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <StageContext.Provider value={stage}>
+          <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa?section=5']}>
+            <Routes>
+              <Route path="/problems/:id" element={<ProblemPage />} />
+            </Routes>
+          </MemoryRouter>
+        </StageContext.Provider>
+      </QueryClientProvider>,
+    )
+    await openAnswered('この段の名前は何ですか')
+    confirmText(screen.getByRole('textbox', { name: 'この段の名前は何ですか' }), '気象')
+    await waitFor(() => expect(stage.onProgressChange).toHaveBeenCalledTimes(1))
+    expect(stage.onProjectsChange).toHaveBeenCalledTimes(1)
+    // 段の名前の変わらない答えでは通知しない (一覧を読み直す数を増やさないため)
+    await openAnswered('機械学習はどの役割を担いますか')
+    confirmText(screen.getByRole('textbox', { name: '機械学習はどの役割を担いますか' }), 'rank')
+    await waitFor(() => expect(stage.onProgressChange).toHaveBeenCalledTimes(2))
+    expect(stage.onProjectsChange).toHaveBeenCalledTimes(1)
   })
 
   it('受け渡しの欄は検索の引数 handoff の段を開き, 段を選ぶと handoff だけを替える', async () => {
