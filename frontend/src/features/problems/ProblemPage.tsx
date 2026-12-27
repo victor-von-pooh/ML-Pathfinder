@@ -2059,13 +2059,24 @@ export function ProblemPage() {
               <span className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 @min-[30rem]:grid-cols-[minmax(0,50%)_minmax(0,1fr)_auto]">
                 <span
                   title={question.title}
-                  className="col-span-2 truncate text-ink-2 @min-[30rem]:col-span-1"
+                  // 式の行は, 題の横に「開いて直す」を置き, 式をその下に出す
+                  className={clsx(
+                    'truncate text-ink-2 @min-[30rem]:col-span-1',
+                    !question.examples && 'col-span-2',
+                  )}
                 >
                   {question.title}
                 </span>
-                <span title={answerSummary(question)} className="min-w-0 truncate">
-                  {answerSummary(question)}
-                </span>
+                {question.examples && typeof question.value === 'string' ? (
+                  // 式は 1 行にまとめると読めないので, 行を分けたまま出す
+                  <span className="order-last col-span-full min-w-0 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {question.value}
+                  </span>
+                ) : (
+                  <span title={answerSummary(question)} className="min-w-0 truncate">
+                    {answerSummary(question)}
+                  </span>
+                )}
                 <span className="text-xs text-accent-text">開いて直す</span>
               </span>
             </button>

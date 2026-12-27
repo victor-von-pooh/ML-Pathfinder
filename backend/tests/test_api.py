@@ -153,6 +153,7 @@ def test_names_are_read_from_ml_eda(client: TestClient) -> None:
         "effect_units": ml_quest.EFFECT_UNIT_NAMES,
         "decision_types": ml_quest.DECISION_TYPE_NAMES,
         "metrics": ml_quest.METRIC_NAMES,
+        "formula_functions": ml_quest.formula_functions(),
     }
     # 画面のテストが使う写しも同じ中身
     copy = Path(__file__).parents[2] / "frontend/src/test/names.json"

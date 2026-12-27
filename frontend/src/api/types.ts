@@ -180,6 +180,10 @@ export interface Question {
   derived?: boolean
   /** 段に分けた問題での段の番号 (課題に 1 つの問いは null. 段が 1 つの問題では無い) */
   part?: number | null
+  /** 書き方の見本 (式を書く問いだけが持つ) */
+  examples?: { write: string; means: string }[]
+  /** 式で使える名前と, その名前を書いた行か何かを表す文 (前の欄で名前を書いた式の問いだけが持つ) */
+  known?: { name: string; text: string }[]
 }
 
 /** 確認の 1 件 */
@@ -834,6 +838,16 @@ export interface Names {
   decision_types: Record<string, string>
   /** 指標の名前 (ML-Quest の METRIC_NAMES. キーは evaluation.metric と学習の記録の名前) */
   metrics: Record<string, string>
+  /** 式に使える関数の一覧 (ML-Quest の formula_functions). 古いバックエンドでは無い */
+  formula_functions?: FormulaFunction[]
+}
+
+/** 式に使える関数の 1 つ */
+export interface FormulaFunction {
+  name: string
+  /** 式として読める書き方の例 */
+  write: string
+  means: string
 }
 
 /** 骨組みの書き出しの結果 */

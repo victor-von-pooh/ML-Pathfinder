@@ -910,6 +910,52 @@ describe('QuestionField', () => {
     expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
   })
 
+  it('式を書く欄は, 使える名前と見本を出し, 写すで見本の行を欄に書き足す', () => {
+    const question: Question = {
+      ...OUTPUT,
+      id: 'ml.parts.0.compose.terms',
+      kind: 'text',
+      choices: [],
+      value: '力: sum(a^2)',
+      multiline: true,
+      examples: [{ write: '費用: sum(c * p^2)', means: '小さくするもの。' }],
+      known: [
+        { name: 'a', text: 'a: 求める 9' },
+        { name: 'x', text: 'x, t: 0..1' },
+        { name: 't', text: 'x, t: 0..1' },
+        { name: 'f', text: 'f = a * 2' },
+        { name: 'c', text: 'データの列' },
+        { name: 'p', text: 'データの列' },
+      ],
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <QuestionField
+          question={question}
+          columns={[]}
+          findings={[]}
+          saving={false}
+          error={null}
+          onAnswer={vi.fn()}
+        />
+      </QueryClientProvider>,
+    )
+    const names = screen.getByRole('list', { name: '使える名前' })
+    expect(
+      within(names)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['a: 求める 9', 'x, t: 0..1', 'f = a * 2', 'cデータの列', 'pデータの列'])
+    const box = screen.getByRole('textbox')
+    expect(box).toHaveAttribute('rows', '6')
+    expect(screen.getByText('a: 求める 9')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('書き方の見本'))
+    fireEvent.click(screen.getByRole('button', { name: '「費用: sum(c * p^2)」を欄に写す' }))
+
+    expect(box).toHaveValue('力: sum(a^2)\n費用: sum(c * p^2)')
+  })
+
   it('答えた問いには回答済みの印 (読み上げは「回答済み」) を出し, 答えていない問いには出さない', () => {
     const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
     const { rerender } = render(<QuestionField question={OUTPUT} {...props} />)
