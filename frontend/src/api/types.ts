@@ -558,7 +558,6 @@ export interface FormSupport {
   next: string[]
 }
 
-/** 問題の設定の全て */
 /** 前の問題から引き継いだ環境 (env.py と, 環境が読むファイル) */
 export interface CarriedEnvironment {
   /** 前の問題で学習に使った環境のコピーか (偽なら, 前のプロジェクトにあった env.py だけ) */
@@ -569,6 +568,7 @@ export interface CarriedEnvironment {
   left: string[]
 }
 
+/** 問題の設定の全て */
 export interface Problem {
   id: string
   name: string
