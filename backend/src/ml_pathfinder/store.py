@@ -13,6 +13,13 @@ import ml_quest
 import yaml
 from ml_quest.data import copy_data
 
+from ml_pathfinder.environment import (
+    ENVIRONMENT_DIR,
+    find_environment,
+    keep_environment,
+    read_environment,
+)
+
 # 問題の設定の識別子の形 (保存場所の外を指せないように)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
@@ -256,11 +263,12 @@ class Store:
 
     def create_next(
         self, previous_id: str, problem: dict[str, Any],
-        passed: Optional[PassedData] = None
+        passed: Optional[PassedData] = None,
+        environment: Optional[Path] = None
     ) -> str:
         """
-        前の問題のデータのコピーと「答えない」の記録を写して, 次の問いの
-        問題の設定を作る関数
+        前の問題のデータと環境のコピーと「答えない」の記録を写して, 次の
+        問いの問題の設定を作る関数
 
         データは読み直さずにファイルのまま写し, 前の問題の中を指す場所だけを
         書き換える. 使う人の元のファイルの場所は変えない (書き出した
@@ -275,6 +283,9 @@ class Store:
             次の問いの問題の設定 (データの場所は前の問題のまま)
         passed: Optional[PassedData] = None
             前の問題のデータの代わりに渡すデータ (段に分けていない問題だけ)
+        environment: Optional[Path] = None
+            引き継ぐ環境のコピーを置いた, 実験の中のディレクトリ (無ければ
+            前の問題から探す)
 
         Returns
         ----------
@@ -311,6 +322,11 @@ class Store:
             declined = previous / DECLINED_FILE
             if declined.is_file():
                 shutil.copy2(declined, making / DECLINED_FILE)
+            found = (find_environment(self.load(previous_id), previous)
+                     if environment is None
+                     else read_environment(environment))
+            if found is not None:
+                keep_environment(found, making / ENVIRONMENT_DIR)
 
             # 写し終えたときに前の問題が同じコピーを指していれば, 写している間に
             # 外されていない
