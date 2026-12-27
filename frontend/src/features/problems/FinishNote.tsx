@@ -99,9 +99,6 @@ export function FinishNote({
     text = [
       `課題の形を書き終えました。${STAGE_NAMES.problem}はこれで終わりです。`,
       '学習のコードは書き出しません。理由は、下の「学習のコード」の行に書いてあります。',
-      support && splittable(support)
-        ? `段に分けると、${support.status === 'stages' ? '出すものの全てを学べます' : '出すものの一部を学べます'}。`
-        : '',
       '下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。',
       role
         ? `${support?.status === 'ready' ? '合う' : '近い'}雛形から始めるときは、「${role.title}」で選び直せます。`

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Info, PartTypePair, Problem, Question } from '../../api/types'
-import { DEFECT, ROBOT, supportOf } from '../../test/supportSample'
+import { DEFECT, POSITION, ROBOT, supportOf } from '../../test/supportSample'
 import { ProblemPage } from './ProblemPage'
 
 // 課題を部品の組み合わせで書く 5 の節の, 型のカードの位置, 自動で入った役割の説明, 合う雛形の無い
@@ -476,6 +476,23 @@ describe('学習のコードを書き出せるかの案内', () => {
       expect(screen.queryByRole('region', { name: NAME })).toBeNull()
       cleanup()
     }
+  })
+
+  it('答えの全てを使う雛形に注意があれば, 案内は出さずに, 雛形の問いの下に注意だけを出す', async () => {
+    const role = { ...ROLE, value: 'predict', answered: true, derived: true }
+    renderPage(problemOf([keeps, role, SUCCESS], { support: POSITION }))
+    const notes = await screen.findByRole('list', { name: '雛形の注意' })
+    expect(notes).toHaveTextContent(POSITION.notes!.join(''))
+    expect(notes).toBeVisible()
+    expect(before(document.getElementById(`field-${ROLE.id}`)!, notes)).toBe(true)
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull()
+    // 雛形を使わないと選べば, 雛形の注意は当てはまらない
+    cleanup()
+    renderPage(
+      problemOf([keeps, { ...role, value: 'own', derived: false }, SUCCESS], { support: POSITION }),
+    )
+    await screen.findByRole('heading', { name: '5. 作るもの' })
+    expect(screen.queryByRole('list', { name: '雛形の注意' })).toBeNull()
   })
 
   it('近い雛形を選んだ後は出さない', async () => {

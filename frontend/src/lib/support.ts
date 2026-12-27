@@ -18,6 +18,19 @@ export function noCodeCause(support: FormSupport | null | undefined): string {
 }
 
 /**
+ * 答えの全てを使う雛形があるときに, 雛形の問いの下に出す注意の文. 別の雛形か「合う雛形は無い」を選んだ
+ * 後は, 注意が当てはまらないので出さない
+ *
+ * @param support - 書き出せるかの答え (課題の形を答え終えていなければ無い)
+ * @param role - 雛形の問いの答え (まだ無ければ null)
+ */
+export function readyNotes(support: FormSupport | null | undefined, role: unknown): string[] {
+  if (support?.status !== 'ready') return []
+  const fits = role === null || support.templates.some((template) => template.role === role)
+  return fits ? (support.notes ?? []) : []
+}
+
+/**
  * 課題の形の答えで学習のコードを書き出せるかの案内を出すか. 答えの全てを使う雛形がある課題では出さない
  * (よくある予測の課題を解く人の, 読む量を増やさないため). 近い雛形を自分で選んだ後も出さない (使わない
  * 答えは, 選んだ雛形の選択肢と確認の欄に出るため). どちらも, 雛形に要るものが答えに無ければ出す

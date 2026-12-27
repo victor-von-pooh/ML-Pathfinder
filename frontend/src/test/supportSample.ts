@@ -38,7 +38,16 @@ export const POLICY = supportOf('ready', {
   next: ['材料の「環境やシミュレータ」があれば、答えに足してください。'],
 })
 
-/** 傷の種類と傷の領域の両方を出す課題 (段に分ければ全て学べる) */
+/** 写真から決まった数の座標を出す課題 (答えの全てを使う雛形があり, 出せないものの注意が付く) */
+export const POSITION = supportOf('ready', {
+  templates: [{ role: 'predict', role_name: '予測する', kind: 'items', unused: {} }],
+  text: '「予測する」の雛形 (座標の予測) が、答えの全てに合います。',
+  notes: [
+    '出せるのは 1 件ごとに決まった数の座標だけで、数の変わるバウンディングボックスは出せません。',
+  ],
+})
+
+/** 傷の種類と傷の領域の両方を出す課題 (段に分ければ全て学べる. 残したいものと手がかりはどの段も同じ) */
 export const DEFECT = supportOf('stages', {
   stages: [
     {
@@ -48,7 +57,55 @@ export const DEFECT = supportOf('stages', {
       role_name: '予測する',
       ready: true,
     },
-    { shapes: ['dense'], labels: ['位置ごとのクラス'], role: null, role_name: null, ready: false },
+    {
+      shapes: ['dense'],
+      labels: ['位置ごとのクラス'],
+      role: 'predict',
+      role_name: '予測する',
+      ready: true,
+    },
   ],
-  text: '段に分ければ、出すものの全てを学べます。',
+  text: '学習のコードが学ぶ出力は 1 つだけなので、出すものの形の「クラス」「位置ごとのクラス」のうち、一度に学べるのはどちらか 1 つだけです。課題を「クラス」を出す段と「位置ごとのクラス」を出す段に分ければ、どの段のモデルも、今ある雛形で学習できます。',
+  next: ['「段を足す」で段を足し、段ごとに、その段で出すものの形だけを選んでください。'],
+})
+
+/** 段に分けても一部だけ学べる課題 (段ごとに使うものが違う) */
+export const PARTLY = supportOf('some_stages', {
+  stages: [
+    {
+      shapes: ['program'],
+      labels: ['プログラムや数式'],
+      keeps: [],
+      clues: [],
+      role: null,
+      role_name: null,
+      ready: false,
+    },
+    {
+      shapes: ['image'],
+      labels: ['画像や動画'],
+      keeps: [{ value: 'work', label: '生成物' }],
+      clues: [{ value: 'self', label: 'データ自身' }],
+      role: 'generate',
+      role_name: '生成する',
+      ready: false,
+    },
+    {
+      shapes: ['class', 'score'],
+      labels: ['クラス', 'スコア'],
+      keeps: [{ value: 'answers', label: '1 件ごとの答え' }],
+      clues: [
+        { value: 'labels', label: '正解がある' },
+        { value: 'weak', label: '弱い正解' },
+      ],
+      role: 'predict',
+      role_name: '予測する',
+      ready: true,
+    },
+  ],
+  text: '課題を段に分ければ、「クラス」「スコア」を出す段のモデルは、今ある雛形で学習できます。',
+  next: [
+    '「段を足す」で段を足し、段ごとに、その段で出すものの形だけを選んでください。',
+    '手元に残したいものと手がかりも、段ごとに、その段で使うものだけを選んでください。',
+  ],
 })

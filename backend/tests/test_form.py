@@ -293,7 +293,7 @@ def test_support_returned(client: TestClient) -> None:
     view = shaped(client, url, LATENT)
     support = view["support"]
     assert support["status"] == "missing"
-    assert set(support) == {
+    assert set(support) >= {
         "status", "templates", "values", "needs", "stages", "text", "next"}
 
     # 要約の文にも同じ理由が入るので, 画面は最後の案内で繰り返さない

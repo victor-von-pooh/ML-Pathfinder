@@ -60,7 +60,7 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { noCodeCause, splittable, supportShown } from '../../lib/support'
+import { noCodeCause, readyNotes, splittable, supportShown } from '../../lib/support'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
@@ -72,7 +72,7 @@ import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { SensitivityPanel } from './SensitivityPanel'
 import { ShapeDialog } from './ShapeDialog'
-import { SupportNote } from './SupportNote'
+import { SupportNote, TemplateNotes } from './SupportNote'
 
 /** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
 const OWN_ROLE = 'own'
@@ -2127,6 +2127,12 @@ export function ProblemPage() {
             />
           )}
         </div>
+        {/* 雛形の問いを畳んでも見えるように, 問いの外に出す */}
+        {isRole && (
+          <div hidden={question.section !== section}>
+            <TemplateNotes notes={readyNotes(found, question.value)} />
+          </div>
+        )}
       </Fragment>
     )
   }

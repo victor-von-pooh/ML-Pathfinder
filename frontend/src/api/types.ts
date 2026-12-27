@@ -513,15 +513,21 @@ export interface FormValue {
  */
 export type FormState = 'used' | 'apart' | 'absent' | 'own_words'
 
+/** 段で使う, 課題の形の答えの 1 つ */
+export type StageValue = Pick<FormValue, 'value' | 'label'>
+
 /** 出すものごとに分けた段の案の 1 つ */
 export interface FormStage {
   /** この段が出すものの形 (値と画面の名前) */
   shapes: string[]
   labels: string[]
-  /** この段で使える雛形の役割 (無ければ null) */
+  /** この段で使う, 残したいものと手がかり (段ごとの割り振りが無ければ空か, 項目が無い) */
+  keeps?: StageValue[]
+  clues?: StageValue[]
+  /** この段の始点にする雛形の役割 (無ければ null) */
   role: string | null
   role_name: string | null
-  /** この段の学習のコードを書き出せるか */
+  /** この段だけの課題にすれば, 答えの全てを使う雛形があるか */
   ready: boolean
 }
 
@@ -542,8 +548,10 @@ export interface FormSupport {
   values: (FormValue & { state: FormState })[]
   /** 雛形が要るのに, 答えに無いもの */
   needs: FormValue[]
-  /** 段の分け方 (stages と some_stages のときだけ. ほかでは空) */
+  /** 段の分け方 (stages と some_stages のときだけ. ほかでは空). 後ろに置く段があるので, 並べ替えない */
   stages: FormStage[]
+  /** 雛形が出せないものなど, ready でも必ず見せる注意の文 (ほかでは空). 古いバックエンドでは無い */
+  notes?: string[]
   /** 結論の文 */
   text: string
   /** 次にできることの文 */

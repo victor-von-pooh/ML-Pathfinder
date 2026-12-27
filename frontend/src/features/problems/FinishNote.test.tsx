@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Problem, ProblemPart } from '../../api/types'
-import { DEFECT, ROBOT, supportOf } from '../../test/supportSample'
+import { DEFECT, PARTLY, ROBOT, supportOf } from '../../test/supportSample'
 import type { ExportAction } from './exportAndGo'
 import { FinishNote } from './FinishNote'
 
@@ -256,14 +256,13 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button', { name: '段の分け方を見る' })).toBeNull()
   })
 
-  it('段に分ければ学べる課題では, 分けると学べることを言い, 段の分け方へ移れる', () => {
-    const { onSupport } = show({ problem: { ...ownOf(true), support: DEFECT } })
-    expect(screen.getByRole('group')).toHaveTextContent('段に分けると、出すものの全てを学べます。')
-    fireEvent.click(screen.getByRole('button', { name: '段の分け方を見る' }))
-    expect(onSupport).toHaveBeenCalledWith(0)
-    cleanup()
-    show({ problem: { ...ownOf(true), support: supportOf('some_stages') } })
-    expect(screen.getByRole('group')).toHaveTextContent('段に分けると、出すものの一部を学べます。')
+  it('段に分ければ学べる課題では, 段の分け方へ移れる', () => {
+    for (const support of [DEFECT, PARTLY]) {
+      const { onSupport } = show({ problem: { ...ownOf(true), support } })
+      fireEvent.click(screen.getByRole('button', { name: '段の分け方を見る' }))
+      expect(onSupport).toHaveBeenCalledWith(0)
+      cleanup()
+    }
   })
 
   it('合う雛形があるのに選ばなかった課題では, 近い雛形と言わない', () => {
