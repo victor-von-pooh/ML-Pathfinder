@@ -549,6 +549,24 @@ describe('ProblemPage のパス', () => {
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
   })
 
+  it('データの読み直しが要る問題は, export=0 で開いてもダイアログを出さず, 引数だけを外す', async () => {
+    const reason = 'データを読み直してから書き出してください。'
+    renderProblem(
+      {
+        ...PROBLEM,
+        uses_ml: true,
+        exportable: false,
+        export_error: reason,
+        reread: [{ part: null, ids: ['data.source'], key: 'month' }],
+      },
+      '/problems/aaaaaaaaaaaa?section=2&export=0',
+    )
+    expect((await screen.findAllByText(new RegExp(reason))).length).toBeGreaterThan(0)
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
+    expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
+    expect(screen.queryByText(/書き出す段が見つかりませんでした/)).toBeNull()
+  })
+
   it('書き出すダイアログの見直すところは, データからの確認も含めて要点と同じ数にする', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
@@ -2209,6 +2227,29 @@ describe('まだ答えていない問いと直すところ', () => {
       ).toBe(true),
     )
     localStorage.clear()
+  })
+
+  it('データの読み直しが要る間は, 確認の欄で書き出せるとは言わない', async () => {
+    localStorage.clear()
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('information.unknown', 1, '予測の時点では分からない列はどれですか'),
+      required: false,
+      ask: true,
+    }
+    renderMixed({
+      ...MIXED,
+      questions: [pain, asked, MIXED.questions[1]!],
+      findings: [],
+      through: 2,
+      left: 0,
+      exportable: false,
+      export_error: 'データを読み直してから書き出してください。',
+      reread: [{ part: null, ids: ['data.source'], key: 'month' }],
+    })
+    const checks = await screen.findByRole('region', { name: '確認' })
+    expect(checks).toHaveTextContent('必須の問いには全て答えました。次は 1 の節の任意の問い')
+    expect(checks).not.toHaveTextContent('書き出せます')
   })
 
   it('「答えない」の記録の POST が失敗したら, 問いを元に戻してエラーを出す', async () => {

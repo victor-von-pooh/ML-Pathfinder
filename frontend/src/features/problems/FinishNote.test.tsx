@@ -135,6 +135,21 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('データの読み直しだけが残れば, 理由だけを出し, 5 の節の答えを見直すように言わない', () => {
+    show({
+      problem: {
+        ...PROBLEM,
+        exportable: false,
+        export_error: 'データを読み直してから書き出してください。',
+        reread: [{ part: null, ids: ['ml.parts.0.time_column'], key: '1' }],
+      },
+    })
+    expect(screen.getByRole('group')).toHaveTextContent(
+      /^全ての問いに答えましたが、まだ書き出せません。データを読み直してから書き出してください。$/,
+    )
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('雛形を組めない理由だけが残れば, 理由の文と, 答えを見直す 5 の節へ移るボタンを出す', () => {
     const { onSection } = show({
       problem: { ...PROBLEM, exportable: false, export_error: 'この型はまだ書き出せません' },

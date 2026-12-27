@@ -34,13 +34,8 @@ dev = [
     "types-pyyaml>=6.0"
 ]
 
-# ML-EDA は, ML-Studio で一緒に動く ML-EDA にそろえるため, ML-Quest が指す版を上書き
-# する. ML-Quest が同じか新しい版を指したら消す
 # lock は uv 0.13.10 で作る (古い uv は lock を書き換えずに止まる)
 [tool.uv]
-override-dependencies = [
-    "ml-eda[image,audio] @ git+https://github.com/victor-von-pooh/ML-EDA.git@fe82051df8f60263baf2df74392fc1a43181d27d"
-]
 required-version = ">=0.13.10"
 
 [tool.uv.sources]
