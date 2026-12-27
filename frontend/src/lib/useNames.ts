@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
 import { useApi } from '../api/client'
-import type { Names } from '../api/types'
+import type { Names, FormulaFunction } from '../api/types'
 
 /**
  * バックエンドの `/api/names` の名前の表を 1 回だけ読むフック (読み込むまでと, 読めなかったときは
@@ -12,6 +12,11 @@ function useNames(): Names | undefined {
   const api = useApi()
   const names = useQuery({ queryKey: ['names'], queryFn: api.names, staleTime: Infinity })
   return names.data
+}
+
+/** 式に使える関数の一覧を返すフック (読み込むまでは空) */
+export function useFormulaFunctions(): FormulaFunction[] {
+  return useNames()?.formula_functions ?? []
 }
 
 /** 表からキーの名前を引く (表が無いときと表に無いキーは, キーのまま) */

@@ -40,7 +40,7 @@ import { fileName } from '../../lib/format'
 import { draftKey, dropDraft, loadDraft, sameDraft, saveDraft, typedKey } from '../../lib/textDraft'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES } from '../../lib/stage'
-import { useKindName } from '../../lib/useNames'
+import { useKindName, useFormulaFunctions } from '../../lib/useNames'
 import {
   BLANK_USE,
   blankUse,
@@ -345,6 +345,14 @@ function TextInput({
     (a, b) => sameDraft(question.kind, a, b),
   )
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  // 式を書く欄 (書き方の見本を持つ問い) は, 行と字の位置が分かるように等幅の字で, 初めから 6 行ほどにする
+  const formula = question.examples !== undefined
+  // 見本の行を欄の終わりに書き足す (保存は「確定」で)
+  const append = (line: string) => {
+    setDraft(draft.trim() === '' ? line : `${draft.replace(/\n+$/, '')}\n${line}`)
+    setEditing(true)
+    field.current?.focus()
+  }
   // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
   // 書き換えられた) 外れる. 確定とやめるでも外す
   const [ownAt, setOwnAt] = useState<string | null>(null)
@@ -402,8 +410,14 @@ function TextInput({
       {multiline ? (
         <textarea
           {...props}
-          rows={2}
-          className={clsx(INPUT, READ_ONLY, 'min-h-14 resize-y py-1.5 [field-sizing:content]')}
+          rows={formula ? 6 : 2}
+          spellCheck={formula ? false : undefined}
+          className={clsx(
+            INPUT,
+            READ_ONLY,
+            'resize-y py-1.5 [field-sizing:content]',
+            formula ? 'min-h-32 font-mono' : 'min-h-14',
+          )}
         />
       ) : (
         <input
@@ -436,6 +450,106 @@ function TextInput({
           if (cancel()) setOwnAt(null)
         }}
       />
+      {formula && <FormulaGuide question={question} onCopy={append} saving={saving} />}
+    </div>
+  )
+}
+
+/**
+ * 使える名前の一覧の行. 名前を書いた行 (「D: 0.1」「f = …」「x, t: 0..1」) は左側に名前があるので,
+ * 名前を重ねて出さない. 1 行に並べて書いた名前は, その行を 1 回だけ出す
+ */
+function knownRows(known: { name: string; text: string }[]) {
+  const rows = known.map(({ name, text }) => {
+    const left = (text.split(/[:=\uFF1A\uFF1D]/)[0] ?? '').split(/[,\u3001\uFF0C]/)
+    return left.some((part) => part.trim() === name) ? { name: null, text } : { name, text }
+  })
+  return rows.filter(
+    (row, index) => row.name !== null || rows.findIndex((r) => r.text === row.text) === index,
+  )
+}
+
+/** 式を書く欄の下に出す, 使える名前, 書き方の見本, 使える関数の一覧 */
+function FormulaGuide({
+  question,
+  onCopy,
+  saving,
+}: {
+  question: Question
+  onCopy: (line: string) => void
+  saving: boolean
+}) {
+  const functions = useFormulaFunctions()
+  const { known = [], examples = [] } = question
+  return (
+    <div className="mt-3 flex flex-col gap-2 text-xs">
+      {known.length > 0 && (
+        <div>
+          <p className="mb-1 font-medium">使える名前</p>
+          <ul aria-label="使える名前" className="flex flex-col gap-0.5">
+            {knownRows(known).map(({ name, text }) => (
+              <li key={name ?? text} className="flex flex-wrap gap-x-2">
+                {name && <code className="font-mono font-medium">{name}</code>}
+                <span className="font-mono [overflow-wrap:anywhere]">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {/* 答える前は見本を開いておき, 答えた後は閉じて欄を低くする */}
+      <details open={!question.answered}>
+        <summary className="cursor-pointer font-medium">書き方の見本</summary>
+        <table className="mt-1 w-full border-collapse">
+          <thead className="sr-only">
+            <tr>
+              <th>書き方</th>
+              <th>意味</th>
+            </tr>
+          </thead>
+          <tbody>
+            {examples.map(({ write, means }) => (
+              <tr key={write} className="border-t border-line align-top">
+                <td className="py-1 pr-2">
+                  <code className="font-mono whitespace-pre-wrap">{write}</code>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    aria-label={`「${write}」を欄に写す`}
+                    onClick={() => onCopy(write)}
+                    className="ml-2 text-accent-text underline"
+                  >
+                    写す
+                  </button>
+                </td>
+                <td className="py-1 text-ink-2">{means}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+      {functions.length > 0 && (
+        <details>
+          <summary className="cursor-pointer font-medium">使える関数</summary>
+          <table className="mt-1 w-full border-collapse">
+            <thead className="sr-only">
+              <tr>
+                <th>書き方</th>
+                <th>意味</th>
+              </tr>
+            </thead>
+            <tbody>
+              {functions.map(({ name, write, means }) => (
+                <tr key={name} className="border-t border-line align-top">
+                  <td className="py-1 pr-2">
+                    <code className="font-mono">{write}</code>
+                  </td>
+                  <td className="py-1 text-ink-2">{means}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </div>
   )
 }
