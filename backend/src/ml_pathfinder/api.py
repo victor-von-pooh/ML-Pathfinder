@@ -77,9 +77,9 @@ ATTACHING: Counter[str] = Counter()
 # 同じ. 大文字と小文字は区別しない)
 SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 
-# 1 行目を列の名前として読める表のファイルの拡張子 (ML-Quest の read_columns
-# と同じ. 食い違いはテストで確かめる)
-HEADER_SUFFIXES = (".csv", ".tsv", ".xlsx", ".xls", ".parquet")
+# ファイルを組にしたデータセットを入れたときに, ML-Quest が data.loader に
+# 書く値 (ML-EDA の load_data では読めない)
+ITEMS_LOADER = "items"
 
 def condition_ids(node: Any) -> set[str]:
     """
@@ -1064,9 +1064,9 @@ def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def data_table_of(problem: dict[str, Any]) -> bool:
     """
-    入れたデータが, 列を読める表のファイルかを返す関数
+    入れたデータが, 表などの 1 つのファイルかを返す関数
 
-    バージョン 2 のデータセットや画像のフォルダ (ディレクトリ) は列を読めない
+    バージョン 2 のデータセットや画像のフォルダ (ディレクトリ) は False
 
     Parameters
     ----------
@@ -1076,7 +1076,7 @@ def data_table_of(problem: dict[str, Any]) -> bool:
     Returns
     ----------
     table: bool
-        表のファイルが入っていれば True
+        ファイルが入っていれば True
     """
     # 場所が文字列で, 実在するファイルのとき
     source = ml_quest.get_value(problem, "data.source")
@@ -3591,6 +3591,61 @@ def rename_problem(
     return view
 
 
+def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
+    """
+    入れたデータを, 入れたときと同じ読み方で読み, 列の名前を返す関数
+
+    読み方をファイルの名前や今の答えから選び直さない. 選び直すと, 区切り文字
+    を推定した表や, 入れた後に正解の種類を変えた数値の配列で, 入れたときと
+    違う列になるため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    path: Path
+        入れたデータの場所
+
+    Returns
+    ----------
+    columns: list[str]
+        列の名前 (読み方で作る列を含む)
+
+    Raises
+    ----------
+    ValueError
+        列の無いデータセットの場合と, 読めない場合
+    """
+    # 読み方の記録が無い問題 (手で書いたファイルなど) は, 1 行目を列の名前と
+    # して読む
+    loader = ml_quest.get_value(problem, "data.loader")
+    options = ml_quest.get_value(problem, "data.options") or {}
+    if loader == ITEMS_LOADER:
+        raise ValueError(
+            "入れたデータは画像などのファイルを組にしたデータセットで、列が"
+            "ありません。"
+        )
+    if not loader:
+        columns: list[str] = ml_quest.read_columns(path)
+        return columns
+    if not isinstance(options, dict):
+        raise ValueError("データの読み方の設定が崩れています。データを入れ直して"
+                         "ください。")
+
+    # ML-EDA は ml-quest[data] で入る. 壊れたファイルで読み込みごとに違う例外が
+    # 出るので, 画面に文を出せる ValueError にそろえる
+    eda = importlib.import_module("ml_eda")
+    try:
+        data = eda.load_data(path, loader=loader, **options)
+    except USER_ERRORS:
+        raise
+    except Exception as error:
+        raise ValueError(f"データを読めません: {error}") from error
+    columns = [str(name) for name in data.frame.columns]
+
+    return columns
+
+
 @router.post("/problems/{problem_id}/columns")
 def read_columns(
     request: Request, problem_id: str, body: ColumnsRequest
@@ -3598,10 +3653,8 @@ def read_columns(
     """
     データのファイルから列の名前を読み, 使えるデータの列に答える関数
 
-    場所が無ければ, 手元のデータとして入れたファイルから読む. 入れたときに
-    読み方 (data.options) を決めていれば, その読み方で読んだ列の名前 (作る
-    列を含む) にする. 1 行目が列の名前でないデータ (画像, 音声, 点群, 数値の
-    配列など) は, 入れたときと同じ読み込みが作る列の名前にする
+    場所が無ければ, 手元のデータとして入れたデータから, 入れたときと同じ列の
+    名前を読む
 
     Parameters
     ----------
@@ -3617,37 +3670,32 @@ def read_columns(
     view: dict[str, Any]
         答えた後の全て
     """
-    # 問題の設定があってから読む. 入れたデータに読み方があるか, 1 行目を列の
-    # 名前として読める形式でなければ, 入れたときと同じく全体を読み直した列の
-    # 名前にする. 他は先頭の行だけ読む (大きな表でも待たせないため)
+    # 問題があることを先に確かめる. 読む間は鍵を持たない (大きなデータを読む
+    # 間に, 他の答えの保存を待たせないため)
     store = get_store(request)
-    options = None
-    whole_read = False
-    if body.path is None:
-        with EDIT_LOCK:
-            snapshot = scoped(load_or_404(store, problem_id), body.part)
-        source = ml_quest.get_value(snapshot, "data.source")
-        if not isinstance(source, str) or not source:
-            raise HTTPException(400, "手元のデータが入っていません。")
-        path = local_path(source)
-        options = ml_quest.get_value(snapshot, "data.options")
-        whole_read = bool(options) or path.is_dir() or (
-            path.suffix.lower() not in HEADER_SUFFIXES
-        )
-    else:
-        exists_or_404(store, problem_id)
-        path = local_path(body.path)
+    source = None
     try:
-        if whole_read:
-            read = ml_quest.attach_data(snapshot, str(path), options=options)
-            columns = ml_quest.get_value(read, "information.columns")
+        if body.path is None:
+            with EDIT_LOCK:
+                snapshot = scoped(load_or_404(store, problem_id), body.part)
+            source = ml_quest.get_value(snapshot, "data.source")
+            if not isinstance(source, str) or not source:
+                raise HTTPException(400, "手元のデータが入っていません。")
+            columns = attached_columns(snapshot, local_path(source))
         else:
-            columns = ml_quest.read_columns(path)
+            exists_or_404(store, problem_id)
+            columns = ml_quest.read_columns(local_path(body.path))
     except USER_ERRORS as error:
         raise user_error(error) from error
     with EDIT_LOCK:
         whole = load_or_404(store, problem_id)
         problem = scoped(whole, body.part)
+        now = ml_quest.get_value(problem, "data.source")
+        if source is not None and now != source:
+            raise HTTPException(
+                409, "列を読んでいる間に、データが外されたか別のデータが入れられ"
+                "ました。もう一度読んでください。"
+            )
         try:
             updated = ml_quest.answer(problem, "information.columns",
                                       columns)

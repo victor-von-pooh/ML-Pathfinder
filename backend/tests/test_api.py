@@ -5303,12 +5303,55 @@ def write_json(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("write", [write_array, write_json])
-def test_columns_from_data_without_header(
+def write_semicolon(tmp_path: Path) -> Path:
+    """
+    「;」で区切った CSV を書く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        .csv のファイル
+    """
+    path = tmp_path / "semicolon.csv"
+    pd.DataFrame({"a": [1, 2], "b": [3, 4]}).to_csv(path, sep=";",
+                                                    index=False)
+
+    return path
+
+
+def write_unnamed(tmp_path: Path) -> Path:
+    """
+    1 列目の見出しが空の CSV を書く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        書く場所
+
+    Returns
+    ----------
+    path: Path
+        .csv のファイル
+    """
+    path = tmp_path / "unnamed.csv"
+    pd.DataFrame({"a": [1, 2], "b": [3, 4]}).to_csv(path)
+
+    return path
+
+
+@pytest.mark.parametrize(
+    "write", [write_array, write_json, write_semicolon, write_unnamed]
+)
+def test_columns_same_as_attached(
     client: TestClient, tmp_path: Path, write: Callable[[Path], Path]
 ) -> None:
     """
-    1 行目を列の名前として読めないデータでも, 「入れたデータから読む」で
+    1 行目をそのまま列の名前にできないデータでも, 「入れたデータから読む」で
     入れたときと同じ列になり, コピーを増やさないことを確かめる関数
 
     Parameters
@@ -5336,13 +5379,17 @@ def test_columns_from_data_without_header(
     assert copies == [Path(source)]
 
 
-def test_header_suffixes(tmp_path: Path) -> None:
+def test_columns_keep_attached_loader(
+    client: TestClient, tmp_path: Path
+) -> None:
     """
-    1 行目を列の名前として読む拡張子が, ML-Quest の read_columns が読む形式と
-    同じことを確かめる関数
+    数値の配列として入れた後に正解の種類を変えても, 「入れたデータから読む」が
+    表として読み直さないことを確かめる関数
 
     Parameters
     ----------
+    client: TestClient
+        ユーザー
     tmp_path: Path
         一時ディレクトリ
 
@@ -5350,17 +5397,121 @@ def test_header_suffixes(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 読めない形式の文は「csv、tsv、Excel、parquet」を挙げる
-    other = tmp_path / "a.json"
-    other.write_text("[]", encoding="utf-8")
-    with pytest.raises(ValueError, match=r"csv、tsv、Excel、parquet"):
-        ml_quest.read_columns(other)
-    for suffix in api.HEADER_SUFFIXES:
-        path = tmp_path / f"a{suffix}"
-        path.write_bytes(b"")
-        with pytest.raises(Exception) as caught:
-            ml_quest.read_columns(path)
-        assert "列を読めません" not in str(caught.value), suffix
+    # 入力と正解がどちらも 1 次元の .npz は, 表としても配列としても読める
+    view = client.post("/api/problems", json={"name": "波形"}).json()
+    url = f"/api/problems/{view['id']}"
+    part = "ml.parts.0"
+    for key, value in (
+        ("ml.use", True), (f"{part}.role", "predict"),
+        (f"{part}.output", "array"), (f"{part}.target.source", "files"),
+        (f"{part}.target.kind", "array")
+    ):
+        put = client.put(f"{url}/answers", json={"id": key, "value": value})
+        assert put.status_code == 200, (key, put.text)
+    path = tmp_path / "wave.npz"
+    values = np.arange(12 * 8, dtype=np.float32).reshape(12, 8)
+    np.savez(path, inputs=values, targets=values * 2)
+    attached = client.post(f"{url}/data", json={"path": str(path)})
+    assert attached.status_code == 200, attached.text
+    saved = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    assert ml_quest.load_problem(saved)["data"]["loader"] == "array_file"
+
+    # 正解の種類を表の列に変えてから読み直す
+    for key, value in ((f"{part}.output", "class"),
+                       (f"{part}.target.source", "column"),
+                       (f"{part}.target.kind", "column")):
+        put = client.put(f"{url}/answers", json={"id": key, "value": value})
+        assert put.status_code == 200, (key, put.text)
+    assert_same_columns(client, url)
+
+
+def test_columns_of_items_dataset(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    列の無いデータセットでは, 「入れたデータから読む」が列の答えを変えずに
+    エラーになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 画像と領域のバージョン 2 のデータセット
+    synthetic.write_image_masks(tmp_path / "raw", count=4, size=(16, 16))
+    ml_eda.export_image_masks(
+        tmp_path / "raw" / "images", tmp_path / "raw" / "masks",
+        tmp_path / "masks", split={"method": "random", "valid": 0.25,
+                                   "seed": 0},
+        classes={0: "background", 1: "circle", 2: "square"}
+    )
+    view = client.post("/api/problems", json={"name": "領域"}).json()
+    url = f"/api/problems/{view['id']}"
+    attached = client.post(f"{url}/data",
+                           json={"path": str(tmp_path / "masks")})
+    assert attached.status_code == 200, attached.text
+    client.put(f"{url}/answers",
+               json={"id": "information.columns", "value": ["x"]})
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 400
+    assert "列がありません" in read.json()["detail"]
+    columns = next(item["value"] for item in
+                   client.get(url).json()["questions"]
+                   if item["id"] == "information.columns")
+    assert columns == ["x"]
+
+
+def test_columns_while_data_changes(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    列を読んでいる間に別のデータを入れたら, 前のデータの列を書かずに
+    エラーになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        列を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems", json={"name": "列"}).json()
+    url = f"/api/problems/{view['id']}"
+    client.post(f"{url}/data", json={"path": str(write_json(tmp_path))})
+    other = tmp_path / "other.csv"
+    pd.DataFrame({"c": [1], "d": [2]}).to_csv(other, index=False)
+    read_attached = api.attached_columns
+
+    def slow(problem: dict[str, Any], path: Path) -> list[str]:
+        """
+        列を読み終えた直後に, 別のデータを入れる関数
+        """
+        columns: list[str] = read_attached(problem, path)
+        changed = client.post(f"{url}/data", json={"path": str(other)})
+        assert changed.status_code == 200, changed.text
+
+        return columns
+
+    monkeypatch.setattr(api, "attached_columns", slow)
+    read = client.post(f"{url}/columns", json={})
+    assert read.status_code == 409
+    assert "別のデータ" in read.json()["detail"]
+    columns = next(item["value"] for item in
+                   client.get(url).json()["questions"]
+                   if item["id"] == "information.columns")
+    assert columns == ["c", "d"]
 
 
 def test_attach_again(client: TestClient, tmp_path: Path) -> None:
