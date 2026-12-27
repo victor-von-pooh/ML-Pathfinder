@@ -3081,13 +3081,13 @@ def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
     method = ml_quest.active_value(problem, f"{ml_quest.PART}.method")
     if method not in ml_quest.RETIRED_METHODS:
         return None
-    # 規則で足りる人の行き先は「使わない」なので, 規則ではそれも伝える
+    # 規則で足りる人の行き先は「いいえ」なので, 規則ではそれも伝える
     name = ml_quest.METHOD_NAMES.get(method, method)
     summary = (f"作り方の「{name}」は選べなくなりました。作り方を選び直すと"
                "、後ろの段階へ進めます。")
     if method == "rule":
         summary = (f"作り方の「{name}」は選べなくなりました。規則で足りるなら"
-                   "「機械学習を使いますか」を「使わない」にし、学習するなら"
+                   "「機械学習を使いますか」を「いいえ」にし、学習するなら"
                    "作り方を選び直してください。")
 
     return summary
