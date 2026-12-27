@@ -55,7 +55,10 @@ export function RereadNote({
               <p>答えに合わせて、データを読み直しました。変わった項目はありません。</p>
             )}
             {changes.length === 1 && (
-              <p>{`答えに合わせて、データを読み直しました。${changes[0]}`}</p>
+              <>
+                <p>答えに合わせて、データを読み直しました。</p>
+                <p>{changes[0]}</p>
+              </>
             )}
             {changes.length > 1 && (
               <details>
@@ -78,9 +81,9 @@ export function RereadNote({
       {waiting && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="min-w-40 flex-1 text-warning-text">
-            {error
-              ? `データを読み直せませんでした。${error}`
-              : 'データを入れた後に、読み方に関わる答えが変わっています。読み直すと、列や時刻の間隔が今の答えに合います。自分で変えた答えは残ります。'}
+            {/* 読み直せなかった理由の文は, 読み直せないことから書いてあるので, 前に何も付けない */}
+            {error ??
+              'データを入れた後に、データの読み方に関わる答えが変わっています。読み直すと、列や時刻の間隔のようにデータから自動で入った項目が、今の答えに合わせて変わります。自分で変えた答えは残ります。'}
           </p>
           <Button icon={RotateCw} onClick={onRead}>
             データを読み直す

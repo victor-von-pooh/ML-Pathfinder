@@ -29,7 +29,7 @@ describe('RereadNote', () => {
   it('変わった項目が 1 つなら文を出し, 2 つ以上なら数だけを出して, 押すと並べる', () => {
     const changes = ['時刻の間隔: 1 日 → 31 日', 'データの読み方: 表 → 数値の配列']
     const { rerender } = render(<RereadNote {...IDLE} changes={changes.slice(0, 1)} />)
-    expect(screen.getByText(/時刻の間隔: 1 日 → 31 日/)).toBeVisible()
+    expect(screen.getByText('時刻の間隔: 1 日 → 31 日')).toBeVisible()
     rerender(<RereadNote {...IDLE} changes={changes} />)
     expect(screen.getByText(changes[1]!)).not.toBeVisible()
     fireEvent.click(screen.getByText(/2 件の項目が変わりました。/))
@@ -45,10 +45,15 @@ describe('RereadNote', () => {
     const onRead = vi.fn()
     const { rerender } = render(<RereadNote {...IDLE} stale onRead={onRead} />)
     expect(screen.getByRole('status')).toHaveTextContent('自分で変えた答えは残ります。')
-    rerender(<RereadNote {...IDLE} stale error="ファイルが見つかりません。" onRead={onRead} />)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'データを読み直せませんでした。ファイルが見つかりません。',
+    rerender(
+      <RereadNote
+        {...IDLE}
+        stale
+        error="データを読み直せません: sales.csv がありません。"
+        onRead={onRead}
+      />,
     )
+    expect(screen.getByText('データを読み直せません: sales.csv がありません。')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'データを読み直す' }))
     expect(onRead).toHaveBeenCalledOnce()
   })

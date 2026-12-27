@@ -175,15 +175,15 @@ describe('ProblemPage のデータの読み直し', () => {
   it('開いただけでは読み直さず, ボタンで読み直す. 読めなければ理由を出してもう 1 度押せる', async () => {
     const bodies = openPage(answeredOf([TIME.id], 'v1', 'month'), async (count) =>
       count === 1
-        ? Response.json({ detail: 'ファイルが見つかりません。' }, { status: 400 })
+        ? Response.json({ detail: 'データを読み直せません: s.csv がありません。' }, { status: 400 })
         : Response.json({ view: answeredOf([TIME.id], 'v2', null), changes: [] }),
     )
     const button = await screen.findByRole('button', { name: 'データを読み直す' })
     expect(bodies).toEqual([])
     fireEvent.click(button)
-    expect(await screen.findByText(/データを読み直せませんでした。/)).toHaveTextContent(
-      'ファイルが見つかりません。',
-    )
+    expect(
+      await screen.findByText('データを読み直せません: s.csv がありません。'),
+    ).toBeInTheDocument()
     // 読めなかったら, 答えと合わない所の「直す」を出したままにする
     expect(screen.getAllByText(/日ごとの列で読み込んであります。/).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'データを読み直す' }))

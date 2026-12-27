@@ -4249,8 +4249,8 @@ def attach_and_clean(
 
 def finish_attaching(store: Store, problem_id: str) -> None:
     """
-    データを写すか読み終えたことを記録し, 途中のものが無くなれば古いコピーを
-    片付ける関数
+    データを写し終えたか読み終えたことを記録し, ほかに途中の処理が無ければ古い
+    コピーを片付ける関数
 
     Parameters
     ----------
@@ -4263,7 +4263,7 @@ def finish_attaching(store: Store, problem_id: str) -> None:
     ----------
     None
     """
-    # 消すのは鍵の外 (大きなコピーを消す間も他の保存を止めないように)
+    # 消すのはロックの外 (大きなコピーを消す間も他の保存を止めないように)
     removing: list[Path] = []
     with EDIT_LOCK:
         ATTACHING[problem_id] -= 1
@@ -4346,14 +4346,15 @@ def reread_data(
     Returns
     ----------
     result: dict[str, Any]
-        view (読み直した後の全て) と changes (変わった項目の文の並び)
+        view (読み直した後の, 画面に出す値の全て) と changes (変わった項目の
+        文の並び)
 
     Raises
     ----------
     HTTPException
         読めない場合は 400, 問題の設定が無い場合は 404
     """
-    # 読むのは鍵の外. 読んでいる間はコピーを片付けない
+    # 読むのはロックの外. 読んでいる間はコピーを片付けない
     store = get_store(request)
     with EDIT_LOCK:
         snapshot = scoped(load_or_404(store, problem_id), body.part)
@@ -4380,7 +4381,7 @@ def save_reread(
     """
     読み直した結果を, 今の問題の設定に重ねて保存する関数
 
-    読んでいる間に進んだ答えは残す. 別のデータを入れたか外していれば, 読み直
+    読んでいる間に答えた内容は残す. 別のデータを入れたか外していれば, 読み直
     した結果は捨てる
 
     Parameters
