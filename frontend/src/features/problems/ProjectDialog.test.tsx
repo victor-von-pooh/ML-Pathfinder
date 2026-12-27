@@ -124,6 +124,32 @@ describe('ProjectDialog', () => {
     expect(onStageChange).toHaveBeenCalledWith('train')
   })
 
+  it('式で組み立てる課題は, 手順が届かないときに列の予測の手順を出さない', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/project')
+          ? Response.json({ path: '/work/a', files: ['train.py'], project: { path: '/work/a' } })
+          : Response.json({ steps: {} }),
+      ),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ProjectDialog
+          problem={{ ...problemWith([]), skeleton_type: 'compose', next_steps: null }}
+          onClose={() => undefined}
+        />
+      </QueryClientProvider>,
+    )
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/work/a' } })
+    fireEvent.click(screen.getByRole('button', { name: /^書き出す$/ }))
+
+    expect(
+      await screen.findByText('手順は、書き出した README.md を見てください。'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/models\/model.yaml/)).not.toBeInTheDocument()
+  })
+
   it('書き出す場所の既定は /api/info の projects_dir の下にし, 読むまでは書き出せない', async () => {
     // 環境変数で変えた書き出し先 (ホームの下とホームの外)
     let resolveInfo: (value: Response) => void = () => undefined

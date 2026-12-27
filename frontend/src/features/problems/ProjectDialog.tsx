@@ -334,7 +334,7 @@ export function ProjectDialog({
             write.reset()
           }}
           pickFiles={false}
-          hint={`学習のスクリプト、データセット、モデルの定義の保存場所をここに作ります。後続の段階は問題の記録から場所を読むので、入力し直す必要はありません。${
+          hint={`${type === 'compose' ? '学習のスクリプトと設定' : '学習のスクリプト、データセット、モデルの定義の保存場所'}をここに作ります。後続の段階は問題の記録から場所を読むので、入力し直す必要はありません。${
             named
               ? '名前の記号のうち、フォルダ名に使えないものは「-」に替えるか取り除いています。'
               : ''
@@ -526,6 +526,8 @@ export function ProjectDialog({
               <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
               {problem.next_steps ? (
                 <StepList steps={problem.next_steps} />
+              ) : type === 'compose' ? (
+                <p className="text-xs">手順は、書き出した README.md を見てください。</p>
               ) : type === 'policy' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>

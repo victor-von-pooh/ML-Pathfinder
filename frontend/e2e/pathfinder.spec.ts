@@ -1470,7 +1470,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
 
   await page.getByRole('button', { name: '学習のプロジェクトを書き出す' }).click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog).toContainText('正解の種類と役割から')
+  await expect(dialog.getByLabel(/^実験の名前/)).toHaveAccessibleName(/省略すると image_generate/)
   await dialog
     .getByLabel('書き出すフォルダ (無ければ作る)')
     .fill(`${process.cwd()}/e2e/.work/generate`)
@@ -3418,7 +3418,10 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     expect(support.status).toBe('missing')
     await expectShown(note, support)
     await expect(note).toContainText('「潜在ベクトル」')
-    await expect(page.getByText('上の理由で、「合う雛形は無い」が自動で入りました。')).toBeVisible()
+    // 雛形の問いは自動で決めず, 案内の文で「式で組み立てる」と「合う雛形は無い」を選び分けてもらう
+    await expect(note).toContainText('「式で組み立てる」を選ぶと')
+    await expect(note).toContainText('式で書けない課題なら、「合う雛形は無い」')
+    await expect(page.getByText(/「合う雛形は無い」が自動で入りました/)).toHaveCount(0)
     await expect(page.getByText(/上の答えに近い雛形が無いので/)).toHaveCount(0)
   })
 
@@ -3604,7 +3607,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await forward()
   await (await asked('ml.use')).getByLabel('はい').check()
 
-  // 1 段目. 近い雛形が無いので「合う雛形は無い」が自動で入る
+  // 1 段目. 近い雛形が無いので, 「式で組み立てる」と「合う雛形は無い」から選ぶ
   const first = 'ml.parts.0'
   await pick(`${first}.keeps`, ['representation'])
   await fill(`${first}.receives`, '話し声の録音')
@@ -3612,6 +3615,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await pick(`${first}.materials`, ['wave'])
   await pick(`${first}.shapes`, ['latent'])
   await pick(`${first}.clues`, ['self'])
+  await (await asked(`${first}.role`)).locator('input[value="own"]').check()
   await pick(`${first}.builds`, ['scratch'])
   await fill(`${first}.baseline`, 'メルスペクトログラム')
 
@@ -3652,6 +3656,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await pick(`${second}.materials`, ['text'])
   await pick(`${second}.shapes`, ['series'])
   await pick(`${second}.clues`, ['self'])
+  await (await asked(`${second}.role`)).locator('input[value="own"]').check()
   await pick(`${second}.builds`, ['scratch'])
   // 2 段目も合う雛形が無いと決まると, 答えた問いは言葉の 1 行に畳む
   await expect(

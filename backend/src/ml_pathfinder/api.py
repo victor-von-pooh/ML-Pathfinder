@@ -3374,6 +3374,10 @@ def part_step(
         data_needed_of, current, part
     ):
         data = None
+    # 雛形を選ぶ問いが残る間は, データが要るかがまだ決まらないので, 指さずに
+    # 問いに答えてもらう (式で組み立てる課題は, データが無くてもよい)
+    if any(item["id"].endswith(".role") and waiting(item) for item in items):
+        data = None
 
     def answer_step(
         item: dict[str, Any], at: Optional[int] = part

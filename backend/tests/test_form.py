@@ -638,3 +638,26 @@ def test_link_asked_for_columns(client: TestClient) -> None:
     ids = [item["id"] for item in view["questions"]]
     assert "ml.parts.1.uses" in ids and "ml.parts.1.from" not in ids
     assert "ml.parts.1.from" not in [item["id"] for item in view["findings"]]
+
+
+def test_role_asked_before_data(client: TestClient) -> None:
+    """
+    雛形を選ぶ問いが残る間は, 次にすることでデータを選ぶように言わないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 材料が数式や制約だけの割り当ての課題は, データを使わないことがある
+    url = started(client)
+    view = shaped(client, url, {"keeps": ["solution"], "materials": ["rules"],
+                                "shapes": ["assignment"],
+                                "clues": ["formula"]})
+    assert question(view, "ml.parts.0.role")["value"] is None
+    assert progress(client, url)["next"]["label"] == "問いに答える"
