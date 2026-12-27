@@ -656,6 +656,11 @@ export interface Problem {
   /** 作れなかった画面の値 (無ければ空). 古いバックエンドでは無い */
   failed?: ViewFailure[]
   /**
+   * 入れたデータの読み直しが要る段. データを入れた後に, 時刻の列や材料のような, 読み方に関わる答えが
+   * 変わった段で, 読み直しが要らなければ空. 古いバックエンドでは無い
+   */
+  reread?: RereadPart[]
+  /**
    * 段ごとの型 (段の順に並ぶ. 段が 1 つの問題と, 役割にまだ答えていない問題では, 要素は 1 つ).
    * 古いバックエンドでは無い
    */
@@ -670,6 +675,23 @@ export interface ViewFailure {
   name: string
   /** 作れなかった理由の文 */
   reason: string
+}
+
+/** 入れたデータの読み直しが要る段 */
+export interface RereadPart {
+  /** 段の番号 (段が 1 つの問題では null) */
+  part: number | null
+  /** 読み方に関わる答えが変わった問い. 読み直している間は, 終われば消える「直す」が付くことがある */
+  ids: string[]
+  /** どのデータを何の答えで読み直すかを表す文字列. 同じなら, 読めなかった読み直しを自動で繰り返さない */
+  key: string
+}
+
+/** 入れたデータを読み直した結果 */
+export interface RereadResult {
+  view: Problem
+  /** 変わった項目の文 (「時刻の間隔: 1 日 → 31 日」の形) */
+  changes: string[]
 }
 
 /** 段の型の 1 つ (ML-Quest の PART_TYPES の項目) */

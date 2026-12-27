@@ -3259,7 +3259,7 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await keeps.getByRole('button', { name: '確定', exact: true }).click()
   await fill(`${part}.receives`, '向きの分かる写真を 2 枚から 8 枚')
   await fill(`${part}.what`, '場面の 3D (Gaussian の並び)')
-  await pick(`${part}.materials`, ['image'])
+  await pick(`${part}.materials`, ['capture'])
   // 選択肢の多い問いは探して選べ, 無いものは自分の言葉で足して消せる (キーボードだけで)
   const shapes = await asked(`${part}.shapes`)
   await shapes.getByRole('searchbox').fill('3d')
@@ -3391,15 +3391,15 @@ test.describe('学習のコードを書き出せるかの案内', () => {
   test('一部だけ合う課題では, 一緒に使えない材料を伝え, 近い雛形を選ぶと案内を閉じる', async ({
     page,
   }) => {
-    const { note, support } = await shape(page, '表と紹介文から家の値段を出す', {
+    const { note, support } = await shape(page, '点群と材料の表から部品の重さを出す', {
       keeps: ['answers'],
-      materials: ['table', 'text'],
+      materials: ['table', 'points'],
       shapes: ['value'],
       clues: ['labels'],
     })
     expect(support.status).toBe('partial')
     await expectShown(note, support)
-    await expect(note).toContainText('「表」「テキスト」')
+    await expect(note).toContainText('「表」「点群」')
     const role = page.locator('[id="field-ml.parts.0.role"]')
     await role.locator('input[value="predict"]').check()
     await expect(nextQuestion(page)).not.toHaveAttribute('id', 'field-ml.parts.0.role')
@@ -3409,15 +3409,15 @@ test.describe('学習のコードを書き出せるかの案内', () => {
   test('合う雛形が無い課題では, 足りないものを伝え, 理由を繰り返さずに次の問いへ進む', async ({
     page,
   }) => {
-    const { note, support } = await shape(page, '人の手本をまねて荷物を棚に置く', {
-      keeps: ['behavior'],
-      materials: ['image', 'text'],
-      shapes: ['motion'],
-      clues: ['human'],
+    const { note, support } = await shape(page, '声を短いベクトルに圧縮する', {
+      keeps: ['representation'],
+      materials: ['wave'],
+      shapes: ['latent'],
+      clues: ['self'],
     })
     expect(support.status).toBe('missing')
     await expectShown(note, support)
-    await expect(note).toContainText('「人の実演や好み」')
+    await expect(note).toContainText('「潜在ベクトル」')
     await expect(page.getByText('上の理由で、「合う雛形は無い」が自動で入りました。')).toBeVisible()
     await expect(page.getByText(/上の答えに近い雛形が無いので/)).toHaveCount(0)
   })

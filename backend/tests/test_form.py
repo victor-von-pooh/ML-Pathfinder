@@ -11,9 +11,9 @@ from ml_pathfinder.app import create_app
 # テストのトークン
 TOKEN = "test-token"
 
-# 数枚の写真から 3D を 1 回で出すモデルの課題. 近い雛形はあるが, 答えの
+# 数枚の撮影から 3D を 1 回で出すモデルの課題. 近い雛形はあるが, 答えの
 # 全てを使う雛形は無い
-SCENE = {"keeps": ["scene", "model"], "materials": ["image"],
+SCENE = {"keeps": ["scene", "model"], "materials": ["capture"],
          "shapes": ["three_d"], "clues": ["formula"]}
 
 # 音声の潜在空間の課題. 近い雛形も無い

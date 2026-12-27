@@ -244,6 +244,11 @@ class DataRequest(BaseModel):
     options: Optional[dict[str, Any]] = None
 
 
+class RereadRequest(BaseModel):
+    # 段に分けた問題で読み直す段の番号 (段が 1 つなら省く)
+    part: Optional[int] = Field(default=None, ge=0)
+
+
 class ShapeRequest(BaseModel):
     # 無ければ入れたデータの場所から読む
     path: Optional[str] = Field(default=None, min_length=1)
@@ -1070,6 +1075,8 @@ def problem_view(
         "written": not failed and whole["own"] and not any(
             item["level"] == "error" for item in findings),
         "parts": parts,
+        "reread": made(failed, "reread", "読み直しの要るデータの確認", [],
+                       reread_parts, problem),
         "part_types": made(failed, "part_types", "型の一覧", [],
                            part_types_of, problem),
         "finished": not failed and finished_without_ml(problem, findings),
@@ -1103,6 +1110,44 @@ def unanswered_findings(
     ]
 
     return findings
+
+
+def reread_parts(problem: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    入れたデータの読み直しが要る段を返す関数
+
+    時刻の列や材料のように, データの読み方に効く答えが, データを入れた後に
+    変わった段. 読み直すまでは, 前の答えで読んだ列や時刻の間隔のまま
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    parts: list[dict[str, Any]]
+        part (段の番号. 段が 1 つの問題では None), ids (答えが変わった問いの識別
+        子. 読み直している間, 画面はこの問いの「直す」を出さない) と key (どの
+        データを何の答えで読み直すかを表す文字列. 同じなら, 読めなかった読み直
+        しを画面が自動で繰り返さない). 読み直しが要らなければ空
+    """
+    numbers: list[Optional[int]] = [None]
+    if ml_quest.is_chained(problem):
+        numbers = list(range(len(problem["ml"]["parts"])))
+    parts = []
+    for number in numbers:
+        part = scoped(problem, number)
+        stale = ml_quest.stale_reading(part)
+        if stale:
+            answers = [[key, ml_quest.get_value(part, key)] for key in stale]
+            key = json.dumps([number, *data_place(part), answers],
+                             ensure_ascii=False, sort_keys=True, default=str)
+            ids = [name if number is None
+                   else chained_key(problem, number, name) for name in stale]
+            parts.append({"part": number, "ids": ids, "key": key})
+
+    return parts
 
 
 def derived_ids(problem: dict[str, Any]) -> set[str]:
@@ -4195,18 +4240,38 @@ def attach_and_clean(
     copies = store.problems_dir / problem_id / "data"
     with EDIT_LOCK:
         ATTACHING[problem_id] += 1
-    removing: list[Path] = []
     try:
         attach_and_save(store, problem_id, snapshot, path, copies,
                         part, options, columns)
     finally:
-        with EDIT_LOCK:
-            ATTACHING[problem_id] -= 1
-            if ATTACHING[problem_id] <= 0:
-                del ATTACHING[problem_id]
-                removing = stale_paths(store, problem_id)
-        for stale in removing:
-            shutil.rmtree(stale, ignore_errors=True)
+        finish_attaching(store, problem_id)
+
+
+def finish_attaching(store: Store, problem_id: str) -> None:
+    """
+    データを写すか読み終えたことを記録し, 途中のものが無くなれば古いコピーを
+    片付ける関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+
+    Returns
+    ----------
+    None
+    """
+    # 消すのは鍵の外 (大きなコピーを消す間も他の保存を止めないように)
+    removing: list[Path] = []
+    with EDIT_LOCK:
+        ATTACHING[problem_id] -= 1
+        if ATTACHING[problem_id] <= 0:
+            del ATTACHING[problem_id]
+            removing = stale_paths(store, problem_id)
+    for stale in removing:
+        shutil.rmtree(stale, ignore_errors=True)
 
 
 def attach_and_save(
@@ -4252,19 +4317,101 @@ def attach_and_save(
     with EDIT_LOCK:
         whole = load_attached(store, problem_id, attached)
         problem = scoped(whole, part)
-        problem["data"] = dict(attached["data"])
-        updated = problem
         try:
-            if columns:
-                updated = ml_quest.answer(
-                    problem, "information.columns",
-                    ml_quest.get_value(attached, "information.columns")
-                )
+            updated = ml_quest.overlay_data(problem, attached,
+                                            keep=not columns)
         except ValueError as error:
             raise user_error(error) from error
         saved = store.save(problem_id, unscoped(whole, part, updated))
 
     return saved
+
+
+@router.post("/problems/{problem_id}/data/reread")
+def reread_data(
+    request: Request, problem_id: str, body: RereadRequest
+) -> dict[str, Any]:
+    """
+    入れたデータを, 今の答えに合わせて読み直す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: RereadRequest
+        段に分けた問題で読み直す段の番号
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        view (読み直した後の全て) と changes (変わった項目の文の並び)
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合は 400, 問題の設定が無い場合は 404
+    """
+    # 読むのは鍵の外. 読んでいる間はコピーを片付けない
+    store = get_store(request)
+    with EDIT_LOCK:
+        snapshot = scoped(load_or_404(store, problem_id), body.part)
+        ATTACHING[problem_id] += 1
+    changes: list[str] = []
+    try:
+        if ml_quest.stale_reading(snapshot):
+            attached = ml_quest.reread_data(snapshot)
+            changes = save_reread(store, problem_id, body.part, snapshot,
+                                  attached)
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    finally:
+        finish_attaching(store, problem_id)
+    result = {"view": view_of(store, problem_id), "changes": changes}
+
+    return result
+
+
+def save_reread(
+    store: Store, problem_id: str, part: Optional[int],
+    snapshot: dict[str, Any], attached: dict[str, Any]
+) -> list[str]:
+    """
+    読み直した結果を, 今の問題の設定に重ねて保存する関数
+
+    読んでいる間に進んだ答えは残す. 別のデータを入れたか外していれば, 読み直
+    した結果は捨てる
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    problem_id: str
+        識別子
+    part: Optional[int]
+        段の番号
+    snapshot: dict[str, Any]
+        読む前の問題の設定 (段を取り出したもの)
+    attached: dict[str, Any]
+        読み直した問題の設定
+
+    Returns
+    ----------
+    changes: list[str]
+        変わった項目の文の並び (捨てたら空)
+    """
+    with EDIT_LOCK:
+        whole = load_or_404(store, problem_id)
+        problem = scoped(whole, part)
+        if data_place(problem) != data_place(snapshot):
+            return []
+        updated = ml_quest.overlay_data(problem, attached, keep=True)
+        changes = [item["text"]
+                   for item in ml_quest.data_changes(problem, updated)]
+        store.save(problem_id, unscoped(whole, part, updated))
+
+    return changes
 
 
 @router.post("/problems/{problem_id}/shape")

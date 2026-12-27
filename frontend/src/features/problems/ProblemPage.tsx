@@ -18,6 +18,7 @@ import type {
   Problem,
   ProblemPart,
   Question,
+  RereadPart,
   Shape,
 } from '../../api/types'
 import {
@@ -73,6 +74,7 @@ import { PartTypeCard } from './PartTypeCard'
 import { ProjectDialog } from './ProjectDialog'
 import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
+import { RereadNote } from './RereadNote'
 import { SensitivityPanel } from './SensitivityPanel'
 import { ShapeDialog } from './ShapeDialog'
 import { SupportNote, TemplateNotes } from './SupportNote'
@@ -840,9 +842,11 @@ export function ProblemPage() {
       nextInPart(questions, todoIds, number, sourceFirst(view), part)
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
-  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文)
-  const store = (view: Problem, reason?: string) => {
+  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文). keep は, データを読み直して
+  // 変わった項目の一覧を残すか (次の答えを保存したら, 前の答えの一覧は消す)
+  const store = (view: Problem, reason?: string, keep = false) => {
     if (reason) setCause({ version: view.version, text: reason })
+    if (!keep) setRereadChanges(null)
     // 段を増減したり段の名前を変えたりすると, 問題の一覧の各行に出る段が変わるので, 一覧が変わった
     // ことを先に通知する (ML-Studio が段の欄を出し直し, 今の段の名前で進みを読むため)
     if (partNames(client.getQueryData(['problem', id])) !== partNames(view)) onProjectsChange()
@@ -854,6 +858,8 @@ export function ProblemPage() {
     onProgressChange()
     // 答えが変わったら, データからの候補も読み直す
     client.invalidateQueries({ queryKey: ['insight', id] })
+    // 読み方に関わる答えが変わったら, 入れたデータも読み直す
+    readAgain(view)
   }
   // 保存の文を出す (次に答える問いは, 保存の結果で今の節から求める)
   // (skip は今「答えない」にした問い. 記録した組にはまだ入っていないので外す)
@@ -1007,6 +1013,45 @@ export function ProblemPage() {
       note(view, title, cleared ? question : undefined)
     },
   })
+  // 入れたデータを今の答えに合わせて読み直す. 大きなデータでも続けて答えられるように, 答えの保存を
+  // 待たせない (読んでいる間の答えは, バックエンドが読んだ結果を重ねるときに残す). 1 つの問題で同時に
+  // 読むのは 1 回だけで, 読んでいる間にまた答えが変われば, 終わった後にもう 1 度読む
+  const rereading = useRef(new Set<string>())
+  // 読めなかった読み直しと, 読み直してもまだ要ると返った読み直し. 答えるたびに同じ読み直しを繰り返さない
+  // ように残しておく. データか読み方に関わる答えが変われば, また自動で読む
+  const failed = useRef(new Set<string>())
+  const [rereadChanges, setRereadChanges] = useState<{ problem: string; list: string[] } | null>(
+    null,
+  )
+  const reread = useMutation({
+    mutationKey: editing,
+    mutationFn: ({ problem, part }: { problem: string } & RereadPart) =>
+      api.rereadData(problem, part),
+    onError: (_error, { problem, key }) => {
+      rereading.current.delete(problem)
+      failed.current.add(`${problem} ${key}`)
+      // 読んでいる間に, 読み方に関わる答えが直っていれば読む
+      const now = client.getQueryData<Problem>(['problem', problem])
+      if (problem === id && now) readAgain(now)
+    },
+    onSuccess: ({ view, changes }, { problem, key }) => {
+      rereading.current.delete(problem)
+      if (problem !== id) return
+      // 段に分けた問題では, 続けて読み直した段の分も並べる
+      setRereadChanges((now) => ({
+        problem,
+        list: [...(now?.problem === problem ? now.list : []), ...changes],
+      }))
+      if (view.reread?.some((item) => item.key === key)) failed.current.add(`${problem} ${key}`)
+      store(view, 'データを読み直したので、', true)
+    },
+  })
+  const readAgain = (view: Problem) => {
+    const next = view.reread?.find(({ key }) => !failed.current.has(`${view.id} ${key}`))
+    if (!next || rereading.current.has(view.id)) return
+    rereading.current.add(view.id)
+    reread.mutate({ problem: view.id, ...next })
+  }
   // 段に分けた問題では, データと列は段ごと (part は段の番号. 段が 1 つなら null)
   const detach = useMutation({
     mutationKey: editing,
@@ -1562,8 +1607,17 @@ export function ProblemPage() {
   // 「見直す」を出さない (これから聞く段で受け取るかもしれず, 答える前から注意が付いて見えるため)
   const receives = problem.questions.filter((q) => q.kind === 'uses')
   const asking = receives.some((q) => q.ask && !q.answered && !declined.has(q.id))
+  // 入れたデータを読み直している間は, 読み方に関わる問いの「直す」を出さない (「データを読み直してください」
+  // のように, 終われば消えるものが一瞬だけ付くと, 答えている途中の問いの位置もずれるため)
+  const readingIds = new Set(
+    reread.isPending && reread.variables.problem === id
+      ? (problem.reread ?? []).flatMap((item) => item.ids)
+      : [],
+  )
   const allFindings = joinFindings(problem.findings, insight.data?.findings ?? []).filter(
-    (f) => !(asking && f.level === 'warning' && receives.some((q) => q.id === f.id)),
+    (f) =>
+      !(asking && f.level === 'warning' && receives.some((q) => q.id === f.id)) &&
+      !(f.level === 'error' && readingIds.has(f.id)),
   )
   const { todo, rest: shownFindings } = splitTodo(problem.questions, allFindings)
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
@@ -2573,6 +2627,17 @@ export function ProblemPage() {
                       ? `「${saved.title}」を保存しました。${saved.next ? `次は「${saved.next}」です。` : ''}`
                       : '')}
                 </p>
+                <RereadNote
+                  reading={reread.isPending && reread.variables.problem === id}
+                  changes={rereadChanges?.problem === id ? rereadChanges.list : null}
+                  error={reread.variables?.problem === id ? (reread.error?.message ?? null) : null}
+                  stale={(problem.reread ?? []).length > 0}
+                  onRead={() => {
+                    failed.current.clear()
+                    readAgain(problem)
+                  }}
+                  onClose={() => setRereadChanges(null)}
+                />
                 <p role="status" aria-live="polite" className="mt-1 text-xs text-warning-text">
                   {reloaded
                     ? '問題のファイルが他の段階で書き換えられたので、読み込み直しました。'

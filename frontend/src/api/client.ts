@@ -16,6 +16,7 @@ import type {
   ProjectResult,
   RepositoryListing,
   RepositoryProblem,
+  RereadResult,
   Sensitivity,
   ShapeResult,
   StageProgress,
@@ -111,6 +112,9 @@ export function createApi(base: string) {
         `${base}/problems/${id}/data`,
         json('POST', { path, part, ...(options ? { options } : {}) }),
       ),
+    // 入れたデータを今の答えに合わせて読み直す (変わった項目の文も返す)
+    rereadData: (id: string, part?: number | null) =>
+      request<RereadResult>(`${base}/problems/${id}/data/reread`, json('POST', { part })),
     // CSV の読み方の案 (場所が無ければ入れたデータから. 今の読み方も返す)
     shape: (id: string, path?: string | null, part?: number | null) =>
       request<ShapeResult>(
