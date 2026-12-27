@@ -368,6 +368,9 @@ function SectionList({
     problem.questions.some(
       (q) => q.section === number && q.applies && !q.required && !q.answered && pending.has(q.id),
     )
+  // 問いを全て答えた節か. 確認の一覧を作れないときは, 済んだとは言えないので「確認できません」にする
+  const filled = (s: { number: number; required: number }) =>
+    (s.required > 0 || settled(s.number)) && !askLeft(s.number)
   return (
     <>
       <div className="@min-[36rem]/main:hidden">
@@ -389,11 +392,11 @@ function SectionList({
                   ? `（直す ${errors[s.number]}）`
                   : remainingOf(s)
                     ? `（残り ${remainingOf(s)}）`
-                    : !isUnchecked(problem) &&
-                        (s.required > 0 || settled(s.number)) &&
-                        !askLeft(s.number)
-                      ? '（回答済み）'
-                      : '（任意）'}
+                    : !filled(s)
+                      ? '（任意）'
+                      : isUnchecked(problem)
+                        ? '（確認できません）'
+                        : '（回答済み）'}
             </option>
           ))}
         </select>
@@ -407,12 +410,7 @@ function SectionList({
             const empty = isEmpty(section.number)
             const count = errors[section.number] ?? 0
             const remaining = remainingOf(section)
-            const done =
-              !isUnchecked(problem) &&
-              (section.required > 0 || settled(section.number)) &&
-              !askLeft(section.number) &&
-              count === 0 &&
-              remaining === 0
+            const answered = filled(section) && count === 0 && remaining === 0
             return (
               <li key={section.number}>
                 <button
@@ -437,7 +435,9 @@ function SectionList({
                   ) : remaining > 0 ? (
                     // まだ答えていない問いは, エラーの色でなく落ち着いた文字で数だけ出す
                     <span className="tabular-nums text-xs text-ink-3">残り {remaining}</span>
-                  ) : done ? (
+                  ) : answered && isUnchecked(problem) ? (
+                    <span className="text-xs text-ink-3">確認できません</span>
+                  ) : answered ? (
                     <DoneMark label="回答済み" />
                   ) : (
                     // 必須の問いが無く任意の問いだけの節 (印が無いと問いの無い節に見えるため)
