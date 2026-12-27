@@ -27,7 +27,7 @@ export function noCodeCause(support: FormSupport | null | undefined): string {
 export function readyNotes(support: FormSupport | null | undefined, role: unknown): string[] {
   if (support?.status !== 'ready') return []
   const fits = role === null || support.templates.some((template) => template.role === role)
-  return fits ? (support.notes ?? []) : []
+  return fits ? support.notes : []
 }
 
 /**

@@ -866,8 +866,9 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
 
     課題の形の答えの全てを使う雛形が 1 つなら, ML-Quest が役割を自動で入れる.
     近い雛形が無いときも「合う雛形は無い」が入る. 反対に, 型か役割から先に
-    答えた段では, 手元に残したいものが役割から決まる. 答えた覚えの無い答え
-    が入っている理由を, 画面で伝えるため
+    答えた段では, 手元に残したいものが役割から決まる. 観測から動作を決める
+    役割は, 部品の答えで雛形が決まると, その雛形の役割に替わる. 答えた覚えの
+    無い答えが入っている理由を, 画面で伝えるため
 
     Parameters
     ----------
@@ -880,7 +881,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         役割と, 手元に残したいもののうち, 自動で決まった問いの識別子
     """
     # 役割は, ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
-    # 直した役割は, 記録と違うか記録が無い)
+    # 直した役割は, 記録と違うか記録が無い. 観測から動作を決める役割から替
+    # わったときの記録は act)
     ids: set[str] = set()
     chained = ml_quest.is_chained(problem)
     for index, part in enumerate(parts_of(problem)):
@@ -888,13 +890,13 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         role = part.get("role") if isinstance(part, dict) else None
         if role is None:
             continue
+        found = []
         if part.get("keeps") is None:
-            found = "ml.parts.0.keeps"
-        elif part.get(ml_quest.PART_SETTLED) == role:
-            found = "ml.parts.0.role"
-        else:
-            continue
-        ids.add(chained_key(problem, index, found) if chained else found)
+            found.append("ml.parts.0.keeps")
+        if part.get(ml_quest.PART_SETTLED) in (role, "act"):
+            found.append("ml.parts.0.role")
+        ids.update(chained_key(problem, index, key) if chained else key
+                   for key in found)
 
     return ids
 

@@ -521,9 +521,9 @@ export interface FormStage {
   /** この段が出すものの形 (値と画面の名前) */
   shapes: string[]
   labels: string[]
-  /** この段で使う, 残したいものと手がかり (段ごとの割り振りが無ければ空か, 項目が無い) */
-  keeps?: StageValue[]
-  clues?: StageValue[]
+  /** この段で使う, 残したいものと手がかり (段ごとに選び直すものが無いか, 始点の雛形が無ければ空) */
+  keeps: StageValue[]
+  clues: StageValue[]
   /** この段の始点にする雛形の役割 (無ければ null) */
   role: string | null
   role_name: string | null
@@ -550,8 +550,8 @@ export interface FormSupport {
   needs: FormValue[]
   /** 段の分け方 (stages と some_stages のときだけ. ほかでは空). 後ろに置く段があるので, 並べ替えない */
   stages: FormStage[]
-  /** 雛形が出せないものなど, ready でも必ず見せる注意の文 (ほかでは空). 古いバックエンドでは無い */
-  notes?: string[]
+  /** 雛形が出せないものなど, ready でも必ず見せる注意の文 (ほかでは空) */
+  notes: string[]
   /** 結論の文 */
   text: string
   /** 次にできることの文 */

@@ -248,7 +248,8 @@ describe('FinishNote', () => {
   })
 
   it('書き出さない理由は書いた課題の形に任せ, 案内の文では繰り返さない', () => {
-    const reason = `雛形の状況: ${ROBOT.text}`
+    // 要約は, 上の行と重なる 1 文目を省く
+    const reason = `雛形の状況: ${ROBOT.text.replace(/^.*?。/, '')}`
     const problem = { ...ownOf(false), support: ROBOT }
     show({ problem: { ...problem, summary: [...problem.summary, reason] } })
     expect(screen.getByRole('list', { name: '書いた課題の形' })).toHaveTextContent(reason)

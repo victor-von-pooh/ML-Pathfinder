@@ -25,7 +25,7 @@ CLASSIFY = {"keeps": ["answers"], "materials": ["table"],
             "shapes": ["class"], "clues": ["labels"]}
 
 # 写真から種類と場所の両方を出す課題. 役割は 1 つに決まるが, 1 つの学習の
-# コードでは片方しか学べない
+# コードでは片方しか学べないので, 段に分ける
 BOTH = {"keeps": ["answers"], "materials": ["image"],
         "shapes": ["class", "located"], "clues": ["labels"]}
 
@@ -313,8 +313,8 @@ def test_support_returned(client: TestClient) -> None:
 
 def test_support_with_derived_role(client: TestClient) -> None:
     """
-    使わない答えがあるのに役割が自動で入る課題でも, 一部だけ合うと返すこと
-    を確かめる関数
+    役割が自動で入る課題でも, 段に分けないと学べないなら, 段の分け方を返す
+    ことを確かめる関数
 
     Parameters
     ----------
@@ -331,7 +331,41 @@ def test_support_with_derived_role(client: TestClient) -> None:
     role = next(item for item in view["questions"]
                 if item["id"] == "ml.parts.0.role")
     assert (role["value"], role["derived"]) == ("predict", True)
-    assert view["support"]["status"] == "partial"
+    support = view["support"]
+    assert support["status"] == "stages"
+    assert [stage["shapes"] for stage in support["stages"]] == [
+        ["class"], ["located"]]
+
+
+def test_role_replaced_from_form(client: TestClient) -> None:
+    """
+    観測から動作を決める役割を先に選び, 部品の答えで雛形の役割に替わると,
+    残したいものと役割の両方に自動の印が付くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    url = started(client)
+    view = reply(client, url, {"ml.parts.0.role": "act"})
+    assert not question(view, "ml.parts.0.role")["derived"]
+    view = reply(client, url, {
+        "ml.parts.0.materials": ["environment"],
+        "ml.parts.0.shapes": ["motion"], "ml.parts.0.clues": ["reward"]})
+    role = question(view, "ml.parts.0.role")
+    assert role["value"] == "effect" and role["derived"]
+    keeps = question(view, "ml.parts.0.keeps")
+    assert keeps["value"] == ["behavior"] and keeps["derived"]
+
+    # 自分で選び直した役割には付かない
+    picked = question(reply(client, url, {"ml.parts.0.role": "effect"}),
+                      "ml.parts.0.role")
+    assert picked["value"] == "effect" and not picked["derived"]
 
 
 def test_role_filled_from_form(client: TestClient) -> None:

@@ -2,7 +2,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { FormSupport } from '../../api/types'
-import { DEFECT, PARTLY, POLICY, POSITION, ROBOT, supportOf } from '../../test/supportSample'
+import {
+  DEFECT,
+  NEAR,
+  ORDER,
+  PARTLY,
+  POLICY,
+  POSITION,
+  ROBOT,
+  supportOf,
+} from '../../test/supportSample'
 import { SupportNote, TemplateNotes } from './SupportNote'
 
 afterEach(cleanup)
@@ -35,9 +44,9 @@ describe('SupportNote', () => {
 
   it('雛形に要るのに答えに無いものは, 結論の文と次にできることで読める', () => {
     const { note } = show(POLICY)
-    expect(note).toHaveTextContent('学習には、材料の「環境やシミュレータ」も要ります。')
+    expect(note).toHaveTextContent('「環境やシミュレータ」が無いと、この雛形では学べません。')
     expect(screen.getByRole('list', { name: '次にできること' })).toHaveTextContent(
-      '材料の「環境やシミュレータ」があれば、答えに足してください。',
+      '材料の「環境やシミュレータ」が実際にあるなら、答えに足してください。',
     )
   })
 
@@ -52,11 +61,11 @@ describe('SupportNote', () => {
       .getAllByRole('listitem')
       .map((stage) => stage.textContent)
 
-  it('段に分ければ学べる課題では, 段ごとに出すものと学習できるかを文で出し, 段を足す欄へ移れる', () => {
+  it('段に分ければ学べる課題では, 段ごとに出すものと学習できるかを出し, 段を足す欄へ移れる', () => {
     const { onParts, note } = show(DEFECT)
     expect(stageTexts()).toEqual([
-      '「クラス」を出す段学習できる雛形は「予測する」です。',
-      '「位置ごとのクラス」を出す段学習できる雛形は「予測する」です。',
+      '「クラス」を出す段学習できる雛形: 予測する',
+      '「位置ごとのクラス」を出す段学習できる雛形: 予測する',
     ])
     // 段ごとに選ぶものは, 次にできることの文だけが言う
     expect(note.textContent?.split('その段で出すものの形だけ')).toHaveLength(2)
@@ -65,12 +74,33 @@ describe('SupportNote', () => {
     expect(onParts).toHaveBeenCalledOnce()
   })
 
-  it('段ごとに使うものが違えば添え, 段は返ってきた順のまま並べる', () => {
+  it('段によって使うものが違えば添え, 段は返ってきた順のまま並べる', () => {
+    show(ORDER)
+    expect(stageTexts()).toEqual([
+      '「順列やルート」を出す段学習できる残したいもの: 1 件ごとの答え手がかり: 正解がある雛形: ランキング',
+      '「分布」を出す段学習できる残したいもの: 良い解手がかり: 正解がある、報酬や目的関数雛形: 予測する',
+    ])
+  })
+
+  it('どの段も同じ手がかりは, 選び直さなくてよいので添えない', () => {
+    const stages = ORDER.stages.map((stage) => ({ ...stage, clues: ORDER.stages[0]!.clues }))
+    show({ ...ORDER, stages })
+    expect(stageTexts()).toEqual([
+      '「順列やルート」を出す段学習できる残したいもの: 1 件ごとの答え雛形: ランキング',
+      '「分布」を出す段学習できる残したいもの: 良い解雛形: 予測する',
+    ])
+  })
+
+  it('学習できない段は, 近い雛形があるか, 使える雛形が無いかを言い分ける', () => {
+    show(NEAR)
+    expect(stageTexts()[1]).toBe(
+      '「動作の系列」を出す段まだ学習できない残したいもの: 動き方手がかり: 報酬や目的関数近い雛形: 強化学習',
+    )
+    cleanup()
     show(PARTLY)
     expect(stageTexts()).toEqual([
-      '「プログラムや数式」を出す段使える雛形がまだ無い',
-      '「画像や動画」を出す段雛形の直しが要る残したいものは「生成物」、手がかりは「データ自身」、近い雛形は「生成する」です。',
-      '「クラス」「スコア」を出す段学習できる残したいものは「1 件ごとの答え」、手がかりは「正解がある」「弱い正解」、雛形は「予測する」です。',
+      '「クラス」を出す段学習できる雛形: 予測する',
+      '「時系列や波形」を出す段使える雛形がまだ無い',
     ])
   })
 
@@ -84,8 +114,8 @@ describe('SupportNote', () => {
 
 describe('TemplateNotes', () => {
   it('注意の文だけを出し, 無ければ何も出さない', () => {
-    const { container, rerender } = render(<TemplateNotes notes={POSITION.notes ?? []} />)
-    expect(container.textContent).toBe(POSITION.notes?.join(''))
+    const { container, rerender } = render(<TemplateNotes notes={POSITION.notes} />)
+    expect(container.textContent).toBe(POSITION.notes.join(''))
     rerender(<TemplateNotes notes={[]} />)
     expect(container).toBeEmptyDOMElement()
   })

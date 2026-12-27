@@ -37,7 +37,7 @@ export function SupportNote({
       className="mt-4 flex scroll-mt-20 flex-col gap-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
     >
       <div>
-        <h3 id={titleId} className="font-medium">
+        <h3 id={titleId} className="scroll-mt-24 font-medium">
           学習のコードを書き出せるか
         </h3>
         <p className="mt-1">{support.text}</p>
@@ -48,11 +48,11 @@ export function SupportNote({
           <ol aria-label="段の分け方" className="flex list-decimal flex-col gap-1.5 pl-5">
             {support.stages.map((stage) => (
               <li key={stage.shapes.join()}>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>{`${quoted(stage.labels)}を出す段`}</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>{`${stage.labels.map((label) => `「${label}」`).join('')}を出す段`}</span>
                   <Badge tone={stage.ready ? 'done' : 'todo'}>{stageState(stage)}</Badge>
+                  <StageDetail stage={stage} stages={support.stages} />
                 </div>
-                <StageDetail stage={stage} />
               </li>
             ))}
           </ol>
@@ -100,29 +100,36 @@ export function TemplateNotes({ notes }: { notes: string[] }) {
   )
 }
 
-/** 画面の名前を「」で囲んで並べる */
-const quoted = (labels: string[]) => labels.map((label) => `「${label}」`).join('')
-
 /** 段のモデルを今ある雛形で学習できるかの短い語 */
 function stageState(stage: FormStage): string {
   if (stage.ready) return '学習できる'
-  return stage.role_name ? '雛形の直しが要る' : '使える雛形がまだ無い'
+  return stage.role_name ? 'まだ学習できない' : '使える雛形がまだ無い'
 }
 
-/** 段で使うものと, 始点にする雛形. 残したいものと手がかりは, 段ごとの割り振りがあるときだけ */
-function StageDetail({ stage }: { stage: FormStage }) {
+/**
+ * 段で使うものと, 始点にする雛形. 残したいものと手がかりは, 段によって違うときだけ出す (どの段も同じなら,
+ * 選び直さなくてよいため)
+ *
+ * @param stage - 段
+ * @param stages - 全ての段 (段によって違うかを比べる)
+ */
+function StageDetail({ stage, stages }: { stage: FormStage; stages: FormStage[] }) {
+  const parted = (axis: 'keeps' | 'clues') => {
+    const chosen = stages.map((one) => one[axis].map(({ label }) => label).join('、'))
+    const used = chosen.filter((text) => text !== '')
+    return new Set(used).size > 1 ? chosen[stages.indexOf(stage)] : ''
+  }
   const detail = [
-    { name: '残したいもの', labels: (stage.keeps ?? []).map(({ label }) => label) },
-    { name: '手がかり', labels: (stage.clues ?? []).map(({ label }) => label) },
-    {
-      name: stage.ready ? '雛形' : '近い雛形',
-      labels: stage.role_name ? [stage.role_name] : [],
-    },
-  ].filter(({ labels }) => labels.length > 0)
+    { name: '残したいもの', text: parted('keeps') },
+    { name: '手がかり', text: parted('clues') },
+    { name: stage.ready ? '雛形' : '近い雛形', text: stage.role_name ?? '' },
+  ].filter(({ text }) => text !== '')
   if (detail.length === 0) return null
   return (
-    <p className="mt-0.5 text-xs text-ink-2">
-      {`${detail.map(({ name, labels }) => `${name}は${quoted(labels)}`).join('、')}です。`}
+    <p className="flex flex-wrap gap-x-3 text-xs text-ink-2">
+      {detail.map(({ name, text }) => (
+        <span key={name}>{`${name}: ${text}`}</span>
+      ))}
     </p>
   )
 }

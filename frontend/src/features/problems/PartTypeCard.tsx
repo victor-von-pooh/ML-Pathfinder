@@ -89,12 +89,10 @@ export function PartTypeCard({
     choose.mutate(type)
   }
   const chosen = state.value === null ? undefined : types.find((t) => t.value === state.value)
-  // 型を選ばずに, 手元に残したいものか役割に自分で答えたか
+  // 型を選ばずに, 手元に残したいものか役割に答えたか. どちらも自動で決まるのは, 片方に自分で答えたか, 選んだ
+  // 役割が後の答えで替わったときなので, 自動で入った答えも答えたとみなす
   const answering = problem.questions.some(
-    (q) =>
-      (q.id === `ml.parts.${index}.keeps` || q.id === `ml.parts.${index}.role`) &&
-      q.answered &&
-      !q.derived,
+    (q) => (q.id === `ml.parts.${index}.keeps` || q.id === `ml.parts.${index}.role`) && q.answered,
   )
   const showCards = picking || (!chosen && !state.manual && !answering)
   return (

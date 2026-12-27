@@ -242,12 +242,16 @@ function focusJumpTo(jumping: { current: Jump | null }, section: number) {
   jumping.current = null
   const field = document.getElementById(`field-${target.id}`)
   if (!field || field.closest('[hidden]')) return
-  field.scrollIntoView({ block: 'center' })
+  // 案内は狭い画面の高さに収まらないことがあるので, 頭から見せる
+  field.scrollIntoView({ block: target.id.startsWith(SUPPORT) ? 'start' : 'center' })
   ;(document.getElementById(`q-${target.id}`) ?? field).focus()
 }
 
+/** 学習のコードを書き出せるかの案内へ移るときの目印の識別子の頭 */
+const SUPPORT = 'support-'
+
 /** 段の, 学習のコードを書き出せるかの案内へ移るときの目印の識別子 */
-const supportId = (index: number) => `support-${index}`
+const supportId = (index: number) => `${SUPPORT}${index}`
 
 /** 段の名前の並び (前後で名前が変わったかを比べるために, 文字にする) */
 const partNames = (problem: Problem | undefined) =>
@@ -1288,7 +1292,7 @@ export function ProblemPage() {
     const stays = asked.from === '' ? next === null : next?.id === `field-${asked.from}`
     if (stays) {
       const kept = asked.stay === undefined ? null : document.getElementById(asked.stay)
-      kept?.scrollIntoView({ block: 'center' })
+      kept?.scrollIntoView({ block: 'start' })
       kept?.focus({ preventScroll: true })
       return
     }
@@ -1296,10 +1300,11 @@ export function ProblemPage() {
       next?.closest('[data-next-question]')?.querySelector('[id^="n-"]') ??
       document.getElementById('field-section-forward')
     head?.scrollIntoView({ block: 'nearest' })
-    // 課題の形に答え終えて出た案内は, 次の問いより上にあるので, 狭い画面でも頭から読めるようにする
+    // 課題の形に答え終えて出た案内は, 次の問いより上にあるので, 狭い画面でも頭から読めるようにする. 画面より
+    // 高い案内を nearest で出すと下の端に揃うので, 見出しを出す
     if (PICK_ID.test(asked.from))
       document
-        .getElementById(`field-${supportId(localOf(asked.from).part ?? 0)}`)
+        .querySelector(`[id="field-${supportId(localOf(asked.from).part ?? 0)}"] h3`)
         ?.scrollIntoView({ block: 'nearest' })
   }, [query.data])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
@@ -2111,6 +2116,7 @@ export function ProblemPage() {
             </div>
           )}
           {isRole && <DerivedRole question={question} explained={support !== undefined} />}
+          {isRole && <TemplateNotes notes={readyNotes(found, question.value)} />}
           {question.id === 'ml.parts.0.keeps' && !chained && (
             <ExtraMlRows problem={problem} onGo={goParts} />
           )}
@@ -2127,12 +2133,6 @@ export function ProblemPage() {
             />
           )}
         </div>
-        {/* 雛形の問いを畳んでも見えるように, 問いの外に出す */}
-        {isRole && (
-          <div hidden={question.section !== section}>
-            <TemplateNotes notes={readyNotes(found, question.value)} />
-          </div>
-        )}
       </Fragment>
     )
   }

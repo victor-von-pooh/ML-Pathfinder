@@ -233,6 +233,19 @@ describe('型のカードの位置', () => {
     expect(document.getElementById(`field-${ROLE.id}`)).toBeVisible()
   })
 
+  it('残したいものと役割のどちらも自動で決まった段では, 型を並べ直さない', async () => {
+    renderPage(
+      problemOf([
+        { ...KEEPS, value: ['scene'], answered: true, derived: true },
+        { ...ROLE, value: 'predict', answered: true, derived: true },
+        SUCCESS,
+      ]),
+    )
+    const card = await screen.findByRole('region', { name: '型' })
+    expect(within(card).getByRole('button', { name: '型から選ぶ' })).toBeVisible()
+    expect(within(card).queryByRole('list', { name: '型の並び' })).toBeNull()
+  })
+
   it('型を選んだ段では, 役割から決まった手元に残したいものを閉じる', async () => {
     renderPage(
       problemOf(
@@ -482,7 +495,7 @@ describe('学習のコードを書き出せるかの案内', () => {
     const role = { ...ROLE, value: 'predict', answered: true, derived: true }
     renderPage(problemOf([keeps, role, SUCCESS], { support: POSITION }))
     const notes = await screen.findByRole('list', { name: '雛形の注意' })
-    expect(notes).toHaveTextContent(POSITION.notes!.join(''))
+    expect(notes).toHaveTextContent(POSITION.notes.join(''))
     expect(notes).toBeVisible()
     expect(before(document.getElementById(`field-${ROLE.id}`)!, notes)).toBe(true)
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
@@ -505,10 +518,10 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
   })
 
-  it('一部だけ合う雛形が自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
+  it('段に分ける課題で雛形が自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
     renderPage(
       problemOf([keeps, { ...ROLE, value: 'predict', answered: true, derived: true }, SUCCESS], {
-        support: supportOf('partial'),
+        support: DEFECT,
       }),
     )
     expect(await screen.findByRole('region', { name: NAME })).toBeVisible()

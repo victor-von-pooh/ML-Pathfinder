@@ -73,7 +73,8 @@ export function PartsPanel({
         段
       </h3>
       <p className="text-xs text-ink-2">
-        1 回では答えが出ない課題は、段に分けます。前の段で作ったものを、次の段で使います。
+        1
+        回では答えが出ない課題と、出すものごとに別々に学ぶ課題は、段に分けます。前の段で作ったものを、次の段で使えます。
       </p>
       <details className="mb-2 text-xs text-ink-2">
         <summary className="cursor-pointer">詳しく</summary>
@@ -81,6 +82,7 @@ export function PartsPanel({
           <li>例: 1 段目で 3 日後の天気を予測し、2 段目で傘が要るかを決める。</li>
           <li>例: 1 段目で声の潜在空間を作り、2 段目でその潜在空間を使って歌声を作る。</li>
           <li>例: 1 段目で教師のモデルを作り、2 段目で小さいモデルに蒸留する。</li>
+          <li>例: 1 段目で傷の種類を出し、2 段目で傷の領域を出す。</li>
           <li>学習は段ごとにする。</li>
           <li>最終の答えは、最後の段の出力から決める。</li>
         </ul>
