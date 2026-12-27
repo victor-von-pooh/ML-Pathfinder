@@ -2887,7 +2887,7 @@ describe('段に分けた問題', () => {
           sent.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : null })
         if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
-        // 段を足した応答は段が 1 つ増えた形 (段の並びが変わったことを画面が知るため)
+        // 段を足す操作の応答は, 段を 1 つ増やして返す (段の並びが変わったことに画面が気付けるように)
         if (url.endsWith('/parts') && method === 'POST')
           return Promise.resolve(
             Response.json({ ...CHAINED, parts: [...CHAINED.parts, partView(2, '服')] }),
@@ -3020,7 +3020,7 @@ describe('段に分けた問題', () => {
   })
 
   it('段の名前を変える答えを保存したときだけ, 問題の一覧が変わったことを通知する', async () => {
-    // ML-Studio は一覧の段の名前で段の欄と次にすることの帯を出すので, 名前が変わったら知らせる
+    // ML-Studio は一覧の段の名前で段の欄と次にすることの帯を出すので, 名前が変わったら通知する
     Element.prototype.scrollIntoView = () => undefined
     let current: Problem = {
       ...CHAINED,
