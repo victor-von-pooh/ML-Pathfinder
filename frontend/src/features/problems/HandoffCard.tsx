@@ -566,6 +566,9 @@ function PartHandoff({
   const handoff = problem.handoff
   if (!handoff) return null
   const { part, data } = handoff
+  // 式で組み立てる課題は, 列の予測の案内 (分割, 雛形, 意思決定の材料) を使わないので,
+  // データの場所と書き出した場所だけを出す
+  const composed = part.role === 'compose'
   const rows: [string, string | null][] = [
     ['役割', partLabel(problem, 'role', part.role)],
     ['1 件の単位', partLabel(problem, 'unit', part.unit)],
@@ -614,7 +617,7 @@ function PartHandoff({
           ) : (
             <Absent reason="データは入れていません" />
           )}
-          {data.split && (
+          {!composed && data.split && (
             <span>
               分割は{shortLabel(splits, data.split)}
               {handoff.rank && data.time_column && (
@@ -632,23 +635,27 @@ function PartHandoff({
               )}
             </span>
           )}
-          <div className="text-xs text-ink-2">
-            目的変数と使う列は、列の予測だけで渡します。役割ごとに渡すものは次の通りです。
-            <ul className="list-disc pl-5">
-              <li>ファイルの組 (領域、点群): 反映した分割とグループ</li>
-              <li>画像と表の生成、クラスタリング: 分割</li>
-              <li>ランキング: 分割と反応の時刻の列</li>
-            </ul>
-          </div>
+          {!composed && (
+            <div className="text-xs text-ink-2">
+              目的変数と使う列は、列の予測だけで渡します。役割ごとに渡すものは次の通りです。
+              <ul className="list-disc pl-5">
+                <li>ファイルの組 (領域、点群): 反映した分割とグループ</li>
+                <li>画像と表の生成、クラスタリング: 分割</li>
+                <li>ランキング: 分割と反応の時刻の列</li>
+              </ul>
+            </div>
+          )}
         </dd>
       </div>
-      <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
-        <dd className="flex flex-col gap-1">
-          <ModelExample problem={problem} />
-          <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
-        </dd>
-      </div>
+      {!composed && (
+        <div>
+          <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.model}</dt>
+          <dd className="flex flex-col gap-1">
+            <ModelExample problem={problem} />
+            <span>役割と出力の形から選ぶ (出力の大きさは列の予測だけで渡します)</span>
+          </dd>
+        </div>
+      )}
       <RankRow problem={problem} />
       <GroupRow problem={problem} />
       <TrainingRow problem={problem} />
@@ -656,29 +663,31 @@ function PartHandoff({
       <EnvRow problem={problem} onJump={onJump} />
       <PolicyRow problem={problem} />
       <ProjectRow problem={problem} />
-      <div>
-        <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
-        <dd className="flex flex-col gap-1">
-          <span>意思決定の材料は作りません (列の予測だけ)</span>
-          {handoff.rank && (
-            <span>
-              学習の後に、推論パッケージを実験の inference/
-              に作ります。作れない定義のときは、その理由を train.log に書きます。
-            </span>
-          )}
-          {handoff.group && (
-            <>
+      {!composed && (
+        <div>
+          <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
+          <dd className="flex flex-col gap-1">
+            <span>意思決定の材料は作りません (列の予測だけ)</span>
+            {handoff.rank && (
               <span>
-                推論パッケージは作りません。実験には重み、グループの割り当て、列のエンコードとグループの中心が残ります。その実験で、新しい行をグループに割り当てられます。
+                学習の後に、推論パッケージを実験の inference/
+                に作ります。作れない定義のときは、その理由を train.log に書きます。
               </span>
-              <span className="text-xs text-ink-2">
-                クラスタリングではガードレール指標を問いません
-                (グループは人が解釈して使い、使われたかは運用の後に見るため)
-              </span>
-            </>
-          )}
-        </dd>
-      </div>
+            )}
+            {handoff.group && (
+              <>
+                <span>
+                  推論パッケージは作りません。実験には重み、グループの割り当て、列のエンコードとグループの中心が残ります。その実験で、新しい行をグループに割り当てられます。
+                </span>
+                <span className="text-xs text-ink-2">
+                  クラスタリングではガードレール指標を問いません
+                  (グループは人が解釈して使い、使われたかは運用の後に見るため)
+                </span>
+              </>
+            )}
+          </dd>
+        </div>
+      )}
     </HandoffShell>
   )
 }

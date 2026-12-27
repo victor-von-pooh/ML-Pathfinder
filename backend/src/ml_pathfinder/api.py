@@ -1371,6 +1371,12 @@ def part_view(
             if with_requires and chained else []),
         "shaped": made(failed, "shaped", f"{head}データの読み方の確認", False,
                        shaped_of, single),
+        "next_steps": made(failed, "next_steps",
+                           f"{head}書き出した後にすること", None,
+                           ml_quest.next_steps, single),
+        "default_name": made(failed, "default_name",
+                             f"{head}実験の名前の案", None,
+                             ml_quest.default_name, single),
     }
 
     return view
@@ -3367,6 +3373,10 @@ def part_step(
         [], "data_needed", "データの分析が要るかの確認", True,
         data_needed_of, current, part
     ):
+        data = None
+    # 雛形を選ぶ問いが残る間は, データが要るかがまだ決まらないので, 指さずに
+    # 問いに答えてもらう (式で組み立てる課題は, データが無くてもよい)
+    if any(item["id"].endswith(".role") and waiting(item) for item in items):
         data = None
 
     def answer_step(

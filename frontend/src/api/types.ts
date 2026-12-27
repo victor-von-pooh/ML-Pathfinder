@@ -494,6 +494,7 @@ export type SkeletonType =
   | 'price'
   | 'demand'
   | 'table'
+  | 'compose'
   | 'generate'
   | 'items'
   | 'assembly'
@@ -621,6 +622,13 @@ export interface Problem {
   project?: ProjectRecord | null
   /** 手元のデータを読み方を決めて入れたか (段に分けた問題では段ごとの parts の値を見る) */
   shaped?: boolean
+  /**
+   * 書き出した後にすることの並び. 画面が自分の文を持つ課題では null. 段に分けた問題では段ごとの parts の
+   * 値を見る. 古いバックエンドでは無い
+   */
+  next_steps?: NextStep[] | null
+  /** 実験の名前を省略したときに使う名前 (書き出せなければ null). 古いバックエンドでは無い */
+  default_name?: string | null
   /** 機械学習を使わないと決めて終えたか */
   finished: boolean
   /**
@@ -697,6 +705,15 @@ export interface RereadResult {
   changes: string[]
 }
 
+/** 書き出した後にすることの 1 つ (ML-Quest の next_steps) */
+export interface NextStep {
+  /** 手順を進める段階 */
+  stage: 'data' | 'model' | 'train' | 'infer'
+  text: string
+  /** しなくても次に進めるか */
+  optional: boolean
+}
+
 /** 段の型の 1 つ (ML-Quest の PART_TYPES の項目) */
 export interface PartType {
   value: string
@@ -755,6 +772,10 @@ export interface ProblemPart {
   requires: FeatureRequirement[]
   /** 手元のデータを読み方を決めて入れたか */
   shaped?: boolean
+  /** 書き出した後にすることの並び (画面が自分の文を持つ段では null). 古いバックエンドでは無い */
+  next_steps?: NextStep[] | null
+  /** 実験の名前を省略したときに使う名前. 古いバックエンドでは無い */
+  default_name?: string | null
 }
 
 /** 一覧の 1 行 */

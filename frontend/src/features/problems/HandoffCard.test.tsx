@@ -156,6 +156,27 @@ describe('HandoffCard の要点と詳しく', () => {
     inference: { ...POINT_CLOUD.inference, horizon: 3, horizon_mode: 'point' },
   }
 
+  it('式で組み立てる課題は, 列の予測の案内を出さず, データと書き出した場所を出す', () => {
+    // 式で組み立てる課題の受け渡しは, 正解, タスク, 分割が無い
+    const composed: Handoff = {
+      ...COLUMN,
+      part: { ...COLUMN.part, role: 'compose', target_kind: null, method: null },
+      data: { ...COLUMN.data, target: null, task: null, split: null, source: null },
+    }
+    render(
+      <HandoffCard
+        problem={{
+          ...problemWith(composed, []),
+          project: { path: '/work/a', dataset: null, model_spec: null },
+        }}
+      />,
+    )
+    fireEvent.click(screen.getByText('詳しく'))
+    expect(screen.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
+    expect(screen.queryByText(/分割は|役割ごとに渡すもの|雛形|意思決定の材料/)).toBeNull()
+    expect(screen.queryByText(/役割と出力の形から選ぶ/)).toBeNull()
+  })
+
   it('渡せるときは状態のラベルを出し, 値は閉じた「詳しく」に畳む', () => {
     render(<HandoffCard problem={problemWith(COLUMN, [])} />)
     expect(screen.getByText('渡せる')).toBeVisible()
