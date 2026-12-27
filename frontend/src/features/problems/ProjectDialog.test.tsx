@@ -420,7 +420,7 @@ describe('ProjectDialog', () => {
       '入力をそのまま返すモデルと比べます',
     )
     expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toHaveTextContent(
-      '数値の配列を出す課題では、位置ごとの平均を返すモデルなどと、チャンネルごとに比べます',
+      '数値の配列を出す課題では、位置ごとの平均を返すモデルなどと比べます',
     )
     expect(screen.getByText(/意思決定の既定値は付きません/)).toBeInTheDocument()
   })
