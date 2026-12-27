@@ -558,6 +558,16 @@ export interface FormSupport {
   next: string[]
 }
 
+/** 前の問題から引き継いだ環境 (env.py と, 環境が読むファイル) */
+export interface CarriedEnvironment {
+  /** 前の問題で学習に使った環境のコピーか (偽なら, 前のプロジェクトにあった env.py だけ) */
+  trained: boolean
+  /** env.py のほかのファイルの数 */
+  others: number
+  /** 環境が使うのに引き継いでいない, 使う人がコピーするファイル */
+  left: string[]
+}
+
 /** 問題の設定の全て */
 export interface Problem {
   id: string
@@ -582,6 +592,8 @@ export interface Problem {
   exportable: boolean
   /** 骨組みを組めない理由 (ML-Quest の project_error の文) */
   export_error: string | null
+  /** 前の問題から引き継いだ環境 (無いか, 書き出す学習のコードが使わなければ null) */
+  environment?: CarriedEnvironment | null
   /**
    * 書き出す骨組みの型 (ML-Quest の skeleton_type. 機械学習を使わないときは null).
    * 書き出すダイアログの説明の文の出し分けだけに使う
@@ -768,6 +780,8 @@ export interface Names {
 export interface ProjectResult {
   path: string
   files: string[]
+  /** 前の問題から引き継いだ env.py を置かずに, 既にある env.py を残したか */
+  kept_environment?: boolean
   /** 問題の設定に保存したプロジェクトの記録 */
   project: ProjectRecord
 }

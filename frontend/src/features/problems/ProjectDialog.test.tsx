@@ -972,7 +972,7 @@ describe('ProjectDialog', () => {
     unmount()
 
     // 答えていなければ, 自作の環境の雛形を書き換える
-    renderDialog({
+    const own = renderDialog({
       ...problem,
       skeleton_type: 'policy',
       data_table: false,
@@ -980,6 +980,24 @@ describe('ProjectDialog', () => {
     })
     await write()
     expect(screen.getByText(/自作の環境の雛形 env\.py \(ProjectEnv\)/)).toBeInTheDocument()
+    own.unmount()
+
+    // 前の問題の env.py を引き継いでいれば, 上書きするファイルに挙げず, 書き出す前と後に知らせる
+    renderDialog({
+      ...problem,
+      skeleton_type: 'policy',
+      data_table: false,
+      environment: { trained: true, others: 1, left: [] },
+      questions: [role, autonomous, env(null), OWNER],
+    })
+    expect(screen.getByText(/を上書きする/)).toHaveTextContent(
+      'train.py、model.py、入れたデータをコピーした data/)',
+    )
+    expect(screen.getByText(/ほかのファイル 1 個が入ります/)).toBeInTheDocument()
+    await write()
+    expect(screen.getByText(/ほかのファイル 1 個を引き継いでいます/)).toBeInTheDocument()
+    expect(screen.getByText(/前の問題から引き継いだ env\.py \(ProjectEnv\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/自作の環境の雛形 env\.py/)).toBeNull()
   })
 
   it('入れたデータの確認だけなら渡す値は作れると書き, 損得と制約が残れば既定値を付けないと添える', async () => {

@@ -12,6 +12,7 @@ import { useQuotedStep } from '../../lib/useNames'
 import { useProjectsDir } from '../../lib/useProjectsDir'
 import { PathField } from '../../components/PathPicker'
 import { Badge, Button, Dialog, ErrorBox } from '../../components/common'
+import { CarriedNote } from './CarriedNote'
 import { EXPORT_AND_GO } from './exportAndGo'
 
 /** 問いの答え (受け渡しの値は直すところが残ると無いので, 問いの答えから読む) */
@@ -288,6 +289,9 @@ export function ProjectDialog({
             ))}
           </ul>
         </details>
+        {problem.environment && !write.data && (
+          <CarriedNote environment={problem.environment} written={!!problem.project?.path} />
+        )}
       </div>
       <div className="flex flex-col gap-3">
         <PathField
@@ -331,13 +335,14 @@ export function ProjectDialog({
             }}
           />
           既にあるファイル (problem.yaml、README.md、configs、train.py
-          {type === 'policy' ? '、model.py、env.py' : ''}、入れたデータをコピーした data/)
-          を上書きする
+          {type === 'policy' ? `、model.py${problem.environment ? '' : '、env.py'}` : ''}
+          、入れたデータをコピーした data/) を上書きする
         </label>
         {/* 書き出した直後は記録の場所が今の場所と同じになるが, 今書いた物なので出さない */}
         {again && !overwrite && !write.data && (
           <p id="overwrite-note" className="-mt-2 pl-6 text-xs text-ink-2">
             この場所には前に書き出したファイルがあります。書き出し直すには「上書きする」に印を付けてください。手で書き換えたファイルも、新しく書き出す中身に置き換わります。
+            {problem.environment && 'env.py は、上書きせずに残します。'}
           </p>
         )}
         {errors.length > 0 && !write.data && (
@@ -450,6 +455,15 @@ export function ProjectDialog({
               <Badge tone="done">書き出し済み</Badge>
               <span>書き出しました。次の段階は、この場所を自動で読みます。</span>
             </p>
+            {problem.environment && (
+              <div className="mb-2">
+                <CarriedNote
+                  environment={problem.environment}
+                  written
+                  kept={write.data.kept_environment}
+                />
+              </div>
+            )}
             {next && (
               <div className="mb-2">
                 <Button variant="primary" onClick={() => onStageChange?.(next)}>
@@ -483,7 +497,9 @@ export function ProjectDialog({
                   <li>
                     {envId
                       ? `環境は Gymnasium の ${envId} (config の env.id)。学習する環境に ML-Found と Gymnasium を入れる。`
-                      : '環境の登録名を答えていないので、自作の環境の雛形 env.py (ProjectEnv) を実際の環境 (自作のシミュレータ、実機とのつなぎ) に書き換えます。登録した環境なら config の env.id に名前を書きます。'}
+                      : problem.environment
+                        ? '環境は、前の問題から引き継いだ env.py (ProjectEnv) です。報酬などを変えるときは、学習する前に書き換えます。登録した環境なら config の env.id に名前を書きます。'
+                        : '環境の登録名を答えていないので、自作の環境の雛形 env.py (ProjectEnv) を実際の環境 (自作のシミュレータ、実機とのつなぎ) に書き換えます。登録した環境なら config の env.id に名前を書きます。'}
                   </li>
                   <li>
                     安全上の制約: config の guards に、問題の安全上の制約

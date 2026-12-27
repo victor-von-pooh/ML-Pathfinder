@@ -22,6 +22,12 @@ from ml_quest.questions import QUESTIONS
 from pydantic import BaseModel, Field
 
 from ml_pathfinder import finder
+from ml_pathfinder.environment import (
+    COPY_LIST,
+    ENVIRONMENT_DIR,
+    environment_view,
+    make_with_environment,
+)
 from ml_pathfinder.settings import get_projects_dir
 from ml_pathfinder.store import (
     ID_PATTERN,
@@ -52,6 +58,10 @@ NOT_COPIED = (
 PASSED_UNREAD = (
     "渡されたデータを読めなかったので、次の問いの問題を作っていません。"
     "ディスクの空きを確かめて、もう一度試してください。"
+)
+NO_ENVIRONMENT = (
+    "渡された環境のコピーが無いので、次の問いの問題を作っていません。"
+    "方策を学習した実験が残っているかを確かめてください。"
 )
 PASSED_PARTS = (
     "段に分けた問題では、別のデータを渡して次の問いの問題を作ることは"
@@ -184,6 +194,9 @@ class NextRequest(NameRequest):
     # 前の問題のデータの代わりに渡すデータ (評価に使う行を除いた残りの行など.
     # 無ければ前の問題のデータを写す)
     data: Optional[PassedDataRequest] = None
+    # 引き継ぐ環境のコピーの場所 (実験の中の environment. 無ければ, 前の問題の
+    # 一番新しい実験から探す)
+    environment: Optional[str] = Field(default=None, min_length=1)
 
 
 class ThemeCopy(BaseModel):
@@ -1225,8 +1238,9 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         problem_view と version (他で書き換わったことに気付くため) と
         file_version (ファイルに書いてあるバージョン. バージョン 1 は次の保存で
-        バージョン 2 に), declined (「答えない」を選んだ問い), 進み具合の
-        through と left (answered_through の値)
+        バージョン 2 に), declined (「答えない」を選んだ問い), environment
+        (前の問題から引き継いだ環境), 進み具合の through と left
+        (answered_through の値)
 
     Raises
     ----------
@@ -1254,7 +1268,9 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     # 「答えない」を選んだ問い (読む間に消えた問題は空)
     declined = declined_of(store, problem_id)
     view = {**problem_view(problem_id, problem), "version": version,
-            "file_version": written, "declined": declined}
+            "file_version": written, "declined": declined,
+            "environment": environment_view(
+                store.problems_dir / problem_id / ENVIRONMENT_DIR, problem)}
     # 要点の進み具合 (一覧の行と同じ数え方)
     view["through"], view["left"] = answered_through(
         view["questions"], view["progress"]["sections"])
@@ -3477,9 +3493,9 @@ def create_next(
     request: Request, problem_id: str, body: NextRequest
 ) -> dict[str, Any]:
     """
-    前の問題の答えとデータを引き継いで, 次の問いの問題を作る関数
+    前の問題の答えとデータと環境を引き継いで, 次の問いの問題を作る関数
 
-    データのコピーは新しい問題の保存場所に写す (前の問題を消しても残る
+    データと環境のコピーは新しい問題の保存場所に写す (前の問題を消しても残る
     ように). 代わりのデータを渡されたら, 前の問題のデータは引き継がない
 
     Parameters
@@ -3489,7 +3505,7 @@ def create_next(
     problem_id: str
         前の問題の識別子
     body: NextRequest
-        次の問いの問題の名前と, 代わりのデータ
+        次の問いの問題の名前と, 代わりのデータと, 引き継ぐ環境の場所
 
     Returns
     ----------
@@ -3500,8 +3516,8 @@ def create_next(
     ----------
     HTTPException
         前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形か,
-        データを写せないか, 代わりのデータを読めなければ 400 (問題は
-        作らない)
+        データか環境を写せないか, 代わりのデータを読めないか, 渡された環境が
+        無ければ 400 (問題は作らない)
     """
     # 前の問題は変えない
     name = body.name.strip()
@@ -3509,6 +3525,10 @@ def create_next(
         raise HTTPException(400, "問題の名前を書いてください。")
     passed = (None if body.data is None
               else PassedData(local_path(body.data.path), body.data.options))
+    environment = (None if body.environment is None
+                   else local_path(body.environment))
+    if environment is not None and not (environment / COPY_LIST).is_file():
+        raise HTTPException(400, NO_ENVIRONMENT)
     store = get_store(request)
     try:
         carried = carried_problem(load_or_404(store, problem_id), name)
@@ -3520,7 +3540,7 @@ def create_next(
     if passed is not None and ml_quest.is_chained(carried):
         raise HTTPException(400, PASSED_PARTS)
     try:
-        next_id = store.create_next(problem_id, carried, passed)
+        next_id = store.create_next(problem_id, carried, passed, environment)
     except KeyError as error:
         raise HTTPException(404, NO_PREVIOUS) from error
     except PassedDataError as error:
@@ -4401,8 +4421,9 @@ def write_project(
     Returns
     ----------
     result: dict[str, Any]
-        path (書き出したディレクトリ), files (書いたファイル), project
-        (問題の設定に保存したプロジェクトの記録)
+        path (書き出したディレクトリ), files (書いたファイル),
+        kept_environment (引き継いだ env.py を置かずに, 既にある env.py を
+        残したか), project (問題の設定に保存したプロジェクトの記録)
 
     Raises
     ----------
@@ -4433,11 +4454,15 @@ def write_project(
         try:
             refuse_open_errors(problem, inspected, body.accept_errors)
             # コピーが保存場所の元の問題の設定を指すように, 元の場所を渡す
-            files = ml_quest.make_project(
-                whole, target, name=body.name, overwrite=body.overwrite,
-                origin=store.place(problem_id) / "problem.yaml",
-                accept_errors=body.accept_errors, inspected=inspected,
-                part=part if chained else None
+            place = store.place(problem_id)
+            files, kept = make_with_environment(
+                place / ENVIRONMENT_DIR, whole, target,
+                lambda: ml_quest.make_project(
+                    whole, target, name=body.name, overwrite=body.overwrite,
+                    origin=place / "problem.yaml",
+                    accept_errors=body.accept_errors, inspected=inspected,
+                    part=part if chained else None
+                )
             )
             recorded = ml_quest.record_project(
                 whole, target, part=part if chained else None
@@ -4446,6 +4471,7 @@ def write_project(
             raise user_error(error) from error
         store.save(problem_id, recorded)
     result = {"path": str(target), "files": files,
+              "kept_environment": kept,
               "project": scoped(recorded, part)["project"]}
 
     return result

@@ -61,6 +61,7 @@ import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { noCodeCause, readyNotes, splittable, supportShown } from '../../lib/support'
+import { CarriedNote } from './CarriedNote'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
 import { FinishNote } from './FinishNote'
@@ -2322,6 +2323,14 @@ export function ProblemPage() {
                       ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
                       : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
                 </p>
+              )}
+              {!chained && problem.exportable && problem.environment && (
+                <div className="mt-3">
+                  <CarriedNote
+                    environment={problem.environment}
+                    written={!!problem.project?.path}
+                  />
+                </div>
               )}
               {goWrite.error && (
                 <div className="mt-3">
