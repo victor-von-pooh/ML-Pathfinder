@@ -1241,6 +1241,22 @@ export function ProblemPage() {
   useEffect(() => {
     focusJumpTo(jumping, section)
   }, [section, revealed, declinedCount, choosing, expanded, forced])
+  // 次に答える問いに答えて, 次に答える問いが替わったら, その問いの頭 (無ければ節を終えたときの
+  // 「先へ進む」) を見える所に出す. 選択肢の多い問いは「確定」で選んだ分だけに縮むので, 出さないと次の
+  // 問いが画面の上に隠れるため. 頭が見えていれば動かさない. 前の答えを直したときも, 直した所を
+  // 見ているので動かさない. 描く前に動かす (隠れた形が一瞬見えないように). advancing の値は, 答える
+  // 前の次に答える問い (次に答える問いが無かったときは空の文字. 動かさないときは null)
+  const advancing = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    if (advancing.current === null) return
+    const next = document.querySelector<HTMLElement>('[data-next-question] [id^="field-"]')
+    if (advancing.current !== '' && next?.id === `field-${advancing.current}`) return
+    advancing.current = null
+    const head =
+      next?.closest('[data-next-question]')?.querySelector('[id^="n-"]') ??
+      document.getElementById('field-section-forward')
+    head?.scrollIntoView({ block: 'nearest' })
+  }, [query.data])
   // 節が替わったら (選んだか, 引数で移ったか), 保存の文とエラーを片付ける
   const [shownSection, setShownSection] = useState(section)
   if (shownSection !== section) {
@@ -1723,6 +1739,9 @@ export function ProblemPage() {
           // 段の増減で問いの識別子が替わるので, まだ送っていない記録は捨てる (付け替えは
           // バックエンドが記録に対して行う)
           dropHere(null)
+          // 段を足すと, 足した段の最初の問いが次に答える問いになる (段の欄は画面の下にあるので,
+          // そのままでは新しい問いが画面の外に出る)
+          advancing.current = nextHere?.id ?? ''
           // 段の増減は問題の一覧の行の段を変えるので, 一覧が変わったことを先に通知する
           // (ML-Studio が段の欄を出し直し, 段を付けて進みを読むため)
           onProjectsChange()
@@ -1792,6 +1811,8 @@ export function ProblemPage() {
               opened={typeOpened[`${id}:${typeIndex}`] === true}
               onOpen={() => setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: true }))}
               onSaved={(view) => {
+                // 初めて型を選ぶと, 型が答えを入れるので次に答える問いが替わる
+                advancing.current = typePair.state.value === null ? (nextHere?.id ?? '') : null
                 // 型を入れ直したら, 開いていた問いを閉じ直す
                 setTypeOpened((now) => ({ ...now, [`${id}:${typeIndex}`]: false }))
                 store(view, typeCause(problem, view))
@@ -1822,7 +1843,11 @@ export function ProblemPage() {
           className={clsx(isNext && 'mt-3 rounded-lg border-l-4 border-accent pl-3')}
         >
           {isNext && (
-            <p id={`n-${question.id}`} className="mt-3 text-xs font-medium text-accent-text">
+            // 余白は, 上は前の答えの終わりが, 下は問いの題と欄の初めが見える幅
+            <p
+              id={`n-${question.id}`}
+              className="mt-3 scroll-mt-20 scroll-mb-[40vh] text-xs font-medium text-accent-text"
+            >
               次に答える問い
             </p>
           )}
@@ -1882,7 +1907,14 @@ export function ProblemPage() {
               }
               overview={isSource(question.id) ? overviewOf(question.id) : undefined}
               candidates={candidatesOf(question.id)}
-              onAttach={isSource(question.id) ? (path) => pick.mutate({ path, part }) : undefined}
+              onAttach={
+                isSource(question.id)
+                  ? (path) => {
+                      advancing.current = isNext ? question.id : null
+                      pick.mutate({ path, part })
+                    }
+                  : undefined
+              }
               onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
               // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
               error={
@@ -1903,6 +1935,7 @@ export function ProblemPage() {
                 if (checkable && (isNext || choosingId === question.id))
                   setChoosing(value === null ? null : `${id}:${question.id}`)
                 setLastAnswered(`${id}:${question.id}`)
+                advancing.current = isNext ? question.id : null
                 answer.mutate({ problem: id, question: question.id, value })
               }}
               onReadColumns={
