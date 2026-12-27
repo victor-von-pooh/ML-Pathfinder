@@ -3,7 +3,7 @@ import { AlertTriangle, FolderOutput } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 
 import { ApiError, useApi } from '../../api/client'
-import type { Finding, Problem } from '../../api/types'
+import type { Finding, NextStep, Problem } from '../../api/types'
 import { asksDecision, buildsOrLearns } from '../../lib/decision'
 import { findingQuestion, laterUse, splitTodo } from '../../lib/findings'
 import { defaultProjectPath, hasReplacedSymbols } from '../../lib/projectFolder'
@@ -21,7 +21,7 @@ function answerOf(problem: Problem, id: string): string | null {
   return typeof value === 'string' ? value : null
 }
 
-/** 実験の名前を省略したときの元 (ML-Quest の experiment_name と同じ) */
+/** 実験の名前を省略したときの元 (ML-Quest の experiment_name と同じ). 使う名前が届かないときに出す */
 const DEFAULT_NAMES = {
   column: '目的変数とタスク',
   items: '正解の種類と役割',
@@ -36,6 +36,7 @@ const DEFAULT_NAMES = {
   demand: '日ごとの販売数の列と役割',
   // 英字の後は空けて読む
   policy: '環境の登録名か env ',
+  compose: '役割',
 } as const
 
 /** 損得と制約 (action.decision) に直すところが残るか (残れば推論パッケージに意思決定の既定値を付けない) */
@@ -113,6 +114,35 @@ function WarningList({
         </>
       )}
     </>
+  )
+}
+
+/** ML-Quest が返す, 書き出した後にすることの一覧 (書き出した README.md と同じ手順) */
+function StepList({ steps }: { steps: NextStep[] }) {
+  // ML-Studio の下では, 段階の名前を押すとその段階へ移る
+  const { onStageChange } = useStage()
+  return (
+    <ol className="list-decimal pl-5 text-xs">
+      {steps.map((step) => (
+        <li key={step.text}>
+          <span className="font-medium">
+            {onStageChange ? (
+              <button
+                type="button"
+                onClick={() => onStageChange(step.stage)}
+                className="text-accent-text underline"
+              >
+                {STAGE_NAMES[step.stage]}
+              </button>
+            ) : (
+              STAGE_NAMES[step.stage]
+            )}
+            {step.optional && ' (しなくてもよい)'}:{' '}
+          </span>
+          {step.text}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -312,7 +342,9 @@ export function ProjectDialog({
         />
         <div>
           <label htmlFor="experiment-name" className="mb-1 block text-xs font-medium text-ink-2">
-            実験の名前 (任意。省略すると{DEFAULT_NAMES[type]}から)
+            {problem.default_name
+              ? `実験の名前 (任意。省略すると ${problem.default_name})`
+              : `実験の名前 (任意。省略すると${DEFAULT_NAMES[type]}から)`}
           </label>
           <input
             id="experiment-name"
@@ -492,7 +524,9 @@ export function ProjectDialog({
                 ))}
               </p>
               <p className="mb-1 font-medium">次にすること (書き出した README.md にも同じ手順)</p>
-              {type === 'policy' ? (
+              {problem.next_steps ? (
+                <StepList steps={problem.next_steps} />
+              ) : type === 'policy' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {envId

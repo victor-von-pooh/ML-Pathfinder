@@ -85,6 +85,45 @@ afterEach(() => {
 })
 
 describe('ProjectDialog', () => {
+  it('手順が届く課題では, その手順と実験の名前をそのまま出し, 段階の名前を押すと移る', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/project')
+          ? Response.json({
+              path: '/work/a',
+              files: ['train.py'],
+              project: { path: '/work/a' },
+            })
+          : Response.json({ steps: {} }),
+      ),
+    )
+    const onStageChange = vi.fn()
+    const problem: Problem = {
+      ...problemWith([]),
+      skeleton_type: 'compose',
+      default_name: 'compose',
+      next_steps: [{ stage: 'train', text: '学習のコードを実行します。', optional: false }],
+    }
+    render(
+      <StageContext.Provider
+        value={{ onStageChange, onProgressChange: vi.fn() } as unknown as StageValue}
+      >
+        <QueryClientProvider client={new QueryClient()}>
+          <ProjectDialog problem={problem} onClose={() => undefined} />
+        </QueryClientProvider>
+      </StageContext.Provider>,
+    )
+    expect(screen.getByLabelText('実験の名前 (任意。省略すると compose)')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/書き出すフォルダ/), { target: { value: '/work/a' } })
+    fireEvent.click(screen.getByRole('button', { name: /^書き出す$/ }))
+
+    expect(await screen.findByText(/学習のコードを実行します/)).toBeInTheDocument()
+    expect(screen.queryByText(/models\/model.yaml/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '学習・評価', hidden: true }))
+    expect(onStageChange).toHaveBeenCalledWith('train')
+  })
+
   it('書き出す場所の既定は /api/info の projects_dir の下にし, 読むまでは書き出せない', async () => {
     // 環境変数で変えた書き出し先 (ホームの下とホームの外)
     let resolveInfo: (value: Response) => void = () => undefined

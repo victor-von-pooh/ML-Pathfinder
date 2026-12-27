@@ -1371,6 +1371,12 @@ def part_view(
             if with_requires and chained else []),
         "shaped": made(failed, "shaped", f"{head}データの読み方の確認", False,
                        shaped_of, single),
+        "next_steps": made(failed, "next_steps",
+                           f"{head}書き出した後にすること", None,
+                           ml_quest.next_steps, single),
+        "default_name": made(failed, "default_name",
+                             f"{head}実験の名前の案", None,
+                             ml_quest.default_name, single),
     }
 
     return view

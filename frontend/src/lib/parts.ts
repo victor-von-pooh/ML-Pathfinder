@@ -83,6 +83,8 @@ export function partProblem(problem: Problem, part: ProblemPart): Problem {
         return owner === null || owner === part.index
       })
       .map(localFinding),
+    next_steps: part.next_steps,
+    default_name: part.default_name,
     handoff: part.handoff,
     handoff_error: part.handoff_error,
     exportable: part.exportable,
