@@ -630,6 +630,8 @@ export interface Problem {
   shaped?: boolean
   /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null. 段に分けた問題では段ごとの parts) */
   graph_count?: number | null
+  /** 組として読んだ画像か音声のフォルダ (組でなければ null. 段に分けた問題では段ごとの parts) */
+  pairs?: FolderPairs | null
   /**
    * 書き出した後にすることの並び. 画面が自分の文を持つ課題では null. 段に分けた問題では段ごとの parts の
    * 値を見る. 古いバックエンドでは無い
@@ -753,6 +755,15 @@ export interface PartTypePair {
   state: PartTypeState
 }
 
+/** フォルダに分けた画像か音声を, 同じ名前どうしの組として読んだときの読み方 */
+export interface FolderPairs {
+  kind: 'image' | 'audio'
+  /** 組の数 */
+  count: number
+  /** 式で使う名前と, その名前で使う画像か音声のフォルダ */
+  items: { name: string; folder: string }[]
+}
+
 /** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
 export interface ProblemPart {
   index: number
@@ -782,6 +793,8 @@ export interface ProblemPart {
   shaped?: boolean
   /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null) */
   graph_count?: number | null
+  /** 組として読んだ画像か音声のフォルダ (組でなければ null) */
+  pairs?: FolderPairs | null
   /** 書き出した後にすることの並び (画面が自分の文を持つ段では null). 古いバックエンドでは無い */
   next_steps?: NextStep[] | null
   /** 実験の名前を省略したときに使う名前. 古いバックエンドでは無い */

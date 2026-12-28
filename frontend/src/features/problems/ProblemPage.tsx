@@ -1321,6 +1321,9 @@ export function ProblemPage() {
         }
       : undefined
   }
+  // 画像か音声の組として読んだときに, 手元のデータの欄に出す読み方
+  const pairsOf = (part: number | null) =>
+    (part === null ? problem : problem.parts[part])?.pairs ?? undefined
   // 手元のデータの問いごとの概要 (段に分けた問題では段ごと)
   const overviewOf = (questionId: string) =>
     insights[sources.findIndex((q) => q.id === questionId)]?.data?.overview
@@ -2178,9 +2181,10 @@ export function ProblemPage() {
                   ? undefined
                   : insight.data?.suggestions.find((s) => s.id === question.id)
               }
-              // グラフは行が 1 枚なので, 表の行と列の数を出さない (枚数は graph の欄に出す)
+              // グラフは行が 1 枚, 画像か音声の組は行が 1 組なので, 表の行と列の数を出さない
+              // (枚数は graph, 組の数は pairs の欄に出す)
               overview={
-                isSource(question.id) && typeof graphCountOf(part) !== 'number'
+                isSource(question.id) && typeof graphCountOf(part) !== 'number' && !pairsOf(part)
                   ? overviewOf(question.id)
                   : undefined
               }
@@ -2196,6 +2200,7 @@ export function ProblemPage() {
                   ? graphOf(part, question.value)
                   : undefined
               }
+              pairs={isSource(question.id) ? pairsOf(part) : undefined}
               // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
               error={
                 sending[`${id}:${question.id}`] === undefined

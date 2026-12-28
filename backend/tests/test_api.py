@@ -7852,6 +7852,88 @@ def test_graph_count_only_for_graphs(
     assert client.post(f"{url}/shape", json={}).json()["tables"] == {}
 
 
+def test_pairs_name_their_folders() -> None:
+    """
+    組として読んだ画像か音声は, 式で使う名前がどのフォルダのものかを返し, 組として
+    読んでいなければ何も返さないことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    folders = {"main": "mix", "others": ["high", "low"],
+               "names": ["high", "low"], "count": 60, "alike": True,
+               "paired": True}
+    partner = {"shape": [1, 1024], "kind": "audio"}
+    data = {
+        "reading": {"arrays": False, "folders": folders},
+        "shapes": {"high": {**partner, "material": "high", "column": "high"},
+                   "low": {**partner, "material": "low", "column": "low"},
+                   "audio": {"shape": [1, 1024], "folder": "mix"}},
+    }
+    assert api.pairs_of({"version": 2, "data": data}) == {
+        "kind": "audio", "count": 60, "items": [
+            {"name": "audio", "folder": "mix"},
+            {"name": "high", "folder": "high"},
+            {"name": "low", "folder": "low"},
+        ]
+    }
+
+    # クラスのフォルダとして読んだときと, 読み方の記録が無いとき
+    apart = {**data, "reading": {"folders": {**folders, "paired": False}}}
+    for other in (apart, {**data, "reading": {"arrays": False}}, {}):
+        assert api.pairs_of({"version": 2, "data": other}) is None
+
+
+def test_view_tells_paired_folders(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    ぼけた画像ときれいな画像のフォルダを入れると, 組として読んだことが画面に渡るこ
+    とを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    pytest.importorskip("ml_quest.folder_pairs")
+    from PIL import Image
+
+    numbers = np.random.default_rng(0)
+    for index in range(12):
+        sharp = numbers.integers(0, 255, (4, 4, 3), dtype=np.uint8)
+        clean = Image.fromarray(sharp).resize((16, 16), Image.Resampling.BOX)
+        for folder, picture in (
+            ("sharp", clean),
+            ("blur", clean.resize((8, 8)).resize((16, 16)))
+        ):
+            place = tmp_path / "photos" / folder
+            place.mkdir(parents=True, exist_ok=True)
+            picture.save(place / f"{index:02}.png")
+    view = client.post("/api/problems", json={"name": "ぼけ"}).json()
+    url = f"/api/problems/{view['id']}"
+    for key, value in (("ml.use", True), ("ml.parts.0.role", "compose")):
+        client.put(f"{url}/answers", json={"id": key, "value": value})
+    view = client.post(
+        f"{url}/data", json={"path": str(tmp_path / "photos")}
+    ).json()
+    assert view["pairs"]["kind"] == "image" and view["pairs"]["count"] == 12
+    folders = {item["folder"] for item in view["pairs"]["items"]}
+    assert folders == {"blur", "sharp"}
+    assert view["pairs"]["items"][0]["name"] == "image"
+
+
 def test_graph_columns_of_edge_file(
     client: TestClient, tmp_path: Path
 ) -> None:
