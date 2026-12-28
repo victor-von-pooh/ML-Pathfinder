@@ -1,4 +1,511 @@
 {
+  "formula_functions": [
+    {
+      "name": "d",
+      "write": "d(u, x)",
+      "means": "微分。d(u, x) は u を x で微分した値、d(u, x, x) は 2 回微分した値"
+    },
+    {
+      "name": "at",
+      "write": "at(u, t=0)",
+      "means": "決めた場所での値。at(u, t=0) は t を 0 にした u、at(u, x=a, t=b) は a と b に並べた点での u"
+    },
+    {
+      "name": "mean",
+      "write": "mean(x, dim=1)",
+      "means": "平均。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "sum",
+      "write": "sum(x, dim=1)",
+      "means": "合計。dim=1 を付けると、件ごとに計算する。sum(x, dim=1, keepdim=True) は、合計した軸を長さ 1 で残すので、x / sum(x, dim=1, keepdim=True) のように割れる。ほかのまとめる関数も同じ"
+    },
+    {
+      "name": "prod",
+      "write": "prod(x, dim=1)",
+      "means": "全ての積。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "max",
+      "write": "max(x, dim=1)",
+      "means": "最大。dim=1 を付けると、件ごとに計算する。2 つ以上並べると、位置ごとに大きい方"
+    },
+    {
+      "name": "min",
+      "write": "min(x, dim=1)",
+      "means": "最小。dim=1 を付けると、件ごとに計算する。2 つ以上並べると、位置ごとに小さい方"
+    },
+    {
+      "name": "var",
+      "write": "var(x, dim=1)",
+      "means": "分散。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "std",
+      "write": "std(x, dim=1)",
+      "means": "標準偏差。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "norm",
+      "write": "norm(x, dim=1)",
+      "means": "長さ (2 乗の合計の平方根)。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "logsumexp",
+      "write": "logsumexp(x, dim=1)",
+      "means": "exp の合計の log。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "count",
+      "write": "count(x > 0, dim=1)",
+      "means": "成り立つものの数。dim=1 を付けると、件ごとに計算する"
+    },
+    {
+      "name": "abs",
+      "write": "abs(x)",
+      "means": "絶対値 (複素数なら大きさ)"
+    },
+    {
+      "name": "sqrt",
+      "write": "sqrt(x)",
+      "means": "平方根"
+    },
+    {
+      "name": "exp",
+      "write": "exp(x)",
+      "means": "指数関数"
+    },
+    {
+      "name": "log",
+      "write": "log(x)",
+      "means": "自然対数"
+    },
+    {
+      "name": "sin",
+      "write": "sin(x)",
+      "means": "正弦"
+    },
+    {
+      "name": "cos",
+      "write": "cos(x)",
+      "means": "余弦"
+    },
+    {
+      "name": "tan",
+      "write": "tan(x)",
+      "means": "正接"
+    },
+    {
+      "name": "atan2",
+      "write": "atan2(縦, 横)",
+      "means": "向きの角度"
+    },
+    {
+      "name": "sinh",
+      "write": "sinh(x)",
+      "means": "双曲線正弦"
+    },
+    {
+      "name": "cosh",
+      "write": "cosh(x)",
+      "means": "双曲線余弦"
+    },
+    {
+      "name": "tanh",
+      "write": "tanh(x)",
+      "means": "双曲線正接"
+    },
+    {
+      "name": "sigmoid",
+      "write": "sigmoid(x)",
+      "means": "シグモイド"
+    },
+    {
+      "name": "relu",
+      "write": "relu(x)",
+      "means": "0 より小さい値を 0 にする"
+    },
+    {
+      "name": "softplus",
+      "write": "softplus(x)",
+      "means": "滑らかな relu"
+    },
+    {
+      "name": "softmax",
+      "write": "softmax(x)",
+      "means": "合計が 1 の割合にする。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "log_softmax",
+      "write": "log_softmax(x)",
+      "means": "softmax の log。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "cdf",
+      "write": "cdf(x)",
+      "means": "標準正規分布で、その値以下になる確率"
+    },
+    {
+      "name": "sign",
+      "write": "sign(x)",
+      "means": "符号"
+    },
+    {
+      "name": "round",
+      "write": "round(x)",
+      "means": "四捨五入"
+    },
+    {
+      "name": "floor",
+      "write": "floor(-0.5)",
+      "means": "その値以下で最も大きい整数。floor(-0.5) は -1"
+    },
+    {
+      "name": "ceil",
+      "write": "ceil(0.2)",
+      "means": "その値以上で最も小さい整数。ceil(0.2) は 1"
+    },
+    {
+      "name": "int",
+      "write": "int(-0.5)",
+      "means": "小数点の下を切り捨てた整数。int(-0.5) は 0。番号に使うときに書く"
+    },
+    {
+      "name": "clip",
+      "write": "clip(x, 下限, 上限)",
+      "means": "範囲に収める"
+    },
+    {
+      "name": "where",
+      "write": "where(条件, 成り立つ所, 他の所)",
+      "means": "条件で選ぶ。where(条件, 成り立つ所, 他の所)。選ぶ値がどちらも整数なら整数"
+    },
+    {
+      "name": "real",
+      "write": "real(x)",
+      "means": "実部"
+    },
+    {
+      "name": "imag",
+      "write": "imag(x)",
+      "means": "虚部"
+    },
+    {
+      "name": "conj",
+      "write": "conj(x)",
+      "means": "共役"
+    },
+    {
+      "name": "angle",
+      "write": "angle(x)",
+      "means": "位相"
+    },
+    {
+      "name": "complex",
+      "write": "complex(a, b)",
+      "means": "実部と虚部から複素数を作る"
+    },
+    {
+      "name": "polar",
+      "write": "polar(a, b)",
+      "means": "大きさと位相から複素数を作る"
+    },
+    {
+      "name": "reshape",
+      "write": "reshape(x, 3, -1)",
+      "means": "値の順を変えずに、形だけを変える。reshape(x, 3, -1) の -1 は残りの数から決まる"
+    },
+    {
+      "name": "cat",
+      "write": "cat(a, b, dim=1)",
+      "means": "今ある軸に沿ってつなぐ。cat(a, b, dim=1)。dim を書かなければ先頭の軸"
+    },
+    {
+      "name": "stack",
+      "write": "stack(a, b, dim=1)",
+      "means": "新しい軸を作って並べる。stack(a, b, dim=1)。dim を書かなければ先頭の軸"
+    },
+    {
+      "name": "zeros",
+      "write": "zeros(3, 2)",
+      "means": "0 の表。zeros(3, 2) は 3 行 2 列"
+    },
+    {
+      "name": "ones",
+      "write": "ones(3, 2)",
+      "means": "1 の表。ones(3, 2) は 3 行 2 列。全て 5 の表は 5 * ones(3, 2)"
+    },
+    {
+      "name": "arange",
+      "write": "arange(5)",
+      "means": "0 から始まる整数の並び。arange(5) は 0 から 4"
+    },
+    {
+      "name": "linspace",
+      "write": "linspace(0, 1, 50)",
+      "means": "間隔の等しい並び。linspace(0, 1, 50) は 0 から 1 の 50 点"
+    },
+    {
+      "name": "put",
+      "write": "put(x, i, v)",
+      "means": "1 か所を替える。put(x, i, v) は、x の i 番目を v に替えたもの (元の x は変わらない)"
+    },
+    {
+      "name": "one_hot",
+      "write": "one_hot(番号, 種類の数)",
+      "means": "番号の所だけ 1、他は 0 の並び"
+    },
+    {
+      "name": "argmax",
+      "write": "argmax(x, dim=1)",
+      "means": "最大の値の番号。dim=1 を付けると、件ごとに計算する。軸が 2 つ以上なら、argmax(x, dim=-1) のように軸を書く"
+    },
+    {
+      "name": "argmin",
+      "write": "argmin(x, dim=1)",
+      "means": "最小の値の番号。dim=1 を付けると、件ごとに計算する。軸が 2 つ以上なら、argmin(x, dim=-1) のように軸を書く"
+    },
+    {
+      "name": "argsort",
+      "write": "argsort(x)",
+      "means": "小さい順に並べたときの番号。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "sum_at",
+      "write": "sum_at(v, i, n)",
+      "means": "番号ごとの合計。sum_at(v, i, n) の k 番目は、i が k の位置にある v を全て足した値 (そういう位置が無ければ 0)。x[i] と逆の向きで、頂点につながる辺の値をまとめるときに使う。n は番号の数で、並びを書くとその長さにする"
+    },
+    {
+      "name": "min_at",
+      "write": "min_at(v, i, n)",
+      "means": "番号ごとの最小。書き方は sum_at と同じ。値の無い番号は無限大 (整数なら、最も大きい整数)"
+    },
+    {
+      "name": "max_at",
+      "write": "max_at(v, i, n)",
+      "means": "番号ごとの最大。書き方は sum_at と同じ。値の無い番号はマイナスの無限大 (整数なら、最も小さい整数)"
+    },
+    {
+      "name": "roll",
+      "write": "roll(x, 1)",
+      "means": "端をつないでずらす。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "diff",
+      "write": "diff(x)",
+      "means": "隣との差。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "cumsum",
+      "write": "cumsum(x)",
+      "means": "累計 (整数なら整数)。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "cumprod",
+      "write": "cumprod(x)",
+      "means": "先頭から順に掛けた積。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "sort",
+      "write": "sort(x)",
+      "means": "小さい順に並べる。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "fft",
+      "write": "fft(x)",
+      "means": "フーリエ変換 (大きさを保つ)。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "ifft",
+      "write": "ifft(x)",
+      "means": "逆フーリエ変換 (大きさを保つ)。dim で軸を選べる (書かなければ最後の軸)"
+    },
+    {
+      "name": "fft2",
+      "write": "fft2(x)",
+      "means": "縦と横の 2 次元のフーリエ変換"
+    },
+    {
+      "name": "ifft2",
+      "write": "ifft2(x)",
+      "means": "縦と横の 2 次元の逆フーリエ変換"
+    },
+    {
+      "name": "stft",
+      "write": "stft(x, 区間の長さ, ずらす数)",
+      "means": "短い区間ごとのフーリエ変換 (Hann window)。stft(x, 区間の長さ, ずらす数) の最後の 2 つの軸は、周波数と時刻"
+    },
+    {
+      "name": "conv",
+      "write": "conv(x, w)",
+      "means": "畳み込み (w は裏返さない)。conv(x, w) の w は、長さ なら x の最後の軸、縦 × 横 なら最後の 2 つの軸に掛けるフィルタ。出す数 × 入れる数 × 長さ (か 縦 × 横) なら、チャンネルを混ぜる重み。stride は動かす幅、pad は端に足す 0 の数"
+    },
+    {
+      "name": "resample",
+      "write": "resample(x, p)",
+      "means": "決めた場所の値を、間を埋めて取り出す。resample(x, p) の p の最後の軸は x の番号 (小数も可) で、2 つなら縦、横の順。端の外は端の値"
+    },
+    {
+      "name": "transpose",
+      "write": "transpose(x)",
+      "means": "転置"
+    },
+    {
+      "name": "trace",
+      "write": "trace(x)",
+      "means": "対角の合計"
+    },
+    {
+      "name": "det",
+      "write": "det(x)",
+      "means": "行列式"
+    },
+    {
+      "name": "logdet",
+      "write": "logdet(x)",
+      "means": "行列式の log"
+    },
+    {
+      "name": "inv",
+      "write": "inv(A)",
+      "means": "逆行列。inv(A) @ b を計算するなら、solve(A, b) の方が正確"
+    },
+    {
+      "name": "solve",
+      "write": "solve(A, b)",
+      "means": "連立方程式の解。solve(A, b) は A @ x = b になる x。b が表なら列ごとに解く。行ごとに解くときは transpose(solve(A, transpose(b)))。A が transpose(X) @ X の形なら lstsq を使う (solve では、解けないことに気付けない場合がある)"
+    },
+    {
+      "name": "lstsq",
+      "write": "lstsq(X, y)",
+      "means": "最小 2 乗法の解。lstsq(X, y) は X @ w と y の差の 2 乗の合計が最小の w。lstsq(X, y, 0.01) は、差の 2 乗の合計に、w の 2 乗の合計の 0.01 倍を足した値が最小の w (リッジ回帰)"
+    },
+    {
+      "name": "expm",
+      "write": "expm(x)",
+      "means": "行列の指数関数"
+    },
+    {
+      "name": "svd",
+      "write": "svd(A)",
+      "means": "特異値分解。svd(A)[1] が特異値 (大きい順)、[0] と [2] の列が左と右の特異ベクトル。同じ大きさの特異値があると、[0] と [2] の勾配は計算できない (NaN になる)"
+    },
+    {
+      "name": "eigh",
+      "write": "eigh(A)",
+      "means": "対称な行列の固有値。eigh(A)[0] が固有値 (小さい順)、[1] の列が固有ベクトル"
+    },
+    {
+      "name": "cross",
+      "write": "cross(a, b)",
+      "means": "3 次元の外積 (最後の軸が 3 つの成分)"
+    },
+    {
+      "name": "einsum",
+      "write": "einsum('ij,jk->ik', a, b)",
+      "means": "軸に名前を付けて掛け、残さない軸を合計する。einsum('ij,jk->ik', a, b) は a @ b と同じ"
+    },
+    {
+      "name": "eye",
+      "write": "eye(3)",
+      "means": "単位行列。eye(3) は 3 行 3 列"
+    },
+    {
+      "name": "dist",
+      "write": "dist(p)",
+      "means": "点どうしの距離。dist(p) は全ての 2 点の組、dist(p, q) は p と q の全ての組"
+    },
+    {
+      "name": "chamfer",
+      "write": "chamfer(a, b)",
+      "means": "点の集まりどうしの距離 (Chamfer distance)"
+    },
+    {
+      "name": "mse",
+      "write": "mse(a, b)",
+      "means": "差の 2 乗の平均 (複素数なら差の大きさ)"
+    },
+    {
+      "name": "mae",
+      "write": "mae(a, b)",
+      "means": "差の絶対値の平均"
+    },
+    {
+      "name": "huber",
+      "write": "huber(a, b)",
+      "means": "Huber loss (大きな外れに強い)"
+    },
+    {
+      "name": "ce",
+      "write": "ce(logits, 番号)",
+      "means": "cross entropy"
+    },
+    {
+      "name": "bce",
+      "write": "bce(a, b)",
+      "means": "binary cross entropy。bce(logits, 0 か 1)"
+    },
+    {
+      "name": "kl",
+      "write": "kl(a, b)",
+      "means": "KL divergence。kl(手本の logits, モデルの logits)。3 つ目に条件を書くと、成り立つ位置だけの平均"
+    },
+    {
+      "name": "logp",
+      "write": "logp(logits, 番号)",
+      "means": "番号の列の log 確率の、1 件ごとの合計。logp(logits, 番号)。番号が -100 の位置は数えない"
+    },
+    {
+      "name": "gauss_kl",
+      "write": "gauss_kl(a, b)",
+      "means": "KL divergence の要素ごとの平均。gauss_kl(平均, 分散の log) の正規分布を、標準正規分布と比べる"
+    },
+    {
+      "name": "nce",
+      "write": "nce(a, b)",
+      "means": "InfoNCE。同じ番号の行どうしを近づけ、他を遠ざける。temperature は温度 (書かなければ 0.1)"
+    },
+    {
+      "name": "cosine",
+      "write": "cosine(a, b)",
+      "means": "コサイン類似度"
+    },
+    {
+      "name": "stop",
+      "write": "stop(x)",
+      "means": "ここから先へ勾配を流さない"
+    },
+    {
+      "name": "noise",
+      "write": "noise(x)",
+      "means": "同じ形の標準正規分布の乱数"
+    },
+    {
+      "name": "uniform_noise",
+      "write": "uniform_noise(x)",
+      "means": "同じ形の、0 から 1 の一様な乱数"
+    },
+    {
+      "name": "normal",
+      "write": "normal(256, 2)",
+      "means": "標準正規分布の乱数。normal(256, 2) は 256 件 2 列"
+    },
+    {
+      "name": "uniform",
+      "write": "uniform(256, 2)",
+      "means": "0 から 1 の一様な乱数。uniform(256, 2) は 256 件 2 列"
+    },
+    {
+      "name": "randint",
+      "write": "randint(10, 256)",
+      "means": "整数の乱数。randint(10, 256) は 0 から 9 を 256 件"
+    },
+    {
+      "name": "pick",
+      "write": "pick(logits)",
+      "means": "確率に従って、番号を 1 つ引く乱数。pick(logits) は最後の軸から引く。勾配は流れない"
+    }
+  ],
   "steps": {
     "aggregate_rows": "行の集計",
     "fill_dates": "記録の無い日の 0 埋め",
@@ -47,6 +554,7 @@
     "capture": "多視点の撮影",
     "audio": "音声",
     "array": "数値の配列",
+    "graph": "グラフ",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
   },
@@ -61,6 +569,7 @@
     "derive": "条件から作る列",
     "time_column": "日時の列",
     "text_column": "文の列",
+    "as_written": "文字のまま読む列",
     "kind": "データの種類",
     "sheet": "シート",
     "records": "レコードの鍵",
@@ -76,7 +585,11 @@
     "chunk": "まとめて出す行動の歩数",
     "episode_end": "実演の終わりで足りない行動",
     "every": "何行おきに使うか",
-    "cameras": "使うカメラ"
+    "cameras": "使うカメラ",
+    "from_column": "辺の始まりの列",
+    "to_column": "辺の終わりの列",
+    "node_column": "頂点の名前の列",
+    "graph_column": "グラフの番号の列"
   },
   "params": {
     "columns": "列",
@@ -207,342 +720,5 @@
     "uplift_at_k": "上位 K 割の効果の差",
     "presentation_auc": "AUC (選んだ物を表示だけの物より上に並べた割合)",
     "order_cost": "発注の損"
-  },
-  "formula_functions": [
-    {
-      "name": "d",
-      "write": "d(u, x)",
-      "means": "微分。d(u, x) は u を x で微分した値、d(u, x, x) は 2 回微分した値"
-    },
-    {
-      "name": "at",
-      "write": "at(u, t=0)",
-      "means": "決めた場所での値。at(u, t=0) は t を 0 にした u、at(u, x=a, t=b) は a と b に並べた点での u"
-    },
-    {
-      "name": "mean",
-      "write": "mean(x, dim=1)",
-      "means": "平均。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "sum",
-      "write": "sum(x, dim=1)",
-      "means": "合計。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "prod",
-      "write": "prod(x, dim=1)",
-      "means": "全ての積。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "max",
-      "write": "max(x, dim=1)",
-      "means": "最大。2 つ以上並べると、位置ごとに大きい方。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "min",
-      "write": "min(x, dim=1)",
-      "means": "最小。2 つ以上並べると、位置ごとに小さい方。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "var",
-      "write": "var(x, dim=1)",
-      "means": "分散。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "std",
-      "write": "std(x, dim=1)",
-      "means": "標準偏差。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "norm",
-      "write": "norm(x, dim=1)",
-      "means": "長さ (2 乗の合計の平方根)。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "logsumexp",
-      "write": "logsumexp(x, dim=1)",
-      "means": "exp の合計の log。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "count",
-      "write": "count(x > 0, dim=1)",
-      "means": "成り立つものの数。dim=1 を付けると、件ごとに計算する"
-    },
-    {
-      "name": "abs",
-      "write": "abs(x)",
-      "means": "絶対値 (複素数なら大きさ)"
-    },
-    {
-      "name": "sqrt",
-      "write": "sqrt(x)",
-      "means": "平方根"
-    },
-    {
-      "name": "exp",
-      "write": "exp(x)",
-      "means": "指数関数"
-    },
-    {
-      "name": "log",
-      "write": "log(x)",
-      "means": "自然対数"
-    },
-    {
-      "name": "sin",
-      "write": "sin(x)",
-      "means": "正弦"
-    },
-    {
-      "name": "cos",
-      "write": "cos(x)",
-      "means": "余弦"
-    },
-    {
-      "name": "tan",
-      "write": "tan(x)",
-      "means": "正接"
-    },
-    {
-      "name": "atan2",
-      "write": "atan2(縦, 横)",
-      "means": "向きの角度"
-    },
-    {
-      "name": "sinh",
-      "write": "sinh(x)",
-      "means": "双曲線正弦"
-    },
-    {
-      "name": "cosh",
-      "write": "cosh(x)",
-      "means": "双曲線余弦"
-    },
-    {
-      "name": "tanh",
-      "write": "tanh(x)",
-      "means": "双曲線正接"
-    },
-    {
-      "name": "sigmoid",
-      "write": "sigmoid(x)",
-      "means": "シグモイド"
-    },
-    {
-      "name": "relu",
-      "write": "relu(x)",
-      "means": "0 より小さい値を 0 にする"
-    },
-    {
-      "name": "softplus",
-      "write": "softplus(x)",
-      "means": "滑らかな relu"
-    },
-    {
-      "name": "softmax",
-      "write": "softmax(x)",
-      "means": "合計が 1 の割合にする。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "sign",
-      "write": "sign(x)",
-      "means": "符号"
-    },
-    {
-      "name": "round",
-      "write": "round(x)",
-      "means": "四捨五入"
-    },
-    {
-      "name": "clip",
-      "write": "clip(x, 下限, 上限)",
-      "means": "範囲に収める"
-    },
-    {
-      "name": "where",
-      "write": "where(条件, 成り立つ所, 他の所)",
-      "means": "条件で選ぶ"
-    },
-    {
-      "name": "real",
-      "write": "real(x)",
-      "means": "実部"
-    },
-    {
-      "name": "imag",
-      "write": "imag(x)",
-      "means": "虚部"
-    },
-    {
-      "name": "conj",
-      "write": "conj(x)",
-      "means": "共役"
-    },
-    {
-      "name": "angle",
-      "write": "angle(x)",
-      "means": "位相"
-    },
-    {
-      "name": "complex",
-      "write": "complex(a, b)",
-      "means": "実部と虚部から複素数を作る"
-    },
-    {
-      "name": "polar",
-      "write": "polar(a, b)",
-      "means": "大きさと位相から複素数を作る"
-    },
-    {
-      "name": "roll",
-      "write": "roll(x, 1)",
-      "means": "端をつないでずらす。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "diff",
-      "write": "diff(x)",
-      "means": "隣との差。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "cumsum",
-      "write": "cumsum(x)",
-      "means": "累計。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "sort",
-      "write": "sort(x)",
-      "means": "小さい順に並べる。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "fft",
-      "write": "fft(x)",
-      "means": "フーリエ変換 (大きさを保つ)。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "ifft",
-      "write": "ifft(x)",
-      "means": "逆フーリエ変換 (大きさを保つ)。dim で軸を選べる (書かなければ最後の軸)"
-    },
-    {
-      "name": "fft2",
-      "write": "fft2(x)",
-      "means": "縦と横の 2 次元のフーリエ変換"
-    },
-    {
-      "name": "ifft2",
-      "write": "ifft2(x)",
-      "means": "縦と横の 2 次元の逆フーリエ変換"
-    },
-    {
-      "name": "transpose",
-      "write": "transpose(x)",
-      "means": "転置"
-    },
-    {
-      "name": "trace",
-      "write": "trace(x)",
-      "means": "対角の合計"
-    },
-    {
-      "name": "det",
-      "write": "det(x)",
-      "means": "行列式"
-    },
-    {
-      "name": "logdet",
-      "write": "logdet(x)",
-      "means": "行列式の log"
-    },
-    {
-      "name": "inv",
-      "write": "inv(x)",
-      "means": "逆行列"
-    },
-    {
-      "name": "eye",
-      "write": "eye(3)",
-      "means": "単位行列。eye(3) は 3 行 3 列"
-    },
-    {
-      "name": "dist",
-      "write": "dist(p)",
-      "means": "点どうしの距離。dist(p) は全ての 2 点の組、dist(p, q) は p と q の全ての組"
-    },
-    {
-      "name": "chamfer",
-      "write": "chamfer(a, b)",
-      "means": "点の集まりどうしの距離 (Chamfer distance)"
-    },
-    {
-      "name": "mse",
-      "write": "mse(a, b)",
-      "means": "差の 2 乗の平均 (複素数なら差の大きさ)"
-    },
-    {
-      "name": "mae",
-      "write": "mae(a, b)",
-      "means": "差の絶対値の平均"
-    },
-    {
-      "name": "huber",
-      "write": "huber(a, b)",
-      "means": "Huber loss (大きな外れに強い)"
-    },
-    {
-      "name": "ce",
-      "write": "ce(logits, 番号)",
-      "means": "cross entropy"
-    },
-    {
-      "name": "bce",
-      "write": "bce(a, b)",
-      "means": "binary cross entropy。bce(logits, 0 か 1)"
-    },
-    {
-      "name": "kl",
-      "write": "kl(a, b)",
-      "means": "KL divergence。kl(手本の logits, モデルの logits)"
-    },
-    {
-      "name": "gauss_kl",
-      "write": "gauss_kl(a, b)",
-      "means": "KL divergence の要素ごとの平均。gauss_kl(平均, 分散の log) の正規分布を、標準正規分布と比べる"
-    },
-    {
-      "name": "nce",
-      "write": "nce(a, b)",
-      "means": "InfoNCE。同じ番号の行どうしを近づけ、他を遠ざける。temperature は温度 (書かなければ 0.1)"
-    },
-    {
-      "name": "cosine",
-      "write": "cosine(a, b)",
-      "means": "コサイン類似度"
-    },
-    {
-      "name": "stop",
-      "write": "stop(x)",
-      "means": "ここから先へ勾配を流さない"
-    },
-    {
-      "name": "noise",
-      "write": "noise(x)",
-      "means": "同じ形の標準正規分布の乱数"
-    },
-    {
-      "name": "normal",
-      "write": "normal(256, 2)",
-      "means": "標準正規分布の乱数。normal(256, 2) は 256 件 2 列"
-    },
-    {
-      "name": "uniform",
-      "write": "uniform(256, 2)",
-      "means": "0 から 1 の一様な乱数。uniform(256, 2) は 256 件 2 列"
-    },
-    {
-      "name": "randint",
-      "write": "randint(10, 256)",
-      "means": "整数の乱数。randint(10, 256) は 0 から 9 を 256 件"
-    }
-  ]
+  }
 }

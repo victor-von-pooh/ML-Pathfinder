@@ -6771,7 +6771,7 @@ def test_shape_not_csv(client: TestClient, tmp_path: Path) -> None:
         result = client.post(f"{url}/shape",
                              json={"path": str(tmp_path / name)})
         assert result.json() == {"shape": None, "options": None,
-                                 "from_part": None}
+                                 "from_part": None, "tables": {}}
 
     # 普通の CSV は案があり, 読み方を決める必要は無い
     pd.DataFrame({"x": [1, 2, 3], "y": [4, 5, 6]}).to_csv(
@@ -7748,3 +7748,135 @@ ml:
     assert values["ml.parts.0.information.columns"] == [
         "date", "temp", "umbrella"]
     assert values["ml.parts.1.data.source"] is None
+
+
+def write_pipes(root: Path, extra: str = "") -> Path:
+    """
+    区画ごとの水道管の網を, 辺の両端の列が決まった名前でない頂点と辺の表に
+    書く関数
+
+    Parameters
+    ----------
+    root: Path
+        書く場所
+    extra: str = ""
+        グラフの番号の列の名前 (空なら書かず, 網は 1 枚)
+
+    Returns
+    ----------
+    path: Path
+        頂点と辺の表のあるフォルダ
+    """
+    path = root / "pipes"
+    path.mkdir()
+    nodes, edges = [], []
+    for town in range(4 if extra else 1):
+        group = {extra: f"区画{town}"} if extra else {}
+        nodes += [{**group, "継ぎ目": f"P{index}", "高さ": index * 0.5}
+                  for index in range(5)]
+        edges += [{**group, "上流": f"P{index - 1}", "下流": f"P{index}",
+                   "長さ": index * 2.0} for index in range(1, 5)]
+    pd.DataFrame(nodes).to_csv(path / "points.csv", index=False)
+    pd.DataFrame(edges).to_csv(path / "pipes.csv", index=False)
+
+    return path
+
+
+def test_graph_columns_chosen(client: TestClient, tmp_path: Path) -> None:
+    """
+    辺の両端の列が自動で見つからない頂点と辺の表は, 選べる列を返し, 列を選ぶ
+    とグラフとして読めることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    source = write_pipes(tmp_path, "区画")
+    view = client.post("/api/problems", json={"name": "水道"}).json()
+    url = f"/api/problems/{view['id']}"
+    refused = client.post(f"{url}/data", json={"path": str(source)})
+    assert refused.status_code == 400
+    found = client.post(f"{url}/shape", json={"path": str(source)}).json()
+    assert found["tables"] == {
+        "pipes.csv": ["区画", "上流", "下流", "長さ"],
+        "points.csv": ["区画", "継ぎ目", "高さ"],
+    }
+    chosen = client.post(f"{url}/data", json={"path": str(source), "options": {
+        "from_column": "上流", "to_column": "下流"
+    }})
+    assert chosen.status_code == 200, chosen.text
+    view = chosen.json()
+    assert view["graph_count"] == 4
+    # 入れた後に選び直すときは, 保存したコピーの列と今の読み方を返す
+    again = client.post(f"{url}/shape", json={}).json()
+    assert again["tables"] == found["tables"]
+    assert again["options"]["from_column"] == "上流"
+
+
+def test_graph_count_only_for_graphs(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    1 枚の網は枚数が 1 で, 表のデータには枚数が無いことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems", json={"name": "水道"}).json()
+    url = f"/api/problems/{view['id']}"
+    one = client.post(f"{url}/data", json={
+        "path": str(write_pipes(tmp_path)),
+        "options": {"from_column": "上流", "to_column": "下流"}
+    })
+    assert one.status_code == 200, one.text
+    assert one.json()["graph_count"] == 1
+    table = tmp_path / "plain.csv"
+    table.write_text("x,y\n1,2\n3,4\n", encoding="utf-8")
+    plain = client.post(f"{url}/data", json={"path": str(table)}).json()
+    assert plain["graph_count"] is None
+    assert client.post(f"{url}/shape", json={}).json()["tables"] == {}
+
+
+def test_graph_columns_of_edge_file(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    辺の表 1 つをグラフとして読んだ後も, 列を選び直せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    edges = tmp_path / "edges.csv"
+    edges.write_text(
+        "graph_id,source,target\n1,a,b\n1,b,c\n2,a,b\n", encoding="utf-8"
+    )
+    view = client.post("/api/problems", json={"name": "道"}).json()
+    url = f"/api/problems/{view['id']}"
+    attached = client.post(f"{url}/data", json={"path": str(edges)})
+    assert attached.status_code == 200, attached.text
+    assert attached.json()["graph_count"] == 2
+    found = client.post(f"{url}/shape", json={}).json()
+    assert found["tables"] == {"edges.csv": ["graph_id", "source", "target"]}

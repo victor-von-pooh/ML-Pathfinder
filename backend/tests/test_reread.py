@@ -488,7 +488,8 @@ def test_stale_data_is_not_exported(
 ) -> None:
     """
     読み方に関わる答えが変わったら, 読み直すまで書き出せない. 答えを元に戻す
-    か, 読み直すと書き出せる. 読み直しが要るかを確認できないだけなら止めない
+    か, 読み直すと書き出せる. 画面の側で読み直しが要るかを確認できなくても, 古い
+    データは書き出さない
 
     Parameters
     ----------
@@ -536,7 +537,10 @@ def test_stale_data_is_not_exported(
         view = client.get(url).json()
         assert view["exportable"]
         assert [item["key"] for item in view["failed"]] == ["reread"]
-        assert exported(client, url, tmp_path / "unknown")[0] == 200
+        # 書き出しは ML-Quest 自身も確認するので, 本当に古いデータは止まる
+        status, body = exported(client, url, tmp_path / "unknown")
+        assert status == 400 and "データを読み直してください" in body["detail"]
+    assert not (tmp_path / "unknown").exists()
 
     assert client.post(f"{url}/data/reread", json={}).json()["view"][
         "exportable"
