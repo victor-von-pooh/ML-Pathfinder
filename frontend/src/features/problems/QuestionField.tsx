@@ -8,6 +8,7 @@ import type {
   DataCheck,
   Decision,
   Finding,
+  FolderPairs,
   Insight,
   Lever,
   Question,
@@ -1394,6 +1395,22 @@ function KindName({ kind }: { kind: string }) {
   return <>{kindName(kind)}</>
 }
 
+const PAIR_KINDS = { image: '画像', audio: '音声' }
+
+/**
+ * フォルダに分けた画像か音声を組として読んだことと, 式で使う名前がどのフォルダのものか. 式の名前は
+ * image や audio になり, フォルダの名前が残らないので, 式を書く前に分かるようにする
+ */
+function PairsNote({ pairs }: { pairs: FolderPairs }) {
+  const kind = PAIR_KINDS[pairs.kind]
+  const places = pairs.items.map((item) => `${item.name} が「${item.folder}」`).join('、')
+  return (
+    <p className="text-xs text-ink-2">
+      {`${kind}の組として読みました（${pairs.count.toLocaleString()} 組）。式では、${places}の${kind}です。`}
+    </p>
+  )
+}
+
 /**
  * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
  * ML-EDA のバージョン 2 のデータセットのディレクトリ (概要は無く, 件数などは確認に出る)
@@ -1407,6 +1424,7 @@ function SourceInput({
   onAttach,
   onDetach,
   graph,
+  pairs,
 }: InputState & {
   overview: Insight['overview'] | undefined
   /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
@@ -1414,6 +1432,7 @@ function SourceInput({
   onAttach?: (path: string) => void
   onDetach?: () => void
   graph?: GraphReading
+  pairs?: FolderPairs
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -1486,6 +1505,7 @@ function SourceInput({
         </p>
       )}
       {graph && <GraphNote graph={graph} />}
+      {pairs && <PairsNote pairs={pairs} />}
       {picking && onAttach && (
         <PathPicker
           title="手元のデータを選ぶ"
@@ -1796,6 +1816,7 @@ export function QuestionField({
   onAttach,
   onDetach,
   graph,
+  pairs,
   candidates,
   nextId,
   problemId,
@@ -1817,6 +1838,8 @@ export function QuestionField({
   onDetach?: () => void
   /** 手元のデータをグラフとして読んだときの枚数と, 列の選び直し */
   graph?: GraphReading
+  /** 手元のデータを画像か音声の組として読んだときの読み方 */
+  pairs?: FolderPairs
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
   /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
@@ -1907,6 +1930,7 @@ export function QuestionField({
         onAttach={onAttach}
         onDetach={onDetach}
         graph={graph}
+        pairs={pairs}
       />
     )
   else if (question.kind === 'baseline')

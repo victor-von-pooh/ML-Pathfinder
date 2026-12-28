@@ -1051,7 +1051,7 @@ def problem_view(
                              "書き出します。"),
             "skeleton_type": None, "data_table": False, "data_needed": True,
             "column_examples": {}, "open_errors": [], "project": None,
-            "shaped": False, "graph_count": None,
+            "shaped": False, "graph_count": None, "pairs": None,
             "requires": (merged_requires(parts) if with_requires else []),
         }
     else:
@@ -1377,6 +1377,8 @@ def part_view(
         "graph_count": made(failed, "graph_count",
                             f"{head}グラフの枚数の確認", None,
                             graph_count_of, single),
+        "pairs": made(failed, "pairs", f"{head}組の読み方の確認", None,
+                      pairs_of, single),
         "next_steps": made(failed, "next_steps",
                            f"{head}書き出した後にすること", None,
                            ml_quest.next_steps, single),
@@ -1455,6 +1457,41 @@ def graph_count_of(problem: dict[str, Any]) -> Optional[int]:
     count = ml_quest.get_value(problem, "data.shapes")["graph"]["count"]
 
     return int(count)
+
+
+def pairs_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    フォルダに分けた画像か音声の組として読んだときの, 組の数と, 式で使う名前ごと
+    のフォルダを返す関数
+
+    式の名前は image や audio になり, フォルダの名前が残らない. 画面が, どれがど
+    のフォルダのものかを出すのに使う
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    pairs: Optional[dict[str, Any]]
+        kind (image か audio), count (組の数), items (name と folder の並び.
+        1 件ずつのデータにしたフォルダが始め). 組として読んでいなければ None
+    """
+    folders = ml_quest.get_value(problem, "data.reading.folders")
+    if not isinstance(folders, dict) or not folders.get("paired"):
+        return None
+    shapes = ml_quest.get_value(problem, "data.shapes")
+    items = [{"name": name, "folder": trait["folder"]}
+             for name, trait in shapes.items() if "folder" in trait]
+    partners = {name: trait for name, trait in shapes.items()
+                if "kind" in trait}
+    items += [{"name": name, "folder": trait["column"]}
+              for name, trait in partners.items()]
+    pairs = {"kind": next(iter(partners.values()))["kind"],
+             "count": int(folders["count"]), "items": items}
+
+    return pairs
 
 
 def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:

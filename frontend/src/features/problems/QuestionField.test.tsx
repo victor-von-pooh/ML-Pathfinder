@@ -812,6 +812,41 @@ describe('QuestionField', () => {
     expect(screen.getAllByText('/work/data/sales.csv')).toHaveLength(1)
   })
 
+  it('画像か音声の組として読んだら, 式の名前がどのフォルダのものかを出す', () => {
+    const source: Question = {
+      ...OUTPUT,
+      id: 'data.source',
+      kind: 'source',
+      title: '手元のデータはどこにありますか',
+      choices: [],
+      value: '/work/photos',
+    }
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    const { rerender } = render(
+      <QuestionField
+        question={source}
+        {...props}
+        pairs={{
+          kind: 'image',
+          count: 1400,
+          items: [
+            { name: 'image', folder: 'blur' },
+            { name: 'sharp', folder: 'sharp' },
+          ],
+        }}
+      />,
+    )
+    expect(
+      screen.getByText(
+        '画像の組として読みました（1,400 組）。式では、image が「blur」、sharp が「sharp」の画像です。',
+      ),
+    ).toBeInTheDocument()
+
+    // 組でないデータには出さない
+    rerender(<QuestionField question={source} {...props} />)
+    expect(screen.queryByText(/組として読みました/)).not.toBeInTheDocument()
+  })
+
   it('手元のデータの場所が誤っている間も, 欄にエラーを出して外せる', () => {
     const onDetach = vi.fn()
     vi.stubGlobal('confirm', () => true)
