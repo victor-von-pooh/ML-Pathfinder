@@ -3738,6 +3738,10 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await expect(written).not.toContainText('representation')
   const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
   expect(progress).toMatchObject({ state: 'done', next: null })
+  // 段に分けた問題でも, 段階の短い文で, 選び直すと書き出せることを伝える
+  expect(progress.summary).toBe(
+    '「潜在空間」の段: 課題の形を書き終えました。5 の節で「式で組み立てる」に選び直すと、学習のコードを書き出せます。今のままなら、書き出しません。',
+  )
 })
 
 // 普通の予測の人の手間を増やさない: 型のカードを押すと, 手元に残したいもの, 材料, 出すものの形,

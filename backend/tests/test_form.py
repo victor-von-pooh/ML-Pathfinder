@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from ml_quest import OWN
 from samples import FORECAST_SAMPLE
 
+from ml_pathfinder.api import own_state, restart_text
 from ml_pathfinder.app import create_app
 
 # テストのトークン
@@ -34,7 +35,10 @@ BOTH = {"keeps": ["answers"], "materials": ["image"],
         "shapes": ["class", "located"], "clues": ["labels"]}
 
 # 書き終えた問題の, 問題の設定の段階の短い文
-WRITTEN_SUMMARY = "課題の形を書き終えました。学習のコードは書き出しません。"
+WRITTEN_SUMMARY = (
+    "課題の形を書き終えました。5 の節で「式で組み立てる」に選び直すと、学習のコー"
+    "ドを書き出せます。今のままなら、書き出しません。"
+)
 
 
 @pytest.fixture
@@ -240,6 +244,41 @@ def test_own_problem_finishes(client: TestClient) -> None:
     # 一覧でも書き終えたと分かる
     row = client.get("/api/problems").json()[0]
     assert row["written"] and not row["ready"] and not row["finished"]
+
+
+def test_own_summary_by_problem(client: TestClient) -> None:
+    """
+    書き終えた短い文が, 学ばない課題では解くためのコードと言い, 「式で組み立て
+    る」を選べない問題では選び直す道に触れないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    # 学ばない課題では, 合う雛形は無いが自動で入る
+    url = started(client)
+    shaped(client, url, RULED, what="図面")
+    view = reply(client, url, {"ml.parts.0.baseline": "今の図面",
+                               "verification.success": "人の手直しが要らない"})
+    assert view["written"]
+    ended = progress(client, url)
+    assert ended["summary"] == WRITTEN_SUMMARY.replace(
+        "学習のコード", "解くためのコード"
+    )
+
+    # 「式で組み立てる」が選択肢に無い問題と, 役割を問わない問題
+    role = {"id": "ml.parts.0.role", "section": 5,
+            "choices": [{"value": OWN}]}
+    for items in ([role], []):
+        assert restart_text({}, items, 0) == ""
+    assert own_state(False, "") == (
+        "done", "課題の形を書き終えました。学習のコードは書き出しません。"
+    )
 
 
 def test_own_problem_with_error(client: TestClient) -> None:

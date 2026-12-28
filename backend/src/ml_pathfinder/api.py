@@ -2715,8 +2715,10 @@ def progress_for(
         progress = chained_progress(store, problem, current, part)
         return progress
     if ml_quest.is_own(current):
-        state, summary = own_state(any(
-            item["level"] == "error" for item in ml_quest.check(current)))
+        state, summary = own_state(
+            any(item["level"] == "error" for item in ml_quest.check(current)),
+            restart_text(current, ml_quest.questions(current), 0)
+        )
     else:
         state, summary = progress_state(store, problem, current)
         state, summary = with_left(state, summary, ml_quest.questions(current))
@@ -2749,7 +2751,48 @@ def left_of(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return left
 
 
-def own_state(waiting: bool) -> tuple[str, str]:
+def restart_text(
+    single: dict[str, Any], items: list[dict[str, Any]], part: int
+) -> str:
+    """
+    合う雛形の無い問題か段で, 「式で組み立てる」に選び直すと書き出せることの
+    文を返す関数
+
+    ここで終わりと受け取られないように, 問題の画面の終わりの案内と同じことを
+    伝える
+
+    Parameters
+    ----------
+    single: dict[str, Any]
+        段が 1 つの問題の設定
+    items: list[dict[str, Any]]
+        問いの並び (段に分けた問題では, 全ての段の問い)
+    part: int
+        段の番号
+
+    Returns
+    ----------
+    text: str
+        文 (「式で組み立てる」を選べなければ空)
+    """
+    role = next((item for item in items
+                 if item["id"] == f"ml.parts.{part}.role"), None)
+    if role is None or ml_quest.COMPOSE not in [
+        choice["value"] for choice in role["choices"]
+    ]:
+        return ""
+
+    # 学ばない課題で書き出すのは, 学習でなく, 式を解くためのコード
+    support = ml_quest.form_support(single)
+    untrained = support is not None and support["status"] == "untrained"
+    code = "解くためのコード" if untrained else "学習のコード"
+    text = (f"{role['section']} の節で「式で組み立てる」に選び直すと、{code}を"
+            "書き出せます。")
+
+    return text
+
+
+def own_state(waiting: bool, restart: str) -> tuple[str, str]:
     """
     合う雛形の無い問題か段の, 問題の設定の段階の状態と短い文を決める関数
 
@@ -2760,6 +2803,8 @@ def own_state(waiting: bool) -> tuple[str, str]:
     ----------
     waiting: bool
         答えていない必須の問いか, 直すところが残っているか
+    restart: str
+        選び直すと書き出せることの文 (restart_text. 選び直せなければ空)
 
     Returns
     ----------
@@ -2767,10 +2812,11 @@ def own_state(waiting: bool) -> tuple[str, str]:
         状態 (none, done) と短い文
     """
     # 合う雛形があっても「合う雛形は無い」を選べるので, 理由は言わない
+    ending = (f"{restart}今のままなら、書き出しません。" if restart
+              else "学習のコードは書き出しません。")
     result = (("none", "残りの問いに答え、直すところを直すと、課題の形を書き"
                "終えられます。") if waiting
-              else ("done", "課題の形を書き終えました。学習のコードは書き出し"
-                    "ません。"))
+              else ("done", f"課題の形を書き終えました。{ending}"))
 
     return result
 
@@ -2971,7 +3017,8 @@ def chained_progress(
         items = part_items(current, every, index, declined)
         if ml_quest.is_own(single):
             state, summary = own_state(
-                part_error_section(current, index)[0] or bool(left_of(items))
+                part_error_section(current, index)[0] or bool(left_of(items)),
+                restart_text(single, every, index)
             )
         else:
             state, summary = progress_state(store, problem_id, single)
