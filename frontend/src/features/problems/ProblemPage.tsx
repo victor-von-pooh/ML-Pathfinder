@@ -62,7 +62,14 @@ import { isChained, localOf, partKey, partLabel, partProblem } from '../../lib/p
 import { useShortPath } from '../../lib/useShortPath'
 import { LEVEL_NAMES } from '../../lib/labels'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
-import { noCodeCause, readyNotes, splittable, supportShown } from '../../lib/support'
+import {
+  noCodeCause,
+  OWN_ROLE,
+  readyNotes,
+  restartOf,
+  splittable,
+  supportShown,
+} from '../../lib/support'
 import { CarriedNote } from './CarriedNote'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
@@ -79,9 +86,6 @@ import { SensitivityPanel } from './SensitivityPanel'
 import { GraphDialog } from './GraphDialog'
 import { ShapeDialog } from './ShapeDialog'
 import { SupportNote, TemplateNotes } from './SupportNote'
-
-/** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
-const OWN_ROLE = 'own'
 
 /** 雛形を決める部品の問い (手元に残したいものは必須なので, いつも ① に出る) */
 const SHAPE_ID = /^ml\.parts\.\d+\.(receives|materials|shapes|clues)$/
@@ -1826,6 +1830,8 @@ export function ProblemPage() {
   // 合う雛形の無い問題か (同じく書き出さない. 書いた課題の形を残して終える)
   const own = problem.own === true
   const exports = !withoutMl && !own
+  // 合う雛形の無い課題を書き終えた人が, 選び直すと進める道
+  const restart = problem.written ? restartOf(problem) : null
   // 問いのある段が, 課題の形を書いている間か (役割がまだ無いか, 合う雛形が無い)
   const roleOf = (question: Question) =>
     problem.questions.find((q) => q.id === `ml.parts.${localOf(question.id).part ?? 0}.role`)
@@ -2511,7 +2517,10 @@ export function ProblemPage() {
               {problem.written && (
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
                   <p className="flex-[1_1_16rem]">
-                    課題の形を書き終えました。学習のコードは書き出しません。
+                    課題の形を書き終えました。
+                    {restart?.compose
+                      ? `${restart.question.section} の節で「式で組み立てる」に選び直すと、使うものと式から${restart.compose.result}。今のままなら、書き出しません。`
+                      : '学習のコードは書き出しません。'}
                   </p>
                   <Button icon={ArrowRight} onClick={goSummary}>
                     書いた課題の形を読む

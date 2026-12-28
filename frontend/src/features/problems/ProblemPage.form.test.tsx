@@ -74,6 +74,7 @@ const ROLE = questionOf('ml.parts.0.role', 5, '学習のコードは、どの雛
       label: '予測する',
       note: 'この雛形が使わない答え: 手がかりの「数式や観測の仕組み」',
     },
+    { value: 'compose', label: '式で組み立てる' },
     { value: 'own', label: '合う雛形は無い' },
   ],
 })
@@ -898,7 +899,9 @@ describe('合う雛形の無い課題', () => {
   it('書き終えたら, 書いた課題の形を読む道を出し, 書き出す, 直すと促さない', async () => {
     renderPage(WRITTEN)
     const summary = await screen.findByRole('region', { name: '要点' })
-    expect(summary).toHaveTextContent('課題の形を書き終えました。')
+    expect(summary).toHaveTextContent(
+      '課題の形を書き終えました。5 の節で「式で組み立てる」に選び直すと、使うものと式から学習のコードを書き出せます。今のままなら、書き出しません。',
+    )
     expect(screen.queryByRole('button', { name: /書き出す/ })).toBeNull()
     expect(screen.queryByText(/直すところが/)).toBeNull()
     fireEvent.click(within(summary).getByRole('button', { name: '書いた課題の形を読む' }))

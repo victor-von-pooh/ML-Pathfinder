@@ -1,4 +1,11 @@
-import type { FormSupport } from '../api/types'
+import type { FormSupport, Problem, Question } from '../api/types'
+import { localOf } from './parts'
+
+/** 役割の答えのうち, 書いた式から学習のコードを組み立てることを表す値 (ML-Quest の COMPOSE) */
+const COMPOSE_ROLE = 'compose'
+
+/** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
+export const OWN_ROLE = 'own'
 
 /** 段に分ければ, 出すものの全てか一部を学べる課題か */
 export const splittable = (support: FormSupport) =>
@@ -19,6 +26,53 @@ export function noCodeCause(support: FormSupport | null | undefined): string {
   if (support.status === 'ready') return '「合う雛形は無い」を選んだので'
   if (support.status === 'untrained') return '学ばない課題なので'
   return '答えの全てに合う雛形が無いので'
+}
+
+/** 「合う雛形は無い」から選び直すと進める道 */
+export interface Restart {
+  /** 選び直す役割の問い */
+  question: Question
+  /** 「式で組み立てる」を選べるときに, 選び直すと何を書き出せるかの文の前半と後半 (選べなければ null) */
+  compose: { when: string; result: string } | null
+  /** 始点にできる雛形の呼び方 (無ければ null) */
+  template: '合う雛形' | '近い雛形' | null
+}
+
+/**
+ * 「合う雛形は無い」を選んだ課題で, 役割を選び直すと進める道を返す. 段に分けた問題では, 始点にできる雛形の
+ * ある最初の段 (どの段にも無ければ, 選び直せる最初の段) の道を返す
+ *
+ * @param problem - 全ての段で「合う雛形は無い」を選んだ問題
+ * @returns 道 (「合う雛形は無い」しか選べなければ null)
+ */
+export function restartOf(problem: Problem): Restart | null {
+  const roles = problem.questions.filter((q) => /^ml\.parts\.\d+\.role$/.test(q.id))
+  const has = (question: Question, want: (value: string) => boolean) =>
+    question.choices.some((choice) => want(choice.value))
+  const isTemplate = (value: string) => value !== OWN_ROLE && value !== COMPOSE_ROLE
+  const question =
+    roles.find((role) => has(role, isTemplate)) ??
+    roles.find((role) => has(role, (value) => value === COMPOSE_ROLE))
+  if (!question) return null
+  // 書き出せるかの答えは, 段に分けた問題では段ごとにある
+  const support =
+    problem.parts.length > 0
+      ? problem.parts[localOf(question.id).part ?? 0]?.support
+      : problem.support
+  // 学ばない課題で書き出すのは, 学習でなく, 式を解くためのコード (言い方は ML-Quest の案内と同じ)
+  const compose =
+    support?.status === 'untrained'
+      ? { when: '良さや条件を式で書けるなら', result: '解くためのコードを書き出せます' }
+      : { when: '良し悪しを数の式で書けるなら', result: '学習のコードを書き出せます' }
+  return {
+    question,
+    compose: has(question, (value) => value === COMPOSE_ROLE) ? compose : null,
+    template: !has(question, isTemplate)
+      ? null
+      : support?.status === 'ready'
+        ? '合う雛形'
+        : '近い雛形',
+  }
 }
 
 /**

@@ -3339,9 +3339,9 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await page.getByRole('button', { name: '先へ進む' }).click()
   await pick('ml.upkeep', ['once'])
 
-  // 書き終えると, 書き出しを促さずに終わりを伝え, 書いた形を読んでコピーできる
+  // 書き終えると, 式で組み立てる道と近い雛形の道を伝え, 終える人は書いた形を読んでコピーできる
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
-  await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
+  await expect(note).toContainText('学習のコードは書き出さず、問題の設定はこれで終わりです。')
   await expect(page.getByRole('button', { name: /書き出(す|し直す)$/ })).toHaveCount(0)
   // 雛形に足りないものは, 案内の文が指す行に ML-Quest の文で出る
   const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
@@ -3363,9 +3363,18 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await expect(page.getByRole('region', { name: '後続の段階に渡す値' })).toContainText(
     '渡すものなし',
   )
-
   const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
   expect(progress).toMatchObject({ state: 'done', next: null })
+
+  // 学習のコードまで進みたい人は, 案内のボタンから雛形の問いへ移り, 「式で組み立てる」に選び直せる
+  await expect(note).toContainText('「式で組み立てる」に選び直すと')
+  await expect(note).toContainText('近い雛形から始めるときも、同じ問いで選び直せます。')
+  await note.getByRole('button', { name: '雛形を選び直す' }).click()
+  await page.locator(`[id="field-${part}.role"]`).locator('input[value="compose"]').check()
+  await expect(nextQuestion(page)).toContainText('式で使うものは何ですか')
+  // 選び直しても, 「合う雛形は無い」へ戻せば書き終えたままになる
+  await page.locator(`[id="field-${part}.role"]`).locator('input[value="own"]').check()
+  await expect(summary).toContainText('課題の形を書き終えました。')
   await page.getByRole('link', { name: '問題の設定' }).first().click()
   await expect(page.getByRole('list', { name: '問題の一覧' })).toContainText('課題の形を書き終えた')
 })
@@ -3722,7 +3731,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
 
   // 書き終えると済みになり, 書いた形に, 受け取るものが言葉で残る
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
-  await expect(note).toContainText('課題の形を書き終えました。問題の設定はこれで終わりです。')
+  await expect(note).toContainText('学習のコードは書き出さず、問題の設定はこれで終わりです。')
   const written = note.getByRole('list', { name: '書いた課題の形' })
   await expect(written).toContainText('表現 (固定して入力に)')
   await expect(written).toContainText('話者ごとの声の平均')
