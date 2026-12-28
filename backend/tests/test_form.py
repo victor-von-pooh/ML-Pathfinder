@@ -20,6 +20,10 @@ SCENE = {"keeps": ["scene", "model"], "materials": ["capture"],
 LATENT = {"keeps": ["representation"], "materials": ["wave"],
           "shapes": ["latent"], "clues": ["self"]}
 
+# 決まった手順で図面を作る, 学ばない課題. 近い雛形も無い
+RULED = {"keeps": ["answers"], "materials": ["drawing"],
+         "shapes": ["drawing"], "clues": ["unlearned"]}
+
 # 表のクラス分類の課題. 答えの全てを使う雛形が 1 つある
 CLASSIFY = {"keeps": ["answers"], "materials": ["table"],
             "shapes": ["class"], "clues": ["labels"]}
@@ -405,6 +409,12 @@ def test_role_filled_from_form(client: TestClient) -> None:
     own = question(shaped(client, latent, LATENT), "ml.parts.0.role")
     assert own["value"] is None and not own["derived"]
     assert [item["value"] for item in own["choices"]] == ["compose", OWN]
+
+    # 学ばない課題では, 合う雛形は無いが自動で入る. 理由の案内も必ず付く
+    ruled = shaped(client, started(client), RULED)
+    settled = question(ruled, "ml.parts.0.role")
+    assert settled["value"] == OWN and settled["derived"]
+    assert ruled["support"]["status"] == "untrained"
 
 
 def test_type_removed(client: TestClient) -> None:

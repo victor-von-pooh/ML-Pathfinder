@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import type { FormSupport, Problem } from '../api/types'
 import { DEFECT, POLICY, POSITION, ROBOT, supportOf } from '../test/supportSample'
-import { noCodeCause, readyNotes, supportShown } from './support'
+import { noCodeCause, readyNotes, restartOf, supportShown } from './support'
 
 describe('noCodeCause', () => {
   it('近い雛形があるか, 学ばないか, 選ばなかったかを言い分ける', () => {
@@ -49,5 +50,57 @@ describe('supportShown', () => {
   it('雛形に要るものが答えに無ければ, 雛形が決まっていても出す', () => {
     expect(supportShown(POLICY, false)).toBe(true)
     expect(supportShown(POLICY, true)).toBe(true)
+  })
+})
+
+describe('restartOf', () => {
+  /** 全ての段で「合う雛形は無い」を選んだ問題 (roles は段ごとの選択肢の値, supports は段ごとの答え) */
+  const ownOf = (roles: string[][], supports: (FormSupport | null)[]) =>
+    ({
+      questions: roles.map((values, index) => ({
+        id: `ml.parts.${index}.role`,
+        title: '雛形の問い',
+        value: 'own',
+        choices: values.map((value) => ({ value, label: value })),
+      })),
+      support: supports.length === 1 ? supports[0] : null,
+      parts: supports.length === 1 ? [] : supports.map((support, index) => ({ index, support })),
+    }) as unknown as Problem
+
+  it('式で組み立てる道と, 始点にできる雛形がある道を分けて返す', () => {
+    const near = restartOf(ownOf([['predict', 'compose', 'own']], [supportOf('partial')]))
+    expect(near).toMatchObject({ template: '近い雛形', question: { id: 'ml.parts.0.role' } })
+    expect(near?.compose?.result).toBe('学習のコードを書き出せます')
+    expect(restartOf(ownOf([['compose', 'own']], [ROBOT]))).toMatchObject({
+      template: null,
+      compose: { when: '良し悪しを数の式で書けるなら' },
+    })
+    expect(restartOf(ownOf([['predict', 'compose', 'own']], [supportOf('ready')]))?.template).toBe(
+      '合う雛形',
+    )
+    // 学ばない課題で書き出すのは, 学習のコードではない
+    expect(restartOf(ownOf([['compose', 'own']], [supportOf('untrained')]))?.compose?.result).toBe(
+      '解くためのコードを書き出せます',
+    )
+  })
+
+  it('選び直せなければ無しにし, 「式で組み立てる」の無いバックエンドでは雛形の道だけにする', () => {
+    expect(restartOf(ownOf([['own']], [ROBOT]))).toBeNull()
+    expect(restartOf(ownOf([['predict', 'own']], [supportOf('partial')]))).toMatchObject({
+      template: '近い雛形',
+      compose: null,
+    })
+  })
+
+  it('段に分けた問題では, 始点にできる雛形のある段を先に選び, その段の答えで言い分ける', () => {
+    const roles = [
+      ['compose', 'own'],
+      ['predict', 'compose', 'own'],
+    ]
+    expect(restartOf(ownOf(roles, [supportOf('untrained'), supportOf('ready')]))).toMatchObject({
+      question: { id: 'ml.parts.1.role' },
+      template: '合う雛形',
+      compose: { result: '学習のコードを書き出せます' },
+    })
   })
 })
