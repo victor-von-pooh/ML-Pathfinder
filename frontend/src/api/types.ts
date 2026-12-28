@@ -66,6 +66,8 @@ export interface DataCheck {
   seconds: [number, number] | null
   /** 表を読むのに使うメモリのバイトの目安 [少ない, 多い] (表でなければ null) */
   memory: [number, number] | null
+  /** そのままでは読めないが, 頂点と辺の表のフォルダとして, 列を選べば読めるかもしれないか */
+  choosable?: boolean
 }
 
 /** Finder のダイアログで選ぶ種類 */
@@ -626,6 +628,8 @@ export interface Problem {
   project?: ProjectRecord | null
   /** 手元のデータを読み方を決めて入れたか (段に分けた問題では段ごとの parts の値を見る) */
   shaped?: boolean
+  /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null. 段に分けた問題では段ごとの parts) */
+  graph_count?: number | null
   /**
    * 書き出した後にすることの並び. 画面が自分の文を持つ課題では null. 段に分けた問題では段ごとの parts の
    * 値を見る. 古いバックエンドでは無い
@@ -776,6 +780,8 @@ export interface ProblemPart {
   requires: FeatureRequirement[]
   /** 手元のデータを読み方を決めて入れたか */
   shaped?: boolean
+  /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null) */
+  graph_count?: number | null
   /** 書き出した後にすることの並び (画面が自分の文を持つ段では null). 古いバックエンドでは無い */
   next_steps?: NextStep[] | null
   /** 実験の名前を省略したときに使う名前. 古いバックエンドでは無い */
@@ -977,4 +983,9 @@ export interface ShapeResult {
   options: Record<string, unknown> | null
   /** options を取った他の段の番号 (無ければ null) */
   from_part: number | null
+  /**
+   * 頂点と辺の表として読むときに選べる列 (表のファイルの名前ごと). フォルダと, グラフとして読んで
+   * 入れたファイル以外は空
+   */
+  tables?: Record<string, string[]>
 }

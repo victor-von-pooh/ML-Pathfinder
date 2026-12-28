@@ -95,6 +95,9 @@ SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 # 書く値 (ML-EDA の load_data では読めない)
 ITEMS_LOADER = "items"
 
+# 頂点と辺の表を入れたときに, ML-Quest が data.loader に書く値
+GRAPH_LOADER = "graph"
+
 def condition_ids(node: Any) -> set[str]:
     """
     問いの条件 (when, ask_when) が見る問いの識別子を集める関数
@@ -1048,7 +1051,7 @@ def problem_view(
                              "書き出します。"),
             "skeleton_type": None, "data_table": False, "data_needed": True,
             "column_examples": {}, "open_errors": [], "project": None,
-            "shaped": False,
+            "shaped": False, "graph_count": None,
             "requires": (merged_requires(parts) if with_requires else []),
         }
     else:
@@ -1371,6 +1374,9 @@ def part_view(
             if with_requires and chained else []),
         "shaped": made(failed, "shaped", f"{head}データの読み方の確認", False,
                        shaped_of, single),
+        "graph_count": made(failed, "graph_count",
+                            f"{head}グラフの枚数の確認", None,
+                            graph_count_of, single),
         "next_steps": made(failed, "next_steps",
                            f"{head}書き出した後にすること", None,
                            ml_quest.next_steps, single),
@@ -1426,6 +1432,29 @@ def shaped_of(problem: dict[str, Any]) -> bool:
     return isinstance(options, dict) and any(
         key in options for key in SHAPE_KEYS
     )
+
+
+def graph_count_of(problem: dict[str, Any]) -> Optional[int]:
+    """
+    入れたデータをグラフとして読んだときの, グラフの枚数を返す関数
+
+    画面が, 辺の両端の列などを選び直す欄を出す目印に使う
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    count: Optional[int]
+        グラフの枚数 (グラフとして読んでいなければ None)
+    """
+    if ml_quest.get_value(problem, "data.loader") != GRAPH_LOADER:
+        return None
+    count = ml_quest.get_value(problem, "data.shapes")["graph"]["count"]
+
+    return int(count)
 
 
 def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1884,7 +1913,9 @@ def check_data(body: PathRequest) -> dict[str, Any]:
         ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
         truncated, loader) と, seconds (入れるのにかかる秒の目安の
         [短い, 長い]. 読めなければ None), memory (表を読むのに使う
-        メモリのバイトの目安の [少ない, 多い]. 表でなければ None)
+        メモリのバイトの目安の [少ない, 多い]. 表でなければ None),
+        choosable (そのままでは読めないが, 頂点と辺の表のフォルダとして,
+        列を選べば読めるかもしれないか)
 
     Raises
     ----------
@@ -1907,7 +1938,14 @@ def check_data(body: PathRequest) -> dict[str, Any]:
         # 小さいファイルが多ければ件数, 大きいファイルなら大きさで決まる
         seconds = [max(found["files"] * each, found["bytes"] / rate)
                    for each, rate in zip(ITEM_SECONDS, TABLE_RATES, strict=True)]
-    result = {**found, "seconds": seconds, "memory": memory}
+    # 辺の両端の列が決まった名前でない表は, 入れるときに列を選べるので止めない
+    try:
+        choosable = not found["readable"] and path.is_dir() and len(
+            eda.graph_tables(path)) >= 2
+    except USER_ERRORS as error:
+        raise user_error(error) from error
+    result = {**found, "seconds": seconds, "memory": memory,
+              "choosable": choosable}
 
     return result
 
@@ -4500,7 +4538,9 @@ def suggest_shape(
         shape (ML-EDA の suggest_shape の戻り値. CSV でないか, 表の形の
         行が見つからなければ None), options (入れたデータの今の読み方.
         場所を渡した場合は, 同じファイルを入れた他の段の読み方. 無ければ
-        None), from_part (options を取った他の段の番号. 無ければ None)
+        None), from_part (options を取った他の段の番号. 無ければ None),
+        tables (頂点と辺の表として読むときに選べる列. 表のファイルの名前ご
+        と. フォルダと, グラフとして読んで入れたファイル以外は空)
     """
     # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
     store = get_store(request)
@@ -4529,7 +4569,19 @@ def suggest_shape(
             shape = None
         except USER_ERRORS as error:
             raise user_error(error) from error
-    result = {"shape": shape, "options": current, "from_part": from_part}
+    # 表の先頭だけを読む. 新しく入れる 1 つのファイルは対象にしない (表として
+    # 読めるため). 辺の表 1 つをグラフとして読んだ後は, 列を選び直せるようにする
+    tables: dict[str, list[str]] = {}
+    if path.is_dir() or body.path is None and (
+        ml_quest.get_value(problem, "data.loader") == GRAPH_LOADER
+    ):
+        try:
+            eda = importlib.import_module("ml_eda")
+            tables = eda.graph_tables(path)
+        except USER_ERRORS as error:
+            raise user_error(error) from error
+    result = {"shape": shape, "options": current, "from_part": from_part,
+              "tables": tables}
 
     return result
 

@@ -76,6 +76,7 @@ import { QuestionField, type SaveResult } from './QuestionField'
 import { RequiresCard } from './RequiresCard'
 import { RereadNote } from './RereadNote'
 import { SensitivityPanel } from './SensitivityPanel'
+import { GraphDialog } from './GraphDialog'
 import { ShapeDialog } from './ShapeDialog'
 import { SupportNote, TemplateNotes } from './SupportNote'
 
@@ -681,6 +682,21 @@ function fromPartName(problem: Problem, index: number | null): string | null {
   return part ? partLabel(part) : null
 }
 
+/** 「グラフの列を選ぶ」で開いているフォルダ */
+interface Choosing {
+  path: string
+  part: number | null
+  /** 表のファイルの名前ごとの列の名前 */
+  tables: Record<string, string[]>
+  current: Record<string, unknown> | null
+  /** 読めなかったエラーの文 (読めた後に選び直すときは null) */
+  reason: string | null
+}
+
+/** 頂点の表と辺の表として読めるかもしれないフォルダか (表が 2 つ以上ある) */
+const hasGraphTables = (tables: Record<string, string[]> | undefined) =>
+  Object.keys(tables ?? {}).length >= 2
+
 /** 「読み方を決める」で開いている CSV */
 interface Shaping {
   /** 入れる場所 */
@@ -730,6 +746,7 @@ export function ProblemPage() {
   const [exportMissed, setExportMissed] = useState<string | null>(null)
   // 「読み方を決める」で開いている CSV (path は入れる場所. 読み方を変えるときは入れたデータのコピー)
   const [shaping, setShaping] = useState<Shaping | null>(null)
+  const [graphing, setGraphing] = useState<Choosing | null>(null)
   // ML-Studio の下で, 書き出して次の段階へ移る主なボタン (単独では null)
   const { action: go, write: goWrite } = useExportAndGo(query.data, () => setExporting(true))
   // 主なボタンで書き出せたら, export の段が無かった通知を片付ける
@@ -1074,7 +1091,7 @@ export function ProblemPage() {
       part: number | null
       /** 次に答える問いへの答えのとき, その問いの識別子 */
       advance?: string
-    }): Promise<{ view: Problem } | { shaping: Shaping }> => {
+    }): Promise<{ view: Problem } | { shaping: Shaping } | { graphing: Choosing }> => {
       const found = await api.shape(id, path, part).catch(() => null)
       const shape = found?.shape ?? null
       const open = (reason: string | null) => ({
@@ -1106,6 +1123,18 @@ export function ProblemPage() {
         return { view: await api.attachData(id, path, part) }
       } catch (error) {
         if (shape && error instanceof ApiError && error.status === 400) return open(error.message)
+        // 頂点と辺の表のフォルダで読めないときは, 列を選ぶダイアログを開く
+        const tables = found?.tables
+        if (hasGraphTables(tables) && error instanceof ApiError && error.status === 400)
+          return {
+            graphing: {
+              path,
+              part,
+              tables: tables as Record<string, string[]>,
+              current: null,
+              reason: error.message,
+            },
+          }
         throw error
       }
     },
@@ -1114,6 +1143,11 @@ export function ProblemPage() {
     onSuccess: (result, { advance }) => {
       if ('shaping' in result) {
         setShaping(result.shaping)
+        return
+      }
+      if ('graphing' in result) {
+        attach.reset()
+        setGraphing(result.graphing)
         return
       }
       advanceFrom(result.view, advance ?? null)
@@ -1139,6 +1173,23 @@ export function ProblemPage() {
     },
     onSuccess: (result) => setShaping(result),
   })
+  // グラフとして読んだデータの列を選び直す (入れたデータのコピーの列と今の読み方で開く)
+  const rechoose = useMutation({
+    mutationFn: async ({ path, part }: { path: string; part: number | null }) => {
+      const result = await api.shape(id, null, part)
+      if (Object.keys(result.tables ?? {}).length === 0)
+        throw new Error('このデータは表でないので、列を選び直せません。')
+      return {
+        path,
+        part,
+        tables: result.tables as Record<string, string[]>,
+        current: result.options,
+        reason: null,
+      }
+    },
+    onMutate: () => attach.reset(),
+    onSuccess: (result) => setGraphing(result),
+  })
   // 「読み方を決める」で選んだ読み方で入れる (エラーはダイアログの中に出す)
   const attach = useMutation({
     mutationKey: editing,
@@ -1154,6 +1205,7 @@ export function ProblemPage() {
     onSuccess: (view) => {
       store(view, '手元のデータを入れたので、')
       setShaping(null)
+      setGraphing(null)
       note(view, '手元のデータはどこにありますか')
     },
   })
@@ -1249,6 +1301,20 @@ export function ProblemPage() {
     const data = insights[sources.findIndex((q) => localOf(q.id).part === part)]?.data
     if (!data) return undefined
     return data.suggestions.find((s) => s.id === questionId)?.values ?? []
+  }
+  // 入れたデータをグラフとして読んだときに, 手元のデータの欄に出す枚数と, 列を選び直すボタン
+  const graphCountOf = (part: number | null) =>
+    (part === null ? problem : problem.parts[part])?.graph_count
+  const graphOf = (part: number | null, path: string) => {
+    const count = graphCountOf(part)
+    return typeof count === 'number'
+      ? {
+          count,
+          busy: rechoose.isPending,
+          error: rechoose.error,
+          onChoose: () => rechoose.mutate({ path, part }),
+        }
+      : undefined
   }
   // 手元のデータの問いごとの概要 (段に分けた問題では段ごと)
   const overviewOf = (questionId: string) =>
@@ -2105,7 +2171,12 @@ export function ProblemPage() {
                   ? undefined
                   : insight.data?.suggestions.find((s) => s.id === question.id)
               }
-              overview={isSource(question.id) ? overviewOf(question.id) : undefined}
+              // グラフは行が 1 枚なので, 表の行と列の数を出さない (枚数は graph の欄に出す)
+              overview={
+                isSource(question.id) && typeof graphCountOf(part) !== 'number'
+                  ? overviewOf(question.id)
+                  : undefined
+              }
               candidates={candidatesOf(question.id)}
               onAttach={
                 isSource(question.id)
@@ -2113,6 +2184,11 @@ export function ProblemPage() {
                   : undefined
               }
               onDetach={isSource(question.id) ? () => detach.mutate(part) : undefined}
+              graph={
+                isSource(question.id) && typeof question.value === 'string'
+                  ? graphOf(part, question.value)
+                  : undefined
+              }
               // 保存のエラーは問いごとの最後の結果から (送り直している間は出さない)
               error={
                 sending[`${id}:${question.id}`] === undefined
@@ -2910,6 +2986,24 @@ export function ProblemPage() {
           </Fold>
         </div>
       </div>
+      {graphing && (
+        <GraphDialog
+          key={`${graphing.path}:${graphing.part}`}
+          fileName={fileName(graphing.path)}
+          tables={graphing.tables}
+          current={graphing.current}
+          reason={graphing.reason}
+          busy={attach.isPending}
+          error={attach.error}
+          onClose={() => {
+            setGraphing(null)
+            attach.reset()
+          }}
+          onSubmit={(options) =>
+            attach.mutate({ path: graphing.path, part: graphing.part, options })
+          }
+        />
+      )}
       {shaping && (
         <ShapeDialog
           // 開き直すたびに案から選び直す

@@ -1361,6 +1361,33 @@ function DecisionInput({ question, onAnswer, saving, nextId }: InputState) {
 // 入れている間に時間の目安を出す下限の秒 (選んだときの確認と同じ)
 const ESTIMATE_SECONDS = 15
 
+/** グラフとして読んだデータの枚数と, 列の選び直し */
+export interface GraphReading {
+  count: number
+  busy: boolean
+  error: unknown
+  onChoose: () => void
+}
+
+/** 手元のデータをグラフとして読んだことと, グラフの枚数. 列を選び直すボタンを添える */
+function GraphNote({ graph }: { graph: GraphReading }) {
+  return (
+    <div className="flex flex-col gap-1 text-xs text-ink-2">
+      <p>
+        {`グラフとして読みました（${graph.count.toLocaleString()} 枚）。`}
+        {graph.count === 1 &&
+          'グラフが何枚も入ったデータなら、下のボタンから「グラフの番号の列」を選んでください。'}
+      </p>
+      <div>
+        <Button disabled={graph.busy} onClick={graph.onChoose}>
+          グラフの列を選び直す
+        </Button>
+      </div>
+      {graph.error !== null && graph.error !== undefined && <ErrorBox error={graph.error} />}
+    </div>
+  )
+}
+
 /** データの種類の名前 (ML-EDA の KIND_NAMES を /api/names から引く. 読むまではキーのまま) */
 function KindName({ kind }: { kind: string }) {
   const kindName = useKindName()
@@ -1379,12 +1406,14 @@ function SourceInput({
   broken,
   onAttach,
   onDetach,
+  graph,
 }: InputState & {
   overview: Insight['overview'] | undefined
   /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
   broken: boolean
   onAttach?: (path: string) => void
   onDetach?: () => void
+  graph?: GraphReading
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -1456,6 +1485,7 @@ function SourceInput({
           ）
         </p>
       )}
+      {graph && <GraphNote graph={graph} />}
       {picking && onAttach && (
         <PathPicker
           title="手元のデータを選ぶ"
@@ -1463,7 +1493,7 @@ function SourceInput({
             <>
               <p>
                 表のファイル (csv、xlsx
-                など)、画像のフォルダ、テキストのファイル、データセットのフォルダを選べます。
+                など)、画像のフォルダ、テキストのファイル、データセットのフォルダ、頂点の表と辺の表のフォルダを選べます。
               </p>
               <p>選ぶと、読めるかどうかと、入れるのにかかる時間の目安が下に出ます。</p>
               <p>選んだデータは、問題の設定の保存先にコピーします。</p>
@@ -1765,6 +1795,7 @@ export function QuestionField({
   overview,
   onAttach,
   onDetach,
+  graph,
   candidates,
   nextId,
   problemId,
@@ -1784,6 +1815,8 @@ export function QuestionField({
   overview?: Insight['overview']
   onAttach?: (path: string) => void
   onDetach?: () => void
+  /** 手元のデータをグラフとして読んだときの枚数と, 列の選び直し */
+  graph?: GraphReading
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
   /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
@@ -1873,6 +1906,7 @@ export function QuestionField({
         broken={findings.some((f) => f.level === 'error')}
         onAttach={onAttach}
         onDetach={onDetach}
+        graph={graph}
       />
     )
   else if (question.kind === 'baseline')

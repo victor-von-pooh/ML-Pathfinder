@@ -20,6 +20,17 @@ describe('pickedCheck', () => {
     expect(result).toEqual({ blocked: true, messages: [{ tone: 'error', text: '読めません。' }] })
   })
 
+  it('列を選べば読めるかもしれないフォルダは止めずに, 列を選ぶ画面が開くことを伝える', () => {
+    const result = pickedCheck({
+      ...BASE,
+      readable: false,
+      reason: '読めません。',
+      choosable: true,
+    })
+    expect(result.blocked).toBe(false)
+    expect(result.messages[0]?.text).toContain('辺の両端の列を選ぶ画面')
+  })
+
   it('小さいデータは何も出さない', () => {
     expect(pickedCheck(BASE)).toEqual({ blocked: false, messages: [] })
   })

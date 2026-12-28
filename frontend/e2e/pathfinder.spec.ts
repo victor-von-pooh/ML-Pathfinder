@@ -596,6 +596,47 @@ test('課題の種類で前半と損得の問いが変わり, 決める課題に
   )
 })
 
+test('辺の両端の列が名前から分からない頂点と辺の表は, 列を選ぶとグラフとして読む', async ({
+  page,
+}) => {
+  // 区画ごとの水道管の網 (3 区画)
+  const points = ['区画,継ぎ目,高さ']
+  const pipes = ['区画,上流,下流,長さ']
+  for (const town of ['a', 'b', 'c'])
+    for (let index = 0; index < 4; index++) {
+      points.push(`${town},P${index},${index}`)
+      if (index > 0) pipes.push(`${town},P${index - 1},P${index},${index * 2}`)
+    }
+  const folder = `${process.cwd()}/e2e/.work/pipes`
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(`${folder}/points.csv`, points.join('\n') + '\n')
+  writeFileSync(`${folder}/pipes.csv`, pipes.join('\n') + '\n')
+
+  await page.goto('/api/auth?token=e2e-token')
+  await page.getByLabel(/問題の名前/).fill('水道管')
+  await page.getByRole('button', { name: '作る', exact: true }).click()
+  await openSection(page, 5)
+  await choose(page, questionTitle('ml.use'), 'はい')
+  await choose(page, questionTitle('ml.parts.0.role'), /^式で組み立てる/)
+  await page.getByRole('button', { name: 'データを入れる' }).click()
+  const picker = page.getByRole('dialog')
+  await picker.getByLabel('パス').fill(folder)
+  await picker.getByRole('button', { name: '移動' }).click()
+  await picker.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'グラフの列を選ぶ: pipes' })
+  await dialog.getByRole('combobox', { name: '辺の始まりの列' }).selectOption('上流')
+  await dialog.getByRole('combobox', { name: '辺の終わりの列' }).selectOption('下流')
+  await dialog.getByRole('button', { name: 'この列で読む' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('グラフとして読みました（3 枚）。')).toBeVisible()
+
+  // 入れた後に選び直すときは, 今の読み方を初めの値にする
+  await page.getByRole('button', { name: 'グラフの列を選び直す' }).click()
+  await expect(dialog.getByRole('combobox', { name: '辺の始まりの列' })).toHaveValue('上流')
+})
+
 test('手元のデータを入れると, 答えの候補が出て押すと答えになる', async ({ page }) => {
   // 2 店の 60 日の売上と, 売上から作った客数
   const rows = ['date,shop,sales,customers']
@@ -3419,8 +3460,8 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expectShown(note, support)
     await expect(note).toContainText('「潜在ベクトル」')
     // 雛形の問いは自動で決めず, 案内の文で「式で組み立てる」と「合う雛形は無い」を選び分けてもらう
-    await expect(note).toContainText('「式で組み立てる」を選ぶと')
-    await expect(note).toContainText('式で書けない課題なら、「合う雛形は無い」')
+    await expect(note).toContainText('「式で組み立てる」を選びます')
+    await expect(note).toContainText('人が見たり聞いたりして決めるしかないなら、「合う雛形は無い」')
     await expect(page.getByText(/「合う雛形は無い」が自動で入りました/)).toHaveCount(0)
     await expect(page.getByText(/上の答えに近い雛形が無いので/)).toHaveCount(0)
   })
