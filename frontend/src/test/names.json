@@ -8,7 +8,7 @@
     {
       "name": "at",
       "write": "at(u, t=0)",
-      "means": "決めた場所での値。at(u, t=0) は t を 0 にした u、at(u, x=a, t=b) は a と b に並べた点での u"
+      "means": "決めた場所での値。at(u, t=0) は t を 0 にした u、at(u, x=a, t=b) は a と b に並べた点での u。繰り返しの状態には 1 歩分の値も渡せる。at(out, w=w[-1]) は最後の w での out で、out の中の sum(w) は 1 歩分の合計になる。歩の番号を使う量には step=50 のように番号も渡す"
     },
     {
       "name": "mean",
@@ -223,7 +223,7 @@
     {
       "name": "stack",
       "write": "stack(a, b, dim=1)",
-      "means": "新しい軸を作って並べる。stack(a, b, dim=1)。dim を書かなければ先頭の軸"
+      "means": "新しい軸を作って並べる。stack(a, b, dim=1)。dim を書かなければ先頭の軸で、[a, b] と同じ"
     },
     {
       "name": "zeros",
@@ -267,8 +267,8 @@
     },
     {
       "name": "argsort",
-      "write": "argsort(x)",
-      "means": "小さい順に並べたときの番号。dim で軸を選べる (書かなければ最後の軸)"
+      "write": "argsort(x, dim=0)",
+      "means": "最後の軸に沿って、小さい順に並べたときの番号。表の列ごとなら argsort(x, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "sum_at",
@@ -288,27 +288,27 @@
     {
       "name": "roll",
       "write": "roll(x, 1)",
-      "means": "端をつないでずらす。dim で軸を選べる (書かなければ最後の軸)"
+      "means": "端をつないでずらす。roll(x, 1)。dim を書かなければ最後の軸をずらすので、列が 2 つ以上ある表の行をずらすときは roll(x, 1, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "diff",
-      "write": "diff(x)",
-      "means": "隣との差。dim で軸を選べる (書かなければ最後の軸)"
+      "write": "diff(x, dim=0)",
+      "means": "最後の軸の、隣との差。表の行どうしなら diff(x, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "cumsum",
-      "write": "cumsum(x)",
-      "means": "累計 (整数なら整数)。dim で軸を選べる (書かなければ最後の軸)"
+      "write": "cumsum(x, dim=0)",
+      "means": "最後の軸に沿った累計 (整数なら整数)。表の上の行から足すなら cumsum(x, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "cumprod",
-      "write": "cumprod(x)",
-      "means": "先頭から順に掛けた積。dim で軸を選べる (書かなければ最後の軸)"
+      "write": "cumprod(x, dim=0)",
+      "means": "最後の軸に沿って、先頭から順に掛けた積。表の上の行から掛けるなら cumprod(x, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "sort",
-      "write": "sort(x)",
-      "means": "小さい順に並べる。dim で軸を選べる (書かなければ最後の軸)"
+      "write": "sort(x, dim=0)",
+      "means": "最後の軸に沿って、小さい順に並べる。表の列ごとに並べるなら sort(x, dim=0)。dim で軸を選べる (書かなければ最後の軸)"
     },
     {
       "name": "fft",
@@ -338,7 +338,7 @@
     {
       "name": "conv",
       "write": "conv(x, w)",
-      "means": "畳み込み (w は裏返さない)。conv(x, w) の w は、長さ なら x の最後の軸、縦 × 横 なら最後の 2 つの軸に掛けるフィルタ。出す数 × 入れる数 × 長さ (か 縦 × 横) なら、チャンネルを混ぜる重み。stride は動かす幅、pad は端に足す 0 の数"
+      "means": "畳み込み (w は裏返さない)。conv(x, w) の w は、長さ なら x の最後の軸、縦 × 横 なら最後の 2 つの軸、奥行き × 縦 × 横 なら最後の 3 つの軸に掛けるフィルタ。出す数 × 入れる数 × 長さ (か 縦 × 横、奥行き × 縦 × 横) なら、チャンネルを混ぜる重み。stride は動かす幅、pad は端に足す 0 の数。幅 3 の w なら pad=1、幅 5 なら pad=2 で、結果が x と同じ大きさになる"
     },
     {
       "name": "resample",
@@ -543,7 +543,8 @@
     "standardize_array": "配列の標準化",
     "segment_frames": "区間を刻みごとのクラスに変換",
     "align_audio": "正解の音声を入力にそろえる",
-    "align_array": "正解の配列をそろえる"
+    "align_array": "正解の配列をそろえる",
+    "neighbor_rows": "前後の行の値を並べる"
   },
   "kinds": {
     "table": "表",
@@ -589,7 +590,8 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列"
+    "graph_column": "グラフの番号の列",
+    "folders": "フォルダの分け方"
   },
   "params": {
     "columns": "列",
@@ -635,7 +637,9 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒"
+    "step": "刻みの秒",
+    "run": "回の番号を入れる列",
+    "offsets": "行のずれ"
   },
   "decision_fields": {
     "under_cost": "1 単位足りないときの損",
