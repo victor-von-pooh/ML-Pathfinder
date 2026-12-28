@@ -755,7 +755,6 @@ export interface PartTypePair {
   state: PartTypeState
 }
 
-/** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
 /** フォルダに分けた画像か音声を, 同じ名前どうしの組として読んだときの読み方 */
 export interface FolderPairs {
   kind: 'image' | 'audio'
@@ -765,6 +764,7 @@ export interface FolderPairs {
   items: { name: string; folder: string }[]
 }
 
+/** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
 export interface ProblemPart {
   index: number
   /** 段の名前 */
