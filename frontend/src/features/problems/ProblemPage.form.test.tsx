@@ -406,7 +406,7 @@ describe('雛形を選ぶ問い', () => {
     expect(screen.queryByText(new RegExp(AUTO))).toBeNull()
   })
 
-  it('近い雛形も無くて自動で入ったときは, 書き出さずに形を残すことを出す', async () => {
+  it('案内が無いのに「合う雛形は無い」が自動で入っていれば, 理由を決め付けずに, 形を残すことを出す', async () => {
     const role = {
       ...ROLE,
       choices: ROLE.choices.slice(1),
@@ -417,7 +417,7 @@ describe('雛形を選ぶ問い', () => {
     renderPage(problemOf([{ ...KEEPS, value: ['scene'], answered: true }, role], { own: true }))
     expect(
       await screen.findByText(
-        /上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。/,
+        '「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。',
       ),
     ).toBeInTheDocument()
   })
@@ -537,11 +537,11 @@ describe('学習のコードを書き出せるかの案内', () => {
   })
 
   it('案内を出しているときは, 自動で入った答えの下に同じ理由を繰り返さない', async () => {
-    renderPage(problemOf([keeps, shapes, own], { own: true, support: ROBOT }))
+    renderPage(problemOf([keeps, shapes, own], { own: true, support: supportOf('untrained') }))
     expect(
       await screen.findByText('上の理由で、「合う雛形は無い」が自動で入りました。'),
     ).toBeVisible()
-    expect(screen.queryByText(/近い雛形が無いので/)).toBeNull()
+    expect(screen.queryByText(/^「合う雛形は無い」が自動で入りました。/)).toBeNull()
   })
 
   it('最後の案内のボタンで, 案内のある節へ移って focus を移す', async () => {

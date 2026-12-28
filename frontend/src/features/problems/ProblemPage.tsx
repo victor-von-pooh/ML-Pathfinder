@@ -179,7 +179,8 @@ function RoleParts({ onGo }: { onGo: () => void }) {
 /**
  * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
  * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合う雛形が
- * あるか無いかを案内に任せる
+ * あるか無いかを案内に任せる. 「合う雛形は無い」が自動で入るのは, 近い雛形も無い, 学ばない課題だけなので, ふだんは
+ * 案内が出ている. 案内が無いときは理由が分からないので, 入ったことだけを伝える
  */
 function DerivedRole({ question, explained }: { question: Question; explained: boolean }) {
   if (!question.derived) return null
@@ -188,7 +189,7 @@ function DerivedRole({ question, explained }: { question: Question; explained: b
       {question.value === OWN_ROLE
         ? explained
           ? '上の理由で、「合う雛形は無い」が自動で入りました。'
-          : '上の答えに近い雛形が無いので、「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
+          : '「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
         : `${explained ? '' : '上の答えの全てを使う雛形があったので、'}この答えは自動で入りました。違うときは、選び直せます。`}
     </p>
   )
