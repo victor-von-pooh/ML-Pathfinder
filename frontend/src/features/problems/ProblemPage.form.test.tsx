@@ -451,6 +451,40 @@ describe('雛形を選ぶ問い', () => {
   })
 })
 
+describe('元にする公開のモデル', () => {
+  const NAME = '元にする公開のモデル'
+  const base = {
+    text: 'someone/seen の 3 番目の層の後 (層 3)',
+    revision: null,
+    kind_name: '画像',
+    example: null,
+  }
+  const role = { ...ROLE, value: 'predict', answered: true, derived: true }
+  const method = questionOf('ml.parts.0.method', 5, 'どう作りますか', { kind: 'choice' })
+
+  it('作り方の問いの前に出す', async () => {
+    renderPage(problemOf([role, method], { base }))
+    const note = await screen.findByRole('region', { name: NAME })
+    expect(note).toBeVisible()
+    expect(note).toHaveTextContent('someone/seen の 3 番目の層の後 (層 3)')
+    expect(before(document.getElementById(`field-${ROLE.id}`)!, note)).toBe(true)
+    expect(before(note, document.getElementById(`field-${method.id}`)!)).toBe(true)
+  })
+
+  it('選んでいない問題と, 作り方の問いが無い問題では出さない', async () => {
+    for (const problem of [
+      problemOf([role, method], { base: null }),
+      problemOf([role, method]),
+      problemOf([role], { base }),
+    ]) {
+      renderPage(problem)
+      await screen.findByRole('heading', { name: '5. 作るもの' })
+      expect(screen.queryByRole('region', { name: NAME })).toBeNull()
+      cleanup()
+    }
+  })
+})
+
 describe('学習のコードを書き出せるかの案内', () => {
   const NAME = '学習のコードを書き出せるか'
   const keeps = { ...KEEPS, value: ['scene'], answered: true }

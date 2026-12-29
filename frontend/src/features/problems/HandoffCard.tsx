@@ -203,6 +203,14 @@ function ModelExample({ problem }: { problem: Problem }) {
         {STAGE_NAMES.model}の雛形: <Code>{example}</Code> ({STAGE_NAMES.model}の段階で開ける例)
       </span>
     )
+  // 元にする公開のモデルと層を選んであれば, 入れたデータに合うその層の雛形に決まる
+  const base = problem.base
+  if (base?.example)
+    return (
+      <span className="[overflow-wrap:anywhere]">
+        {STAGE_NAMES.model}の雛形: <Code>{base.example}</Code> ({base.text} から組みます)
+      </span>
+    )
   // 入力の種類の順は API が決める (種類の名前は ML-EDA の KIND_NAMES を /api/names で受け取る)
   const candidates = Object.entries(problem.column_examples ?? {}).map(([kind, name]) => ({
     kind,

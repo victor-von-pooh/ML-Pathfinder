@@ -92,6 +92,7 @@ export function partProblem(problem: Problem, part: ProblemPart): Problem {
     skeleton_type: part.skeleton_type,
     data_table: part.data_table,
     column_examples: part.column_examples,
+    base: part.base,
     open_errors: part.open_errors.map(localFinding),
     project: part.project,
     requires: part.requires,

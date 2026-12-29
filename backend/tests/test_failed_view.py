@@ -59,7 +59,7 @@ def pain_of(view: dict[str, Any]) -> dict[str, Any]:
     ("stage_needs", "data_needed"), ("describe", "summary"),
     ("check", "findings"), ("handoff", "handoff"),
     ("is_own", "own"), ("skeleton_type", "skeleton_type"),
-    ("stale_reading", "reread"),
+    ("stale_reading", "reread"), ("base_of", "base"),
 ])
 def test_open_with_failed_value(
     client: TestClient, monkeypatch: pytest.MonkeyPatch, name: str, key: str

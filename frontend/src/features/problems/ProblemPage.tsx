@@ -70,6 +70,7 @@ import {
   splittable,
   supportShown,
 } from '../../lib/support'
+import { BaseNote } from './BaseNote'
 import { CarriedNote } from './CarriedNote'
 import { CopySummary } from './CopySummary'
 import { EXPORT_AND_GO, useExportAndGo } from './exportAndGo'
@@ -2022,6 +2023,9 @@ export function ProblemPage() {
     const found = isRole ? (part === null ? problem : split)?.support : undefined
     const chosen = question.answered && !question.derived && question.value !== OWN_ROLE
     const support = supportShown(found, chosen) ? found : undefined
+    // 作り方の問いの前に, 元にする公開のモデルと層を出す
+    const isMethod = /^ml\.parts\.\d+\.method$/.test(question.id)
+    const base = isMethod ? (split ?? problem).base : undefined
     const shapesQuestion = problem.questions.find((q) => q.id === `ml.parts.${typeIndex}.shapes`)
     const collapsed = question.section === section && collapsedOf(question)
     // 列に印を付けて選ぶ問いか (QuestionField が印の欄を出すときと同じ条件). 列が分からず
@@ -2073,6 +2077,11 @@ export function ProblemPage() {
                 if (target) jump(target.id)
               }}
             />
+          </div>
+        )}
+        {base && (
+          <div hidden={question.section !== section}>
+            <BaseNote base={base} />
           </div>
         )}
         {support && (
