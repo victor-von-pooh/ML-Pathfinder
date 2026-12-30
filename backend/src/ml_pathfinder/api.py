@@ -28,6 +28,7 @@ from ml_pathfinder.environment import (
     environment_view,
     make_with_environment,
 )
+from ml_pathfinder.rows import ListRows
 from ml_pathfinder.settings import get_projects_dir
 from ml_pathfinder.store import (
     ID_PATTERN,
@@ -2146,18 +2147,21 @@ def list_problems(request: Request) -> list[dict[str, Any]]:
         更新の新しい順の一覧
     """
     # 保存場所の全て (読めないファイルと, 形の崩れで確認が落ちるものも
-    # 消せるように行に残す)
+    # 消せるように行に残す). 前と変わっていない問題は, 前に計算した行
     items = []
     store = get_store(request)
+    rows: ListRows = request.app.state.rows
     for problem_id, problem in store.list_all():
         try:
             if isinstance(problem, Exception):
                 raise problem
-            items.append(list_item(problem_id, problem))
+            items.append(rows.row(store.problems_dir / problem_id, problem,
+                                  list_item))
         except (*READ_ERRORS, TypeError, KeyError, AttributeError) as error:
             name = (problem.get("name")
                     if isinstance(problem, dict) else None)
             items.append(broken_item(problem_id, error, name))
+    rows.forget_others([item["id"] for item in items])
 
     return items
 
