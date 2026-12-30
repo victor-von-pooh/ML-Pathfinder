@@ -1994,10 +1994,11 @@ def test_every_example_kind_is_offered(client: TestClient) -> None:
         f"/api/problems/{view['id']}/answers",
         json={"id": "ml.parts.0.method", "value": "partial"}
     ).json()
-    assert view["column_examples"] == {
-        "image": "pretrained_image_classifier", "text": "bert_classifier",
-        "audio": "pretrained_audio_classifier"
-    }
+    # (画面は, 返した順に並べる)
+    assert list(view["column_examples"].items()) == [
+        ("image", "pretrained_image_classifier"), ("text", "bert_classifier"),
+        ("audio", "pretrained_audio_classifier")
+    ]
 
     # ML-Quest に種類が増えたら, 候補に足し忘れない
     kinds = {kind for kind, _ in (*COLUMN_MODEL_EXAMPLES,
