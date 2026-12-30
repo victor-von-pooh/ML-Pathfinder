@@ -1453,6 +1453,13 @@ describe('HandoffCard', () => {
     )
     expect(screen.queryByText(/役割に合う雛形はありません/)).not.toBeInTheDocument()
 
+    // 種類の並びは API が決めるので, 届いた種類を全て, 届いた順に出す
+    const based = { audio: 'pretrained_audio_classifier', image: 'pretrained_image_classifier' }
+    rerender(<HandoffCard problem={{ ...candidates, column_examples: based }} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      '決まります (音声なら pretrained_audio_classifier、画像なら pretrained_image_classifier)',
+    )
+
     // 入れたデータが表のファイルなら, 表の雛形を開くと出す
     rerender(<HandoffCard problem={{ ...candidates, data_table: true }} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(

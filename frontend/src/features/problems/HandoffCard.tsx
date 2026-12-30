@@ -187,9 +187,6 @@ function TrainingRow({ problem }: { problem: Problem }) {
   )
 }
 
-/** 列の予測の雛形の候補を出す入力の種類の順 (名前は ML-EDA の KIND_NAMES を /api/names で受け取る) */
-const INPUT_KINDS = ['table', 'image', 'text', 'pointcloud'] as const
-
 /**
  * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
  * 既製の重みを元に学ぶ列の予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の
@@ -206,10 +203,12 @@ function ModelExample({ problem }: { problem: Problem }) {
         {STAGE_NAMES.model}の雛形: <Code>{example}</Code> ({STAGE_NAMES.model}の段階で開ける例)
       </span>
     )
-  const candidates = INPUT_KINDS.flatMap((kind) => {
-    const name = problem.column_examples?.[kind]
-    return name ? [{ kind, label: kindName(kind), name }] : []
-  })
+  // 入力の種類の順は API が決める (種類の名前は ML-EDA の KIND_NAMES を /api/names で受け取る)
+  const candidates = Object.entries(problem.column_examples ?? {}).map(([kind, name]) => ({
+    kind,
+    label: kindName(kind),
+    name,
+  }))
   const table = candidates.find((item) => item.kind === 'table')
   const text = candidates.find((item) => item.kind === 'text')
   // 入れたデータが表のファイルなら, 表の雛形を開く. 表の中の文の列を文として読むと
