@@ -44,7 +44,13 @@ describe('段の並びに出す段の題', () => {
 
 describe('1 つの段だけを見る問題', () => {
   it('元にする公開のモデルは, その段のもの', () => {
-    const base = { text: 'a の最後の層', revision: null, kind_name: '画像', example: null }
+    const base = {
+      text: 'a の最後の層',
+      revision: null,
+      kind_name: '画像',
+      example: null,
+      drafted: false,
+    }
     const part = { index: 1, name: null, open_errors: [], base } as unknown as ProblemPart
     const problem = { name: '傘', questions: [], findings: [], base: null } as unknown as Problem
     expect(partProblem(problem, part).base).toBe(base)

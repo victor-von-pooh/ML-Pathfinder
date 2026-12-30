@@ -985,8 +985,9 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     view: Optional[dict[str, Any]]
         text (モデルの名前と層の言い方), revision (配布元での変更の番号. 無け
         れば None), kind_name (モデルに渡すデータの種類の名前), example (その層
-        から組む雛形の名前. 今の答えと入れたデータで記録を使わなければ None).
-        記録が無いか, 読めなければ None
+        から組む雛形の名前. 今の答えと入れたデータで記録を使わなければ None),
+        drafted (データの分析の手順の下書きも, その層に合わせて作るか. 記録を
+        使わないか, レシピを反映してあれば偽). 記録が無いか, 読めなければ None
     """
     base = ml_quest.base_of(problem)
     if base is None:
@@ -998,6 +999,9 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
         "kind_name": ml_quest.BASE_KIND_NAMES[base["kind"]],
         "example": (ml_quest.column_model_example(problem, kind) if used
                     else None),
+        "drafted": used and not isinstance(
+            (problem.get("data") or {}).get("recipe"), dict
+        ),
     }
 
     return view

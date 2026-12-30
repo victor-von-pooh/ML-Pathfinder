@@ -770,6 +770,8 @@ export interface ChosenBase {
   kind_name: string
   /** その層から組む雛形の名前 (今の答えと入れたデータで使わなければ null) */
   example: string | null
+  /** データの分析の手順の下書きも, その層に合わせて作るか (レシピを反映してあれば偽) */
+  drafted: boolean
 }
 
 /** フォルダに分けた画像か音声を, 同じ名前どうしの組として読んだときの読み方 */

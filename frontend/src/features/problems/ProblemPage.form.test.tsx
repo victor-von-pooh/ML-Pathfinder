@@ -458,6 +458,7 @@ describe('元にする公開のモデル', () => {
     revision: null,
     kind_name: '画像',
     example: null,
+    drafted: false,
   }
   const role = { ...ROLE, value: 'predict', answered: true, derived: true }
   const method = questionOf('ml.parts.0.method', 5, 'どう作りますか', { kind: 'choice' })

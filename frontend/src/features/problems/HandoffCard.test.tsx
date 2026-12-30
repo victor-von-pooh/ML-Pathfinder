@@ -1473,6 +1473,7 @@ describe('HandoffCard', () => {
       revision: null,
       kind_name: '画像',
       example: 'pretrained_layer_image_classifier',
+      drafted: true,
     }
     rerender(<HandoffCard problem={{ ...candidates, base }} />)
     expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(

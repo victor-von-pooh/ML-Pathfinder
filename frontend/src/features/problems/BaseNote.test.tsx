@@ -8,6 +8,7 @@ const BASE = {
   revision: 'abc123',
   kind_name: '音声',
   example: 'pretrained_layer_audio_classifier',
+  drafted: true,
 }
 
 describe('元にする公開のモデル', () => {
@@ -22,9 +23,16 @@ describe('元にする公開のモデル', () => {
   })
 
   it('使わないときは, 層に合わせると言わない. バージョンが無ければ出さない', () => {
-    render(<BaseNote base={{ ...BASE, revision: null, example: null }} />)
+    render(<BaseNote base={{ ...BASE, revision: null, example: null, drafted: false }} />)
     const note = screen.getByRole('region', { name: '元にする公開のモデル' })
     expect(note).toHaveTextContent('音声を受け取るモデルです。')
     expect(note).not.toHaveTextContent(/バージョン|この層に合わせて/)
+  })
+
+  it('レシピを反映してあれば, 下書きを層に合わせて作るとは言わない', () => {
+    render(<BaseNote base={{ ...BASE, drafted: false }} />)
+    const note = screen.getByRole('region', { name: '元にする公開のモデル' })
+    expect(note).toHaveTextContent('モデルの雛形は、この層に合わせて作ります。')
+    expect(note).not.toHaveTextContent('下書き')
   })
 })

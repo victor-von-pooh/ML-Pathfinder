@@ -2597,7 +2597,7 @@ def test_write_base(client: TestClient, tmp_path: Path) -> None:
     after = client.get(page).json()
     assert after["base"] == {
         "text": "someone/seen の 3 番目の層の後 (層 3)", "revision": "abc123",
-        "kind_name": "画像", "example": None,
+        "kind_name": "画像", "example": None, "drafted": False,
     }
     changed = {key for key in view if view[key] != after[key]}
     assert changed <= {"base", "version", "updated_at"}
@@ -2668,12 +2668,29 @@ def test_base_gives_template(client: TestClient, tmp_path: Path) -> None:
     assert based["base"]["example"] == "pretrained_layer_image_classifier"
     assert plain["column_examples"]["image"] == "pretrained_image_classifier"
     assert based["column_examples"]["image"] == based["base"]["example"]
+    assert based["base"]["drafted"] is True
+
+    # レシピを反映してあれば, 手順の下書きは作らない. 選んだモデルに合わない
+    # レシピなら, 直す所が確認に出る
+    written = yaml.safe_load(file.read_text(encoding="utf-8"))
+    written["data"]["recipe"] = {"item_steps": [
+        {"op": "pretrained_image_processor", "model": "someone/seen"}
+    ]}
+    ml_quest.save_problem(written, file)
+    applied = client.get(page).json()
+    assert applied["base"] == {**based["base"], "drafted": False}
+    assert any(item["message"].startswith("反映したレシピは、元にする公開")
+               for item in applied["findings"])
+    written["data"].pop("recipe")
+    ml_quest.save_problem(written, file)
+    assert client.get(page).json()["base"] == based["base"]
 
     # 作り方が一から学習なら使わない
     scratch = client.put(f"{page}/answers", json={
         "id": "ml.parts.0.method", "value": "scratch"
     }).json()
     assert scratch["base"]["example"] is None
+    assert scratch["base"]["drafted"] is False
     assert any("一から学習" in item["message"] and "元にする公開" in (
         item["message"]
     ) for item in scratch["findings"])
@@ -2692,7 +2709,8 @@ def test_base_gives_template(client: TestClient, tmp_path: Path) -> None:
     first, second = added.json()["parts"]
     assert added.json()["base"] is None
     assert first["base"] == based["base"]
-    assert second["base"] == {**based["base"], "example": None}
+    assert second["base"] == {**based["base"], "example": None,
+                              "drafted": False}
 
 
 def test_next_problem(client: TestClient, tmp_path: Path) -> None:
