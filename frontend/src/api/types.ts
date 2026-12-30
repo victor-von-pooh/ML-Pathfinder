@@ -614,8 +614,8 @@ export interface Problem {
    */
   data_needed?: boolean
   /**
-   * 一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の種類 (table, image, text,
-   * pointcloud) ごとのモデルの作成・選定の雛形 (ML-Quest の column_model_example. 当たらなければ空).
+   * 一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の種類 (table や image など) ごとの
+   * モデルの作成・選定の雛形 (ML-Quest の column_model_example. 画面に出す順. 当たらなければ空).
    * 雛形はモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
    */
   column_examples?: Record<string, string>

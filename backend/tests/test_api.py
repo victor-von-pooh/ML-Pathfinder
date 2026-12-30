@@ -24,6 +24,10 @@ from fastapi.testclient import TestClient
 from ml_eda import synthetic
 from ml_quest import sensitivity
 from ml_quest.examples import EXAMPLES
+from ml_quest.handoff import (
+    BASED_COLUMN_MODEL_EXAMPLES,
+    COLUMN_MODEL_EXAMPLES,
+)
 from ml_quest.problem import data_location
 from samples import (
     CLASSIFICATION_SAMPLE,
@@ -1967,6 +1971,39 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
         ml_quest.save_problem(problem, place)
         result = progress()
         assert result["state"] == "none" and "壊れて" in result["summary"]
+
+
+def test_every_example_kind_is_offered(client: TestClient) -> None:
+    """
+    既製の重みを元に学ぶ分類で, 音声を含む全ての入力の種類の雛形が候補に出る
+    ことと, 雛形を引く種類が ML-Quest の雛形の表の種類を全て含み, 画面に出す
+    名前もあることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    view = client.put(
+        f"/api/problems/{view['id']}/answers",
+        json={"id": "ml.parts.0.method", "value": "partial"}
+    ).json()
+    assert view["column_examples"] == {
+        "image": "pretrained_image_classifier", "text": "bert_classifier",
+        "audio": "pretrained_audio_classifier"
+    }
+
+    # ML-Quest に種類が増えたら, 候補に足し忘れない
+    kinds = {kind for kind, _ in (*COLUMN_MODEL_EXAMPLES,
+                                  *BASED_COLUMN_MODEL_EXAMPLES)}
+    names = client.get("/api/names").json()["kinds"]
+    assert kinds == set(api.EXAMPLE_KINDS) <= set(names)
 
 
 def test_example_handoff_and_project(
