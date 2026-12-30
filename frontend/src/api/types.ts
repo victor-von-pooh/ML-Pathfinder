@@ -633,6 +633,11 @@ export interface Problem {
   /** 組として読んだ画像か音声のフォルダ (組でなければ null. 段に分けた問題では段ごとの parts) */
   pairs?: FolderPairs | null
   /**
+   * 元にする公開のモデルと層 (ML-Studio で選んで書く. 無ければ null. 段に分けた問題では段ごとの parts).
+   * 古いバックエンドでは無い
+   */
+  base?: ChosenBase | null
+  /**
    * 書き出した後にすることの並び. 画面が自分の文を持つ課題では null. 段に分けた問題では段ごとの parts の
    * 値を見る. 古いバックエンドでは無い
    */
@@ -755,6 +760,20 @@ export interface PartTypePair {
   state: PartTypeState
 }
 
+/** 元にする公開のモデルと層. 使う人は直さず, 読むだけ */
+export interface ChosenBase {
+  /** モデルの名前と層の言い方 (someone/speech の 6 番目の層の後 (層 6) など) */
+  text: string
+  /** 配布元での変更の番号 (無ければ null) */
+  revision: string | null
+  /** モデルに渡すデータの種類の名前 */
+  kind_name: string
+  /** その層から組む雛形の名前 (今の答えと入れたデータで使わなければ null) */
+  example: string | null
+  /** データの分析の手順の下書きも, その層に合わせて作るか (レシピを反映してあれば偽) */
+  drafted: boolean
+}
+
 /** フォルダに分けた画像か音声を, 同じ名前どうしの組として読んだときの読み方 */
 export interface FolderPairs {
   kind: 'image' | 'audio'
@@ -795,6 +814,8 @@ export interface ProblemPart {
   graph_count?: number | null
   /** 組として読んだ画像か音声のフォルダ (組でなければ null) */
   pairs?: FolderPairs | null
+  /** 元にする公開のモデルと層 (無ければ null). 古いバックエンドでは無い */
+  base?: ChosenBase | null
   /** 書き出した後にすることの並び (画面が自分の文を持つ段では null). 古いバックエンドでは無い */
   next_steps?: NextStep[] | null
   /** 実験の名前を省略したときに使う名前. 古いバックエンドでは無い */

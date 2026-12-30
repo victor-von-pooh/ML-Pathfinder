@@ -220,6 +220,12 @@ class ThemeRequest(BaseModel):
     theme: Optional[ThemeCopy] = Field(...)
 
 
+class BaseRequest(BaseModel):
+    # 元にする公開のモデルと層 (形は ML-Quest の with_base が確かめる). null は
+    # 外す. 欠けた本文で外さないよう必須 (欠ければ 422)
+    base: Optional[dict[str, Any]] = Field(...)
+
+
 class AnswerRequest(BaseModel):
     id: str
     value: Any = None
@@ -965,6 +971,42 @@ def summary_of(
     return lines
 
 
+def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    元にする公開のモデルと層の記録を, 画面に出す形にする関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    view: Optional[dict[str, Any]]
+        text (モデルの名前と層の言い方), revision (配布元での変更の番号. 無け
+        れば None), kind_name (モデルに渡すデータの種類の名前), example (その層
+        から組む雛形の名前. 今の答えと入れたデータで記録を使わなければ None),
+        drafted (データの分析の手順の下書きも, その層に合わせて作るか. 記録を
+        使わないか, レシピを反映してあれば偽). 記録が無いか, 読めなければ None
+    """
+    base = ml_quest.base_of(problem)
+    if base is None:
+        return None
+    kind = ml_quest.content_kind_of(problem)
+    used = bool(ml_quest.example_params(problem, kind))
+    view = {
+        "text": ml_quest.base_text(base), "revision": base["revision"],
+        "kind_name": ml_quest.BASE_KIND_NAMES[base["kind"]],
+        "example": (ml_quest.column_model_example(problem, kind) if used
+                    else None),
+        "drafted": used and not isinstance(
+            (problem.get("data") or {}).get("recipe"), dict
+        ),
+    }
+
+    return view
+
+
 def data_needed_of(
     problem: dict[str, Any], part: Optional[int] = None
 ) -> bool:
@@ -1053,6 +1095,7 @@ def problem_view(
             "skeleton_type": None, "data_table": False, "data_needed": True,
             "column_examples": {}, "open_errors": [], "project": None,
             "shaped": False, "graph_count": None, "pairs": None,
+            "base": None,
             "requires": (merged_requires(parts) if with_requires else []),
         }
     else:
@@ -1298,7 +1341,8 @@ def part_view(
         コードを書き出せるか. support_of の結果), handoff, handoff_error,
         exportable, export_error, skeleton_type, data_table, data_needed
         (データの分析の段階が要るか. ML-Quest の stage_needs),
-        column_examples, open_errors, project, requires
+        column_examples, open_errors, project, requires, base (元にする公開
+        のモデル. base_view の結果)
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
     # を足した ML-Quest の handoff(part=...)
@@ -1386,6 +1430,8 @@ def part_view(
         "default_name": made(failed, "default_name",
                              f"{head}実験の名前の案", None,
                              ml_quest.default_name, single),
+        "base": made(failed, "base", f"{head}元にする公開のモデルの確認", None,
+                     base_view, single),
     }
 
     return view
@@ -4187,6 +4233,49 @@ def write_theme(
         if updated != problem:
             store.save(problem_id, updated)
     result = {"theme": updated.get("theme")}
+
+    return result
+
+
+@router.put("/problems/{problem_id}/base")
+def write_base(
+    request: Request, problem_id: str, body: BaseRequest
+) -> dict[str, Any]:
+    """
+    ML-Studio が, 問題に元にする公開のモデルと層を書くか外す関数
+
+    ほかの保存と同じ鍵の中で書く (write_theme と同じ)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: BaseRequest
+        公開のモデルの種類, 名前, 変更の番号, 層, 周波数. null なら外す
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        base (書いた記録. 外したら null)
+
+    Raises
+    ----------
+    HTTPException
+        問題が無ければ 404, 記録の形が違えば 400
+    """
+    # 同じ記録なら書かない (更新の時刻を変えないため)
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        try:
+            updated = ml_quest.with_base(problem, body.base)
+        except USER_ERRORS as error:
+            raise user_error(error) from error
+        if updated != problem:
+            store.save(problem_id, updated)
+    result = {"base": updated.get("base")}
 
     return result
 

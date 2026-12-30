@@ -2560,6 +2560,159 @@ def test_write_theme(client: TestClient, tmp_path: Path) -> None:
                       json={"theme": None}).status_code == 404
 
 
+# 元にする公開のモデルと層 (書き方は ML-Quest の with_base)
+BASE = {"kind": "image", "name": "someone/seen", "revision": "abc123",
+        "layer": 3}
+
+
+def test_write_base(client: TestClient, tmp_path: Path) -> None:
+    """
+    元にする公開のモデルと層を書いて外せることと, 記録の無い問題では画面の値が
+    変わらず, 同じ記録ではファイルを書き直さず, 答えを直しても残ることを確か
+    める関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 書いた記録は ML-Quest で読める. 何を当てるかが決まるまでは, 使う雛形も
+    # 決まらない
+    view = client.post("/api/problems", json={"name": "層"}).json()
+    assert view["base"] is None
+    page = f"/api/problems/{view['id']}"
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    written = client.put(f"{page}/base", json={"base": BASE})
+    assert written.status_code == 200, written.text
+    assert written.json() == {"base": BASE}
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    found = ml_quest.base_of(problem)
+    assert found is not None and found["layer"] == 3
+    after = client.get(page).json()
+    assert after["base"] == {
+        "text": "someone/seen の 3 番目の層の後 (層 3)", "revision": "abc123",
+        "kind_name": "画像", "example": None, "drafted": False,
+    }
+    changed = {key for key in view if view[key] != after[key]}
+    assert changed <= {"base", "version", "updated_at"}
+
+    # 答えを直しても残る
+    answered = client.put(f"{page}/answers",
+                          json={"id": "issue.pain", "value": "濡れる"})
+    assert answered.json()["base"] == after["base"]
+
+    # 同じ記録を書いても, ファイルは変わらない (更新の時刻は秒までなので,
+    # 前の時刻にしてから比べる)
+    problem = yaml.safe_load(file.read_text(encoding="utf-8"))
+    problem["updated_at"] = "2020-01-01T00:00:00+09:00"
+    text = yaml.safe_dump(problem, allow_unicode=True, sort_keys=False)
+    file.write_text(text, encoding="utf-8")
+    assert client.put(f"{page}/base", json={"base": BASE}).status_code == 200
+    assert file.read_text(encoding="utf-8") == text
+
+    # 形の違う記録と欠けた本文は断り, 前の記録が残る
+    for broken in ({**BASE, "layer": -1}, {**BASE, "layer": True},
+                   {**BASE, "name": " "}, {**BASE, "kind": "video"}, {}):
+        refused = client.put(f"{page}/base", json={"base": broken})
+        assert refused.status_code == 400, broken
+        assert "元にする公開のモデル" in refused.json()["detail"]
+    assert client.put(f"{page}/base", json={}).status_code == 422
+    assert file.read_text(encoding="utf-8") == text
+
+    # 外すと記録だけが無くなる
+    assert client.put(f"{page}/base",
+                      json={"base": None}).json() == {"base": None}
+    assert "base" not in yaml.safe_load(file.read_text(encoding="utf-8"))
+    assert client.get(page).json()["base"] is None
+    assert client.put("/api/problems/ffffffffffff/base",
+                      json={"base": None}).status_code == 404
+
+
+def test_base_gives_template(client: TestClient, tmp_path: Path) -> None:
+    """
+    既製の重みを元に学ぶ問題では, 選んだ層から組む雛形を返し, 次の問いの問題
+    と取り込んだ問題にも記録を引き継ぐことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 写真を分類する問題
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    problem = ml_quest.answer(
+        ml_quest.example_problem(list(ml_quest.EXAMPLES)[1]),
+        "ml.parts.0.method", "head"
+    )
+    problem["data"] = {"source": str(folder), "loader": "image_folder"}
+    view = client.post("/api/problems", json={"name": "写真"}).json()
+    page = f"/api/problems/{view['id']}"
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    ml_quest.save_problem(problem, file)
+    plain = client.get(page).json()
+    assert client.put(f"{page}/base", json={"base": BASE}).is_success
+    based = client.get(page).json()
+    assert based["base"]["example"] == "pretrained_layer_image_classifier"
+    assert plain["column_examples"]["image"] == "pretrained_image_classifier"
+    assert based["column_examples"]["image"] == based["base"]["example"]
+    assert based["base"]["drafted"] is True
+
+    # レシピを反映してあれば, 手順の下書きは作らない. 選んだモデルに合わない
+    # レシピなら, 直す所が確認に出る
+    written = yaml.safe_load(file.read_text(encoding="utf-8"))
+    written["data"]["recipe"] = {"item_steps": [
+        {"op": "pretrained_image_processor", "model": "someone/seen"}
+    ]}
+    ml_quest.save_problem(written, file)
+    applied = client.get(page).json()
+    assert applied["base"] == {**based["base"], "drafted": False}
+    assert any(item["message"].startswith("反映したレシピは、元にする公開")
+               for item in applied["findings"])
+    written["data"].pop("recipe")
+    ml_quest.save_problem(written, file)
+    assert client.get(page).json()["base"] == based["base"]
+
+    # 作り方が一から学習なら使わない
+    scratch = client.put(f"{page}/answers", json={
+        "id": "ml.parts.0.method", "value": "scratch"
+    }).json()
+    assert scratch["base"]["example"] is None
+    assert scratch["base"]["drafted"] is False
+    assert any("一から学習" in item["message"] and "元にする公開" in (
+        item["message"]
+    ) for item in scratch["findings"])
+
+    # 次の問いの問題と, 取り込んだ問題
+    after = client.post(f"{page}/next", json={"name": "次"})
+    assert after.json()["base"]["text"] == based["base"]["text"]
+    imported = client.post("/api/problems/import", json={"path": str(file)})
+    assert imported.json()["base"]["text"] == based["base"]["text"]
+
+    # 段に分けると, 合う段だけが使う
+    client.put(f"{page}/answers",
+               json={"id": "ml.parts.0.method", "value": "head"})
+    added = client.post(f"{page}/parts", json={"name": "判定"})
+    assert added.status_code == 200, added.text
+    first, second = added.json()["parts"]
+    assert added.json()["base"] is None
+    assert first["base"] == based["base"]
+    assert second["base"] == {**based["base"], "example": None,
+                              "drafted": False}
+
+
 def test_next_problem(client: TestClient, tmp_path: Path) -> None:
     """
     次の問いの問題が, 前の答えとデータのコピーを引き継ぎ, 成功の基準と

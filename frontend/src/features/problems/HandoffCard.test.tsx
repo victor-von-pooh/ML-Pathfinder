@@ -1466,6 +1466,23 @@ describe('HandoffCard', () => {
       'モデルの作成・選定の雛形: mlp (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます。文の列を文として読むときは lstm_classifier)。',
     )
     expect(screen.queryByText('cnn_classifier')).not.toBeInTheDocument()
+
+    // 元にする公開のモデルの層を使うなら, その層から組む雛形だけを出す. 使わなければ今までと同じ
+    const base = {
+      text: 'someone/seen の 3 番目の層の後 (層 3)',
+      revision: null,
+      kind_name: '画像',
+      example: 'pretrained_layer_image_classifier',
+      drafted: true,
+    }
+    rerender(<HandoffCard problem={{ ...candidates, base }} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      'モデルの作成・選定の雛形: pretrained_layer_image_classifier (someone/seen の 3 番目の層の後 (層 3) から組みます)',
+    )
+    rerender(<HandoffCard problem={{ ...candidates, base: { ...base, example: null } }} />)
+    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+      /データセットの入力の種類で決まります/,
+    )
   })
 
   it('雛形が記録しない表の指標は, 値でなく指標の名前で置き換えたことを出す', () => {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ProblemPart } from '../api/types'
+import type { Problem, ProblemPart } from '../api/types'
 
-import { localOf, partKey, partTitle } from './parts'
+import { localOf, partKey, partProblem, partTitle } from './parts'
 
 describe('段の場所の識別子', () => {
   it('段の問いを段の番号と段が 1 つの問題での識別子に分ける', () => {
@@ -39,5 +39,20 @@ describe('段の並びに出す段の題', () => {
 
   it('既定の形でも, 順と違う番号の名前は名前として付ける', () => {
     expect(partTitle(part(0, '2 段目'))).toBe('1 段目「2 段目」')
+  })
+})
+
+describe('1 つの段だけを見る問題', () => {
+  it('元にする公開のモデルは, その段のもの', () => {
+    const base = {
+      text: 'a の最後の層',
+      revision: null,
+      kind_name: '画像',
+      example: null,
+      drafted: false,
+    }
+    const part = { index: 1, name: null, open_errors: [], base } as unknown as ProblemPart
+    const problem = { name: '傘', questions: [], findings: [], base: null } as unknown as Problem
+    expect(partProblem(problem, part).base).toBe(base)
   })
 })
