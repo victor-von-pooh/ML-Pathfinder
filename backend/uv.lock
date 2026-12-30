@@ -505,7 +505,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=116ab25#116ab25b2247f3b529aa437711b35390b97415ef" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=5a863a9#5a863a985afc96aff3c198d35ac0e0c12d84656a" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -589,7 +589,7 @@ data = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=116ab25" },
+    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=5a863a9" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
