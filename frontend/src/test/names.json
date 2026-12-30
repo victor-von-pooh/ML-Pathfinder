@@ -336,14 +336,34 @@
       "means": "短い区間ごとのフーリエ変換 (Hann window)。stft(x, 区間の長さ, ずらす数) の最後の 2 つの軸は、周波数と時刻"
     },
     {
+      "name": "istft",
+      "write": "istft(X, 区間の長さ, ずらす数)",
+      "means": "stft の逆。周波数と時刻の表を波形に戻す。istft(X, 区間の長さ, ずらす数) の X は複素数で、強さと位相の表なら polar(強さ, 位相) を渡す。波形の長さは (時刻の数 - 1) x ずらす数。元の波形と長さをそろえるなら、4 つ目に長さか元の波形を書く"
+    },
+    {
       "name": "conv",
       "write": "conv(x, w)",
       "means": "畳み込み (w は裏返さない)。conv(x, w) の w は、長さ なら x の最後の軸、縦 × 横 なら最後の 2 つの軸、奥行き × 縦 × 横 なら最後の 3 つの軸に掛けるフィルタ。出す数 × 入れる数 × 長さ (か 縦 × 横、奥行き × 縦 × 横) なら、チャンネルを混ぜる重み。stride は動かす幅、pad は端に足す 0 の数。幅 3 の w なら pad=1、幅 5 なら pad=2 で、結果が x と同じ大きさになる"
     },
     {
+      "name": "blur",
+      "write": "blur(x, 4)",
+      "means": "ぼかす。blur(x, 4) は、最後の 2 つの軸 (縦と横) を画素 4 つ分の広がり (ガウス関数の標準偏差) でぼかした、x と同じ大きさの値。最後の 3 つの軸なら blur(x, [2, 2, 2])、1 つの軸だけなら blur(x, 5, dim=1)。広がりは式でもよく、0 以下ならぼかさない。blur(x, 8 * (1 - progress / 0.6)) は、学習の始めの 6 割で、だんだん元の x に近づく"
+    },
+    {
       "name": "resample",
       "write": "resample(x, p)",
       "means": "決めた場所の値を、間を埋めて取り出す。resample(x, p) の p の最後の軸は x の番号 (小数も可) で、2 つなら縦、横の順。端の外は端の値"
+    },
+    {
+      "name": "between",
+      "write": "between(x, 10)",
+      "means": "行と行の間も並べる。between(x, 10) は、隣り合う行の間を直線で 10 等分した点を足した並び。1 行が 1 つの時刻の動きで、時刻と時刻の間も確かめるときに使う"
+    },
+    {
+      "name": "rays",
+      "write": "rays(image, camera_pose, camera_intrinsics)",
+      "means": "写真の画素を通る光線。光線 = rays(image, camera_pose, camera_intrinsics) と名前を付けると、光線[0] が始点、光線[1] が向き、光線[2] が画素の色で、どれも 1 枚ごとに画素の数だけ並ぶ (左上から右へ順に)。学習で一部だけを使うなら、4 つ目に画素の番号を randint(32 * 32, 64) のように書く。32 × 32 の画像から 64 本で、更新のたびに引き直す。始点 + 深度 * 向き で、深度の画像の値から、表面の点になる"
     },
     {
       "name": "transpose",
@@ -413,12 +433,12 @@
     {
       "name": "dist",
       "write": "dist(p)",
-      "means": "点どうしの距離。dist(p) は全ての 2 点の組、dist(p, q) は p と q の全ての組"
+      "means": "点どうしの距離。dist(p) は全ての 2 点の組、dist(p, q) は p と q の全ての組。件 × 点の数 × 次元 なら、件ごとに計算する"
     },
     {
       "name": "chamfer",
       "write": "chamfer(a, b)",
-      "means": "点の集まりどうしの距離 (Chamfer distance)"
+      "means": "点の集まりどうしの距離 (Chamfer distance)。件 × 点の数 × 次元 なら、件ごとの距離の平均"
     },
     {
       "name": "mse",
@@ -544,7 +564,9 @@
     "segment_frames": "区間を刻みごとのクラスに変換",
     "align_audio": "正解の音声を入力にそろえる",
     "align_array": "正解の配列をそろえる",
-    "neighbor_rows": "前後の行の値を並べる"
+    "neighbor_rows": "前後の行の値を並べる",
+    "raw_values": "元の数のまま使う",
+    "coarsen_array": "格子を粗くする"
   },
   "kinds": {
     "table": "表",
@@ -591,7 +613,12 @@
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
     "graph_column": "グラフの番号の列",
-    "folders": "フォルダの分け方"
+    "folders": "フォルダの分け方",
+    "split_seconds": "録音を分ける長さ (秒)",
+    "split_overlap": "録音の区間を重ねる長さ (秒)",
+    "extra_arrays": "残りの配列も読む",
+    "split_frames": "先頭の軸を時刻として分ける",
+    "goal": "目標の写真にするカメラ"
   },
   "params": {
     "columns": "列",
@@ -639,7 +666,16 @@
     "task": "課題",
     "step": "刻みの秒",
     "run": "回の番号を入れる列",
-    "offsets": "行のずれ"
+    "offsets": "行のずれ",
+    "format": "日時の書き方",
+    "categories": "カテゴリの順",
+    "edge": "足りない行の扱い",
+    "scale": "掛ける数",
+    "missing": "測れなかった所の印",
+    "fill": "測れなかった所の扱い",
+    "cells": "1 つにまとめる点の数",
+    "target_cells": "正解で 1 つにまとめる点の数",
+    "prefix": "文の前に付ける言葉"
   },
   "decision_fields": {
     "under_cost": "1 単位足りないときの損",
