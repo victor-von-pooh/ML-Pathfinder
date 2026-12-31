@@ -2253,7 +2253,7 @@ describe('まだ答えていない問いと直すところ', () => {
   })
 
   it.each([
-    ['読み直さず, 下の問いがずれない', 'v1', 1],
+    ['読み直さない', 'v1', 1],
     ['別の画面で答えが変わっていれば, 読み直す', 'v2', 2],
   ])('「答えない」を記録したとき, データからの候補を%s', async (_, version, times) => {
     localStorage.clear()
@@ -2281,6 +2281,66 @@ describe('まだ答えていない問いと直すところ', () => {
     await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
     await waitFor(() => expect(screen.queryByText('次に答える問い')).toBeNull())
     expect(read()).toBe(times)
+  })
+
+  it('初めて候補を読む途中で答えを保存したら, 前の答えでの候補を使わずに読み直す', async () => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    let version = 'v1'
+    const problemNow = (): Problem => ({
+      ...MIXED,
+      version,
+      questions: [
+        { ...MIXED.questions[0]!, ...(version === 'v2' ? { value: '廃棄が多い' } : {}) },
+        { ...dataQuestion('/data/sales.csv'), section: 1 },
+        { ...questionOf('extra', 1, '任意の問い'), required: false, ask: true },
+        MIXED.questions[1]!,
+      ].map((question) => ({ ...question, answered: question.value !== null })),
+      findings: [],
+    })
+    const read: string[] = []
+    let first: () => void = () => undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/info')) return Promise.resolve(Response.json(INFO))
+        if (url.endsWith('/version')) return Promise.resolve(Response.json({ version }))
+        if (url.includes('/insight')) {
+          read.push(version)
+          const reason = `${version} の答えでの候補`
+          const response = Response.json({
+            overview: null,
+            suggestions: [{ id: 'extra', values: ['売上'], reason }],
+            findings: [],
+          })
+          if (read.length > 1) return Promise.resolve(response)
+          return new Promise<Response>((resolve) => {
+            first = () => resolve(response)
+          })
+        }
+        if (url.endsWith('/answers')) version = 'v2'
+        return Promise.resolve(Response.json(problemNow()))
+      }),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/problems/aaaaaaaaaaaa']}>
+          <Routes>
+            <Route path="/problems/:id" element={<ProblemPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const box = await screen.findByRole('textbox', { name: MIXED.questions[0]!.title })
+    await waitFor(() => expect(read).toEqual(['v1']))
+    fireEvent.change(box, { target: { value: '廃棄が多い' } })
+    fireEvent.click(screen.getAllByRole('button', { name: '確定' })[0]!)
+    await waitFor(() => expect(read).toEqual(['v1', 'v2']))
+    // 前の答えでの候補が後から届いても, 使わない
+    first()
+    expect(await screen.findByText(/v2 の答えでの候補/)).toBeInTheDocument()
+    expect(screen.queryByText(/v1 の答えでの候補/)).toBeNull()
   })
 
   it('「答えない」の記録の POST が失敗したら, 問いを元に戻してエラーを出す', async () => {

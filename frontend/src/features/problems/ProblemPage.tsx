@@ -1,4 +1,5 @@
 import {
+  type QueryClient,
   useIsMutating,
   useMutation,
   useQueries,
@@ -720,6 +721,18 @@ interface Shaping {
   reason: string | null
 }
 
+/**
+ * データからの候補を, 今の答えで読み直す
+ *
+ * 初めての読み込みの途中では, `invalidateQueries` だけだと読み直しが始まらず, 前の答えでの候補が今のものとして
+ * 残る. 途中のものを止めてから読み直す
+ */
+function rereadInsight(client: QueryClient, id: string) {
+  const queryKey = ['insight', id]
+  void client.cancelQueries({ queryKey })
+  void client.invalidateQueries({ queryKey })
+}
+
 /** 1 つの問題の設定を, 節ごとの問いで埋める画面 */
 export function ProblemPage() {
   const api = useApi()
@@ -885,7 +898,7 @@ export function ProblemPage() {
     // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
     onProgressChange()
     // 答えが変わったら, データからの候補も読み直す
-    if (!keepInsight) client.invalidateQueries({ queryKey: ['insight', id] })
+    if (!keepInsight) rereadInsight(client, id)
     // 読み方に関わる答えが変わったら, 入れたデータも読み直す
     readAgain(view)
   }
@@ -1277,7 +1290,7 @@ export function ProblemPage() {
       if (!fresh || fresh === localVersion) return
       client.setQueryData(['problem-version', id], { version: fresh })
       setReloaded(true)
-      client.invalidateQueries({ queryKey: ['insight', id] })
+      rereadInsight(client, id)
     })
   }, [localVersion, remoteVersion, busy, refetch, client, id])
 
