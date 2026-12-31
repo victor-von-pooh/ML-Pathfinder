@@ -7,13 +7,18 @@ PORT ?= 8770
 # (:= で 1 回だけ作る. ?= では参照のたびに作り直され, 表示と起動で値が変わる)
 DEV_TOKEN := $(or $(DEV_TOKEN),$(shell python3 -c 'import secrets; print(secrets.token_urlsafe(16))'))
 
-.PHONY: setup dev-backend dev-frontend build serve check
+.PHONY: setup advisor dev-backend dev-frontend build serve check
 
 # 依存のインストール
 setup:
 	git submodule update --init
 	cd backend && uv sync
 	cd frontend && pnpm install
+
+# 相談に答える LLM (約 3 GB) を入れる. Apple silicon の Mac でだけ動く
+# (make setup をやり直すとライブラリが外れるので, もう一度実行する)
+advisor:
+	cd backend && uv sync --extra advisor && uv run --extra advisor python -m ml_pathfinder.advisor
 
 # 開発用のサーバー (2 つの端末で起動)
 dev-backend:
