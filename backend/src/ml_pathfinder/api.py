@@ -2774,7 +2774,7 @@ def get_progress(
     ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
     書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
-    答えが変わったかから決める. 書き出した答えのままでも, 答えていない必須の
+    答えか材料が変わったかから決める. 書き出した答えのままでも, 答えていない必須の
     問いが残れば partial にする (with_left). 問題の設定の段階は全ての問題で要り, 前提の
     物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
     機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
@@ -3763,11 +3763,23 @@ def part_step(
                 "path": export}
     if state == "stale":
         return {"label": "書き出し直す",
-                "detail": "書き出した後に問題の答えが変わりました。",
+                "detail": "書き出した後に問題の設定が変わりました。",
                 "path": export}
 
     return None
 
+
+# 書き出した学習のコードが古いときの文. 材料はデータの分析の段階で足すので, 答え
+# を変えていなくても古くなる
+STALE = {
+    ml_quest.OUTDATED_ANSWERS: (
+        "学習のプロジェクトを書き出した後に問題の答えが変わりました。"
+    ),
+    ml_quest.OUTDATED_MATERIALS: (
+        "学習のプロジェクトを書き出した後に、データの分析で一緒に使う材料を足した"
+        "か外しました。書き出し直すと、学習のコードに反映されます。"
+    ),
+}
 
 # コピーが使えず, 問題の答えが変わったか分からないときの文
 UNKNOWN = ("学習のプロジェクトを書き出し済みです。"
@@ -3782,7 +3794,8 @@ def copy_state(
     store: Store, problem_id: str, current: dict[str, Any], path: Path
 ) -> tuple[str, str]:
     """
-    学習のプロジェクトの problem.yaml のコピーと今の問題の答えを比べる関数
+    学習のプロジェクトの problem.yaml のコピーと, 今の問題の答えと材料を比べる
+    関数
 
     Parameters
     ----------
@@ -3818,16 +3831,13 @@ def copy_state(
             store.place(problem_id) / "problem.yaml"
         ).resolve():
             return "none", OTHER
-        same = ml_quest.answer_version(copy) == ml_quest.answer_version(
-            current
-        )
+        changed = ml_quest.outdated_code(copy, current)
     except (*READ_ERRORS, KeyError, TypeError, AttributeError, RuntimeError):
         return unknown
-    if same:
+    if changed is None:
         return "done", "学習のプロジェクトを書き出し済みです。"
 
-    return "stale", ("学習のプロジェクトを書き出した後に問題の答えが"
-                     "変わりました。")
+    return "stale", STALE[changed]
 
 
 @router.get("/problems/{problem_id}/version")

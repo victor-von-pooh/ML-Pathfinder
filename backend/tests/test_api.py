@@ -876,6 +876,20 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
     client.put(f"{url}/name", json={"name": "別の名前"})
     assert progress()["state"] == "done"
 
+    # データの分析で材料を足すと, 答えが同じでも stale. 外すと done に戻る
+    file = tmp_path / "home" / "problems" / problem_id / "problem.yaml"
+    saved = yaml.safe_load(file.read_text(encoding="utf-8"))
+    saved["data"] = {"recipe": {"materials": [
+        {"name": "columns", "kind": "table", "columns": ["price"]}
+    ]}}
+    ml_quest.save_problem(saved, file)
+    added = progress()
+    assert added["state"] == "stale" and added["back"] is None
+    assert "材料を足したか外しました" in added["summary"]
+    saved.pop("data")
+    ml_quest.save_problem(saved, file)
+    assert progress()["state"] == "done"
+
     # 答えを変えると stale (戻る段階は無い)
     client.put(f"{url}/answers",
                json={"id": "issue.pain", "value": "別の悩み"})
@@ -6501,7 +6515,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     })
     assert next_of("1 段目") == {
         "label": "書き出し直す",
-        "detail": "書き出した後に問題の答えが変わりました。",
+        "detail": "書き出した後に問題の設定が変わりました。",
         "path": f"{base}?section=5&handoff=0&export=0",
         "part": "1 段目"
     }
