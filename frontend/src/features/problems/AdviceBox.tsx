@@ -40,9 +40,11 @@ export function AdviceBox({
   const field = useRef<HTMLTextAreaElement>(null)
   const last = exchanges.at(-1)
   const waiting = last !== undefined && last.text === undefined && last.error === undefined
-  // 開いたら, すぐに質問を書けるようにする
+  // 開いたら, すぐに質問を書けるようにする. 初めから入れた質問は選んでおき, 書き始めたら置き換わるようにする
   useEffect(() => {
-    if (open) field.current?.focus()
+    if (!open || !field.current) return
+    field.current.focus()
+    if (field.current.value === FIRST_MESSAGE) field.current.select()
   }, [open])
   const send = async () => {
     const sent = message.trim()

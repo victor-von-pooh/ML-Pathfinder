@@ -46,7 +46,7 @@ function open() {
   fireEvent.click(screen.getByRole('button', { name: '相談する' }))
 }
 
-const box = () => screen.getByRole('textbox', { name: '相談したいこと' })
+const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '相談したいこと' })
 const sendButton = () => screen.getByRole('button', { name: '送る' })
 
 describe('AdviceBox', () => {
@@ -59,6 +59,8 @@ describe('AdviceBox', () => {
     open()
     expect(box()).toHaveFocus()
     expect(box()).toHaveValue(FIRST)
+    // 書き始めたら置き換わるように, 全て選んである
+    expect([box().selectionStart, box().selectionEnd]).toEqual([0, FIRST.length])
     fireEvent.click(sendButton())
     expect(await screen.findByText('「予測する」を選びましょう。')).toBeVisible()
     expect(advise).toHaveBeenCalledExactlyOnceWith('p1', 'ml.parts.0.role', FIRST)
@@ -114,6 +116,29 @@ describe('AdviceBox', () => {
     expect(screen.queryByText(/返事を書いています…/)).toBeNull()
   })
 
+  it('続けて質問しても前のやりとりが残り, 失敗しても, 待つ間に書いた次の質問を残す', async () => {
+    open()
+    fireEvent.click(sendButton())
+    await screen.findByText('「予測する」を選びましょう。')
+    expect(box()).toHaveFocus()
+
+    let fail: (error: Error) => void = () => undefined
+    advise.mockReturnValue(new Promise((_, reject) => (fail = reject)))
+    fireEvent.change(box(), { target: { value: '2 つ目の質問' } })
+    fireEvent.click(sendButton())
+    fireEvent.change(box(), { target: { value: '3 つ目の質問' } })
+    await act(async () => fail(new Error('相談に失敗しました。')))
+    const log = screen.getByRole('log', { name: '質問と返事' })
+    for (const text of [
+      FIRST,
+      '「予測する」を選びましょう。',
+      '2 つ目の質問',
+      '相談に失敗しました。',
+    ])
+      expect(log).toHaveTextContent(text)
+    expect(box()).toHaveValue('3 つ目の質問')
+  })
+
   it('閉じてから開き直しても, 前の質問と返事が残る', async () => {
     open()
     fireEvent.click(sendButton())
@@ -122,5 +147,6 @@ describe('AdviceBox', () => {
     expect(screen.queryByRole('textbox', { name: '相談したいこと' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '相談する' }))
     expect(screen.getByText('「予測する」を選びましょう。')).toBeVisible()
+    expect(box()).toHaveFocus()
   })
 })
