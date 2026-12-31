@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useApi } from '../../api/client'
 import type {
+  ArrayShape,
   Choice,
   DataCheck,
   Decision,
@@ -11,6 +12,7 @@ import type {
   FolderPairs,
   Insight,
   Lever,
+  PairKind,
   Question,
   Suggestion,
 } from '../../api/types'
@@ -1395,21 +1397,49 @@ function KindName({ kind }: { kind: string }) {
   return <>{kindName(kind)}</>
 }
 
-const PAIR_KINDS = { image: '画像', audio: '音声' }
+const PAIR_KINDS: Record<PairKind, string> = { image: '画像', audio: '音声', pointcloud: '点群' }
 
 /**
- * フォルダに分けた画像か音声を組として読んだことと, 式で使う名前がどのフォルダのものか. 式の名前は
- * image や audio になり, フォルダの名前が残らないので, 式を書く前に分かるようにする
+ * フォルダに分けた画像, 音声, 点群を組として読んだことと, 式で使う名前がどのフォルダのものか.
+ * 式の名前は image や audio になり, フォルダの名前が残らないので, 式を書く前に分かるようにする.
+ * 種類が混ざる組では, 名前ごとに種類を添える
  */
 function PairsNote({ pairs }: { pairs: FolderPairs }) {
-  const kind = PAIR_KINDS[pairs.kind]
-  const places = pairs.items.map((item) => `${item.name} が「${item.folder}」`).join('、')
+  const items = pairs.items.map((item) => ({
+    place: `${item.name} が「${item.folder}」`,
+    kind: PAIR_KINDS[item.kind ?? pairs.kind],
+  }))
+  const kinds = [...new Set(items.map((item) => item.kind))]
+  const places =
+    kinds.length === 1
+      ? `${items.map((item) => item.place).join('、')}の${kinds[0]}`
+      : items.map((item) => `${item.place}の${item.kind}`).join('、')
   return (
     <p className="text-xs text-ink-2">
-      {`${kind}の組として読みました（${pairs.count.toLocaleString()} 組）。式では、${places}の${kind}です。`}
+      {`${kinds.join(kinds.length === 2 ? 'と' : '、')}の組として読みました（${pairs.count.toLocaleString()} 組）。式では、${places}です。`}
     </p>
   )
 }
+
+/** 形を並べる配列の数の上限. 長い一覧で, 次の問いが画面の外に押し出されないようにする */
+const SHOWN_ARRAYS = 6
+
+/** 数値の配列の名前と 1 件の形. 名前は元のファイルのもの */
+function ArraysNote({ arrays }: { arrays: ArrayShape[] }) {
+  const shapes = arrays
+    .slice(0, SHOWN_ARRAYS)
+    .map((item) => `${item.name} が ${item.shape.join(' × ') || '1'}`)
+    .join('、')
+  const rest = arrays.length - SHOWN_ARRAYS
+  return (
+    <p className="text-xs text-ink-2">
+      {`1 件の形は、${shapes} です${rest > 0 ? `（ほかに ${rest} つ）` : ''}。`}
+    </p>
+  )
+}
+
+/** 1 行が 1 つのファイルか配列の種類. 表ではないので, 行と列でなく件で数える */
+const ITEM_KINDS = ['image', 'audio', 'pointcloud', 'array']
 
 /**
  * 手元のデータ: 場所を選んで入れる (問題の設定の保存場所にコピーし, 場所と読み方を持つ). 表のファイルか,
@@ -1425,6 +1455,7 @@ function SourceInput({
   onDetach,
   graph,
   pairs,
+  arrays,
 }: InputState & {
   overview: Insight['overview'] | undefined
   /** 場所か手元のデータの項目にエラーがあるか (手で書いた数や並びなど. エラーメッセージは欄の下に出る) */
@@ -1433,6 +1464,7 @@ function SourceInput({
   onDetach?: () => void
   graph?: GraphReading
   pairs?: FolderPairs
+  arrays?: ArrayShape[]
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
 }) {
@@ -1450,6 +1482,7 @@ function SourceInput({
   const value = typeof question.value === 'string' ? question.value : ''
   // 場所が文字でない間も外せるように (入れ直す以外の道)
   const detachable = !!value || broken
+  const counted = overview !== undefined && overview !== null && ITEM_KINDS.includes(overview.kind)
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -1493,19 +1526,29 @@ function SourceInput({
       )}
       {overview && (
         <p className="text-xs text-ink-2">
-          {overview.rows.toLocaleString()} 行、{overview.columns} 列（
-          <KindName kind={overview.kind === 'timeseries' ? 'timeseries' : 'table'} />
+          {counted ? (
+            <>
+              {overview.rows.toLocaleString()} 件（
+              <KindName kind={overview.kind} />
+            </>
+          ) : (
+            <>
+              {overview.rows.toLocaleString()} 行、{overview.columns} 列（
+              <KindName kind={overview.kind === 'timeseries' ? 'timeseries' : 'table'} />
+            </>
+          )}
           {overview.start && overview.end
             ? `、${overview.start.slice(0, 10)} から ${overview.end.slice(0, 10)}`
             : ''}
           {overview.sampled && overview.sample_rows
-            ? `、分析は ${overview.sample_rows.toLocaleString()} 行の見本で`
+            ? `、分析は ${overview.sample_rows.toLocaleString()} ${counted ? '件' : '行'}の見本で`
             : ''}
           ）
         </p>
       )}
       {graph && <GraphNote graph={graph} />}
       {pairs && <PairsNote pairs={pairs} />}
+      {arrays && <ArraysNote arrays={arrays} />}
       {picking && onAttach && (
         <PathPicker
           title="手元のデータを選ぶ"
@@ -1817,6 +1860,7 @@ export function QuestionField({
   onDetach,
   graph,
   pairs,
+  arrays,
   candidates,
   nextId,
   problemId,
@@ -1838,8 +1882,10 @@ export function QuestionField({
   onDetach?: () => void
   /** 手元のデータをグラフとして読んだときの枚数と, 列の選び直し */
   graph?: GraphReading
-  /** 手元のデータを画像か音声の組として読んだときの読み方 */
+  /** 手元のデータを画像, 音声, 点群の組として読んだときの読み方 */
   pairs?: FolderPairs
+  /** 手元のデータを数値の配列として読んだときの, 配列の名前と 1 件の形 */
+  arrays?: ArrayShape[]
   /** 列から選ぶ問いで, 入れたデータを ML-Quest が見て絞った候補 (undefined は絞らず全ての列) */
   candidates?: string[]
   /** 「次に答える問い」の印の id (次に答える問いのときだけ) */
@@ -1931,6 +1977,7 @@ export function QuestionField({
         onDetach={onDetach}
         graph={graph}
         pairs={pairs}
+        arrays={arrays}
       />
     )
   else if (question.kind === 'baseline')

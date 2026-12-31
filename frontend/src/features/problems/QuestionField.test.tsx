@@ -847,6 +847,116 @@ describe('QuestionField', () => {
     expect(screen.queryByText(/組として読みました/)).not.toBeInTheDocument()
   })
 
+  it('種類の違う組では, 式の名前ごとに種類を添える. 種類を渡さないバックエンドでも出せる', () => {
+    const source: Question = {
+      ...OUTPUT,
+      id: 'data.source',
+      kind: 'source',
+      title: '手元のデータはどこにありますか',
+      choices: [],
+      value: '/work/stereo',
+    }
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    const { rerender } = render(
+      <QuestionField
+        question={source}
+        {...props}
+        pairs={{
+          kind: 'image',
+          count: 240,
+          items: [
+            { name: 'image', folder: 'left', kind: 'image' },
+            { name: 'right', folder: 'right', kind: 'image' },
+            { name: 'cloud', folder: 'cloud', kind: 'pointcloud' },
+          ],
+        }}
+      />,
+    )
+    expect(
+      screen.getByText(
+        '画像と点群の組として読みました（240 組）。式では、image が「left」の画像、right が「right」の画像、cloud が「cloud」の点群です。',
+      ),
+    ).toBeInTheDocument()
+
+    // 種類の無い項目は, 組の種類とみなす
+    rerender(
+      <QuestionField
+        question={source}
+        {...props}
+        pairs={{ kind: 'audio', count: 60, items: [{ name: 'audio', folder: 'mix' }] }}
+      />,
+    )
+    expect(
+      screen.getByText('音声の組として読みました（60 組）。式では、audio が「mix」の音声です。'),
+    ).toBeInTheDocument()
+  })
+
+  it('数値の配列は, 中の配列の名前と 1 件の形を出す. 多ければ残りの数にする', () => {
+    const source: Question = {
+      ...OUTPUT,
+      id: 'data.source',
+      kind: 'source',
+      title: '手元のデータはどこにありますか',
+      choices: [],
+      value: '/work/arm.npz',
+    }
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    const arrays = [
+      { name: 'observations', shape: [7] },
+      { name: 'images', shape: [64, 64, 3] },
+      { name: 'rewards', shape: [1] },
+    ]
+    const { rerender } = render(<QuestionField question={source} {...props} arrays={arrays} />)
+    expect(
+      screen.getByText('1 件の形は、observations が 7、images が 64 × 64 × 3、rewards が 1 です。'),
+    ).toBeInTheDocument()
+
+    // 一覧が長いデータ
+    rerender(
+      <QuestionField
+        question={source}
+        {...props}
+        arrays={Array.from({ length: 9 }, (_, i) => ({ name: `v${i}`, shape: [i + 2] }))}
+      />,
+    )
+    expect(
+      screen.getByText(
+        '1 件の形は、v0 が 2、v1 が 3、v2 が 4、v3 が 5、v4 が 6、v5 が 7 です（ほかに 3 つ）。',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('画像や数値の配列は件で数え, 表だけを行と列で数える', () => {
+    const source: Question = {
+      ...OUTPUT,
+      id: 'data.source',
+      kind: 'source',
+      title: '手元のデータはどこにありますか',
+      choices: [],
+      value: '/work/photos',
+    }
+    const props = { columns: [], findings: [], saving: false, error: null, onAnswer: vi.fn() }
+    const overview = {
+      rows: 4000,
+      columns: 10,
+      sampled: false,
+      sample_rows: 4000,
+      start: null,
+      end: null,
+      interval_seconds: null,
+    }
+    const client = new QueryClient()
+    const shown = (kind: string) => (
+      <QueryClientProvider client={client}>
+        <QuestionField question={source} {...props} overview={{ ...overview, kind }} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(shown('array'))
+    expect(screen.getByText(/^4,000 件（array）$/)).toBeInTheDocument()
+    rerender(shown('table'))
+    expect(screen.getByText(/^4,000 行、10 列（table）$/)).toBeInTheDocument()
+  })
+
   it('手元のデータの場所が誤っている間も, 欄にエラーを出して外せる', () => {
     const onDetach = vi.fn()
     vi.stubGlobal('confirm', () => true)

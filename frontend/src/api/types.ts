@@ -630,8 +630,13 @@ export interface Problem {
   shaped?: boolean
   /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null. 段に分けた問題では段ごとの parts) */
   graph_count?: number | null
-  /** 組として読んだ画像か音声のフォルダ (組でなければ null. 段に分けた問題では段ごとの parts) */
+  /** 組として読んだ画像, 音声, 点群のフォルダ (組でなければ null. 段に分けた問題では段ごとの parts) */
   pairs?: FolderPairs | null
+  /**
+   * 数値の配列の名前と 1 件の形 (配列でなければ null. 段に分けた問題では段ごとの parts).
+   * 古いバックエンドでは無い
+   */
+  arrays?: ArrayShape[] | null
   /**
    * 元にする公開のモデルと層 (ML-Studio で選んで書く. 無ければ null. 段に分けた問題では段ごとの parts).
    * 古いバックエンドでは無い
@@ -774,13 +779,23 @@ export interface ChosenBase {
   drafted: boolean
 }
 
-/** フォルダに分けた画像か音声を, 同じ名前どうしの組として読んだときの読み方 */
+/** 組として読むファイルの種類 */
+export type PairKind = 'image' | 'audio' | 'pointcloud'
+
+/** フォルダに分けた画像, 音声, 点群を, 同じ名前どうしの組として読んだときの読み方 */
 export interface FolderPairs {
-  kind: 'image' | 'audio'
+  /** 1 件ずつのデータにした側の種類 */
+  kind: PairKind
   /** 組の数 */
   count: number
-  /** 式で使う名前と, その名前で使う画像か音声のフォルダ */
-  items: { name: string; folder: string }[]
+  /** 式で使う名前と, その名前で使うフォルダと, 中のファイルの種類 (古いバックエンドでは無い) */
+  items: { name: string; folder: string; kind?: PairKind }[]
+}
+
+/** 数値の配列の, 元の名前と 1 件の形 */
+export interface ArrayShape {
+  name: string
+  shape: number[]
 }
 
 /** 段に分けた問題の 1 つの段の受け渡しと書き出しの様子 (Problem の同じ名前の項目の段の分) */
@@ -812,8 +827,10 @@ export interface ProblemPart {
   shaped?: boolean
   /** グラフとして読んだデータのグラフの枚数 (グラフでなければ null) */
   graph_count?: number | null
-  /** 組として読んだ画像か音声のフォルダ (組でなければ null) */
+  /** 組として読んだ画像, 音声, 点群のフォルダ (組でなければ null) */
   pairs?: FolderPairs | null
+  /** 数値の配列の名前と 1 件の形 (配列でなければ null). 古いバックエンドでは無い */
+  arrays?: ArrayShape[] | null
   /** 元にする公開のモデルと層 (無ければ null). 古いバックエンドでは無い */
   base?: ChosenBase | null
   /** 書き出した後にすることの並び (画面が自分の文を持つ段では null). 古いバックエンドでは無い */

@@ -99,6 +99,9 @@ ITEMS_LOADER = "items"
 # 頂点と辺の表を入れたときに, ML-Quest が data.loader に書く値
 GRAPH_LOADER = "graph"
 
+# 数値の配列を入れたときに, ML-Quest が data.loader に書く値
+ARRAY_LOADERS = ("array_file", "array_folder")
+
 def condition_ids(node: Any) -> set[str]:
     """
     問いの条件 (when, ask_when) が見る問いの識別子を集める関数
@@ -1095,6 +1098,7 @@ def problem_view(
             "skeleton_type": None, "data_table": False, "data_needed": True,
             "column_examples": {}, "open_errors": [], "project": None,
             "shaped": False, "graph_count": None, "pairs": None,
+            "arrays": None,
             "base": None,
             "requires": (merged_requires(parts) if with_requires else []),
         }
@@ -1424,6 +1428,8 @@ def part_view(
                             graph_count_of, single),
         "pairs": made(failed, "pairs", f"{head}組の読み方の確認", None,
                       pairs_of, single),
+        "arrays": made(failed, "arrays", f"{head}数値の配列の形の確認", None,
+                       arrays_of, single),
         "next_steps": made(failed, "next_steps",
                            f"{head}書き出した後にすること", None,
                            ml_quest.next_steps, single),
@@ -1508,8 +1514,8 @@ def graph_count_of(problem: dict[str, Any]) -> Optional[int]:
 
 def pairs_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
-    フォルダに分けた画像か音声の組として読んだときの, 組の数と, 式で使う名前ごと
-    のフォルダを返す関数
+    フォルダに分けた画像, 音声, 点群の組として読んだときの, 組の数と, 式で使う名
+    前ごとの種類とフォルダを返す関数
 
     式の名前は image や audio になり, フォルダの名前が残らない. 画面が, どれがど
     のフォルダのものかを出すのに使う
@@ -1522,23 +1528,64 @@ def pairs_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     pairs: Optional[dict[str, Any]]
-        kind (image か audio), count (組の数), items (name と folder の並び.
-        1 件ずつのデータにしたフォルダが始め). 組として読んでいなければ None
+        kind (1 件ずつのデータにした側の種類. image, audio, pointcloud),
+        count (組の数), items (name, folder, kind の並び. 1 件ずつのデータにし
+        たフォルダが始め). 組として読んでいなければ None
     """
     folders = ml_quest.get_value(problem, "data.reading.folders")
     if not isinstance(folders, dict) or not folders.get("paired"):
         return None
     shapes = ml_quest.get_value(problem, "data.shapes")
-    items = [{"name": name, "folder": trait["folder"]}
-             for name, trait in shapes.items() if "folder" in trait]
     partners = {name: trait for name, trait in shapes.items()
                 if "kind" in trait}
-    items += [{"name": name, "folder": trait["column"]}
-              for name, trait in partners.items()]
-    pairs = {"kind": next(iter(partners.values()))["kind"],
-             "count": int(folders["count"]), "items": items}
+    # 件の側の種類は, 種類の違う相手の main_kind にある. 無ければ全て同じ種類
+    kind = next((trait["main_kind"] for trait in partners.values()
+                 if trait.get("main_kind")),
+                next(iter(partners.values()))["kind"])
+    items = [{"name": name, "folder": trait["folder"], "kind": kind}
+             for name, trait in shapes.items() if "folder" in trait]
+    items += [{"name": name, "folder": trait["column"],
+               "kind": trait["kind"]} for name, trait in partners.items()]
+    pairs = {"kind": kind, "count": int(folders["count"]), "items": items}
 
     return pairs
+
+
+def arrays_of(problem: dict[str, Any]) -> Optional[list[dict[str, Any]]]:
+    """
+    数値の配列として読んだデータの, 配列ごとの名前と 1 件の形を返す関数
+
+    画面が, 表の列の数の代わりに出すのに使う
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Returns
+    ----------
+    arrays: Optional[list[dict[str, Any]]]
+        name (元の配列の名前) と shape (1 件の形) の並び. 一緒に置いた表の列は
+        除く. 数値の配列として読んでいないか, 形の記録が無ければ None
+    """
+    shapes = ml_quest.get_value(problem, "data.shapes")
+    if ml_quest.get_value(problem, "data.loader") not in ARRAY_LOADERS or (
+        not isinstance(shapes, dict)
+    ):
+        return None
+    arrays = []
+    for name, trait in shapes.items():
+        if trait.get("beside") and not trait.get("packed"):
+            continue
+        # モデルに渡す配列には, 先頭にチャンネルの軸が足してある
+        shape = trait["shape"]
+        added = "origin" in trait and len(shape) > 1 and shape[0] == 1
+        arrays.append({
+            "name": trait.get("origin") or trait.get("column") or name,
+            "shape": shape[1:] if added else shape
+        })
+
+    return arrays
 
 
 def merged_requires(parts: list[dict[str, Any]]) -> list[dict[str, Any]]:
