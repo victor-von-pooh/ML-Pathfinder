@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react'
 import { errorText, fetchApi } from '../components/common-utils'
 
 import type {
+  Advice,
   DataCheck,
   FinderInfo,
   FinderKind,
@@ -95,6 +96,9 @@ export function createApi(base: string) {
       request<RepositoryProblem>(`${base}/problems/repository`, json('POST', body)),
     answer: (id: string, question: string, value: unknown) =>
       request<Problem>(`${base}/problems/${id}/answers`, json('PUT', { id: question, value })),
+    // 迷っている問いに何を入れるとよいかを LLM に質問する (答えは変えない. 返るまで数秒から 30 秒ほど)
+    advise: (id: string, question: string, message: string) =>
+      request<Advice>(`${base}/problems/${id}/advice`, json('POST', { id: question, message })),
     // 流れで問う任意の問いに「答えない」を選んだことを記録する (答えは変えない)
     decline: (id: string, question: string) =>
       request<Problem>(`${base}/problems/${id}/declined`, json('POST', { id: question })),

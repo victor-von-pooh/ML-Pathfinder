@@ -1,3 +1,8 @@
+/** 迷っている問いへの LLM の返事 (画面で使うのは text だけ) */
+export interface Advice {
+  text: string
+}
+
 /** ディレクトリの中身の 1 件 */
 export interface Entry {
   name: string
