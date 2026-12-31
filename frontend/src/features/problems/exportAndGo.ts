@@ -30,6 +30,8 @@ export interface ExportAction {
   path: string
   /** 「場所を選んで書き出す」を並べるか (書き出し直すときは主なボタンがダイアログを開くので出さない) */
   choose: boolean
+  /** 書き出し直すときの理由と, 書き出し直すとどうなるか (進捗の summary). ほかのときは null */
+  stale: string | null
 }
 
 /**
@@ -37,7 +39,7 @@ export interface ExportAction {
  *
  * 書き出していなければ既定の場所 (記録があればその場所) に書き出してから移り, 書き出し済みで
  * 新しければそのまま移る. 答えていない必須の問いを残したまま書き出した (partial) ときも, 書き出した
- * 学習のプロジェクトで次の段階へ進めるので, そのまま移る. 書き出した後に答えが変わった (stale) ときと, 直すところが残るときは,
+ * 学習のプロジェクトで次の段階へ進めるので, そのまま移る. 書き出した後に答えか材料が変わった (stale) ときと, 直すところが残るときは,
  * 上書きと確認の扱いはユーザーが決めるので, ダイアログを開く. ML-Studio に載せていない, 次の段階が無い,
  * 雛形を組めないときは null (今まで通り「学習のプロジェクトを書き出す」のダイアログだけ)
  */
@@ -96,6 +98,7 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
       path,
       writes: false,
       choose: true,
+      stale: null,
     }
   } else if (state === 'stale') {
     action = {
@@ -106,6 +109,7 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
       path,
       writes: false,
       choose: false,
+      stale: progress.data?.summary ?? '',
     }
   } else {
     action = {
@@ -119,6 +123,7 @@ export function useExportAndGo(problem: Problem | undefined, openDialog: () => v
       path,
       writes: true,
       choose: true,
+      stale: null,
     }
   }
   return { action, write }

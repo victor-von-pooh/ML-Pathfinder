@@ -923,6 +923,93 @@ def test_progress(client: TestClient, tmp_path: Path) -> None:
                       params={"problem": problem_id}).status_code == 422
 
 
+@pytest.mark.parametrize("refused", [False, True])
+def test_progress_materials(
+    client: TestClient, tmp_path: Path, refused: bool
+) -> None:
+    """
+    書き出した後にデータの分析で材料を足すと, 答えが同じでも stale になり, 書き
+    出し直すか材料を外すと done に戻ること, 材料を足すと書き出しを断られる問題
+    では done のままなことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    refused: bool
+        材料を足すと書き出しを断られる問題 (効果の見積もり) か
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems", json={
+        "example": EFFECT_SAMPLE if refused else FORECAST_SAMPLE
+    }).json()
+    url = f"/api/problems/{view['id']}"
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    if not refused:
+        sales = tmp_path / "sales.csv"
+        pd.DataFrame({
+            "date": pd.date_range("2025-01-01", periods=60).strftime(
+                "%Y-%m-%d"
+            ),
+            "store": ["a", "b"] * 30, "item": ["x", "y", "z"] * 20,
+            "sales": range(60), "temperature_forecast": [20.0] * 60,
+            "promo": [0, 1] * 30, "customers": range(60),
+        }).to_csv(sales, index=False)
+        assert client.post(f"{url}/data",
+                           json={"path": str(sales)}).status_code == 200
+    decline_asked(client, url)
+
+    def progress() -> dict[str, Any]:
+        response = client.get("/api/progress", params={"problem": view["id"]})
+        assert response.status_code == 200
+        return dict(response.json())
+
+    def write(overwrite: bool) -> int:
+        return client.post(f"{url}/project", json={
+            "path": str(tmp_path / "project"), "overwrite": overwrite,
+            "accept_errors": True
+        }).status_code
+
+    assert write(False) == 200
+    plain = progress()
+    assert plain["state"] in ("done", "partial")
+
+    # 材料は問題の設定のレシピに入る. 答えのバージョンは変わらない
+    saved = ml_quest.load_problem(file)
+    before = ml_quest.answer_version(saved)
+    data = dict(saved.get("data") or {})
+    saved["data"] = {**data, "recipe": {"materials": [
+        {"name": "columns", "kind": "table", "columns": ["price"]}
+    ]}}
+    ml_quest.save_problem(saved, file)
+    assert ml_quest.answer_version(ml_quest.load_problem(file)) == before
+    added = progress()
+    if refused:
+        # 書き出し直せないので, 書き出し直すようには伝えない
+        assert ml_quest.project_error(saved) is not None
+        assert write(True) == 400
+        assert (added["state"], added["summary"]) == (
+            plain["state"], plain["summary"]
+        )
+        return
+    assert added["state"] == "stale" and added["back"] is None
+    assert "材料を足したか外しました" in added["summary"]
+    assert added["next"]["label"] == "書き出し直す"
+    assert "一緒に使う材料" in added["next"]["detail"]
+
+    # 書き出し直すと戻り, 今度は外すと stale
+    assert write(True) == 200
+    assert progress()["state"] == plain["state"]
+    saved["data"] = data
+    ml_quest.save_problem(saved, file)
+    assert progress()["state"] == "stale"
+
+
 def test_progress_partial(client: TestClient, tmp_path: Path) -> None:
     """
     答えていない必須の問いを残したまま書き出すと, GET /progress が done で
@@ -6404,6 +6491,23 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 200
     assert next_of("1 段目") is None
 
+    # その段に材料を足すと, その段だけを書き出し直す
+    file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
+    saved = ml_quest.load_problem(file)
+    first, second = saved["ml"]["parts"]
+    for target, state in ((second, "done"), (first, "stale")):
+        data = dict(target.get("data") or {})
+        target["data"] = {**data, "recipe": {"materials": [
+            {"name": "columns", "kind": "table", "columns": ["promo"]}
+        ]}}
+        ml_quest.save_problem(saved, file)
+        assert client.get("/api/progress", params={
+            "problem": view["id"], "part": "1 段目"
+        }).json()["state"] == state
+        target["data"] = data
+        ml_quest.save_problem(saved, file)
+    assert next_of("1 段目") is None
+
     # 足したばかりの 2 段目は, 2 段目の最初の答えていない問いの節をその段で開く (他の
     # 段のデータを選ぶようには言わない. 段のデータの問いは段の問いの途中に
     # あり, 前の答えていない問いより後の問いは畳まれるので, 先に答えていない問いへ)
@@ -6501,7 +6605,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     })
     assert next_of("1 段目") == {
         "label": "書き出し直す",
-        "detail": "書き出した後に問題の答えが変わりました。",
+        "detail": "書き出した後に、答えか一緒に使う材料が変わりました。",
         "path": f"{base}?section=5&handoff=0&export=0",
         "part": "1 段目"
     }
