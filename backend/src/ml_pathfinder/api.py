@@ -3763,17 +3763,19 @@ def part_step(
                 "path": export}
     if state == "stale":
         return {"label": "書き出し直す",
-                "detail": "書き出した後に問題の設定が変わりました。",
+                "detail": ("書き出した後に、答えか一緒に使う材料が変わり"
+                           "ました。"),
                 "path": export}
 
     return None
 
 
-# 書き出した学習のコードが古いときの文. 材料はデータの分析の段階で足すので, 答え
-# を変えていなくても古くなる
+# 書き出した学習のコードが古いときの文 (画面の書き出し直すボタンの説明にも使う).
+# 材料はデータの分析の段階で足すので, 答えを変えていなくても古くなる
 STALE = {
     ml_quest.OUTDATED_ANSWERS: (
-        "学習のプロジェクトを書き出した後に問題の答えが変わりました。"
+        "学習のプロジェクトを書き出した後に問題の答えが変わりました。書き出し直"
+        "すと、後続の段階が新しい答えを使えます。"
     ),
     ml_quest.OUTDATED_MATERIALS: (
         "学習のプロジェクトを書き出した後に、データの分析で一緒に使う材料を足した"
@@ -3832,6 +3834,11 @@ def copy_state(
         ).resolve():
             return "none", OTHER
         changed = ml_quest.outdated_code(copy, current)
+        # 材料を足すと書き出しを断られる問題 (コードを自分で書く人は, 材料を足し
+        # たまま進める) では, 書き出し直せないので古いと出さない
+        if (changed == ml_quest.OUTDATED_MATERIALS
+                and ml_quest.project_error(current) is not None):
+            changed = None
     except (*READ_ERRORS, KeyError, TypeError, AttributeError, RuntimeError):
         return unknown
     if changed is None:

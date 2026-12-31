@@ -36,6 +36,7 @@ function goOf(state: 'none' | 'done' | 'stale'): ExportAction {
     writes: state === 'none',
     path: '/tmp/p',
     choose: state !== 'stale',
+    stale: state === 'stale' ? '材料が変わりました。書き出し直すと使えます。' : null,
   }
 }
 
@@ -105,10 +106,10 @@ describe('FinishNote', () => {
     expect(onJump).toHaveBeenCalledWith('issue.pain')
   })
 
-  it('書き出した後に答えが変わっていれば, 書き出し直せると出してダイアログを開く', () => {
+  it('書き出した後に古くなっていれば, 進捗の理由と, 書き出し直せることを出してダイアログを開く', () => {
     const { onExport } = show({ go: goOf('stale') })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '全ての問いに答えました。書き出した後で答えが変わっています。書き出し直すと、後続の段階が新しい答えを使えます。',
+      '全ての問いに答えました。材料が変わりました。書き出し直すと使えます。',
     )
     fireEvent.click(screen.getByRole('button', { name: '書き出し直す' }))
     expect(onExport).toHaveBeenCalledWith(true)

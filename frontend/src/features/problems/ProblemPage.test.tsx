@@ -2460,6 +2460,9 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
   }
 
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
+  /** 書き出した学習のプロジェクトが古い理由 (進捗の API の文) */
+  const STALE_REASON = '一緒に使う材料が変わりました。書き出し直すと反映されます。'
+
   function stubExport(
     state: string | { value: string },
     opts: {
@@ -2485,7 +2488,12 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
           return Promise.resolve(
             holder.value === 'error'
               ? Response.json({ detail: '読めません' }, { status: 500 })
-              : Response.json({ state: holder.value, summary: '', back: null, next: null }),
+              : Response.json({
+                  state: holder.value,
+                  summary: holder.value === 'stale' ? STALE_REASON : '',
+                  back: null,
+                  next: null,
+                }),
           )
         if (url.endsWith('/project')) {
           if (opts.fail === 409) {
@@ -2616,11 +2624,14 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
   })
 
-  it('答えが変わった後 (stale) は, 書き出し直すダイアログを開く', async () => {
+  it('答えか材料が変わった後 (stale) は, 理由を出し, 書き出し直すダイアログを開く', async () => {
     const calls = stubExport('stale')
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })
-    fireEvent.click(await enabled('書き出し直す'))
+    const again = await enabled('書き出し直す')
+    // 何が変わったかは, 進捗の API の文をそのまま出す
+    expect(screen.getByText(STALE_REASON)).toBeInTheDocument()
+    fireEvent.click(again)
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '場所を選んで書き出す' })).toBeNull()
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)

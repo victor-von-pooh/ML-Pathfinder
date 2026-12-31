@@ -1917,7 +1917,7 @@ export function ProblemPage() {
   const warningCount = reviews.length
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
-  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えが変わっていれば「書き出し直す」
+  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えか材料が変わっていれば「書き出し直す」
   const exportButton = go
     ? go.writes
       ? EXPORT_AND_GO
@@ -2524,9 +2524,8 @@ export function ProblemPage() {
                 >
                   {go.writes
                     ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
-                    : go.choose
-                      ? '書き出し済みです。後続の段階は、問題の記録から場所を読みます。'
-                      : '書き出した後に答えが変わりました。書き出し直すと、後続の段階が新しい答えを使えます。'}
+                    : (go.stale ??
+                      '書き出し済みです。後続の段階は、問題の記録から場所を読みます。')}
                 </p>
               )}
               {!chained && problem.exportable && problem.environment && (

@@ -208,16 +208,17 @@ export function FinishNote({
       text = `全ての問いに答え、学習のプロジェクトも書き出し済みです。${errors}上の「${go.label}」で次の段階へ進めます。${unlinked}`
       action = fix
     } else {
-      const stale = go !== null && !go.writes
-      text = stale
-        ? `全ての問いに答えました。書き出した後で答えが変わっています。書き出し直すと、後続の段階が新しい答えを使えます。${open}`
-        : `全ての問いに答えました。これで学習のプロジェクトを書き出せます。${open}${
-            go ? `書き出した後は${STAGE_NAMES[go.stage]}の段階へ進めます。` : ''
-          }`
+      const stale = go?.stale ?? null
+      text =
+        stale !== null
+          ? `全ての問いに答えました。${stale}${open}`
+          : `全ての問いに答えました。これで学習のプロジェクトを書き出せます。${open}${
+              go ? `書き出した後は${STAGE_NAMES[go.stage]}の段階へ進めます。` : ''
+            }`
       action = (
         // 要点の欄のボタンと並ぶので, 緑にしない (塗りの緑は 1 画面に 1 つ)
         <Button id={id} icon={FolderOutput} disabled={go?.busy} onClick={() => onExport(true)}>
-          {stale ? '書き出し直す' : '書き出す'}
+          {stale !== null ? '書き出し直す' : '書き出す'}
         </Button>
       )
     }
