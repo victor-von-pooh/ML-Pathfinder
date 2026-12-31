@@ -185,6 +185,30 @@ test('答えの埋まった問題を開いて答えを変え, 学習のプロジ
   ).toBeVisible()
 })
 
+test('迷った問いを相談すると, LLM が入っていない PC ではそのことが出て, 答えは変わらない', async ({
+  page,
+}) => {
+  await page.goto('/api/auth?token=e2e-token')
+  await openSample(page, FORECAST_SAMPLE)
+  const field = page.locator('[id="field-issue.kind"]')
+  await field.getByRole('button', { name: '相談する' }).click()
+  const box = field.getByRole('textbox', { name: '相談したいこと' })
+  await expect(box).toBeFocused()
+  await box.press('Enter')
+
+  // 入れ方か, この PC では動かないことの文 (Apple silicon の Mac かで変わる). 質問は欄に戻る
+  const log = field.getByRole('log', { name: '質問と返事' })
+  await expect(log).toContainText('この問題では、何を入れるとよいですか？')
+  await expect(log).toContainText('相談に答える LLM')
+  await expect(box).toHaveValue('この問題では、何を入れるとよいですか？')
+  await expect(
+    field.getByRole('radio', { name: contains(choiceLabel('issue.kind', 'decide')) }),
+  ).toBeChecked()
+
+  await field.getByRole('button', { name: '相談を閉じる' }).click()
+  await expect(box).toHaveCount(0)
+})
+
 test('答えていない問いが残ると, 一覧を確かめてから書き出し, README に一覧が残る', async ({
   page,
 }) => {

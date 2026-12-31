@@ -44,5 +44,6 @@ for kind in ("circle", "square"):
         write_png(work / "shapes" / kind / f"{index}.png", image)
 PY
 
-ML_PATHFINDER_HOME="$WORK/home" ML_PATHFINDER_TOKEN=e2e-token \
+# LLM のモデルは空の場所から探させる (入れてある PC でも, 入っていないときの画面を確かめるため)
+HF_HOME="$WORK/hf" ML_PATHFINDER_HOME="$WORK/home" ML_PATHFINDER_TOKEN=e2e-token \
   exec uv run ml-pathfinder --port "$PORT"

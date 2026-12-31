@@ -1,5 +1,14 @@
 import clsx from 'clsx'
-import { Check, Database, FileSpreadsheet, Pencil, Plus, Save, Trash2 } from 'lucide-react'
+import {
+  Check,
+  Database,
+  FileSpreadsheet,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useApi } from '../../api/client'
@@ -57,6 +66,7 @@ import {
   type Missing,
   type UseRow,
 } from '../../lib/uses'
+import { AdviceBox } from './AdviceBox'
 import { ChoicesInput } from './ChoicesInput'
 import { UsesInput } from './UsesInput'
 
@@ -1902,6 +1912,8 @@ export function QuestionField({
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
   // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
   const [own, setOwn] = useState(0)
+  // 相談の欄を開いているか (null は一度も開いていない. 閉じても, 前の質問と返事を残す)
+  const [asking, setAsking] = useState<boolean | null>(null)
   const pickAnswer: Answer = (value) => {
     setOwn((n) => n + 1)
     onAnswer(value)
@@ -2007,8 +2019,23 @@ export function QuestionField({
           <DoneMark label="回答済み" />
         )}
         {saving && <Badge tone="running">保存しています…</Badge>}
+        {problemId && (
+          <button
+            type="button"
+            // どの問いの相談かは説明で読ませる (名前に問いの題を入れると, 題で探した欄と重なるため)
+            aria-describedby={`t-${question.id}`}
+            onClick={() => setAsking(!asking)}
+            className="ml-auto inline-flex items-center gap-1 text-xs text-accent-text hover:underline"
+          >
+            <MessageCircle className="size-3.5" aria-hidden />
+            {asking ? '相談を閉じる' : '相談する'}
+          </button>
+        )}
       </div>
       <p className="mb-2 text-xs text-ink-2">{question.help}</p>
+      {problemId && asking !== null && (
+        <AdviceBox key={problemId} problemId={problemId} question={question} open={asking} />
+      )}
       {usesColumns && !columns.length && (
         <p className="mb-2 text-xs text-ink-3">
           {question.kind === 'columns' ? '1 行に 1 つ書けます。' : ''}5
