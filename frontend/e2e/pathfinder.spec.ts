@@ -3807,16 +3807,20 @@ test('普通の予測は, 型のカードを押すと部品の問いを聞かず
   const asked: string[] = []
   const exported = page.getByRole('group', { name: '答え終えたときの案内' })
   const forwardButton = page.getByRole('button', { name: '先へ進む' })
+  const sectionTitle = page
+    .getByRole('region', { name: '節の問い' })
+    .getByRole('heading', { level: 2 })
   // 画面が次に出した問いに順に答え, 出た問いを控える
   for (let i = 0; i < 40 && !(await exported.isVisible()); i++) {
     const box = nextQuestion(page)
     await expect(box.or(forwardButton).or(exported).first()).toBeVisible()
     if (await exported.isVisible()) break
     if (!(await box.isVisible())) {
-      // 次の節へ移るのを待つ (待たないと, 移る前の同じボタンをもう一度押そうとして止まる)
-      const from = page.url()
+      // 次の節が出るのを待つ (待たないと, 移る前の同じボタンをもう一度押そうとして止まる. URL は,
+      // 節が替わるより先に変わる)
+      const from = await sectionTitle.innerText()
       await forwardButton.click()
-      await expect(page).not.toHaveURL(from)
+      await expect(sectionTitle).not.toHaveText(from)
       continue
     }
     const question = ((await box.getAttribute('id')) ?? '').replace('field-', '')
