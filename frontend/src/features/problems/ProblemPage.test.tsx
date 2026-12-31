@@ -2252,6 +2252,37 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(checks).not.toHaveTextContent('書き出せます')
   })
 
+  it.each([
+    ['読み直さず, 下の問いがずれない', 'v1', 1],
+    ['別の画面で答えが変わっていれば, 読み直す', 'v2', 2],
+  ])('「答えない」を記録したとき, データからの候補を%s', async (_, version, times) => {
+    localStorage.clear()
+    Element.prototype.scrollIntoView = () => undefined
+    const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
+    const asked: Question = {
+      ...questionOf('extra', 1, 'まとめて予測する列はありますか'),
+      required: false,
+      ask: true,
+    }
+    const source = { ...dataQuestion('/data/sales.csv'), section: 1 }
+    const problem = {
+      ...MIXED,
+      version: 'v1',
+      questions: [pain, source, asked, MIXED.questions[1]!],
+      findings: [],
+    }
+    renderMixed(problem, undefined, undefined, { version })
+    const read = () =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/insight')).length
+    const button = await screen.findByRole('button', { name: '答えない' })
+    await waitFor(() => expect(read()).toBe(1))
+    fireEvent.click(button)
+    // 記録できると, 手元の控えから外れる
+    await waitFor(() => expect(localStorage.getItem('pathfinder-declined:aaaaaaaaaaaa')).toBeNull())
+    await waitFor(() => expect(screen.queryByText('次に答える問い')).toBeNull())
+    expect(read()).toBe(times)
+  })
+
   it('「答えない」の記録の POST が失敗したら, 問いを元に戻してエラーを出す', async () => {
     localStorage.clear()
     Element.prototype.scrollIntoView = () => undefined

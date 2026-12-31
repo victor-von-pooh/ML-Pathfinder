@@ -865,11 +865,16 @@ export function ProblemPage() {
       nextInPart(questions, todoIds, number, sourceFirst(view), part)
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
-  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文). keep は, データを読み直して
-  // 変わった項目の一覧を残すか (次の答えを保存したら, 前の答えの一覧は消す)
-  const store = (view: Problem, reason?: string, keep = false) => {
+  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文). keepChanges は, データを
+  // 読み直して変わった項目の一覧を残すか (次の答えを保存したら, 前の答えの一覧は消す). keepInsight は,
+  // データからの候補を読み直さないか
+  const store = (
+    view: Problem,
+    reason?: string,
+    { keepChanges = false, keepInsight = false } = {},
+  ) => {
     if (reason) setCause({ version: view.version, text: reason })
-    if (!keep) setRereadChanges(null)
+    if (!keepChanges) setRereadChanges(null)
     // 段を増減したり段の名前を変えたりすると, 問題の一覧の各行に出る段が変わるので, 一覧が変わった
     // ことを先に通知する (ML-Studio が段の欄を出し直し, 今の段の名前で進みを読むため)
     if (partNames(client.getQueryData(['problem', id])) !== partNames(view)) onProjectsChange()
@@ -880,7 +885,7 @@ export function ProblemPage() {
     // 答えで後ろの段階が要らないかも替わるので, ML-Studio に進みを読み直してもらう
     onProgressChange()
     // 答えが変わったら, データからの候補も読み直す
-    client.invalidateQueries({ queryKey: ['insight', id] })
+    if (!keepInsight) client.invalidateQueries({ queryKey: ['insight', id] })
     // 読み方に関わる答えが変わったら, 入れたデータも読み直す
     readAgain(view)
   }
@@ -934,7 +939,10 @@ export function ProblemPage() {
         // 記録できたら localStorage から外す
         dropHere([question])
         record(problem, question, false)
-        store(view)
+        // 「答えない」は答えを変えないので, 別の画面で答えが変わっていなければ, データからの候補を読み
+        // 直さない (読み直す間は候補が消えて下の問いがずれ, 続けて押した「答えない」を押し損ねるため)
+        const before = client.getQueryData<Problem>(['problem', problem])
+        store(view, undefined, { keepInsight: before?.version === view.version })
       })
       .catch((error: unknown) => {
         dropHere([question])
@@ -1066,7 +1074,7 @@ export function ProblemPage() {
         list: [...(now?.problem === problem ? now.list : []), ...changes],
       }))
       if (view.reread?.some((item) => item.key === key)) failed.current.add(`${problem} ${key}`)
-      store(view, 'データを読み直したので、', true)
+      store(view, 'データを読み直したので、', { keepChanges: true })
     },
   })
   const readAgain = (view: Problem) => {
