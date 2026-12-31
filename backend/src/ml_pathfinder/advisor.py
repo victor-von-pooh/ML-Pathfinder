@@ -14,9 +14,9 @@ from typing import Any, Optional
 
 from ml_advisor import LlmMissingError, advise, llm
 
-# 最後の相談からこの秒数だけ待って, LLM のメモリ (約 4 GB) を手放す. メモリが
-# 8 GB の Mac では, 残したままだと次の学習が遅くなるため. 続けて相談する間は,
-# 読み直し (数秒) を待たせない長さ
+# 最後の相談からこの秒数だけ待って, LLM のメモリ (約 2.4 GB) を手放す. メモリが
+# 8 GB の Mac では, 残したままだと次の学習が遅くなるため. 続けて相談する間は
+# 読み込み直さずに済む長さにする
 IDLE_SECONDS = 300.0
 
 # LLM の入れ方. ML-Studio の中で動くときも同じ名前のコマンドなので, アプリの
@@ -54,6 +54,52 @@ def can_run() -> bool:
     runs = sys.platform == "darwin" and platform.machine() == "arm64"
 
     return runs
+
+
+def free_cache() -> None:
+    """
+    LLM が計算に使ったメモリを手放す関数 (読み込んだ LLM は残す)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    if llm.load_model.cache_info().currsize:
+        import_module("mlx.core").clear_cache()
+
+
+def write_advice(
+    problem: dict[str, Any], message: str, question_id: str
+) -> dict[str, Any]:
+    """
+    相談への返事を書き, 計算に使ったメモリを手放す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (読むだけ)
+    message: str
+        ユーザーの質問
+    question_id: str
+        迷っている問いの識別子
+
+    Returns
+    ----------
+    advice: dict[str, Any]
+        ML-Advisor の返事
+    """
+    # 計算に使ったメモリは LLM そのものと同じくらい大きいので, 次の相談を待つ
+    # 間は残さない
+    try:
+        advice: dict[str, Any] = advise(problem, message, question_id)
+    finally:
+        free_cache()
+
+    return advice
 
 
 def release_model() -> None:
@@ -116,8 +162,8 @@ class Advisor:
         """
         self._wait_again(None)
         try:
-            advice: dict[str, Any] = self._worker.submit(
-                advise, problem, message, question_id
+            advice = self._worker.submit(
+                write_advice, problem, message, question_id
             ).result()
         except LlmMissingError as error:
             raise AdvisorMissingError(

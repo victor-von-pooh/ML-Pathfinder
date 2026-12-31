@@ -40,6 +40,7 @@ from ml_pathfinder.store import (
     original_places,
 )
 from ml_pathfinder.unexpected import (
+    UNEXPECTED_REASON,
     is_unexpected,
     log_unexpected,
     message_of,
@@ -3985,16 +3986,25 @@ def ask_advice(
     advice: dict[str, Any]
         ML-Advisor の返事 (text, kind, values, question_id)
     """
+    # 今の問題に無い問い (ほかのタブで答えが変わったときなど) は 400
     problem = load_or_404(get_store(request), problem_id)
-    advisor: Advisor = request.app.state.advisor
+    if not any(item["id"] == body.id and item["applies"]
+               for item in ml_quest.questions(problem)):
+        raise HTTPException(400, "この問いは、今の問題にはありません。画面を"
+                                 "読み込み直してください。")
 
-    # LLM が入っていない PC では 503 (文は入れ方). 今の問題に無い問いは 400
+    # LLM が入っていない PC では 503 (文は入れ方). LLM を動かすライブラリの
+    # エラーは英語なので, 型に関係なく固定の文にし, 種類と場所をログに残す
+    advisor: Advisor = request.app.state.advisor
     try:
         advice = advisor.ask(problem, body.message, body.id)
     except AdvisorMissingError as error:
         raise HTTPException(503, str(error)) from error
-    except ValueError as error:
-        raise user_error(error) from error
+    except Exception as error:
+        log_unexpected(error, "相談")
+        raise HTTPException(
+            500, f"相談に失敗しました。{UNEXPECTED_REASON}"
+        ) from error
 
     return advice
 

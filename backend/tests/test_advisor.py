@@ -1,5 +1,9 @@
+import json
+import sys
 import threading
+from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Optional
 
 import pytest
@@ -16,6 +20,7 @@ from ml_pathfinder.advisor import (
 )
 from ml_pathfinder.app import create_api
 from ml_pathfinder.store import Store
+from ml_pathfinder.unexpected import UNEXPECTED_REASON
 
 # 答えの埋まった問題の指標の問い
 QUESTION = "ml.parts.0.evaluation.metric"
@@ -176,12 +181,53 @@ def test_wrong_requests_are_refused(client: TestClient, url: str) -> None:
     assert codes == [404, 400, 422, 422]
 
 
-def test_model_is_released_after_a_while(
+@pytest.mark.parametrize("error", [
+    json.JSONDecodeError("Unterminated string", "{", 1),
+    OSError("Unable to load weights"), RuntimeError("bad file")
+], ids=["json", "os", "runtime"])
+def test_library_errors_are_told_in_japanese(
+    error: Exception, client: TestClient, url: str,
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    しばらく相談が無ければ LLM を手放し, 相談の途中では手放さないことを確か
-    める関数
+    LLM のファイルが壊れているなど, LLM を動かすライブラリが出した英語の
+    エラーは, 固定の日本語の文にすることを確かめる関数
+
+    Parameters
+    ----------
+    error: Exception
+        ライブラリのエラー
+    client: TestClient
+        ユーザー
+    url: str
+        問題の API の場所
+    monkeypatch: pytest.MonkeyPatch
+        LLM の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    def broken(*args: Any) -> None:
+        raise error
+
+    monkeypatch.setattr(advisor, "advise", broken)
+    response = client.post(
+        f"{url}/advice", json={"id": QUESTION, "message": "どれがいい？"}
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        f"相談に失敗しました。{UNEXPECTED_REASON}"
+    )
+
+
+def test_model_is_not_released_while_answering(
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    2 つの相談が重なっても 1 つずつ答え, 片付ける時刻が返事の途中に来ても,
+    書き終えてから LLM を手放すことを確かめる関数
 
     Parameters
     ----------
@@ -193,13 +239,16 @@ def test_model_is_released_after_a_while(
     None
     """
     events: list[str] = []
+    started = threading.Event()
     released = threading.Event()
     waiting = threading.Event()
 
-    def advise(*args: Any) -> dict[str, Any]:
-        # 片付けるまでの時間より長くかかる返事
-        waiting.wait(0.3)
-        events.append("返事")
+    def advise(problem: Any, message: str, question_id: str) -> dict[str, Any]:
+        # 2 つ目の返事は, 1 つ目の後に掛けた片付けのタイマーより長くかかる
+        events.append(f"始め {message}")
+        started.set()
+        waiting.wait(0.3 if message == "1" else 0.6)
+        events.append(f"終わり {message}")
 
         return {}
 
@@ -210,11 +259,79 @@ def test_model_is_released_after_a_while(
     monkeypatch.setattr(advisor, "advise", advise)
     monkeypatch.setattr(advisor, "release_model", release)
     window = Advisor(idle_seconds=0.1)
-    window.ask({}, "質問", QUESTION)
-    window.ask({}, "質問", QUESTION)
+    asks = [
+        threading.Thread(target=window.ask, args=({}, name, QUESTION))
+        for name in ["1", "2"]
+    ]
+    asks[0].start()
+    assert started.wait(5)
+    asks[1].start()
+    for ask in asks:
+        ask.join(5)
 
     assert released.wait(5)
-    assert events == ["返事", "返事", "片付け"]
+    assert events[:5] == ["始め 1", "終わり 1", "始め 2", "終わり 2", "片付け"]
+
+
+def test_model_is_released_after_a_failure(
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    相談が失敗した後も, しばらくすれば LLM を手放すことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        LLM の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    released = threading.Event()
+
+    def broken(*args: Any) -> None:
+        raise RuntimeError("bad file")
+
+    monkeypatch.setattr(advisor, "advise", broken)
+    monkeypatch.setattr(advisor, "release_model", released.set)
+    with pytest.raises(RuntimeError):
+        Advisor(idle_seconds=0.05).ask({}, "質問", QUESTION)
+
+    assert released.wait(5)
+
+
+def test_memory_is_returned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    返事を書くたびに計算に使ったメモリを手放して LLM は残し, 片付けでは LLM も
+    手放すことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        LLM の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    cleared: list[int] = []
+    load = lru_cache(maxsize=1)(lambda: "LLM")
+
+    def advise(*args: Any) -> dict[str, Any]:
+        return {"text": load()}
+
+    monkeypatch.setattr(advisor, "advise", advise)
+    monkeypatch.setattr(advisor.llm, "load_model", load)
+    monkeypatch.setitem(sys.modules, "mlx", SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "mlx.core", SimpleNamespace(
+        clear_cache=lambda: cleared.append(load.cache_info().currsize)
+    ))
+    advisor.write_advice({}, "質問", QUESTION)
+    assert cleared == [1]
+
+    advisor.release_model()
+    assert cleared == [1, 0]
 
 
 def test_failed_question_does_not_stop_the_next(
