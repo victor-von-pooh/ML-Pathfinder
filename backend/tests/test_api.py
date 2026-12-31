@@ -2567,9 +2567,9 @@ BASE = {"kind": "image", "name": "someone/seen", "revision": "abc123",
 
 def test_write_base(client: TestClient, tmp_path: Path) -> None:
     """
-    元にする公開のモデルと層を書いて外せることと, 記録の無い問題では画面の値が
-    変わらず, 同じ記録ではファイルを書き直さず, 答えを直しても残ることを確か
-    める関数
+    元にする公開のモデルと層を書いて外せることと, 書いても型のカードの作り方の
+    ほかは画面の値が変わらず, 同じ記録ではファイルを書き直さず, 答えを直しても
+    残ることを確かめる関数
 
     Parameters
     ----------
@@ -2600,7 +2600,12 @@ def test_write_base(client: TestClient, tmp_path: Path) -> None:
         "kind_name": "画像", "example": None, "drafted": False,
     }
     changed = {key for key in view if view[key] != after[key]}
-    assert changed <= {"base", "version", "updated_at"}
+    assert changed <= {"base", "version", "updated_at", "part_types"}
+    # 型のカードには, 押すと入る答え (記録を使う作り方) を出す
+    methods = {item["value"]: item["answers"]["method"]
+               for item in after["part_types"][0]["types"]}
+    assert methods["classification"] == "head"
+    assert methods["forecasting"] == "scratch"
 
     # 答えを直しても残る
     answered = client.put(f"{page}/answers",
@@ -2629,7 +2634,9 @@ def test_write_base(client: TestClient, tmp_path: Path) -> None:
     assert client.put(f"{page}/base",
                       json={"base": None}).json() == {"base": None}
     assert "base" not in yaml.safe_load(file.read_text(encoding="utf-8"))
-    assert client.get(page).json()["base"] is None
+    cleared = client.get(page).json()
+    assert cleared["base"] is None
+    assert cleared["part_types"] == view["part_types"]
     assert client.put("/api/problems/ffffffffffff/base",
                       json={"base": None}).status_code == 404
 
