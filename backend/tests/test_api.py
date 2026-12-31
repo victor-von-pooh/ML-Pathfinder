@@ -8068,9 +8068,9 @@ def test_pairs_name_their_folders() -> None:
     }
     assert api.pairs_of({"version": 2, "data": data}) == {
         "kind": "audio", "count": 60, "items": [
-            {"name": "audio", "folder": "mix"},
-            {"name": "high", "folder": "high"},
-            {"name": "low", "folder": "low"},
+            {"name": "audio", "folder": "mix", "kind": "audio"},
+            {"name": "high", "folder": "high", "kind": "audio"},
+            {"name": "low", "folder": "low", "kind": "audio"},
         ]
     }
 
@@ -8078,6 +8078,104 @@ def test_pairs_name_their_folders() -> None:
     apart = {**data, "reading": {"folders": {**folders, "paired": False}}}
     for other in (apart, {**data, "reading": {"arrays": False}}, {}):
         assert api.pairs_of({"version": 2, "data": other}) is None
+
+
+def test_mixed_pairs_name_their_kinds() -> None:
+    """
+    左右の画像と点群の組では, 式で使う名前ごとに種類を返し, 件の側の種類を組の種類に
+    することを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    cloud = {"shape": [128, 3], "kind": "pointcloud", "main_kind": "image",
+             "material": "cloud", "column": "cloud"}
+    right = {"shape": [3, 32, 32], "kind": "image", "material": "right",
+             "column": "right"}
+    data = {
+        "reading": {"folders": {"count": 240, "paired": True}},
+        "shapes": {"image": {"shape": [3, 32, 32], "folder": "left"},
+                   "cloud": cloud, "right": right},
+    }
+    assert api.pairs_of({"version": 2, "data": data}) == {
+        "kind": "image", "count": 240, "items": [
+            {"name": "image", "folder": "left", "kind": "image"},
+            {"name": "cloud", "folder": "cloud", "kind": "pointcloud"},
+            {"name": "right", "folder": "right", "kind": "image"},
+        ]
+    }
+
+
+def test_arrays_name_their_shapes() -> None:
+    """
+    数値の配列は, 元の配列の名前と 1 件の形を返し, 一緒に置いた表の列と, 足したチャ
+    ンネルの軸は除くことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    data = {
+        "loader": "array_folder",
+        "shapes": {
+            "array": {"shape": [1, 16, 16], "origin": "field"},
+            "target": {"shape": [3, 16, 16], "origin": "flow"},
+            "wall": {"shape": [8, 3], "material": "wall", "column": "wall"},
+            "speed_": {"shape": [1], "column": "speed", "beside": True,
+                       "packed": True},
+            "note": {"shape": [1], "column": "note", "beside": True},
+        },
+    }
+    assert api.arrays_of({"version": 2, "data": data}) == [
+        {"name": "field", "shape": [16, 16]},
+        {"name": "flow", "shape": [3, 16, 16]},
+        {"name": "wall", "shape": [8, 3]},
+        {"name": "speed", "shape": [1]},
+    ]
+
+    # 配列でないデータと, 形の記録が無いデータ
+    for other in ({**data, "loader": "image_folder"},
+                  {**data, "shapes": None}, {}):
+        assert api.arrays_of({"version": 2, "data": other}) is None
+
+
+def test_view_tells_arrays(client: TestClient, tmp_path: Path) -> None:
+    """
+    2 種類の場の .npz を入れると, 配列の名前と形が画面に渡ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    numbers = np.random.default_rng(0)
+    path = tmp_path / "plate.npz"
+    np.savez(path, force=numbers.normal(size=(40, 16, 16)),
+             heat=numbers.normal(size=(40, 16, 16)),
+             speed=numbers.normal(size=40))
+    view = client.post("/api/problems", json={"name": "板の温度"}).json()
+    url = f"/api/problems/{view['id']}"
+    for key, value in (("ml.use", True), ("ml.parts.0.role", "compose")):
+        client.put(f"{url}/answers", json={"id": key, "value": value})
+    view = client.post(f"{url}/data", json={"path": str(path)}).json()
+    assert view["pairs"] is None
+    shapes = {item["name"]: item["shape"] for item in view["arrays"]}
+    assert shapes == {"force": [16, 16], "heat": [16, 16], "speed": [1]}
 
 
 def test_view_tells_paired_folders(

@@ -2860,7 +2860,7 @@ test('図形の写真の仕分けの問題は, 画像のフォルダを入れて
   await picker.getByRole('button', { name: 'shapes', exact: true }).click()
   await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
   await expect(picker).toHaveCount(0)
-  await expect(page.getByText(/8 行/)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/8 件（画像）/)).toBeVisible({ timeout: 20_000 })
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
   // 最良を選ぶ指標を accuracy にすると, 今のやり方の値の問いの題が指標の名前で問う
