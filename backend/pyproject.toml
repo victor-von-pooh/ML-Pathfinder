@@ -11,6 +11,8 @@ license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
+    # 問題の設定で迷った問いの相談 (LLM を動かす部分は extra の advisor)
+    "ml-advisor",
     # 手元のデータからの候補に ML-EDA を使う
     "ml-quest[data]",
     # データの列の名前を Excel と parquet から読むため
@@ -20,6 +22,11 @@ dependencies = [
     "pyyaml>=6.0",
     "uvicorn>=0.32"
 ]
+
+# 相談に答える LLM を動かすライブラリ (Apple silicon の Mac でだけ入る). 使わ
+# ない人には重いので, make advisor で足す
+[project.optional-dependencies]
+advisor = ["ml-advisor[llm]"]
 
 [project.scripts]
 ml-pathfinder = "ml_pathfinder.cli:main"
@@ -37,8 +44,12 @@ dev = [
 # lock は uv 0.13.10 で作る (古い uv は lock を書き換えずに止まる)
 [tool.uv]
 required-version = ">=0.13.10"
+# ML-Advisor は ML-Quest を git で求めるので, 上書きしないと submodule の求めと
+# URL がぶつかる. 上書きは extra ごと置き換えるので, 使う extra も書く
+override-dependencies = ["ml-quest[data]"]
 
 [tool.uv.sources]
+ml-advisor = { git = "https://github.com/victor-von-pooh/ML-Advisor.git" }
 ml-quest = { path = "../ML-Quest", editable = true }
 
 [tool.hatch.build.targets.wheel]

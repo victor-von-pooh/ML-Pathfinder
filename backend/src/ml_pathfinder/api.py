@@ -10,7 +10,7 @@ from collections import Counter, OrderedDict
 from collections.abc import Callable, Collection
 from copy import deepcopy
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 import ml_quest
 import yaml
@@ -19,9 +19,10 @@ from fastapi.responses import Response
 from ml_quest import COPY_NAME, inspect_key
 from ml_quest.parts import chained_key, part_name, parts_of
 from ml_quest.questions import QUESTIONS
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from ml_pathfinder import finder
+from ml_pathfinder.advisor import Advisor, AdvisorMissingError
 from ml_pathfinder.environment import (
     COPY_LIST,
     ENVIRONMENT_DIR,
@@ -75,6 +76,9 @@ PASSED_PARTS = (
 
 # 名前に使える長さ
 MAX_NAME = 80
+
+# 相談の質問に使える長さ
+MAX_MESSAGE = 500
 
 # データからの候補をキャッシュする数と鍵
 INSIGHT_CACHE_SIZE = 16
@@ -232,6 +236,14 @@ class BaseRequest(BaseModel):
 class AnswerRequest(BaseModel):
     id: str
     value: Any = None
+
+
+class AdviceRequest(BaseModel):
+    # 迷っている問いの識別子と, ユーザーの質問
+    id: str = Field(min_length=1, max_length=200)
+    message: Annotated[str, StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE
+    )]
 
 
 class DeclineRequest(BaseModel):
@@ -3950,6 +3962,41 @@ def put_answer(
     view = view_of(store, problem_id)
 
     return view
+
+
+@router.post("/problems/{problem_id}/advice")
+def ask_advice(
+    request: Request, problem_id: str, body: AdviceRequest
+) -> dict[str, Any]:
+    """
+    迷っている問いに何を入れるとよいかを相談する関数 (問題の設定は読むだけ)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: AdviceRequest
+        問いの識別子と質問
+
+    Returns
+    ----------
+    advice: dict[str, Any]
+        ML-Advisor の返事 (text, kind, values, question_id)
+    """
+    problem = load_or_404(get_store(request), problem_id)
+    advisor: Advisor = request.app.state.advisor
+
+    # LLM が入っていない PC では 503 (文は入れ方). 今の問題に無い問いは 400
+    try:
+        advice = advisor.ask(problem, body.message, body.id)
+    except AdvisorMissingError as error:
+        raise HTTPException(503, str(error)) from error
+    except ValueError as error:
+        raise user_error(error) from error
+
+    return advice
 
 
 @router.post("/problems/{problem_id}/declined")
