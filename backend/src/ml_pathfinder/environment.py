@@ -39,7 +39,8 @@ OWN_FILES = {OWN_FILE, f"{OWN_PACKAGE}__init__.py"}
 MODEL_FILE = "model.py"
 
 # 環境が使うのにコピーが無いファイルのうち, 使う人に知らせる理由 (鍵が入って
-# いそう, 大きい, 読めない). 外のファイルは同じ場所から読めるので知らせない
+# いそう, 大きい, 読めない). プロジェクトの外のファイルは同じ場所から
+# 読めるので知らせない
 LEFT_REASONS = ("secret", "large", "failed")
 
 
