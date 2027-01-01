@@ -196,7 +196,7 @@ function useConfirm(
   if (base !== saved) {
     setBase(saved)
     setOwnBase(own)
-    // 書きかけ (書ける形で, 前の確定した答えと違う文) は外で書き換えられたときだけ残す
+    // 書きかけ (書ける形で, 前の確定した答えと違う文) は, 外で書き換えられたときだけ残す
     const writing = editing && !same(draft, base)
     if (sent || !writing || own !== ownBase) {
       setText(saved)
