@@ -120,7 +120,7 @@ export interface Choice {
   fields?: DecisionField[]
   /**
    * 選択肢の説明の文. 指標の選択肢では ML-Quest の metric_note の文 (範囲と, 1 に届かないことがある指標では
-   * そのことを含む), 雛形を選ぶ役割の選択肢では, その雛形が使わない答え
+   * そのことを含む), テンプレートを選ぶ役割の選択肢では, そのテンプレートが使わない答え
    */
   note?: string
 }
@@ -139,7 +139,7 @@ export interface DecisionField {
   list?: boolean
 }
 
-/** 要因と打ち手の 1 行 */
+/** 要因と施策の 1 行 */
 export interface Lever {
   cause: string
   lever: string
@@ -181,7 +181,7 @@ export interface Question {
    */
   gate?: boolean
   /**
-   * 他の答えから自動で決まった答えか (課題の形の答えから入った役割と, 型か役割から決まった手元に残したいもの).
+   * 他の答えから自動で決まった答えか (課題の形の答えから入った役割と, 型か役割から決まった成果物).
    * 古いバックエンドでは無い
    */
   derived?: boolean
@@ -241,7 +241,7 @@ export interface Policy {
   safety_key: string | null
   /** 方策を使ってよいかと守りの範囲を決める人 */
   approver: string | null
-  /** Gymnasium の環境の登録名 (答えていなければ null. 骨組みは自作の環境の雛形を書き出す) */
+  /** Gymnasium の環境の登録名 (答えていなければ null. 骨組みは自作の環境のテンプレートを書き出す) */
   env_id: string | null
 }
 
@@ -348,7 +348,7 @@ export interface Guard {
   unit: string | null
   /** lower (小さいほど良い) か higher */
   better: string | null
-  /** 守る線 */
+  /** しきい値 */
   line: number | null
   /** 測り方 (文) */
   measure: string | null
@@ -384,7 +384,7 @@ export interface Handoff {
   part: Part
   /**
    * 課題の形の答え (ML-Quest の form_of. 形を書いていなければ null. 古い受け渡しには無い).
-   * own は合う雛形が無いか, texts は値 value を画面の言葉にしたもの
+   * own は合うテンプレートが無いか, texts は値 value を画面の言葉にしたもの
    */
   form?: {
     own: boolean
@@ -440,13 +440,13 @@ export interface Handoff {
     outputs: number | null
     role: string | null
     target_kind: string | null
-    /** 役割に合うモデルの作成・選定の雛形 (ML-ModelControl の同梱の例の名前. 作り方が一から学習でないか, 合う例が無ければ null) */
+    /** 役割に合うモデルの作成・選定のテンプレート (ML-ModelControl の同梱の例の名前. 作り方が一から学習でないか, 合う例が無ければ null) */
     example: string | null
     /** 書き出したプロジェクトのモデルの定義の保存場所 (絶対パス. 書き出していなければ null) */
     project_model_spec?: string | null
   }
   /**
-   * metric は最良を選ぶ指標 (その他なら, 書き出す雛形が記録する代わりの指標). other はその他の指標の
+   * metric は最良を選ぶ指標 (その他なら, 書き出すテンプレートが記録する代わりの指標). other はその他の指標の
    * 名前と向き (その他でなければ null). 距離に基づく異常スコア (学習しない) なら 4 つとも null
    */
   training: {
@@ -511,7 +511,7 @@ export type SkeletonType =
   | 'assembly'
   | 'column'
 
-/** 課題の形の答えの 1 つ (axis は手元に残したいもの, 材料などの答えた所. 名前はどれも画面の言葉) */
+/** 課題の形の答えの 1 つ (axis は成果物, 入力データなどの答えた所. 名前はどれも画面の言葉) */
 export interface FormValue {
   axis: string
   axis_name: string
@@ -520,8 +520,8 @@ export interface FormValue {
 }
 
 /**
- * 課題の形の答えを雛形が使えるか. used は今の候補の雛形が使う, apart は使う雛形があるがほかの答えとの
- * 組み合わせではまだ使えない, absent は使う雛形が 1 つも無い, own_words は自分の言葉の答えなので判定できない
+ * 課題の形の答えをテンプレートが使えるか. used は今の候補のテンプレートが使う, apart は使うテンプレートがあるがほかの答えとの
+ * 組み合わせではまだ使えない, absent は使うテンプレートが 1 つも無い, own_words は自分の言葉の答えなので判定できない
  */
 export type FormState = 'used' | 'apart' | 'absent' | 'own_words'
 
@@ -533,24 +533,24 @@ export interface FormStage {
   /** この段が出すものの形 (値と画面の名前) */
   shapes: string[]
   labels: string[]
-  /** この段で使う, 残したいものと手がかり (段ごとに選び直すものが無いか, 始点の雛形が無ければ空) */
+  /** この段で使う, 成果物と手がかり (段ごとに選び直すものが無いか, 始点のテンプレートが無ければ空) */
   keeps: StageValue[]
   clues: StageValue[]
-  /** この段の始点にする雛形の役割 (無ければ null) */
+  /** この段の始点にするテンプレートの役割 (無ければ null) */
   role: string | null
   role_name: string | null
-  /** この段だけの課題にすれば, 答えの全てを使う雛形があるか */
+  /** この段だけの課題にすれば, 答えの全てを使うテンプレートがあるか */
   ready: boolean
 }
 
 /** 課題の形の答えで学習のコードを書き出せるかと, 書き出せないときに足りないもの (ML-Quest の form_support) */
 export interface FormSupport {
   /**
-   * ready は答えの全てを使う雛形がある, partial は近い雛形があるが使わない答えがある, stages と some_stages は
-   * 段に分ければ出すものの全てか一部を学べる, untrained は学習しない, missing は始点にできる雛形も無い
+   * ready は答えの全てを使うテンプレートがある, partial は近いテンプレートがあるが使わない答えがある, stages と some_stages は
+   * 段に分ければ出すものの全てか一部を学べる, untrained は学習しない, missing は始点にできるテンプレートも無い
    */
   status: 'ready' | 'partial' | 'stages' | 'some_stages' | 'untrained' | 'missing'
-  /** 使えるか始点にできる雛形と, その雛形が使わない答え (答えた所の名前から値) */
+  /** 使えるか始点にできるテンプレートと, そのテンプレートが使わない答え (答えた所の名前から値) */
   templates: {
     role: string
     role_name: string
@@ -558,11 +558,11 @@ export interface FormSupport {
     unused: Record<string, string[]>
   }[]
   values: (FormValue & { state: FormState })[]
-  /** 雛形が要るのに, 答えに無いもの */
+  /** テンプレートが要るのに, 答えに無いもの */
   needs: FormValue[]
   /** 段の分け方 (stages と some_stages のときだけ. ほかでは空). 後ろに置く段があるので, 並べ替えない */
   stages: FormStage[]
-  /** 雛形が出せないものなど, ready でも必ず見せる注意の文 (ほかでは空) */
+  /** テンプレートが出せないものなど, ready でも必ず見せる注意の文 (ほかでは空) */
   notes: string[]
   /** 結論の文 */
   text: string
@@ -619,9 +619,9 @@ export interface Problem {
    */
   data_needed?: boolean
   /**
-   * 一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の種類 (table や image など) ごとの
-   * モデルの作成・選定の雛形 (ML-Quest の column_model_example. 画面に出す順. 当たらなければ空).
-   * 雛形はモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
+   * 一から学習するか学習済みの重みを元に学ぶ列の予測で, データセットの入力の種類 (table や image など) ごとの
+   * モデルの作成・選定のテンプレート (ML-Quest の column_model_example. 画面に出す順. 当たらなければ空).
+   * テンプレートはモデルの作成・選定の段階が書き出したデータセットの入力の種類から選ぶ
    */
   column_examples?: Record<string, string>
   /**
@@ -657,16 +657,16 @@ export interface Problem {
   /** 機械学習を使わないと決めて終えたか */
   finished: boolean
   /**
-   * 合う雛形の無い課題か (役割の答えが「合う雛形は無い」. 段に分けた問題では全ての段がそうか). 学習の
+   * 合うテンプレートの無い課題か (役割の答えが「合うテンプレートは無い」. 段に分けた問題では全ての段がそうか). 学習の
    * プロジェクトは書き出さず, 書いた課題の形を残して終える. 古いバックエンドでは無い
    */
   own?: boolean
   /**
-   * 課題の形の答えで学習のコードを書き出せるか (残したいもの, 出すものの形, 手がかりに答えるまでは null.
+   * 課題の形の答えで学習のコードを書き出せるか (成果物, 出すものの形, 手がかりに答えるまでは null.
    * 段に分けた問題では null で, 段ごとの parts の値を見る). 古いバックエンドでは無い
    */
   support?: FormSupport | null
-  /** 合う雛形の無い課題の形を書き終えたか (必須の問いと直すところが残っていないか) */
+  /** 合うテンプレートの無い課題の形を書き終えたか (必須の問いと直すところが残っていないか) */
   written?: boolean
   /** ファイルに書いてあるバージョン (古いバージョンは ML-Quest が移して読み, 次の保存で今のバージョンに) */
   file_version: number | null
@@ -689,7 +689,7 @@ export interface Problem {
   /** 作れなかった画面の値 (無ければ空). 古いバックエンドでは無い */
   failed?: ViewFailure[]
   /**
-   * 入れたデータの読み直しが要る段. データを入れた後に, 時刻の列や材料のような, 読み方に関わる答えが
+   * 入れたデータの読み直しが要る段. データを入れた後に, 時刻の列や入力データのような, 読み方に関わる答えが
    * 変わった段で, 読み直しが要らなければ空. 古いバックエンドでは無い
    */
   reread?: RereadPart[]
@@ -778,7 +778,7 @@ export interface ChosenBase {
   revision: string | null
   /** モデルに渡すデータの種類の名前 */
   kind_name: string
-  /** その層から組む雛形の名前 (今の答えと入れたデータで使わなければ null) */
+  /** その層から組むテンプレートの名前 (今の答えと入れたデータで使わなければ null) */
   example: string | null
   /** データの分析の手順の下書きも, その層に合わせて作るか (レシピを反映してあれば偽) */
   drafted: boolean
@@ -810,7 +810,7 @@ export interface ProblemPart {
   name: string | null
   /** 最終の答えを決める最後の段か */
   final: boolean
-  /** 合う雛形の無い段か (学習のプロジェクトを書き出さない). 古いバックエンドでは無い */
+  /** 合うテンプレートの無い段か (学習のプロジェクトを書き出さない). 古いバックエンドでは無い */
   own?: boolean
   /** この段の課題の形の答えで学習のコードを書き出せるか. 古いバックエンドでは無い */
   support?: FormSupport | null
@@ -853,7 +853,7 @@ export interface ProblemItem {
   progress: Progress
   ready: boolean
   finished: boolean
-  /** 合う雛形の無い課題の形を書き終えたか (古いバックエンドでは無い) */
+  /** 合うテンプレートの無い課題の形を書き終えたか (古いバックエンドでは無い) */
   written?: boolean
   errors: number
   /** 段に分けた問題の段の名前 (段が 1 つの問題では空) */

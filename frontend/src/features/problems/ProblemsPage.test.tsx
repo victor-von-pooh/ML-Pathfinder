@@ -109,7 +109,7 @@ describe('ProblemsPage の一覧の行', () => {
     expect(screen.getByText('これから答える')).toBeInTheDocument()
     expect(screen.getByText('全ての節に答えた')).toBeInTheDocument()
     expect(screen.queryByText(/答えた問い/)).toBeNull()
-    // 合う雛形の無い課題は, 渡せるかでなく書き終えたことを出す
+    // 合うテンプレートの無い課題は, 渡せるかでなく書き終えたことを出す
     expect(screen.getByText('課題の形を書き終えた')).toBeInTheDocument()
   })
 })

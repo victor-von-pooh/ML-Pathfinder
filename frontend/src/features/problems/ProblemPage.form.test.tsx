@@ -7,7 +7,7 @@ import type { Info, PartTypePair, Problem, Question } from '../../api/types'
 import { DEFECT, POSITION, ROBOT, supportOf } from '../../test/supportSample'
 import { ProblemPage } from './ProblemPage'
 
-// 課題を部品の組み合わせで書く 5 の節の, 型のカードの位置, 自動で入った役割の説明, 合う雛形の無い
+// 課題を部品の組み合わせで書く 5 の節の, 型のカードの位置, 自動で入った役割の説明, 合うテンプレートの無い
 // 課題の終わり方を確かめる
 
 afterEach(() => {
@@ -66,16 +66,16 @@ const KEEPS = questionOf('ml.parts.0.keeps', 5, '何が手元に残れば、次�
     { value: 'scene', label: '観測の元になった状態 (場面の 3D)' },
   ],
 })
-const ROLE = questionOf('ml.parts.0.role', 5, '学習のコードは、どの雛形から始めますか', {
+const ROLE = questionOf('ml.parts.0.role', 5, '学習のコードは、どのテンプレートから始めますか', {
   kind: 'choice',
   choices: [
     {
       value: 'predict',
       label: '予測する',
-      note: 'この雛形が使わない答え: 手がかりの「数式や観測の仕組み」',
+      note: 'このテンプレートが使わない答え: 手がかりの「数式や観測の仕組み」',
     },
     { value: 'compose', label: '式で組み立てる' },
-    { value: 'own', label: '合う雛形は無い' },
+    { value: 'own', label: '合うテンプレートは無い' },
   ],
 })
 const SUCCESS = questionOf('verification.success', 9, 'どうなれば成功ですか')
@@ -136,7 +136,7 @@ function problemOf(questions: Question[], extra: Partial<Problem> = {}): Problem
   }
 }
 
-/** 書き終えた, 合う雛形の無い課題 */
+/** 書き終えた, 合うテンプレートの無い課題 */
 const WRITTEN = problemOf(
   [
     { ...KEEPS, value: ['scene'], answered: true },
@@ -151,7 +151,7 @@ const WRITTEN = problemOf(
     part_types: [typesOf(null, 0)],
     summary: [
       '作りたいもの: 3D。',
-      '手元に残したいもの: 観測の元になった状態。',
+      '成果物: 観測の元になった状態。',
       '三。',
       '四。',
       '五。',
@@ -197,10 +197,10 @@ const before = (first: Element, second: Element) =>
   Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
 
 describe('型のカードの位置', () => {
-  it('機械学習を使うと答えた直後, 手元に残したいものの問いの前に出し, 押さずに答えられる', async () => {
+  it('機械学習を使うと答えた直後, 成果物の問いの前に出し, 押さずに答えられる', async () => {
     renderPage(
       problemOf([KEEPS, ROLE, SUCCESS], {
-        findings: [{ level: 'error', id: KEEPS.id, message: '手元に残したいものが空です。' }],
+        findings: [{ level: 'error', id: KEEPS.id, message: '成果物が空です。' }],
       }),
     )
     const card = await screen.findByRole('region', { name: '型' })
@@ -208,7 +208,7 @@ describe('型のカードの位置', () => {
     const keeps = document.getElementById(`field-${KEEPS.id}`)!
     expect(before(use, card)).toBe(true)
     expect(before(card, keeps)).toBe(true)
-    // カードを押さなくても, 次に答える問いは手元に残したいもの
+    // カードを押さなくても, 次に答える問いは成果物
     expect(keeps.closest('[data-next-question]')).not.toBeNull()
   })
 
@@ -235,7 +235,7 @@ describe('型のカードの位置', () => {
     expect(document.getElementById(`field-${ROLE.id}`)).toBeVisible()
   })
 
-  it('残したいものと役割のどちらも自動で決まった段では, 型を並べ直さない', async () => {
+  it('成果物と役割のどちらも自動で決まった段では, 型を並べ直さない', async () => {
     renderPage(
       problemOf([
         { ...KEEPS, value: ['scene'], answered: true, derived: true },
@@ -248,7 +248,7 @@ describe('型のカードの位置', () => {
     expect(within(card).queryByRole('list', { name: '型の並び' })).toBeNull()
   })
 
-  it('型を選んだ段では, 役割から決まった手元に残したいものを閉じる', async () => {
+  it('型を選んだ段では, 役割から決まった成果物を閉じる', async () => {
     renderPage(
       problemOf(
         [
@@ -350,9 +350,9 @@ describe('流れで問う任意の問いの説明', () => {
   const keeps = { ...KEEPS, value: ['scene'], answered: true }
   const optional = (name: string) =>
     questionOf(`ml.parts.0.${name}`, 5, '任意の問い', { required: false, ask: true })
-  const PICKS = /合う雛形を選ぶときにも使います/
+  const PICKS = /合うテンプレートを選ぶときにも使います/
 
-  it('雛形を選ぶ前の材料, 形, 手がかりの問いだけに, 雛形を選ぶのに使うことを言う', async () => {
+  it('テンプレートを選ぶ前の入力データ, 形, 手がかりの問いだけに, テンプレートを選ぶのに使うことを言う', async () => {
     renderPage(problemOf([keeps, optional('materials'), ROLE]))
     expect(await screen.findByText(PICKS)).toBeVisible()
     cleanup()
@@ -360,7 +360,7 @@ describe('流れで問う任意の問いの説明', () => {
     expect(await screen.findByText(/答えは、課題の形として残ります。/)).toBeVisible()
     expect(screen.queryByText(PICKS)).toBeNull()
     cleanup()
-    // 合う雛形が無いと決まった後は, 答えても雛形は変わらない
+    // 合うテンプレートが無いと決まった後は, 答えてもテンプレートは変わらない
     renderPage(
       problemOf([keeps, { ...ROLE, value: 'own', answered: true }, optional('clues')], {
         own: true,
@@ -374,7 +374,7 @@ describe('流れで問う任意の問いの説明', () => {
 describe('答えた問いを畳むとき', () => {
   it('選択肢に無いものを書いて足していない問いは畳まない', async () => {
     const page = problemOf([{ ...KEEPS, value: ['scene'], answered: true }, ROLE], {
-      findings: [{ level: 'error', id: ROLE.id, message: '雛形が空です。' }],
+      findings: [{ level: 'error', id: ROLE.id, message: 'テンプレートが空です。' }],
     })
     const answer = () => document.getElementById(`answer-${KEEPS.id}`)
     renderPage(page)
@@ -391,8 +391,8 @@ describe('答えた問いを畳むとき', () => {
   })
 })
 
-describe('雛形を選ぶ問い', () => {
-  const AUTO = '上の答えの全てを使う雛形があったので、この答えは自動で入りました。'
+describe('テンプレートを選ぶ問い', () => {
+  const AUTO = '上の答えの全てを使うテンプレートがあったので、この答えは自動で入りました。'
 
   it('上の答えから自動で入ったときだけ, そのことを出す', async () => {
     const keeps = { ...KEEPS, value: ['answers'], answered: true }
@@ -406,7 +406,7 @@ describe('雛形を選ぶ問い', () => {
     expect(screen.queryByText(new RegExp(AUTO))).toBeNull()
   })
 
-  it('案内が無いのに「合う雛形は無い」が自動で入っていれば, 理由を決め付けずに, 形を残すことを出す', async () => {
+  it('案内が無いのに「合うテンプレートは無い」が自動で入っていれば, 理由を決め付けずに, 形を残すことを出す', async () => {
     const role = {
       ...ROLE,
       choices: ROLE.choices.slice(1),
@@ -417,7 +417,7 @@ describe('雛形を選ぶ問い', () => {
     renderPage(problemOf([{ ...KEEPS, value: ['scene'], answered: true }, role], { own: true }))
     expect(
       await screen.findByText(
-        '「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。',
+        '「合うテンプレートは無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。',
       ),
     ).toBeInTheDocument()
   })
@@ -427,7 +427,7 @@ describe('雛形を選ぶ問い', () => {
     renderPage(
       problemOf([
         { ...KEEPS, value: ['answers'], answered: true },
-        questionOf('ml.parts.0.materials', 5, '材料の種類はどれですか', {
+        questionOf('ml.parts.0.materials', 5, '入力データの種類はどれですか', {
           ...part,
           choices: [{ value: 'table', label: '表' }],
           value: ['table'],
@@ -443,10 +443,10 @@ describe('雛形を選ぶ問い', () => {
     expect(document.getElementById('field-ml.parts.0.shapes')).toBeNull()
   })
 
-  it('選択肢に, その雛形が使わない答えを添える', async () => {
+  it('選択肢に, そのテンプレートが使わない答えを添える', async () => {
     renderPage(problemOf([{ ...KEEPS, value: ['scene'], answered: true }, ROLE]))
     expect(
-      await screen.findByText('この雛形が使わない答え: 手がかりの「数式や観測の仕組み」'),
+      await screen.findByText('このテンプレートが使わない答え: 手がかりの「数式や観測の仕組み」'),
     ).toBeVisible()
   })
 })
@@ -501,9 +501,9 @@ describe('学習のコードを書き出せるかの案内', () => {
     ],
   })
   const own = { ...ROLE, value: 'own', answered: true, derived: true }
-  const todo = [{ level: 'error' as const, id: ROLE.id, message: '雛形が空です。' }]
+  const todo = [{ level: 'error' as const, id: ROLE.id, message: 'テンプレートが空です。' }]
 
-  it('課題の形の問いの後, 雛形の問いの前に出す', async () => {
+  it('課題の形の問いの後, テンプレートの問いの前に出す', async () => {
     renderPage(problemOf([keeps, shapes, ROLE], { findings: todo, support: ROBOT }))
     const note = await screen.findByRole('region', { name: NAME })
     expect(before(document.getElementById(`field-${shapes.id}`)!, note)).toBe(true)
@@ -518,7 +518,7 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
   })
 
-  it('答えの全てを使う雛形がある課題と, 課題の形を答え終えていない課題では出さない', async () => {
+  it('答えの全てを使うテンプレートがある課題と, 課題の形を答え終えていない課題では出さない', async () => {
     const role = { ...ROLE, value: 'predict', answered: true, derived: true }
     for (const support of [supportOf('ready'), null, undefined]) {
       renderPage(problemOf([keeps, role, SUCCESS], { support }))
@@ -528,24 +528,24 @@ describe('学習のコードを書き出せるかの案内', () => {
     }
   })
 
-  it('答えの全てを使う雛形に注意があれば, 案内は出さずに, 雛形の問いの下に注意だけを出す', async () => {
+  it('答えの全てを使うテンプレートに注意があれば, 案内は出さずに, テンプレートの問いの下に注意だけを出す', async () => {
     const role = { ...ROLE, value: 'predict', answered: true, derived: true }
     renderPage(problemOf([keeps, role, SUCCESS], { support: POSITION }))
-    const notes = await screen.findByRole('list', { name: '雛形の注意' })
+    const notes = await screen.findByRole('list', { name: 'テンプレートの注意' })
     expect(notes).toHaveTextContent(POSITION.notes.join(''))
     expect(notes).toBeVisible()
     expect(before(document.getElementById(`field-${ROLE.id}`)!, notes)).toBe(true)
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
-    // 雛形を使わないと選べば, 雛形の注意は当てはまらない
+    // テンプレートを使わないと選べば, テンプレートの注意は当てはまらない
     cleanup()
     renderPage(
       problemOf([keeps, { ...role, value: 'own', derived: false }, SUCCESS], { support: POSITION }),
     )
     await screen.findByRole('heading', { name: '5. 作るもの' })
-    expect(screen.queryByRole('list', { name: '雛形の注意' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'テンプレートの注意' })).toBeNull()
   })
 
-  it('近い雛形を選んだ後は出さない', async () => {
+  it('近いテンプレートを選んだ後は出さない', async () => {
     renderPage(
       problemOf([keeps, { ...ROLE, value: 'predict', answered: true }, SUCCESS], {
         support: supportOf('partial'),
@@ -555,13 +555,13 @@ describe('学習のコードを書き出せるかの案内', () => {
     expect(screen.queryByRole('region', { name: NAME })).toBeNull()
   })
 
-  it('一部だけ合う雛形が自動で入ったときは, 自分で選んだときと違って案内を出す', async () => {
+  it('一部だけ合うテンプレートが自動で入ったときは, 自分で選んだときと違って案内を出す', async () => {
     const role = { ...ROLE, value: 'predict', answered: true, derived: true }
     renderPage(problemOf([keeps, role, SUCCESS], { support: supportOf('partial') }))
     expect(await screen.findByRole('region', { name: NAME })).toBeVisible()
   })
 
-  it('段に分ける課題で雛形が自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
+  it('段に分ける課題でテンプレートが自動で入ったときは, 案内を出し, 答えの全てを使うとは言わない', async () => {
     renderPage(
       problemOf([keeps, { ...ROLE, value: 'predict', answered: true, derived: true }, SUCCESS], {
         support: DEFECT,
@@ -574,9 +574,9 @@ describe('学習のコードを書き出せるかの案内', () => {
   it('案内を出しているときは, 自動で入った答えの下に同じ理由を繰り返さない', async () => {
     renderPage(problemOf([keeps, shapes, own], { own: true, support: supportOf('untrained') }))
     expect(
-      await screen.findByText('上の理由で、「合う雛形は無い」が自動で入りました。'),
+      await screen.findByText('上の理由で、「合うテンプレートは無い」が自動で入りました。'),
     ).toBeVisible()
-    expect(screen.queryByText(/^「合う雛形は無い」が自動で入りました。/)).toBeNull()
+    expect(screen.queryByText(/^「合うテンプレートは無い」が自動で入りました。/)).toBeNull()
   })
 
   it('最後の案内のボタンで, 案内のある節へ移って focus を移す', async () => {
@@ -610,7 +610,7 @@ describe('学習のコードを書き出せるかの案内', () => {
           : fetched(input, init),
       )
       moved.length = 0
-      fireEvent.click(screen.getByRole('radio', { name: /^合う雛形は無い/ }))
+      fireEvent.click(screen.getByRole('radio', { name: /^合うテンプレートは無い/ }))
       await waitFor(() => expect(screen.queryByText('次に答える問い')).toBeNull())
       expect(screen.getByRole('region', { name: NAME })).toHaveTextContent(after.text)
       if (after === DEFECT) expect(moved).not.toContain(heading.id)
@@ -619,7 +619,7 @@ describe('学習のコードを書き出せるかの案内', () => {
     }
   })
 
-  it('学習しない課題では, 要点にも合う雛形が無いとは書かない', async () => {
+  it('学習しない課題では, 要点にも合うテンプレートが無いとは書かない', async () => {
     renderPage(
       problemOf([keeps, own, SUCCESS], {
         own: true,
@@ -647,17 +647,17 @@ describe('学習のコードを書き出せるかの案内', () => {
     )
     const summary = await screen.findByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('学習のコードは書き出さず、課題の形を書き残します。')
-    expect(summary).not.toHaveTextContent('合う雛形が無いので')
+    expect(summary).not.toHaveTextContent('合うテンプレートが無いので')
   })
 
-  it('段の分け方が出ているときは, 雛形の問いの下に段を足す欄へのボタンを重ねない', async () => {
+  it('段の分け方が出ているときは, テンプレートの問いの下に段を足す欄へのボタンを重ねない', async () => {
     const role = { ...ROLE, value: 'predict', answered: true, derived: true }
     renderPage(problemOf([keeps, shapes, role, SUCCESS], { support: DEFECT }))
     const note = await screen.findByRole('region', { name: NAME })
     expect(screen.getAllByRole('button', { name: '段を足す欄へ' })).toEqual([
       within(note).getByRole('button', { name: '段を足す欄へ' }),
     ])
-    // 段の分け方が出ない課題では, 雛形の問いの下に出す
+    // 段の分け方が出ない課題では, テンプレートの問いの下に出す
     cleanup()
     renderPage(problemOf([keeps, shapes, role, SUCCESS], { support: supportOf('ready') }))
     expect(await screen.findByRole('button', { name: '段を足す欄へ' })).toBeVisible()
@@ -901,7 +901,7 @@ describe('ほかの段から受け取るもの', () => {
   })
 })
 
-describe('合う雛形の無い課題', () => {
+describe('合うテンプレートの無い課題', () => {
   beforeEach(() => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
@@ -925,7 +925,7 @@ describe('合う雛形の無い課題', () => {
     const summary = await screen.findByRole('region', { name: '要点' })
     expect(summary).toHaveTextContent('書き出さない')
     expect(summary).toHaveTextContent(
-      '合う雛形が無いので、学習のコードは書き出さず、課題の形を書き残します。',
+      '合うテンプレートが無いので、学習のコードは書き出さず、課題の形を書き残します。',
     )
     expect(within(summary).queryByRole('button', { name: /書き出す/ })).toBeNull()
     expect(within(summary).getByRole('button', { name: '答えていない問いへ' })).toBeVisible()
@@ -955,7 +955,7 @@ describe('合う雛形の無い課題', () => {
 })
 
 describe('確認の一覧を作れないとき', () => {
-  it('合う雛形の無い問題で, 任意の問いに答えなくても終えられるとは案内しない', async () => {
+  it('合うテンプレートの無い問題で, 任意の問いに答えなくても終えられるとは案内しない', async () => {
     const optional = questionOf('constraints.note', 7, '制約はありますか', {
       required: false,
       ask: true,

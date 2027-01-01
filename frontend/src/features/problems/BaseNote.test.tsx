@@ -18,7 +18,7 @@ describe('元にする公開のモデル', () => {
     expect(note).toHaveTextContent('someone/speech の 6 番目の層の後 (層 6)')
     expect(note).toHaveTextContent('音声を受け取るモデルです。バージョンは abc123 です。')
     expect(note).toHaveTextContent(
-      'データの分析の手順の下書きと、モデルの雛形は、この層に合わせて作ります。',
+      'データの分析の手順の下書きと、モデルのテンプレートは、この層に合わせて作ります。',
     )
   })
 
@@ -32,7 +32,7 @@ describe('元にする公開のモデル', () => {
   it('レシピを反映してあれば, 下書きを層に合わせて作るとは言わない', () => {
     render(<BaseNote base={{ ...BASE, drafted: false }} />)
     const note = screen.getByRole('region', { name: '元にする公開のモデル' })
-    expect(note).toHaveTextContent('モデルの雛形は、この層に合わせて作ります。')
+    expect(note).toHaveTextContent('モデルのテンプレートは、この層に合わせて作ります。')
     expect(note).not.toHaveTextContent('下書き')
   })
 })

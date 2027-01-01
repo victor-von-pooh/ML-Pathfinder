@@ -45,7 +45,7 @@ describe('PartsPanel', () => {
     expect(screen.getByRole('button', { name: '段を足す' })).toBeEnabled()
   })
 
-  it('合う雛形の無い段には、書き出すボタンの代わりに書き出さないと出す', () => {
+  it('合うテンプレートの無い段には、書き出すボタンの代わりに書き出さないと出す', () => {
     const part = (index: number, name: string, own: boolean, support?: FormSupport) => ({
       index,
       name,
@@ -63,9 +63,9 @@ describe('PartsPanel', () => {
         part(2, '予測', true, supportOf('ready')),
       ],
     } as unknown as Problem)
-    expect(screen.getByText('合う雛形が無いので')).toBeInTheDocument()
-    // 合う雛形があるのに選ばなかった段では, 合う雛形が無いとは言わない
-    expect(screen.getByText('「合う雛形は無い」を選んだので')).toBeInTheDocument()
+    expect(screen.getByText('合うテンプレートが無いので')).toBeInTheDocument()
+    // 合うテンプレートがあるのに選ばなかった段では, 合うテンプレートが無いとは言わない
+    expect(screen.getByText('「合うテンプレートは無い」を選んだので')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: '書き出す' })).toHaveLength(1)
   })
 

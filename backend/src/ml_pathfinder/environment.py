@@ -35,7 +35,7 @@ OWN_FILE = "env.py"
 OWN_PACKAGE = "env/"
 OWN_FILES = {OWN_FILE, f"{OWN_PACKAGE}__init__.py"}
 
-# 環境のコードと一緒にコピーされるが, 次の問題では新しい雛形を使う, 方策の
+# 環境のコードと一緒にコピーされるが, 次の問題では新しいテンプレートを使う, 方策の
 # モデルのコード
 MODEL_FILE = "model.py"
 
@@ -226,7 +226,7 @@ def make_with_environment(
     project: Path
         書き出すディレクトリ
     make: Callable[[], list[str]]
-        プロジェクトの雛形を書き出し, 書いたファイルを返す関数
+        プロジェクトのテンプレートを書き出し, 書いたファイルを返す関数
 
     Returns
     ----------
@@ -238,9 +238,9 @@ def make_with_environment(
     Raises
     ----------
     OSError
-        環境のファイルを置けない場合 (雛形のエラーはそのまま)
+        環境のファイルを置けない場合 (テンプレートのエラーはそのまま)
     """
-    # 引き継いだ環境が無いか使わない (引き継いだ後に段に分けたなど) なら, 雛形
+    # 引き継いだ環境が無いか使わない (引き継いだ後に段に分けたなど) なら, テンプレート
     # を書き出すだけ
     found = read_environment(folder)
     if found is None or environment_view(folder, problem) is None:
@@ -251,12 +251,12 @@ def make_with_environment(
     try:
         files = make()
     finally:
-        # 雛形と同じ中身なら, 使う人はまだ書き換えていない
+        # テンプレートと同じ中身なら, 使う人はまだ書き換えていない
         if before is not None and own.read_bytes() != before:
             own.write_bytes(before)
             kept = True
 
-    # 雛形の env.py の代わりに, 引き継いだ環境を置く
+    # テンプレートの env.py の代わりに, 引き継いだ環境を置く
     files.remove(OWN_FILE)
     names = [name for name in found.files
              if not (kept and (name == OWN_FILE

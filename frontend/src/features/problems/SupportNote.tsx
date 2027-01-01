@@ -5,8 +5,8 @@ import { Badge, Button } from '../../components/common'
 import { splittable } from '../../lib/support'
 
 /**
- * 課題の形の問いと雛形の問いの間に出す, 学習のコードを書き出せるかの案内. 結論の文, 段の分け方,
- * 次にできることを並べる. 使える雛形がまだ無い答え, 組み合わせて使えない答え, 雛形に要るのに答えに無いものは,
+ * 課題の形の問いとテンプレートの問いの間に出す, 学習のコードを書き出せるかの案内. 結論の文, 段の分け方,
+ * 次にできることを並べる. 使えるテンプレートがまだ無い答え, 組み合わせて使えない答え, テンプレートに要るのに答えに無いものは,
  * ML-Quest の文が言い分けるので, 一覧にして繰り返さない. 段ごとに何を選ぶかも, 次にできることの文に任せる
  *
  * @param id - 要素の id (最後の案内から移る先)
@@ -96,7 +96,7 @@ export function SupportNote({
 }
 
 /**
- * 答えの全てを使う雛形がある課題で, 雛形の問いの下に出す注意. よくある課題の人の読む量を増やさないように,
+ * 答えの全てを使うテンプレートがある課題で, テンプレートの問いの下に出す注意. よくある課題の人の読む量を増やさないように,
  * 見出しも枠も付けず, 文だけを出す
  *
  * @param notes - 注意の文 (無ければ何も出さない)
@@ -104,7 +104,7 @@ export function SupportNote({
 export function TemplateNotes({ notes }: { notes: string[] }) {
   if (notes.length === 0) return null
   return (
-    <ul aria-label="雛形の注意" className="mt-2 flex flex-col gap-1 text-sm">
+    <ul aria-label="テンプレートの注意" className="mt-2 flex flex-col gap-1 text-sm">
       {notes.map((sentence) => (
         <li key={sentence}>{sentence}</li>
       ))}
@@ -112,10 +112,10 @@ export function TemplateNotes({ notes }: { notes: string[] }) {
   )
 }
 
-/** 段のモデルを今ある雛形で学習できるかの短い語 */
+/** 段のモデルを今あるテンプレートで学習できるかの短い語 */
 function stageState(stage: FormStage): string {
   if (stage.ready) return '学習できる'
-  return stage.role_name ? 'まだ学習できない' : 'この答えで使える雛形がまだ無い'
+  return stage.role_name ? 'まだ学習できない' : 'この答えで使えるテンプレートがまだ無い'
 }
 
 /** どれか 1 つを選べばよい答えの並び */
@@ -123,7 +123,7 @@ const anyOf = (labels: string[]) =>
   labels.length > 1 ? labels.map((label) => `「${label}」`).join('か') : labels.join('')
 
 /**
- * 段で使うものと, 始点にする雛形. 残したいものと手がかりは, 段によって違うときだけ出す (どの段も同じなら,
+ * 段で使うものと, 始点にするテンプレート. 成果物と手がかりは, 段によって違うときだけ出す (どの段も同じなら,
  * 選び直さなくてよいため)
  *
  * @param stage - 段
@@ -136,9 +136,9 @@ function StageDetail({ stage, stages }: { stage: FormStage; stages: FormStage[] 
     return new Set(used).size > 1 ? chosen[stages.indexOf(stage)] : ''
   }
   const detail = [
-    { name: '残したいもの', text: parted('keeps') },
+    { name: '成果物', text: parted('keeps') },
     { name: '手がかり', text: parted('clues') },
-    { name: stage.ready ? '雛形' : '近い雛形', text: stage.role_name ?? '' },
+    { name: stage.ready ? 'テンプレート' : '近いテンプレート', text: stage.role_name ?? '' },
   ].filter(({ text }) => text !== '')
   if (detail.length === 0) return null
   return (

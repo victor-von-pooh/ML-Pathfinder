@@ -460,11 +460,11 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
   const after = await cause.boundingBox()
   expect(after!.height).toBeGreaterThan(before!.height)
   expect(await cause.evaluate((box) => box.scrollHeight <= box.clientHeight + 1)).toBe(true)
-  await page.getByLabel('打ち手 1').fill('3 日後の状態を予測する')
+  await page.getByLabel('施策 1').fill('3 日後の状態を予測する')
   await page.getByLabel('1 行目を機械学習で手伝う').check()
   await page.getByRole('button', { name: '行を足す' }).click()
   await page.getByLabel('要因 2').fill('状態から傘が要るかを決める決まりが無い')
-  await page.getByLabel('打ち手 2').fill('状態から傘が要るかを決める')
+  await page.getByLabel('施策 2').fill('状態から傘が要るかを決める')
   await page.getByLabel('2 行目を機械学習で手伝う').check()
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
@@ -987,7 +987,7 @@ test('対象を選ぶ効果を確率の差で書くと, 向きの欄が出て, �
   await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('無作為')
 })
 
-test('守る指標の名前を書くと, 向きと守る線の問いが出て, 筋道に出る', async ({ page }) => {
+test('守る指標の名前を書くと, 向きとしきい値の問いが出て, 筋道に出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await page.getByRole('button', { name: /解けたと言える/ }).click()
@@ -999,12 +999,12 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   await expect(
     page.getByText(`「${questionTitle('issue.guard.name')}」を保存しました`),
   ).toBeVisible()
-  // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出して守る線に答える
+  // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出してしきい値に答える
   await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
-  // 守る線を成功の基準に書く案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
+  // しきい値を成功の基準に書く案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
-  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('守る線')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('しきい値')
   await confirmText(page.getByRole('textbox', { name: questionTitle('issue.guard.line') }), '5')
   await page
     .getByRole('radiogroup', { name: contains(questionTitle('issue.guard.better')) })
@@ -1015,7 +1015,7 @@ test('守る指標の名前を書くと, 向きと守る線の問いが出て, �
   ).toBeVisible()
 })
 
-test('予測を後段の仕組みに渡すと, 後段が求めるものの問いが出る', async ({ page }) => {
+test('予測を下流の仕組みに渡すと, 下流が求めるものの問いが出る', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await openSection(page, 5)
@@ -1026,16 +1026,16 @@ test('予測を後段の仕組みに渡すと, 後段が求めるものの問い
     .getByRole('radio', { name: contains(choiceLabel('ml.parts.0.consumer', 'system')) })
     .check()
   await expect(downstream).toBeVisible()
-  // 後段が求めるものが空という注意は, ③ 詳しく見る欄の「注意と参考」に出る
+  // 下流が求めるものが空という注意は, ③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
   await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText(
-    '後段が求める形と精度',
+    '下流が求める形と精度',
   )
   await confirmText(downstream, '発注の仕組み. 品ごとの個数')
   // 筋道は詳しく見る欄の中にあり, 頭の 4 つの文だけを出すので, 全てを開いてから見る
   await openFold(page, '詳しく見る')
   await page.getByRole('button', { name: /^全てを見る/ }).click()
-  await expect(page.getByText(/予測の使い道: 後段の仕組みに渡す/)).toBeVisible()
+  await expect(page.getByText(/予測の使い道: 下流の仕組みに渡す/)).toBeVisible()
 })
 
 test('相手をまとめる列を選ぶと, 分割がグループごとになって後ろの段階に渡る', async ({ page }) => {
@@ -1153,9 +1153,9 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(card).toContainText('処理の設定: 既定の設定')
   await expect(card).toContainText('valid/chamfer')
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
-  // 一から学習する点群の予測は, 役割に合う雛形の名前を渡す
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
-    /モデルの作成・選定の雛形:\s*point_cloud_predictor\s*\(モデルの作成・選定の段階で開ける例\)/,
+  // 一から学習する点群の予測は, 役割に合うテンプレートの名前を渡す
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(
+    /モデルの作成・選定のテンプレート:\s*point_cloud_predictor\s*\(モデルの作成・選定の段階で開ける例\)/,
   )
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await expect(page.locator('#export-reason')).toHaveCount(0)
@@ -1236,9 +1236,9 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
   await expect(card.getByText(/監視する指標\s*valid\/mae/)).toBeVisible()
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
-  // 時系列の予測は, データセットが表なら mlp の雛形になる
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toContainText(
-    'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp)',
+  // 時系列の予測は, データセットが表なら mlp のテンプレートになる
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toContainText(
+    'モデルの作成・選定のテンプレート: データセットの入力の種類で決まります (表なら mlp)',
   )
   await expect(card.getByText(/に置き換えて渡します/)).toContainText('wape')
 
@@ -1413,7 +1413,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   const file = await (await page.request.get(`/api/problems/${id}/download`)).text()
   expect(file).toContain('env_id: Hopper-v5')
 
-  // 書き出した骨組みは, config の env.id にその登録名を書き, 自作の環境の雛形は書かない
+  // 書き出した骨組みは, config の env.id にその登録名を書き, 自作の環境のテンプレートは書かない
   const named = await exportProject(page, 'policy-named', [
     'Gymnasium の Hopper-v5 (config の env.id)',
     'config の guards に',
@@ -1450,14 +1450,14 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   expect(rewardConfig).toMatch(/^ {2}monitor: valid\/reward$/m)
   expect(rewardConfig).toMatch(/^ {2}mode: max$/m)
 
-  // 空に戻すと, 骨組みに自作の環境の雛形を書き出すことを案内する
+  // 空に戻すと, 骨組みに自作の環境のテンプレートを書き出すことを案内する
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^5\b/ })
     .click()
   await write(page, questionTitle('ml.parts.0.env_id'), '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
-  await expect(card).toContainText('雛形には自作の環境の雛形 (env.py) を書き出します')
+  await expect(card).toContainText('テンプレートには自作の環境のテンプレート (env.py) を書き出します')
 
   // カードの問いへのリンクで, 1 行の登録名の欄に移る
   await page
@@ -1472,8 +1472,8 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await expect(envBox).toBeFocused()
   expect(await envBox.evaluate((node) => node.tagName)).toBe('INPUT')
 
-  // 書き出した骨組みは, env.id が null で, 自作の環境の雛形 env.py を持つ
-  const own = await exportProject(page, 'policy-own', ['自作の環境の雛形 env.py (ProjectEnv)'])
+  // 書き出した骨組みは, env.id が null で, 自作の環境のテンプレート env.py を持つ
+  const own = await exportProject(page, 'policy-own', ['自作の環境のテンプレート env.py (ProjectEnv)'])
   expect(readFileSync(`${own}/configs/default/train.yaml`, 'utf8')).toMatch(/^ {2}id: null$/m)
   expect(readFileSync(`${own}/env.py`, 'utf8')).toContain('class ProjectEnv')
 
@@ -1647,12 +1647,12 @@ test('作るで表と画面で答え, 表を入れると, 列ごとの分布の�
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
   await expect(page.locator('#export-reason')).toHaveCount(0)
 
-  // 後ろの段階に渡す値に, 表の生成の雛形と, 分布の近さを小さく見る監視が出る
+  // 後ろの段階に渡す値に, 表の生成のテンプレートと, 分布の近さを小さく見る監視が出る
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('正解の種類: 表')
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(
-    /モデルの作成・選定の雛形:\s*diffusion_denoiser\s*\(モデルの作成・選定の段階で開ける例\)/,
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(
+    /モデルの作成・選定のテンプレート:\s*diffusion_denoiser\s*\(モデルの作成・選定の段階で開ける例\)/,
   )
   await expect(card.getByText(/監視する指標/)).toHaveText(
     /監視する指標\s*valid\/column_distance\s*\(作った表と本物の表の列ごとの分布の近さ\)/,
@@ -1777,7 +1777,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
-  // 後ろの段階に渡す値に, 並べる件数と列の役割, 時刻の順の分割, 2 塔の雛形が出る
+  // 後ろの段階に渡す値に, 並べる件数と列の役割, 時刻の順の分割, 2 塔のテンプレートが出る
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: ランキング')
@@ -1789,7 +1789,7 @@ test('並べると画面で答え, 反応の表を入れると, 列と件数を�
     /反応の時刻の列\s*ts\s*\(古い反応で学び、新しい反応で確認する\)/,
   )
   await expect(card.getByText(/分割は時刻の順/)).toBeVisible()
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/two_tower_retrieval/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/two_tower_retrieval/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/監視する指標\s*valid\/ndcg\s*\(NDCG\)/)
 
   // 書き出すと, ランキングの手順と, 入れた表のコピーができる
@@ -1921,7 +1921,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(list.getByText('直す', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeEnabled()
 
-  // 後ろの段階に渡す値に, 群の数と列, 数え方の言葉, 評価, 無作為の分割, 雛形が出る
+  // 後ろの段階に渡す値に, 群の数と列, 数え方の言葉, 評価, 無作為の分割, テンプレートが出る
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText('役割: クラスタリング')
@@ -1935,7 +1935,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   )
   await expect(card.getByText(/^評価は、グループの安定性/)).toContainText('グループの要約')
   await expect(card.getByText(/分割は無作為/)).toBeVisible()
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/contrastive_encoder/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/contrastive_encoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
     /監視する指標\s*valid\/silhouette\s*\(シルエット係数\)/,
   )
@@ -2097,7 +2097,7 @@ test('異常の検知と画面で答え, センサの表を入れると, 列と�
   )
   await expect(card.getByText(/件数の上限は 5 件/)).toContainText('K は 5')
   await expect(card.getByText(/Precision@K と PR-AUC/)).toBeVisible()
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_autoencoder/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/tabular_autoencoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/average_precision\s*\(PR-AUC\)/)
   await expect(card.getByText(/^意思決定:/)).toContainText('振り分ける')
   await expect(card.getByText(/異常スコアの高い順に、件数の上限まで/)).toBeVisible()
@@ -2300,7 +2300,7 @@ test('効果を見積もるで今ある記録からと画面で答え, クーポ
   )
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini 曲線')
   await expect(card.getByText(/顧客ごとの正解の効果は見えません/)).toContainText('Qini 係数')
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_uplift/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/tabular_uplift/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/qini/)
   await expect(card.getByText(/^意思決定:/)).toContainText('効果の上位から配る')
   await expect(card.getByText(/効果の高い順に、配る数の上限まで/)).toBeVisible()
@@ -2494,7 +2494,7 @@ test('効果を見積もるで今ある記録の値段を変えたと画面で�
   await expect(card.getByText(/^値段の候補 \(/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
   await expect(card.getByText(/^値段を変える幅の上限 \(/)).toContainText('は 10 %')
   await expect(card.getByText(/弾力性も数えます/)).toBeVisible()
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_price/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/tabular_price/)
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/mae/)
   await expect(card.getByText(/^意思決定:/)).toContainText('利益が最も大きい値段を選ぶ')
   await expect(card.getByText(/^意思決定:/)).toContainText('-10 %, -5 %, 0 %, +5 %, +10 %')
@@ -2676,7 +2676,7 @@ test('予測するで先の期間の需要と画面で答え, 日ごとの売れ
   await expect(card.getByText(/^商品と発注を決める日ごとに/)).toContainText('先の 7 日')
   await expect(card.getByText(/^学ぶ分位点の水準は/)).toContainText('0.1, 0.5, 0.75, 0.9')
   await expect(card.getByText(/^発注に使う水準 τ/)).toContainText('は 0.75')
-  await expect(card.getByText(/モデルの作成・選定の雛形/)).toHaveText(/tabular_demand/)
+  await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/tabular_demand/)
   await expect(card.getByText(/^入力は行 x/)).toContainText('大きさ 4')
   await expect(card.getByText(/監視する指標/)).toHaveText(/valid\/loss/)
   await expect(card.getByText(/^意思決定:/)).toContainText('損の比で発注の数を決める')
@@ -2845,7 +2845,7 @@ test('選べなくなった作り方の古い問題は, 開くと作り方を選
   await openSample(page, FORECAST_SAMPLE)
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
 
-  // 前に保存した古い問題の設定と同じく, 作り方を「既製のモデルをそのまま」にする
+  // 前に保存した古い問題の設定と同じく, 作り方を「学習済みのモデルをそのまま」にする
   const file = `${process.cwd()}/e2e/.work/home/problems/${id}/problem.yaml`
   const before = readFileSync(file, 'utf-8')
   expect(before).toContain('\n    method: scratch\n')
@@ -2853,7 +2853,7 @@ test('選べなくなった作り方の古い問題は, 開くと作り方を選
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: FORECAST_SAMPLE })).toBeVisible()
   await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(
-    '作り方の「既製のモデルをそのまま」は選べなくなりました。',
+    '作り方の「学習済みのモデルをそのまま」は選べなくなりました。',
   )
 
   // 問題の設定の段階は済みにせず, 作り方を選び直す
@@ -2861,7 +2861,7 @@ test('選べなくなった作り方の古い問題は, 開くと作り方を選
   expect(progress).toMatchObject({
     state: 'none',
     summary:
-      '作り方の「既製のモデルをそのまま」は選べなくなりました。作り方を選び直すと、後ろの段階へ進めます。',
+      '作り方の「学習済みのモデルをそのまま」は選べなくなりました。作り方を選び直すと、後ろの段階へ進めます。',
     next: { label: '作り方を選び直す' },
   })
 })
@@ -3026,11 +3026,11 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   await choose(page, questionTitle('issue.kpi.better'), /小さい/)
   await forward(page)
   await page.getByLabel('要因 1').fill('問い合わせの種類ごとの担当が決まっていない')
-  await page.getByLabel('打ち手 1').fill('種類ごとの担当の表を作る')
+  await page.getByLabel('施策 1').fill('種類ごとの担当の表を作る')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await expect(page.getByText(`「${questionTitle('decomposition')}」を保存しました`)).toBeVisible()
   await forward(page)
-  // 4 の節の「何を決めますか」は, 3 の節の打ち手を選ぶと欄に入り, 直してから確定する
+  // 4 の節の「何を決めますか」は, 3 の節の施策を選ぶと欄に入り, 直してから確定する
   await page.getByRole('radio', { name: '種類ごとの担当の表を作る' }).check()
   await expect(
     page.getByRole('textbox', { name: questionTitle('action.what'), exact: true }),
@@ -3271,9 +3271,9 @@ function shortLabel(id: string, value: string): string {
   return choiceLabel(id, value).split(' (')[0]
 }
 
-// 雛形の無い難しい課題 (写真から 3D を 1 回で出すモデル. 再描画の誤差で学ぶ) を, 事実と違う答えを
+// テンプレートの無い難しい課題 (写真から 3D を 1 回で出すモデル. 再描画の誤差で学ぶ) を, 事実と違う答えを
 // 選ばずに最後まで書ける. 学習のプロジェクトは書き出さず, 進捗は済み (done) になる
-test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書き出さずに済みになって文をコピーできる', async ({
+test('合うテンプレートの無い課題は, 複数選べる問いで形を書き, 書き出さずに済みになって文をコピーできる', async ({
   page,
   context,
 }) => {
@@ -3341,7 +3341,7 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await shapes.getByRole('button', { name: '確定', exact: true }).click()
   await pick(`${part}.clues`, ['formula'])
 
-  // 近い雛形には, その雛形が使わない答えが付く. 合う雛形は無いを選ぶ
+  // 近いテンプレートには, そのテンプレートが使わない答えが付く. 合うテンプレートは無いを選ぶ
   const role = await asked(`${part}.role`)
   await expect(role).toContainText(shortLabel(`${part}.clues`, 'formula'))
   await role.locator('input[value="own"]').check()
@@ -3363,18 +3363,18 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   await page.getByRole('button', { name: '先へ進む' }).click()
   await pick('ml.upkeep', ['once'])
 
-  // 書き終えると, 式で組み立てる道と近い雛形の道を伝え, 終える人は書いた形を読んでコピーできる
+  // 書き終えると, 式で組み立てる道と近いテンプレートの道を伝え, 終える人は書いた形を読んでコピーできる
   const note = page.getByRole('group', { name: '答え終えたときの案内' })
   await expect(note).toContainText('学習のコードは書き出さず、問題の設定はこれで終わりです。')
   await expect(page.getByRole('button', { name: /書き出(す|し直す)$/ })).toHaveCount(0)
-  // 雛形に足りないものは, 案内の文が指す行に ML-Quest の文で出る
+  // テンプレートに足りないものは, 案内の文が指す行に ML-Quest の文で出る
   const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
   const lines = note.getByRole('list', { name: '書いた課題の形' }).getByRole('listitem')
-  await expect(note).toContainText('詳しくは、下の「雛形の状況」の行に書いてあります。')
+  await expect(note).toContainText('詳しくは、下の「テンプレートの状況」の行に書いてあります。')
   await expect(lines.filter({ hasText: /^学習のコード: / })).toHaveCount(1)
-  const state = lines.filter({ hasText: /^雛形の状況: / })
+  const state = lines.filter({ hasText: /^テンプレートの状況: / })
   await expect(state).toHaveCount(1)
-  expect(reason).toContain((await state.innerText()).replace('雛形の状況: ', ''))
+  expect(reason).toContain((await state.innerText()).replace('テンプレートの状況: ', ''))
   await expect(page.getByRole('region', { name: '確認' })).toContainText('直すところも')
   await note.getByRole('button', { name: 'コピーする' }).click()
   await expect(note.getByRole('button', { name: 'コピーしました' })).toBeVisible()
@@ -3390,13 +3390,13 @@ test('合う雛形の無い課題は, 複数選べる問いで形を書き, 書�
   const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
   expect(progress).toMatchObject({ state: 'done', next: null })
 
-  // 学習のコードまで進みたい人は, 案内のボタンから雛形の問いへ移り, 「式で組み立てる」に選び直せる
+  // 学習のコードまで進みたい人は, 案内のボタンからテンプレートの問いへ移り, 「式で組み立てる」に選び直せる
   await expect(note).toContainText('「式で組み立てる」に選び直すと')
-  await expect(note).toContainText('近い雛形から始めるときも、同じ問いで選び直せます。')
-  await note.getByRole('button', { name: '雛形を選び直す' }).click()
+  await expect(note).toContainText('近いテンプレートから始めるときも、同じ問いで選び直せます。')
+  await note.getByRole('button', { name: 'テンプレートを選び直す' }).click()
   await page.locator(`[id="field-${part}.role"]`).locator('input[value="compose"]').check()
   await expect(nextQuestion(page)).toContainText('式で使うものは何ですか')
-  // 選び直しても, 「合う雛形は無い」へ戻せば書き終えたままになる
+  // 選び直しても, 「合うテンプレートは無い」へ戻せば書き終えたままになる
   await page.locator(`[id="field-${part}.role"]`).locator('input[value="own"]').check()
   await expect(summary).toContainText('課題の形を書き終えました。')
   await page.getByRole('link', { name: '問題の設定' }).first().click()
@@ -3450,7 +3450,7 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     ).toHaveText(support.next)
   }
 
-  test('答えの全てに合う雛形がある課題では, 案内を出さない', async ({ page }) => {
+  test('答えの全てに合うテンプレートがある課題では, 案内を出さない', async ({ page }) => {
     const { note, support } = await shape(page, '表から来月の売上を出す', {
       keeps: ['answers'],
       materials: ['table'],
@@ -3462,10 +3462,10 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(note).toHaveCount(0)
   })
 
-  test('一部だけ合う課題では, 一緒に使えない材料を伝え, 近い雛形を選ぶと案内を閉じる', async ({
+  test('一部だけ合う課題では, 一緒に使えない入力データを伝え, 近いテンプレートを選ぶと案内を閉じる', async ({
     page,
   }) => {
-    const { note, support } = await shape(page, '点群と材料の表から部品の重さを出す', {
+    const { note, support } = await shape(page, '点群と入力データの表から部品の重さを出す', {
       keeps: ['answers'],
       materials: ['table', 'points'],
       shapes: ['value'],
@@ -3480,7 +3480,7 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(note).toHaveCount(0)
   })
 
-  test('合う雛形が無い課題では, 足りないものを伝え, 理由を繰り返さずに次の問いへ進む', async ({
+  test('合うテンプレートが無い課題では, 足りないものを伝え, 理由を繰り返さずに次の問いへ進む', async ({
     page,
   }) => {
     const { note, support } = await shape(page, '声を短いベクトルに圧縮する', {
@@ -3492,11 +3492,11 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     expect(support.status).toBe('missing')
     await expectShown(note, support)
     await expect(note).toContainText('「潜在ベクトル」')
-    // 雛形の問いは自動で決めず, 案内の文で「式で組み立てる」と「合う雛形は無い」を選び分けてもらう
+    // テンプレートの問いは自動で決めず, 案内の文で「式で組み立てる」と「合うテンプレートは無い」を選び分けてもらう
     await expect(note).toContainText('「式で組み立てる」を選びます')
-    await expect(note).toContainText('人が見たり聞いたりして決めるしかないなら、「合う雛形は無い」')
-    await expect(page.getByText(/「合う雛形は無い」が自動で入りました/)).toHaveCount(0)
-    await expect(page.getByText(/上の答えに近い雛形が無いので/)).toHaveCount(0)
+    await expect(note).toContainText('人が見たり聞いたりして決めるしかないなら、「合うテンプレートは無い」')
+    await expect(page.getByText(/「合うテンプレートは無い」が自動で入りました/)).toHaveCount(0)
+    await expect(page.getByText(/上の答えに近いテンプレートが無いので/)).toHaveCount(0)
   })
 
   test('狭い画面で画面より高い案内が出ても, 見出しから読める', async ({ page }) => {
@@ -3509,9 +3509,9 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     })
     expect(support.status).toBe('stages')
     await expect(note.getByRole('heading', { name: '学習のコードを書き出せるか' })).toBeInViewport()
-    // 残したいものは段によって違うので, 段ごとに出す
+    // 成果物は段によって違うので, 段ごとに出す
     const last = note.getByRole('list', { name: '段の分け方' }).getByRole('listitem').last()
-    await expect(last).toContainText('残したいもの: 良い解')
+    await expect(last).toContainText('成果物: 良い解')
     await expect(note.getByRole('button', { name: '段を足す欄へ' })).not.toBeInViewport()
   })
 
@@ -3569,7 +3569,7 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(note).toBeFocused()
     await expect(note.getByRole('heading', { name: '学習のコードを書き出せるか' })).toBeInViewport()
 
-    // 1 段目で出すものの形を種類だけにすると, 雛形が決まって案内が消える
+    // 1 段目で出すものの形を種類だけにすると, テンプレートが決まって案内が消える
     const role = (part: number) => page.locator(`[id="field-ml.parts.${part}.role"]`)
     const first = 'ml.parts.0.shapes'
     await note.getByRole('button', { name: /を選び直す$/ }).click()
@@ -3622,7 +3622,7 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(role(1)).toContainText('予測する')
     await expect(note).toHaveCount(0)
 
-    // 領域の雛形は「一から学習」だけを書き出せる
+    // 領域のテンプレートは「一から学習」だけを書き出せる
     for (const [id, value] of [
       [`${second}.unit`, 'pair'],
       [`${second}.method`, 'scratch'],
@@ -3681,7 +3681,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await forward()
   await (await asked('ml.use')).getByLabel('はい').check()
 
-  // 1 段目. 近い雛形が無いので, 「式で組み立てる」と「合う雛形は無い」から選ぶ
+  // 1 段目. 近いテンプレートが無いので, 「式で組み立てる」と「合うテンプレートは無い」から選ぶ
   const first = 'ml.parts.0'
   await pick(`${first}.keeps`, ['representation'])
   await fill(`${first}.receives`, '話し声の録音')
@@ -3732,7 +3732,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await pick(`${second}.clues`, ['self'])
   await (await asked(`${second}.role`)).locator('input[value="own"]').check()
   await pick(`${second}.builds`, ['scratch'])
-  // 2 段目も合う雛形が無いと決まると, 答えた問いは言葉の 1 行に畳む
+  // 2 段目も合うテンプレートが無いと決まると, 答えた問いは言葉の 1 行に畳む
   await expect(
     page.getByRole('button', {
       name: /ほかの段から何を受け取りますか、答え: 「潜在空間」の表現 \(固定して入力に\)、/,
@@ -3768,7 +3768,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   )
 })
 
-// 普通の予測の人の手間を増やさない: 型のカードを押すと, 手元に残したいもの, 材料, 出すものの形,
+// 普通の予測の人の手間を増やさない: 型のカードを押すと, 成果物, 入力データ, 出すものの形,
 // 手がかりを聞かず, 列や先の長さなど, 型だけでは決まらない問いだけを聞いて書き出せる
 test('普通の予測は, 型のカードを押すと部品の問いを聞かずに, 列の問いだけで書き出せる', async ({
   page,

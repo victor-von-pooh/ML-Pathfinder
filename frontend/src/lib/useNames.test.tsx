@@ -91,7 +91,7 @@ it('意思決定の欄の名前は, 型ごとの名前を先に引き, 無けれ
   const wrapper = wrapperWith(() =>
     Promise.resolve({
       ...EMPTY,
-      decision_fields: { budget: '行動する件数の上限', positive: '当たりのクラス' },
+      decision_fields: { budget: '行動する件数の上限', positive: '陽性クラス' },
       decision_type_fields: { treat: { budget: '配る数の上限' } },
     }),
   )
@@ -99,6 +99,6 @@ it('意思決定の欄の名前は, 型ごとの名前を先に引き, 無けれ
   expect(result.current('budget', 'treat')).toBe('budget')
   await waitFor(() => expect(result.current('budget', 'treat')).toBe('配る数の上限'))
   expect(result.current('budget')).toBe('行動する件数の上限')
-  expect(result.current('positive', 'treat')).toBe('当たりのクラス')
+  expect(result.current('positive', 'treat')).toBe('陽性クラス')
   expect(result.current('toString', 'toString')).toBe('toString')
 })

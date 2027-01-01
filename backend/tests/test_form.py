@@ -12,20 +12,20 @@ from ml_pathfinder.app import create_app
 # テストのトークン
 TOKEN = "test-token"
 
-# 数枚の撮影から 3D を 1 回で出すモデルの課題. 近い雛形はあるが, 答えの
-# 全てを使う雛形は無い
+# 数枚の撮影から 3D を 1 回で出すモデルの課題. 近いテンプレートはあるが, 答えの
+# 全てを使うテンプレートは無い
 SCENE = {"keeps": ["scene", "model"], "materials": ["capture"],
          "shapes": ["three_d"], "clues": ["formula"]}
 
-# 音声の潜在空間の課題. 近い雛形も無い
+# 音声の潜在空間の課題. 近いテンプレートも無い
 LATENT = {"keeps": ["representation"], "materials": ["wave"],
           "shapes": ["latent"], "clues": ["self"]}
 
-# 決まった手順で図面を作る, 学ばない課題. 近い雛形も無い
+# 決まった手順で図面を作る, 学ばない課題. 近いテンプレートも無い
 RULED = {"keeps": ["answers"], "materials": ["drawing"],
          "shapes": ["drawing"], "clues": ["unlearned"]}
 
-# 表のクラス分類の課題. 答えの全てを使う雛形が 1 つある
+# 表のクラス分類の課題. 答えの全てを使うテンプレートが 1 つある
 CLASSIFY = {"keeps": ["answers"], "materials": ["table"],
             "shapes": ["class"], "clues": ["labels"]}
 
@@ -202,7 +202,7 @@ def question(view: dict[str, Any], key: str) -> dict[str, Any]:
 
 def test_own_problem_finishes(client: TestClient) -> None:
     """
-    合う雛形の無い課題は, 必須の問いに答え終えると済みになり, 書き出しや
+    合うテンプレートの無い課題は, 必須の問いに答え終えると済みになり, 書き出しや
     直すところを促さないことを確かめる関数
 
     Parameters
@@ -214,7 +214,7 @@ def test_own_problem_finishes(client: TestClient) -> None:
     ----------
     None
     """
-    # 近い雛形があるうちは役割が自動で入らず, 使わない答えを添えて聞く
+    # 近いテンプレートがあるうちは役割が自動で入らず, 使わない答えを添えて聞く
     url = started(client)
     asked = shaped(client, url, SCENE, what="場面の 3D")
     role = question(asked, "ml.parts.0.role")
@@ -222,7 +222,7 @@ def test_own_problem_finishes(client: TestClient) -> None:
     assert "数式や観測の仕組み" in role["choices"][0]["note"]
     assert not asked["own"]
 
-    # 合う雛形は無いと答えると, 残りの必須の問いに答えるまで途中
+    # 合うテンプレートは無いと答えると, 残りの必須の問いに答えるまで途中
     chosen = reply(client, url, {"ml.parts.0.role": OWN})
     assert chosen["own"] and not chosen["written"] and not chosen["ready"]
     assert chosen["part_types"][0]["types"] == []
@@ -260,7 +260,7 @@ def test_own_summary_by_problem(client: TestClient) -> None:
     ----------
     None
     """
-    # 学ばない課題では, 合う雛形は無いが自動で入る
+    # 学ばない課題では, 合うテンプレートは無いが自動で入る
     url = started(client)
     shaped(client, url, RULED, what="図面")
     view = reply(client, url, {"ml.parts.0.baseline": "今の図面",
@@ -283,7 +283,7 @@ def test_own_summary_by_problem(client: TestClient) -> None:
 
 def test_own_problem_with_error(client: TestClient) -> None:
     """
-    合う雛形の無い課題に直すところが残れば済みにせず, 直しても書き出せない
+    合うテンプレートの無い課題に直すところが残れば済みにせず, 直しても書き出せない
     ので「書き出せる」と言わないことを確かめる関数
 
     Parameters
@@ -340,7 +340,7 @@ def test_support_returned(client: TestClient) -> None:
 
     # 要約の文にも同じ理由が入るので, 画面は最後の案内で繰り返さない
     assert "潜在ベクトル" in support["text"]
-    assert any("潜在ベクトル" in text and "雛形" in text
+    assert any("潜在ベクトル" in text and "テンプレート" in text
                for text in view["summary"])
 
     # 段に分けると段ごとの値だけになり, 答えていない段は無い
@@ -367,7 +367,7 @@ def test_support_with_derived_role(client: TestClient) -> None:
     ----------
     None
     """
-    # 1 つの雛形にある形でも, 学ぶ出力は 1 つだけ
+    # 1 つのテンプレートにある形でも, 学ぶ出力は 1 つだけ
     url = started(client)
     view = shaped(client, url, BOTH)
     role = next(item for item in view["questions"]
@@ -381,8 +381,8 @@ def test_support_with_derived_role(client: TestClient) -> None:
 
 def test_role_replaced_from_form(client: TestClient) -> None:
     """
-    観測から動作を決める役割を先に選び, 部品の答えで雛形の役割に替わると,
-    残したいものと役割の両方に自動の印が付くことを確かめる関数
+    観測から動作を決める役割を先に選び, 部品の答えでテンプレートの役割に替わると,
+    成果物と役割の両方に自動の印が付くことを確かめる関数
 
     Parameters
     ----------
@@ -424,7 +424,7 @@ def test_role_filled_from_form(client: TestClient) -> None:
     ----------
     None
     """
-    # 答えの全てを使う雛形が 1 つ
+    # 答えの全てを使うテンプレートが 1 つ
     url = started(client)
     view = shaped(client, url, CLASSIFY)
     role = question(view, "ml.parts.0.role")
@@ -443,13 +443,13 @@ def test_role_filled_from_form(client: TestClient) -> None:
                      "ml.parts.0.role")
     assert again["value"] == "predict" and not again["derived"]
 
-    # 近い雛形も無い課題は, 式で組み立てるか合う雛形は無いかを選んでもらう
+    # 近いテンプレートも無い課題は, 式で組み立てるか合うテンプレートは無いかを選んでもらう
     latent = started(client)
     own = question(shaped(client, latent, LATENT), "ml.parts.0.role")
     assert own["value"] is None and not own["derived"]
     assert [item["value"] for item in own["choices"]] == ["compose", OWN]
 
-    # 学ばない課題では, 合う雛形は無いが自動で入る. 理由の案内も必ず付く
+    # 学ばない課題では, 合うテンプレートは無いが自動で入る. 理由の案内も必ず付く
     ruled = shaped(client, started(client), RULED)
     settled = question(ruled, "ml.parts.0.role")
     assert settled["value"] == OWN and settled["derived"]
@@ -458,7 +458,7 @@ def test_role_filled_from_form(client: TestClient) -> None:
 
 def test_type_removed(client: TestClient) -> None:
     """
-    型を選ぶと手元に残したいものが自動で決まり, 型を外すと部品の問いから
+    型を選ぶと成果物が自動で決まり, 型を外すと部品の問いから
     書き始められることを確かめる関数
 
     Parameters
@@ -488,7 +488,7 @@ def test_type_removed(client: TestClient) -> None:
 
 def test_own_parts_finish(client: TestClient) -> None:
     """
-    合う雛形の無い段だけの問題は, 列のつなぎを聞かず, ほかの段から受け取る
+    合うテンプレートの無い段だけの問題は, 列のつなぎを聞かず, ほかの段から受け取る
     ものを書いて全ての段を終えると済みになることを確かめる関数
 
     Parameters
@@ -500,7 +500,7 @@ def test_own_parts_finish(client: TestClient) -> None:
     ----------
     None
     """
-    # 合う雛形の無い段の後ろにも段を足せる
+    # 合うテンプレートの無い段の後ろにも段を足せる
     url = started(client)
     first = shaped(client, url, LATENT, what="声の潜在空間",
                    baseline="乱数の表現", role=OWN)
@@ -544,7 +544,7 @@ def test_own_part_beside_template(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    合う雛形の無い段と雛形のある段が並ぶ問題は, 雛形のある段の書き出しだけを
+    合うテンプレートの無い段とテンプレートのある段が並ぶ問題は, テンプレートのある段の書き出しだけを
     促し, 書き出すと全体が済みになることを確かめる関数
 
     Parameters
@@ -571,12 +571,12 @@ def test_own_part_beside_template(
                                      for item in view["questions"]]
     assert progress(client, url, "1 段目")["state"] == "done"
 
-    # 次にすることは, 雛形のある段の問い
+    # 次にすることは, テンプレートのある段の問い
     whole = progress(client, url)
     assert whole["state"] == "none"
     assert whole["next"]["part"] == "判定"
 
-    # 雛形のある段の答えがそろうと書き出せて, 書き出すと全体が済み
+    # テンプレートのある段の答えがそろうと書き出せて, 書き出すと全体が済み
     table = tmp_path / "voice.csv"
     table.write_text("".join(
         ["pitch,power,speaker\n"]
@@ -602,7 +602,7 @@ def test_own_part_beside_template(
 
 def test_part_receives_any(client: TestClient) -> None:
     """
-    合う雛形の無い段は, ほかの段から表現やモデルを受け取ることを書けて,
+    合うテンプレートの無い段は, ほかの段から表現やモデルを受け取ることを書けて,
     何も受け取らなくても終えられることを確かめる関数
 
     Parameters
@@ -660,7 +660,7 @@ def test_part_receives_any(client: TestClient) -> None:
 
 def test_link_asked_for_columns(client: TestClient) -> None:
     """
-    雛形のある段が続けば列のつなぎを必ず聞き, 後ろの段に合う雛形が無くなれば,
+    テンプレートのある段が続けば列のつなぎを必ず聞き, 後ろの段に合うテンプレートが無くなれば,
     何でも書ける問いに替えることを確かめる関数
 
     Parameters
@@ -672,7 +672,7 @@ def test_link_asked_for_columns(client: TestClient) -> None:
     ----------
     None
     """
-    # 前の段も後ろの段も, 列の予測の雛形
+    # 前の段も後ろの段も, 列の予測のテンプレート
     view = client.post("/api/problems",
                        json={"example": FORECAST_SAMPLE}).json()
     url = f"/api/problems/{view['id']}"
@@ -682,7 +682,7 @@ def test_link_asked_for_columns(client: TestClient) -> None:
     assert "ml.parts.1.from" in [item["id"] for item in view["findings"]
                                  if item["level"] == "error"]
 
-    # 合う雛形が無い段になると, つなぎで止まらない
+    # 合うテンプレートが無い段になると, つなぎで止まらない
     view = shaped(client, url, LATENT, part=1, role=OWN)
     ids = [item["id"] for item in view["questions"]]
     assert "ml.parts.1.uses" in ids and "ml.parts.1.from" not in ids
@@ -691,7 +691,7 @@ def test_link_asked_for_columns(client: TestClient) -> None:
 
 def test_role_asked_before_data(client: TestClient) -> None:
     """
-    雛形を選ぶ問いが残る間は, 次にすることでデータを選ぶように言わないことを
+    テンプレートを選ぶ問いが残る間は, 次にすることでデータを選ぶように言わないことを
     確かめる関数
 
     Parameters
@@ -703,7 +703,7 @@ def test_role_asked_before_data(client: TestClient) -> None:
     ----------
     None
     """
-    # 材料が数式や制約だけの割り当ての課題は, データを使わないことがある
+    # 入力データが数式や制約だけの割り当ての課題は, データを使わないことがある
     url = started(client)
     view = shaped(client, url, {"keeps": ["solution"], "materials": ["rules"],
                                 "shapes": ["assignment"],

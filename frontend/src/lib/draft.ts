@@ -56,7 +56,7 @@ export function splitLines(text: string): string[] {
     .filter(Boolean)
 }
 
-/** 保存した要因と打ち手を, 形を確かめて行の並びに (崩れた行は除く) */
+/** 保存した要因と施策を, 形を確かめて行の並びに (崩れた行は除く) */
 export function toLevers(value: unknown): Lever[] {
   if (!Array.isArray(value)) return []
   return value
@@ -74,8 +74,8 @@ export function oneLine(text: string): string {
 }
 
 /**
- * 4 の節の「何を決めますか」で選べる, 3 の節の打ち手の文. 機械学習で手伝う行を先に並べ, 改行は
- * 空白にそろえる. 空の打ち手は出さず, 同じ文の打ち手は 1 つにする
+ * 4 の節の「何を決めますか」で選べる, 3 の節の施策の文. 機械学習で手伝う行を先に並べ, 改行は
+ * 空白にそろえる. 空の施策は出さず, 同じ文の施策は 1 つにする
  */
 export function leverChoices(value: unknown): string[] {
   const rows = toLevers(value)

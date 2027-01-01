@@ -1001,7 +1001,7 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     view: Optional[dict[str, Any]]
         text (モデルの名前と層の言い方), revision (配布元での変更の番号. 無け
         れば None), kind_name (モデルに渡すデータの種類の名前), example (その層
-        から組む雛形の名前. 今の答えと入れたデータで記録を使わなければ None),
+        から組むテンプレートの名前. 今の答えと入れたデータで記録を使わなければ None),
         drafted (データの分析の手順の下書きも, その層に合わせて作るか. 記録を
         使わないか, レシピを反映してあれば偽). 記録が無いか, 読めなければ None
     """
@@ -1062,7 +1062,7 @@ def problem_view(
     problem: dict[str, Any]
         問題の設定
     with_requires: bool = True
-        要る機能と入れ方, 残っている直すところ, 列の予測の雛形の候補を含める
+        要る機能と入れ方, 残っている直すところ, 列の予測のテンプレートの候補を含める
         場合は True (一覧
         では使わないので False. ML-Found の読み込みとデータの分析を一覧で
         起こさないため)
@@ -1134,7 +1134,7 @@ def problem_view(
         "findings": findings,
         "summary": made(failed, "summary", "要約", [], summary_of, problem),
         **whole,
-        # 合う雛形の無い問題は, 書き終えても後続の段階に渡す物が無い
+        # 合うテンプレートの無い問題は, 書き終えても後続の段階に渡す物が無い
         "ready": not failed and not whole["own"] and (
             all(part["handoff"] is not None for part in parts)
             if chained else whole["handoff"] is not None),
@@ -1183,7 +1183,7 @@ def reread_parts(problem: dict[str, Any]) -> list[dict[str, Any]]:
     """
     入れたデータの読み直しが要る段を返す関数
 
-    時刻の列や材料のように, データの読み方に効く答えが, データを入れた後に
+    時刻の列や入力データのように, データの読み方に効く答えが, データを入れた後に
     変わった段. 読み直すまでは, 前の答えで読んだ列や時刻の間隔のまま
 
     Parameters
@@ -1251,10 +1251,10 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     """
     他の答えから自動で決まった答えの, 問いの識別子を返す関数
 
-    課題の形の答えの全てを使う雛形が 1 つなら, ML-Quest が役割を自動で入れる.
-    近い雛形も無い, 学ばない課題では「合う雛形は無い」が入る. 反対に, 型か役
-    割から先に答えた段では, 手元に残したいものが役割から決まる. 観測から動作
-    を決める役割は, 部品の答えで雛形が決まると, その雛形の役割に替わる. 答え
+    課題の形の答えの全てを使うテンプレートが 1 つなら, ML-Quest が役割を自動で入れる.
+    近いテンプレートも無い, 学ばない課題では「合うテンプレートは無い」が入る. 反対に, 型か役
+    割から先に答えた段では, 成果物が役割から決まる. 観測から動作
+    を決める役割は, 部品の答えでテンプレートが決まると, そのテンプレートの役割に替わる. 答え
     た覚えの無い答えが入っている理由を, 画面で伝えるため
 
     Parameters
@@ -1265,7 +1265,7 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     Returns
     ----------
     ids: set[str]
-        役割と, 手元に残したいもののうち, 自動で決まった問いの識別子
+        役割と, 成果物のうち, 自動で決まった問いの識別子
     """
     # 役割は, ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
     # 直した役割は, 記録と違うか記録が無い. 観測から動作を決める役割から替
@@ -1344,7 +1344,7 @@ def part_view(
     index: int
         段の番号
     with_requires: bool
-        要る機能, 残っている直すところ, 列の予測の雛形の候補を含める場合は
+        要る機能, 残っている直すところ, 列の予測のテンプレートの候補を含める場合は
         True
     failed: Optional[list[dict[str, str]]] = None
         渡すと, 作れない値があっても例外にせず, ここに記録して代わりの値で
@@ -1354,7 +1354,7 @@ def part_view(
     ----------
     view: dict[str, Any]
         index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
-        段か), own (合う雛形が無い段か), support (課題の形の答えで学習の
+        段か), own (合うテンプレートが無い段か), support (課題の形の答えで学習の
         コードを書き出せるか. support_of の結果), handoff, handoff_error,
         exportable, export_error, skeleton_type, data_table, data_needed
         (データの分析の段階が要るか. ML-Quest の stage_needs),
@@ -1406,7 +1406,7 @@ def part_view(
         "name": name,
         "final": index == len(problem["ml"]["parts"]) - 1 if chained
         else True,
-        "own": made(failed, "own", f"{head}雛形があるかの確認", False,
+        "own": made(failed, "own", f"{head}テンプレートがあるかの確認", False,
                     ml_quest.is_own, single),
         "support": made(failed, "support",
                         f"{head}学習のコードを書き出せるかの説明", None,
@@ -1424,7 +1424,7 @@ def part_view(
                             f"{head}データの分析が要るかの確認", True,
                             data_needed_of, single),
         "column_examples": (
-            made(failed, "column_examples", f"{head}モデルの雛形の候補", {},
+            made(failed, "column_examples", f"{head}モデルのテンプレートの候補", {},
                  column_examples_of, single)
             if with_requires else {}),
         "open_errors": moved_ids(remaining, problem, index),
@@ -1471,7 +1471,7 @@ def support_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     support: Optional[dict[str, Any]]
-        form_support の結果 (残したいもの, 出すものの形, 手がかりの 3 つに
+        form_support の結果 (成果物, 出すものの形, 手がかりの 3 つに
         答えるまでは None)
     """
     support: Optional[dict[str, Any]] = ml_quest.form_support(problem)
@@ -1653,17 +1653,17 @@ def data_table_of(problem: dict[str, Any]) -> bool:
         return False
 
 
-# 列の予測の雛形を引く入力の種類 (画面に候補を出す順. ML-Quest の雛形の表に
+# 列の予測のテンプレートを引く入力の種類 (画面に候補を出す順. ML-Quest のテンプレートの表に
 # ある種類を全て並べる)
 EXAMPLE_KINDS = ("table", "image", "text", "audio", "pointcloud")
 
 
 def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     """
-    一から学習するか既製の重みを元に学ぶ列の予測で, データセットの入力の
-    種類ごとのモデルの作成の雛形の名前を返す関数
+    一から学習するか学習済みの重みを元に学ぶ列の予測で, データセットの入力の
+    種類ごとのモデルの作成のテンプレートの名前を返す関数
 
-    列の予測の雛形は, 入力の種類 (EXAMPLE_KINDS) が決まる書き出した
+    列の予測のテンプレートは, 入力の種類 (EXAMPLE_KINDS) が決まる書き出した
     データセットから, モデルの作成・選定の段階が選ぶ (ML-Quest の
     column_model_example).
     問題の設定の画面は, 入力の種類ごとの候補を出す
@@ -2155,7 +2155,7 @@ def browse(path: str = "~") -> dict[str, Any]:
 
 
 # 骨組みの書き出しが必ず書く, 学習のプロジェクトの目印のファイル
-# (train.yaml. bundle.yaml は, 選べなくなった「既製のモデルをそのまま」の
+# (train.yaml. bundle.yaml は, 選べなくなった「学習済みのモデルをそのまま」の
 # 作り方で前に書き出したプロジェクトの目印. 古い問題の書き出しの記録を,
 # 書き出していないと読まないため)
 PROJECT_FILES = ("configs/default/train.yaml",
@@ -2787,12 +2787,12 @@ def get_progress(
     ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
     書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
-    答えか材料が変わったかから決める. 書き出した答えのままでも, 答えていない必須の
+    答えか入力データが変わったかから決める. 書き出した答えのままでも, 答えていない必須の
     問いが残れば partial にする (with_left). 問題の設定の段階は全ての問題で要り, 前提の
     物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
     機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
     答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ).
-    合う雛形の無い問題も書き出さないので, 書き終えたら done を返す
+    合うテンプレートの無い問題も書き出さないので, 書き終えたら done を返す
     (own_state)
 
     Parameters
@@ -2907,7 +2907,7 @@ def restart_text(
     single: dict[str, Any], items: list[dict[str, Any]], part: int
 ) -> str:
     """
-    合う雛形の無い問題か段で, 「式で組み立てる」に選び直すと書き出せることの
+    合うテンプレートの無い問題か段で, 「式で組み立てる」に選び直すと書き出せることの
     文を返す関数
 
     ここで終わりと受け取られないように, 問題の画面の終わりの案内と同じことを
@@ -2946,7 +2946,7 @@ def restart_text(
 
 def own_state(waiting: bool, restart: str) -> tuple[str, str]:
     """
-    合う雛形の無い問題か段の, 問題の設定の段階の状態と短い文を決める関数
+    合うテンプレートの無い問題か段の, 問題の設定の段階の状態と短い文を決める関数
 
     学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 必須の問い
     に答え終わり, 直すところも無ければ, 問題の設定はここで終わる
@@ -2963,7 +2963,7 @@ def own_state(waiting: bool, restart: str) -> tuple[str, str]:
     result: tuple[str, str]
         状態 (none, done) と短い文
     """
-    # 合う雛形があっても「合う雛形は無い」を選べるので, 理由は言わない
+    # 合うテンプレートがあっても「合うテンプレートは無い」を選べるので, 理由は言わない
     ending = (f"{restart}今のままなら、書き出しません。" if restart
               else "学習のコードは書き出しません。")
     result = (("none", "残りの問いに答え、直すところを直すと、課題の形を書き"
@@ -3136,7 +3136,7 @@ def chained_progress(
     次にすることは, 状態を決めた段の問い, データ, 直すところ, 書き出しと, 段に
     関係のない問いから決める (他の段の答えていない問いとデータは, その段で出す).
     ただし段を選んでいなければ, 答えの組で書き出せない段があるとき, 次にする
-    ことだけはその段で決める (答えを進めても書き出せないため). 合う雛形の
+    ことだけはその段で決める (答えを進めても書き出せないため). 合うテンプレートの
     無い段は書き出しを見ずに, 書き終えたかだけを見る (own_state. この段の
     ために全体が済まないことが無いように)
 
@@ -3425,7 +3425,7 @@ def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
     作り方の答えが選べなくなった作り方なら, 選び直すよう伝える短い文を返す
     関数
 
-    選べなくなった作り方 (規則, 既製のモデルをそのまま) の答えが残った古い
+    選べなくなった作り方 (規則, 学習済みのモデルをそのまま) の答えが残った古い
     問題は, 前に書き出した学習のプロジェクトがあっても後ろの段階へ渡せない.
     ML-Studio のバーが問題の設定の段階を済みと読んで飛ばさないよう, 進捗の
     状態を決める前に見る. 選べなくなった作り方の組は ML-Quest の
@@ -3613,7 +3613,7 @@ def part_step(
         data_needed_of, current, part
     ):
         data = None
-    # 雛形を選ぶ問いが残る間は, データが要るかがまだ決まらないので, 指さずに
+    # テンプレートを選ぶ問いが残る間は, データが要るかがまだ決まらないので, 指さずに
     # 問いに答えてもらう (式で組み立てる課題は, データが無くてもよい)
     if any(item["id"].endswith(".role") and waiting(item) for item in items):
         data = None
@@ -3707,7 +3707,7 @@ def part_step(
                 "path": section_path(base, data["section"], part)}
     if left is not None:
         return answer_step(left)
-    # 機械学習を使わない問題と, 合う雛形の無い問題は書き出さない. 直すところ
+    # 機械学習を使わない問題と, 合うテンプレートの無い問題は書き出さない. 直すところ
     # が残れば直して終える
     if ml_quest.get_value(current, "ml.use") is False or (
         part is None and ml_quest.is_own(current)
@@ -3725,10 +3725,10 @@ def part_step(
                     "detail": "確認で出た直すところを直すと書き出せます。",
                     "path": error_path(base, current, items)}
     else:
-        # 段に分けた問題は, 雛形を組めても直すところが残れば先に直す (前の段
+        # 段に分けた問題は, テンプレートを組めても直すところが残れば先に直す (前の段
         # とのつなぎや最終の答えの直すところを残して書き出すと, 段をつないだ
         # 推論で食い違うため)
-        # 合う雛形の無い段は書き出さないので, 書き終えることだけを言う
+        # 合うテンプレートの無い段は書き出さないので, 書き終えることだけを言う
         single = scoped(current, part)
         own_part = ml_quest.is_own(single)
         blocked = ml_quest.project_error(single) is not None
@@ -3776,7 +3776,7 @@ def part_step(
                 "path": export}
     if state == "stale":
         return {"label": "書き出し直す",
-                "detail": ("書き出した後に、答えか一緒に使う材料が変わり"
+                "detail": ("書き出した後に、答えか一緒に使う入力データが変わり"
                            "ました。"),
                 "path": export}
 
@@ -3784,14 +3784,14 @@ def part_step(
 
 
 # 書き出した学習のコードが古いときの文 (画面の書き出し直すボタンの説明にも使う).
-# 材料はデータの分析の段階で足すので, 答えを変えていなくても古くなる
+# 入力データはデータの分析の段階で足すので, 答えを変えていなくても古くなる
 STALE = {
     ml_quest.OUTDATED_ANSWERS: (
         "学習のプロジェクトを書き出した後に問題の答えが変わりました。書き出し直"
         "すと、後続の段階が新しい答えを使えます。"
     ),
     ml_quest.OUTDATED_MATERIALS: (
-        "学習のプロジェクトを書き出した後に、データの分析で一緒に使う材料を足した"
+        "学習のプロジェクトを書き出した後に、データの分析で一緒に使う入力データを足した"
         "か外しました。書き出し直すと、学習のコードに反映されます。"
     ),
 }
@@ -3809,7 +3809,7 @@ def copy_state(
     store: Store, problem_id: str, current: dict[str, Any], path: Path
 ) -> tuple[str, str]:
     """
-    学習のプロジェクトの problem.yaml のコピーと, 今の問題の答えと材料を比べる
+    学習のプロジェクトの problem.yaml のコピーと, 今の問題の答えと入力データを比べる
     関数
 
     Parameters
@@ -3847,7 +3847,7 @@ def copy_state(
         ).resolve():
             return "none", OTHER
         changed = ml_quest.outdated_code(copy, current)
-        # 材料を足すと書き出しを断られる問題 (コードを自分で書く人は, 材料を足し
+        # 入力データを足すと書き出しを断られる問題 (コードを自分で書く人は, 入力データを足し
         # たまま進める) では, 書き出し直せないので古いと出さない
         if (changed == ml_quest.OUTDATED_MATERIALS
                 and ml_quest.project_error(current) is not None):
@@ -4157,7 +4157,7 @@ def choose_type(
     """
     段の型を選んで, 型の答えをまとめて入れる関数 (ML-Quest の apply_type)
 
-    型を外すと, 型が入れた役割も消す. 役割が残ると, 手元に残したいもの, 材料,
+    型を外すと, 型が入れた役割も消す. 役割が残ると, 成果物, 入力データ,
     出すものの形, 手がかりを順に聞かず, 選んだ型と違う課題を書き始められない
     ため. 他の答えは残し, 型を選び直すと役割も入り直す
 

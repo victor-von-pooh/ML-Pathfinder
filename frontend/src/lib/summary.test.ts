@@ -57,7 +57,7 @@ describe('answerSummary', () => {
     )
   })
 
-  it('列と打ち手の並びは「、」でつなぎ, 形の決まらない答えは「回答済み」にする', () => {
+  it('列と施策の並びは「、」でつなぎ, 形の決まらない答えは「回答済み」にする', () => {
     expect(answerSummary({ ...BASE, kind: 'columns', value: ['store', 'item'] })).toBe(
       'store、item',
     )

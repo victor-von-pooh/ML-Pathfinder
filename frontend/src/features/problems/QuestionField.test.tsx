@@ -304,7 +304,7 @@ describe('QuestionField', () => {
     vi.unstubAllGlobals()
   })
 
-  describe('決めることを打ち手から選ぶ', () => {
+  describe('決めることを施策から選ぶ', () => {
     const what: Question = {
       ...OUTPUT,
       id: 'action.what',
@@ -333,13 +333,13 @@ describe('QuestionField', () => {
       vi.unstubAllGlobals()
     })
 
-    it('打ち手が無ければ, 文の欄だけを出す', () => {
+    it('施策が無ければ, 文の欄だけを出す', () => {
       render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={[]} />)
       expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
       expect(box()).toHaveValue('')
     })
 
-    it('打ち手と「自分で書く」を並べ, 選ぶと書きかけとして欄に入れ, 「確定」で保存する', () => {
+    it('施策と「自分で書く」を並べ, 選ぶと書きかけとして欄に入れ, 「確定」で保存する', () => {
       const onAnswer = vi.fn()
       render(<QuestionField question={what} {...props} onAnswer={onAnswer} levers={LEVERS} />)
       const radios = screen.getAllByRole('radio')
@@ -361,7 +361,7 @@ describe('QuestionField', () => {
       expect(checked()).toEqual([])
     })
 
-    it('打ち手の文のまま確定すると, 確定した後も, その打ち手を選んだ形にする', () => {
+    it('施策の文のまま確定すると, 確定した後も, その施策を選んだ形にする', () => {
       const onAnswer = vi.fn()
       const { rerender } = render(
         <QuestionField question={what} {...props} onAnswer={onAnswer} levers={LEVERS} />,
@@ -381,7 +381,7 @@ describe('QuestionField', () => {
       expect(checked()).toEqual([LEVERS[1]])
     })
 
-    it('「自分で書く」は, 打ち手の文を空にし, 自分で書いた文は残して欄にフォーカスを移す', () => {
+    it('「自分で書く」は, 施策の文を空にし, 自分で書いた文は残して欄にフォーカスを移す', () => {
       render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
       expect(box()).toHaveValue(LEVERS[1])
@@ -395,26 +395,26 @@ describe('QuestionField', () => {
       expect(box()).toHaveValue('自分の文')
     })
 
-    it('自分で書いた文があるときに打ち手を選ぶと, 確認してから替える', () => {
+    it('自分で書いた文があるときに施策を選ぶと, 確認してから替える', () => {
       const ask = vi.fn(() => false)
       vi.stubGlobal('confirm', ask)
       render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
       fireEvent.change(box(), { target: { value: '自分の文' } })
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
-      expect(ask).toHaveBeenCalledWith('書いた文を捨てて、打ち手の文に替えますか。')
+      expect(ask).toHaveBeenCalledWith('書いた文を捨てて、施策の文に替えますか。')
       expect(box()).toHaveValue('自分の文')
       expect(checked()).toEqual([])
       ask.mockReturnValue(true)
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
       expect(box()).toHaveValue(LEVERS[0])
-      // 打ち手の文から別の打ち手へ替えるときは確認しない
+      // 施策の文から別の施策へ替えるときは確認しない
       ask.mockClear()
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
       expect(ask).not.toHaveBeenCalled()
       expect(box()).toHaveValue(LEVERS[1])
     })
 
-    it('答えがあれば今の答えを出し, 打ち手と同じ文のときだけ, その打ち手を選んだ形にする', () => {
+    it('答えがあれば今の答えを出し, 施策と同じ文のときだけ, その施策を選んだ形にする', () => {
       render(
         <QuestionField
           question={{ ...what, value: '傘を持っていくか', answered: true }}
@@ -426,7 +426,7 @@ describe('QuestionField', () => {
       expect(box()).toHaveValue('傘を持っていくか')
       expect(checked()).toEqual([])
       cleanup()
-      // 改行の入った打ち手の答えも, 1 行の欄では空白にそろえて同じ文と見る
+      // 改行の入った施策の答えも, 1 行の欄では空白にそろえて同じ文と見る
       render(
         <QuestionField
           question={{ ...what, value: '前の日の天気予報を\n見る習慣を付ける', answered: true }}
@@ -446,7 +446,7 @@ describe('QuestionField', () => {
         />,
       )
       expect(checked()).toEqual([LEVERS[1]])
-      // 確定した答えから別の打ち手を選ぶと, 書きかけとして欄に入れる (保存は「確定」で)
+      // 確定した答えから別の施策を選ぶと, 書きかけとして欄に入れる (保存は「確定」で)
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[0] }))
       expect(box()).toHaveValue(LEVERS[0])
       expect(checked()).toEqual([LEVERS[0]])
@@ -488,7 +488,7 @@ describe('QuestionField', () => {
       expect(checked()).toEqual([LEVERS[0]])
     })
 
-    it('残した書きかけが打ち手の文なら, 開き直したときに, その打ち手を選んだ形にする', () => {
+    it('残した書きかけが施策の文なら, 開き直したときに, その施策を選んだ形にする', () => {
       localStorage.setItem(
         'pathfinder-draft:aaaaaaaaaaaa:action.what',
         JSON.stringify({ text: LEVERS[0], base: '' }),

@@ -89,10 +89,10 @@ import { GraphDialog } from './GraphDialog'
 import { ShapeDialog } from './ShapeDialog'
 import { SupportNote, TemplateNotes } from './SupportNote'
 
-/** 雛形を決める部品の問い (手元に残したいものは必須なので, いつも ① に出る) */
+/** テンプレートを決める部品の問い (成果物は必須なので, いつも ① に出る) */
 const SHAPE_ID = /^ml\.parts\.\d+\.(receives|materials|shapes|clues)$/
 
-/** 任意の問いのうち, 答えから合う雛形を選ぶもの (受け取るものは, 雛形を選ぶのには使わない) */
+/** 任意の問いのうち, 答えから合うテンプレートを選ぶもの (受け取るものは, テンプレートを選ぶのには使わない) */
 const PICK_ID = /^ml\.parts\.\d+\.(materials|shapes|clues)$/
 
 /** 節の数 (ML-Quest の SECTIONS) */
@@ -114,7 +114,7 @@ function askedSection(text: string | null): number | null {
 }
 
 /**
- * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 手元に残したいものの問いの下の案内.
+ * 課題の分解 (3 の節) で機械学習で手伝う行が 2 つ以上あるときの, 成果物の問いの下の案内.
  * 1 つの段に書けるものは 1 つなので, 部品に答え始める前に, 段に分けるか別の問題で書くよう案内する
  */
 function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) {
@@ -180,8 +180,8 @@ function RoleParts({ onGo }: { onGo: () => void }) {
 
 /**
  * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
- * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合う雛形が
- * あるか無いかを案内に任せる. 「合う雛形は無い」が自動で入るのは, 近い雛形も無い, 学ばない課題だけなので, ふだんは
+ * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合うテンプレートが
+ * あるか無いかを案内に任せる. 「合うテンプレートは無い」が自動で入るのは, 近いテンプレートも無い, 学ばない課題だけなので, ふだんは
  * 案内が出ている. 案内が無いときは理由が分からないので, 入ったことだけを伝える
  */
 function DerivedRole({ question, explained }: { question: Question; explained: boolean }) {
@@ -190,21 +190,21 @@ function DerivedRole({ question, explained }: { question: Question; explained: b
     <p className="mt-2 text-xs text-ink-2">
       {question.value === OWN_ROLE
         ? explained
-          ? '上の理由で、「合う雛形は無い」が自動で入りました。'
-          : '「合う雛形は無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
-        : `${explained ? '' : '上の答えの全てを使う雛形があったので、'}この答えは自動で入りました。違うときは、選び直せます。`}
+          ? '上の理由で、「合うテンプレートは無い」が自動で入りました。'
+          : '「合うテンプレートは無い」が自動で入りました。学習のコードは書き出さず、書いた課題の形を残します。'
+        : `${explained ? '' : '上の答えの全てを使うテンプレートがあったので、'}この答えは自動で入りました。違うときは、選び直せます。`}
     </p>
   )
 }
 
 /**
- * 流れで問う任意の問いの, 「答えない」のボタンの上の文. 課題の形を書いている間 (雛形が決まる前と, 合う雛形
- * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う. 雛形が決まる前に, 雛形を選ぶのに使う問いでは,
+ * 流れで問う任意の問いの, 「答えない」のボタンの上の文. 課題の形を書いている間 (テンプレートが決まる前と, 合うテンプレート
+ * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う. テンプレートが決まる前に, テンプレートを選ぶのに使う問いでは,
  * そのことも言う (picking)
  */
 function askText(shaping: boolean, picking: boolean): string {
   return shaping
-    ? `任意の問いです。答えは、課題の形として残${picking ? 'り、合う雛形を選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
+    ? `任意の問いです。答えは、課題の形として残${picking ? 'り、合うテンプレートを選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
     : '任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。'
 }
 
@@ -1530,7 +1530,7 @@ export function ProblemPage() {
           ? 0
           : null
       // 機械学習を使わない問題は書き出さず, 要点の欄に終えたことか残りを出すので, ダイアログも通知も出さない
-      // 合う雛形の無い問題と段も同じ. データの読み直しが要る間も, 書き出せない理由を要点の欄に出す
+      // 合うテンプレートの無い問題と段も同じ. データの読み直しが要る間も, 書き出せない理由を要点の欄に出す
       const own = loaded.own === true || (index !== null && loaded.parts[index]?.own === true)
       const stale = loaded.reread?.some((item) => (item.part ?? 0) === index)
       if (loaded.uses_ml === false || own || stale) setExportMissed(null)
@@ -1627,7 +1627,7 @@ export function ProblemPage() {
         : q,
     )
   const here = visible.filter((q) => q.section === section)
-  // 型を選んだ段の, 型が答えを入れる問い. 手元に残したいものも, 型の役割から決まっていれば入れる
+  // 型を選んだ段の, 型が答えを入れる問い. 成果物も, 型の役割から決まっていれば入れる
   // (型を選んだ人には, 課題の部品の問いを出さないため)
   const typeKeysOf = ({ state }: PartTypePair, index: number) =>
     state.value === null
@@ -1638,7 +1638,7 @@ export function ProblemPage() {
             .filter((q) => q.derived && q.id === `ml.parts.${index}.keeps`)
             .map((q) => q.id),
         ]
-  // 前に選んだ型が, 後の答えで選べなくなった段 (合う雛形の無い段など) では, 型を選んでいないとみなす. 型の
+  // 前に選んだ型が, 後の答えで選べなくなった段 (合うテンプレートの無い段など) では, 型を選んでいないとみなす. 型の
   // 答えを出さないので, 型が答えを入れた問いを閉じると, 開く所が無くなるため
   const typePairs = (problem.uses_ml === true ? (problem.part_types ?? []) : []).map((pair) =>
     pair.state.value === null || pair.types.some((type) => type.value === pair.state.value)
@@ -1689,7 +1689,7 @@ export function ProblemPage() {
     if (target.section !== section) select(target.section)
     else if (!unfold && !opening && !adjusting) focusJumpTo(jumping, section)
   }
-  // 学習のコードを書き出せるかの案内 (雛形の問いの前) へ移る
+  // 学習のコードを書き出せるかの案内 (テンプレートの問いの前) へ移る
   const goSupport = (index: number) => {
     const target = problem.questions.find((q) => q.id === `ml.parts.${index}.role`)
     if (!target) return
@@ -1736,7 +1736,7 @@ export function ProblemPage() {
   // 変わる問い (gate), 手元のデータの場所 (必須の問いと並ぶ決めること), 型が答えを入れる問い (① の
   // 型の欄で開け閉めする), エラーの付いた問いは ① に残す. ただし課題の部品の問い (複数選ぶ問い) は, 型か
   // 役割が決まって流れで問わなくなれば, まだ答えていない間は ② に置く (選択肢が 24 個ある問いもあり, ① に
-  // 並ぶと, 型を選んだ人が次に答える問いまで遠くなるため). 雛形を決めた部品の答えは ① に残す
+  // 並ぶと, 型を選んだ人が次に答える問いまで遠くなるため). テンプレートを決めた部品の答えは ① に残す
   // (答えた問いが, 役割が決まったときに流れから消えないように)
   const adjustable = (question: Question): boolean =>
     !question.required &&
@@ -1855,19 +1855,19 @@ export function ProblemPage() {
   const pendingQuestion = visible.find((q) => requiredLeft.has(q.id) && q.section !== section)
   // 機械学習を使わない問題か (学習のプロジェクトを書き出さないので, 要点の欄に書き出すボタンを出さない)
   const withoutMl = problem.uses_ml === false
-  // 合う雛形の無い問題か (同じく書き出さない. 書いた課題の形を残して終える)
+  // 合うテンプレートの無い問題か (同じく書き出さない. 書いた課題の形を残して終える)
   const own = problem.own === true
   const exports = !withoutMl && !own
-  // 合う雛形の無い課題を書き終えた人が, 選び直すと進める道
+  // 合うテンプレートの無い課題を書き終えた人が, 選び直すと進める道
   const restart = problem.written ? restartOf(problem) : null
-  // 問いのある段が, 課題の形を書いている間か (役割がまだ無いか, 合う雛形が無い)
+  // 問いのある段が, 課題の形を書いている間か (役割がまだ無いか, 合うテンプレートが無い)
   const roleOf = (question: Question) =>
     problem.questions.find((q) => q.id === `ml.parts.${localOf(question.id).part ?? 0}.role`)
   const shapingIn = (question: Question): boolean => {
     const role = roleOf(question)
     return question.section >= 5 && (role?.answered !== true || role.value === OWN_ROLE)
   }
-  // 答えると, 合う雛形を選ぶのに使う問いか (雛形を選んだ後は使わない)
+  // 答えると, 合うテンプレートを選ぶのに使う問いか (テンプレートを選んだ後は使わない)
   const pickingIn = (question: Question): boolean =>
     PICK_ID.test(question.id) && roleOf(question)?.answered !== true
   // まだ答えていない最初の必須の問い (機械学習を使わない問題の要点の欄で, 残りへ案内する)
@@ -1917,7 +1917,7 @@ export function ProblemPage() {
   const warningCount = reviews.length
   // 要点の欄で書き出すボタンの名前 (export の段が無いときの通知で指す). まだ書き出していなければ主な
   // ボタン (書き出している途中も押す前の名前で書く), 書き出し済みで新しければ「場所を選んで書き出す」
-  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えか材料が変わっていれば「書き出し直す」
+  // (主なボタンは次の段階へ移るだけのため), 書き出した後に答えか入力データが変わっていれば「書き出し直す」
   const exportButton = go
     ? go.writes
       ? EXPORT_AND_GO
@@ -2033,13 +2033,13 @@ export function ProblemPage() {
         ? problem.parts[part]
         : undefined
     const isNext = question.id === nextHere?.id
-    // 段の手元に残したいものの問い (課題の部品の最初の問い) の頭に, 段の型の欄を出す. よくある課題の人が
-    // 部品の問いに答えずに済むように, 機械学習を使うと答えた直後に置く. 選べる型の無い段 (合う雛形の無い
+    // 段の成果物の問い (課題の部品の最初の問い) の頭に, 段の型の欄を出す. よくある課題の人が
+    // 部品の問いに答えずに済むように, 機械学習を使うと答えた直後に置く. 選べる型の無い段 (合うテンプレートの無い
     // 段など) には出さない
     const typeIndex = localOf(question.id).part ?? 0
     const pairHere = /^ml\.parts\.\d+\.keeps$/.test(question.id) ? typePairs[typeIndex] : undefined
     const typePair = pairHere && pairHere.types.length > 0 ? pairHere : undefined
-    // 雛形の問いの前に, 課題の形の答えで学習のコードを書き出せるかを出す (形に答え終えた所で, 足りないものと
+    // テンプレートの問いの前に, 課題の形の答えで学習のコードを書き出せるかを出す (形に答え終えた所で, 足りないものと
     // 次にすることが分かるように)
     const isRole = /^ml\.parts\.\d+\.role$/.test(question.id)
     const split = part === null ? undefined : problem.parts[part]
@@ -2241,7 +2241,7 @@ export function ProblemPage() {
                   : null
               }
               result={results[`${id}:${question.id}`]}
-              // 4 の節の「何を決めますか」は, 3 の節の打ち手から選べる
+              // 4 の節の「何を決めますか」は, 3 の節の施策から選べる
               levers={
                 question.id === 'action.what'
                   ? leverChoices(problem.questions.find((q) => q.id === 'decomposition')?.value)
@@ -2457,7 +2457,7 @@ export function ProblemPage() {
                     <Button
                       variant="primary"
                       icon={FolderOutput}
-                      // 押せないのは雛形を組めないときだけ (直すところは押した後に確かめる)
+                      // 押せないのはテンプレートを組めないときだけ (直すところは押した後に確かめる)
                       disabled={!problem.exportable}
                       aria-describedby={
                         !problem.exportable || problem.open_errors.length > 0
@@ -2485,7 +2485,7 @@ export function ProblemPage() {
                 {exportMissed === problem.id
                   ? chained
                     ? '書き出す段が見つかりませんでした。5 の節の「段」の欄で、書き出す段を選んでください。'
-                    : // ボタンが押せない (雛形を組めない) ときは押すように促さず, 理由の文を案内する
+                    : // ボタンが押せない (テンプレートを組めない) ときは押すように促さず, 理由の文を案内する
                       problem.exportable
                       ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
                       : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
@@ -2565,7 +2565,7 @@ export function ProblemPage() {
                   </Button>
                 </div>
               )}
-              {/* 機械学習を使わない問題と合う雛形の無い問題は, まだ終えていなければ, 書き出すボタンの代わりに
+              {/* 機械学習を使わない問題と合うテンプレートの無い問題は, まだ終えていなければ, 書き出すボタンの代わりに
                 残りへ案内する (答え終えたときの案内と同じ形) */}
               {((withoutMl && !problem.finished) || (own && !problem.written)) && (
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-[15px]">
@@ -2982,7 +2982,7 @@ export function ProblemPage() {
                           </li>
                         ))}
                       </ul>
-                      {/* 合う雛形の無い課題では, 書いた形そのものが残るものなので, 初めから全て出す */}
+                      {/* 合うテンプレートの無い課題では, 書いた形そのものが残るものなので, 初めから全て出す */}
                       {!own && problem.summary.length > PATH_HEAD && (
                         <Button
                           variant="ghost"
