@@ -524,7 +524,8 @@ def moved_declined(
 
     段が 1 つから 2 つになると段の問いは ml.parts.0 の下へ移り, 段を消すと
     後ろの段の番号が詰まる. 同じ問いを指すように付け替え, 消した段の問いは
-    捨てる (残った段の同じ番号の問いを飛ばさないため)
+    捨てる (残った段の同じ番号の問いを飛ばさないため). どの段にも関係する
+    問いはそのまま
 
     Parameters
     ----------
@@ -997,8 +998,9 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     view: Optional[dict[str, Any]]
         text (モデルの名前と層の言い方), revision (配布元での変更の番号),
         kind_name (モデルに渡すデータの種類の名前), example (その層から組む
-        テンプレートの名前), drafted (データの分析の手順の下書きも層に
-        合わせて作るか). 記録が無いか, 読めなければ None
+        テンプレートの名前. 記録を使わなければ None), drafted (データの分析
+        の手順の下書きも層に合わせて作るか). 記録が無いか, 読めなければ
+        None
     """
     base = ml_quest.base_of(problem)
     if base is None:
@@ -1243,8 +1245,9 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     """
     他の答えから自動で決まった答えの, 問いの識別子を返す関数
 
-    答えた覚えの無い答えが入っている理由を, 画面で伝えるために使う. 役割も
-    成果物も, 答えた他の問いからテンプレートが決まると自動で入る
+    答えた覚えの無い答えが入っている理由を, 画面で伝えるために使う. 役割は
+    答えた他の問いからテンプレートが決まると自動で入り, 成果物は答えが
+    入っていなければ役割から決まる
 
     Parameters
     ----------
@@ -1257,7 +1260,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         役割と, 成果物のうち, 自動で決まった問いの識別子
     """
     # 役割は ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
-    # 直した役割は記録と違うか, 記録が無い)
+    # 直した役割は記録と違うか, 記録が無い. 観測から動作を決める役割から
+    # 替わったときの記録は act)
     ids: set[str] = set()
     chained = ml_quest.is_chained(problem)
     for index, part in enumerate(parts_of(problem)):
@@ -1339,8 +1343,9 @@ def part_view(
     Returns
     ----------
     view: dict[str, Any]
-        index, name (段の名前), final (最終の答えを決める段か), own (合う
-        テンプレートが無い段か), support (学習のコードを書き出せるか),
+        index, name (段の名前. 段が 1 つなら None), final (最終の答えを
+        決める段か), own (合うテンプレートが無い段か), support (学習の
+        コードを書き出せるか. support_of の結果),
         handoff, handoff_error, exportable, export_error, skeleton_type,
         data_table, data_needed, column_examples, open_errors, project,
         requires, base
@@ -1656,7 +1661,8 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     Returns
     ----------
     examples: dict[str, str]
-        入力の種類から同梱の例の名前 (画面に出す順. 求められなければ空)
+        入力の種類から同梱の例の名前 (画面に出す順. 列の予測に当たらないか,
+        求められなければ空)
     """
     # 当たるかの判定と名前は ML-Quest だけが持つ. 手で崩した答え (数の並び
     # のタスクなど) では求められないので空
@@ -1963,7 +1969,8 @@ def get_names() -> dict[str, Any]:
         options (読み込みの設定), params (手順の引数). ML-Quest の名前の表
         から decision_fields, decision_type_fields (意思決定の欄),
         effect_units (効果の単位), decision_types (意思決定の型), metrics
-        (指標), formula_functions (式に使える関数)
+        (指標). formula_functions は式に使える関数の一覧 (ML-Quest の
+        formula_functions の結果)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
@@ -2020,8 +2027,9 @@ def check_data(body: PathRequest) -> dict[str, Any]:
     result: dict[str, Any]
         ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
         truncated, loader) と, seconds (入れるのにかかる秒の目安の
-        [短い, 長い]), memory (表を読むのに使うメモリのバイトの目安の
-        [少ない, 多い]), choosable (列を選べば読めるかもしれないか)
+        [短い, 長い]. 読めなければ None), memory (表を読むのに使うメモリの
+        バイトの目安の [少ない, 多い]. 表でなければ None), choosable
+        (そのままでは読めないが, 列を選べば読めるかもしれないか)
 
     Raises
     ----------
@@ -3486,8 +3494,9 @@ def part_step(
     答えていない問い, データ, 書き出しの順に, 問いの並びのまま見る. 段に
     分けた問題では, その段の問いと, どの段にも関係する問いだけを見る
 
-    - 前の節に他の段の必須の問いが残っていれば, その問いを指す (問題の
-      画面は節の順に答えるため)
+    - その段で最初に答えていない問いか, データを入れる問いより前の節に,
+      他の段の必須の問いが残っていれば, その問いを指す (問題の画面は節の
+      順に答えるため)
     - データの分析の段階が要らない問題では, データを指さない
     - 流れで問う任意の問い (ask) は指さない (書き出しを止めないため)
 
@@ -3747,7 +3756,7 @@ def copy_state(
     result: tuple[str, str]
         状態 (none, done, stale) と短い文. コピーの元が別の問題なら none
         (この問題からは書き出していないため). コピーが無い, 読めない,
-        調べられない場合は done で, 新しさが分からない文
+        元が書いていないか調べられない場合は done で, 新しさが分からない文
     """
     # 目印が無いものは古いと出さない
     unknown = ("done", UNKNOWN)
@@ -4753,10 +4762,12 @@ def suggest_shape(
     Returns
     ----------
     result: dict[str, Any]
-        shape (ML-EDA の suggest_shape の戻り値. 表の形の行が無ければ
-        None), options (入れたデータの今の読み方. 無ければ None),
-        from_part (options を取った他の段の番号. 無ければ None), tables
-        (頂点と辺の表として読むときに選べる列. 表のファイルの名前ごと)
+        shape (ML-EDA の suggest_shape の戻り値. CSV でないか, 表の形の行が
+        無ければ None), options (場所を渡した場合は同じファイルを入れた
+        他の段の読み方, 渡さなければ入れたデータの今の読み方. どちらも
+        無ければ None), from_part (options を取った他の段の番号. 無ければ
+        None), tables (頂点と辺の表として読むときに選べる列. 表のファイルの
+        名前ごと. フォルダと, グラフとして読んで入れたファイル以外は空)
     """
     # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
     store = get_store(request)
