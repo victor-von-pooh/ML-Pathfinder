@@ -14,9 +14,8 @@ class ListRows:
     """
     前に計算した一覧の行を残し, 変わっていない問題では使い回すクラス
 
-    行の計算は問いと確認を全て求め直し, 配列のデータではファイルも読むので,
-    1 件に 0.03〜0.3 秒かかる. 一覧は画面を移るたびに開くので, 問題が増えると
-    待ち時間が長くなるため
+    行の計算は問いと確認を求め直してファイルも読むので, 問題が増えると一覧を
+    開くたびに待ち時間が長くなるため
     """
 
     def __init__(self) -> None:
@@ -45,8 +44,7 @@ class ListRows:
         row: dict[str, Any]
             一覧の行 (使い回すので, 受け取った側で書き換えない)
         """
-        # 目印は計算の前に作る (計算の間にデータが変わったら, 次に計算し直す
-        # ように)
+        # 目印は計算の前に作る (計算の間に変わったら次に計算し直すように)
         name = place.name
         mark = row_mark(place, problem)
         row = self.find(name, mark)
@@ -56,8 +54,7 @@ class ListRows:
             row = self.find(name, mark)
             if row is None:
                 row = make(name, problem)
-                # 作れなかった値のある行は残さない (メモリの不足のように,
-                # 問題を直さなくても次は作れることがあるため)
+                # 作れなかった値のある行は残さない (次は作れることがある)
                 if not row["failed"]:
                     self.kept[name] = (mark, row)
 
@@ -105,9 +102,7 @@ def row_mark(place: Path, problem: dict[str, Any]) -> str:
     """
     一覧の行を計算し直すかを決める目印を返す関数
 
-    行は問題の設定と, 入れたデータのファイルから決まる. 問題の設定は更新の
-    時刻でなく中身で見る (読んだ後に書き換わっても, 古い行を新しい設定の行
-    とみなさないため)
+    問題の設定は更新の時刻でなく中身で見る (古い行と取り違えないため)
 
     Parameters
     ----------
@@ -119,13 +114,12 @@ def row_mark(place: Path, problem: dict[str, Any]) -> str:
     Returns
     ----------
     mark: str
-        設定の中身と, 段ごとのデータの場所と大きさと更新の時刻から作った
-        16 進の文字
+        設定の中身とデータの状態から作った 16 進の文字
     """
     parts = ([ml_quest.part_problem(problem, index)
               for index in range(len(parts_of(problem)))]
              if ml_quest.is_chained(problem) else [problem])
-    # コピーの場所はリンクをたどった形で書かれているので, 問題の場所もそろえる
+    # コピーの場所はリンクをたどった形なので, 問題の場所もそろえる
     place = place.resolve()
     sources = [data_location(part) for part in parts]
     stats = [None if source is None else source_stat(place, Path(source))
@@ -150,11 +144,9 @@ def source_stat(place: Path, source: Path) -> Optional[list[Any]]:
     Returns
     ----------
     stat: Optional[list[Any]]
-        問題の中のコピーなら, その場所だけの大きさと更新の時刻. 問題の外の
-        データなら, 中の全てのファイルの大きさと更新の時刻. 無ければ None
+        データの大きさと更新の時刻 (無ければ None)
     """
-    # 問題の中のコピーは入れるたびに新しい場所に作り, 後から書き換えない.
-    # 写真が何万枚もあると, 全ての時刻を見るだけで 0.1 秒を超えるため
+    # 問題の中のコピーは後から書き換えないので, 中のファイルを全部は見ない
     if not source.is_relative_to(place):
         stat: Optional[list[Any]] = data_stat(source)
         return stat

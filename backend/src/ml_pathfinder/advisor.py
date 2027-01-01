@@ -14,12 +14,10 @@ from typing import Any, Optional
 
 from ml_advisor import LlmMissingError, advise, llm
 
-# 最後の相談からこの秒数だけ待って, LLM のメモリ (約 2.4 GB) を手放す.
-# 残したままだとメモリが 8 GB の Mac で次の学習が遅くなるため
+# 最後の相談からこの秒数だけ待って LLM のメモリを手放す (残すと次の学習が遅い)
 IDLE_SECONDS = 300.0
 
-# LLM の入れ方. ML-Studio の中で動くときも同じ名前のコマンドなので, アプリの
-# 名前は書かない
+# LLM の入れ方 (ML-Studio の中でも同じコマンドなのでアプリ名は書かない)
 HOW_TO_INSTALL = (
     "相談に答える LLM が、この PC に入っていません。アプリを起動したフォルダで"
     "「make advisor」を実行すると入ります (約 3 GB)。入れた後はアプリを起動し"
@@ -31,8 +29,7 @@ UNSUPPORTED = (
 )
 
 
-# 相談に答える LLM を, この PC で動かせないことを示す例外 (文は画面にそのまま
-# 出す形)
+# LLM をこの PC で動かせないことを示す例外 (文は画面にそのまま出す)
 class AdvisorMissingError(RuntimeError):
     pass
 
@@ -91,8 +88,7 @@ def write_advice(
     advice: dict[str, Any]
         ML-Advisor の返事
     """
-    # 計算に使ったメモリは LLM そのものと同じくらい大きいので, 次の相談を待つ
-    # 間は残さない
+    # 計算に使ったメモリは大きいので, 次の相談を待つ間は残さない
     try:
         advice: dict[str, Any] = advise(problem, message, question_id)
     finally:
@@ -123,8 +119,7 @@ def release_model() -> None:
 # LLM への相談を 1 つずつ受ける窓口
 class Advisor:
     def __init__(self, idle_seconds: float = IDLE_SECONDS):
-        # 相談と片付けを順に行う 1 つのスレッド (返事を書いている途中の LLM を
-        # 片付けないため)
+        # 相談と片付けを順に行う 1 つのスレッド (返事の途中の LLM を片付けないため)
         self._worker = ThreadPoolExecutor(1, thread_name_prefix="advisor")
 
         # 最後の相談から待って片付けるタイマー
