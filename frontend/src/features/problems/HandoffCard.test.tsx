@@ -173,7 +173,7 @@ describe('HandoffCard の要点と詳しく', () => {
     )
     fireEvent.click(screen.getByText('詳しく'))
     expect(screen.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
-    expect(screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の材料/)).toBeNull()
+    expect(screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の入力データ/)).toBeNull()
     expect(screen.queryByText(/役割と出力の形から選ぶ/)).toBeNull()
   })
 
@@ -939,7 +939,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
-    expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
+    expect(screen.queryByText(/^意思決定の入力データは作りません/)).toBeNull()
     expect(screen.queryByText(/^推論パッケージは作りません/)).toBeNull()
     expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()

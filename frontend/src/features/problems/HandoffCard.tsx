@@ -574,7 +574,7 @@ function PartHandoff({
   const handoff = problem.handoff
   if (!handoff) return null
   const { part, data } = handoff
-  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の材料) を使わないので,
+  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の入力データ) を使わないので,
   // データの場所と書き出した場所だけを出す
   const composed = part.role === 'compose'
   const rows: [string, string | null][] = [
@@ -675,7 +675,7 @@ function PartHandoff({
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
           <dd className="flex flex-col gap-1">
-            <span>意思決定の材料は作りません (列の予測だけ)</span>
+            <span>意思決定の入力データは作りません (列の予測だけ)</span>
             {handoff.rank && (
               <span>
                 学習の後に、推論パッケージを実験の inference/
