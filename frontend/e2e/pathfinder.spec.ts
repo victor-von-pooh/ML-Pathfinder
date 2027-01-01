@@ -1004,7 +1004,9 @@ test('守る指標の名前を書くと, 向きとしきい値の問いが出て
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
   // しきい値を成功の基準に書く案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
-  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText('しきい値')
+  await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText(
+    'しきい値',
+  )
   await confirmText(page.getByRole('textbox', { name: questionTitle('issue.guard.line') }), '5')
   await page
     .getByRole('radiogroup', { name: contains(questionTitle('issue.guard.better')) })
@@ -1457,7 +1459,9 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
     .click()
   await write(page, questionTitle('ml.parts.0.env_id'), '')
   await expect(card).toContainText('自作の環境 (環境の登録名は答えていません)')
-  await expect(card).toContainText('テンプレートには自作の環境のテンプレート (env.py) を書き出します')
+  await expect(card).toContainText(
+    'テンプレートには自作の環境のテンプレート (env.py) を書き出します',
+  )
 
   // カードの問いへのリンクで, 1 行の登録名の欄に移る
   await page
@@ -1473,7 +1477,9 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   expect(await envBox.evaluate((node) => node.tagName)).toBe('INPUT')
 
   // 書き出した骨組みは, env.id が null で, 自作の環境のテンプレート env.py を持つ
-  const own = await exportProject(page, 'policy-own', ['自作の環境のテンプレート env.py (ProjectEnv)'])
+  const own = await exportProject(page, 'policy-own', [
+    '自作の環境のテンプレート env.py (ProjectEnv)',
+  ])
   expect(readFileSync(`${own}/configs/default/train.yaml`, 'utf8')).toMatch(/^ {2}id: null$/m)
   expect(readFileSync(`${own}/env.py`, 'utf8')).toContain('class ProjectEnv')
 
@@ -3465,7 +3471,7 @@ test.describe('学習のコードを書き出せるかの案内', () => {
   test('一部だけ合う課題では, 一緒に使えない入力データを伝え, 近いテンプレートを選ぶと案内を閉じる', async ({
     page,
   }) => {
-    const { note, support } = await shape(page, '点群と入力データの表から部品の重さを出す', {
+    const { note, support } = await shape(page, '点群と材質の表から部品の重さを出す', {
       keeps: ['answers'],
       materials: ['table', 'points'],
       shapes: ['value'],
@@ -3494,7 +3500,9 @@ test.describe('学習のコードを書き出せるかの案内', () => {
     await expect(note).toContainText('「潜在ベクトル」')
     // テンプレートの問いは自動で決めず, 案内の文で「式で組み立てる」と「合うテンプレートは無い」を選び分けてもらう
     await expect(note).toContainText('「式で組み立てる」を選びます')
-    await expect(note).toContainText('人が見たり聞いたりして決めるしかないなら、「合うテンプレートは無い」')
+    await expect(note).toContainText(
+      '人が見たり聞いたりして決めるしかないなら、「合うテンプレートは無い」',
+    )
     await expect(page.getByText(/「合うテンプレートは無い」が自動で入りました/)).toHaveCount(0)
     await expect(page.getByText(/上の答えに近いテンプレートが無いので/)).toHaveCount(0)
   })

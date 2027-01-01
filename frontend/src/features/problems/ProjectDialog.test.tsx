@@ -952,7 +952,9 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [kind, role, method, source, { ...score, value: 'autoencoder' }, OWNER],
     })
-    expect(screen.getByText(/^学習のプロジェクトのテンプレートを書き出します。/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/^学習のプロジェクトのテンプレートを書き出します。/),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/学習はしません/)).toBeNull()
   })
 
@@ -1363,7 +1365,9 @@ describe('ProjectDialog', () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: null })
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
       // ML-Studio の中では, 次の段階が無くても README の手順を案内しない
-      expect(screen.getByText('学習のプロジェクトのテンプレートを書き出します。')).toBeInTheDocument()
+      expect(
+        screen.getByText('学習のプロジェクトのテンプレートを書き出します。'),
+      ).toBeInTheDocument()
       expect(screen.queryByText(/README の手順で/)).toBeNull()
     })
 

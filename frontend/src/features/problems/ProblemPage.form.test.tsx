@@ -149,13 +149,7 @@ const WRITTEN = problemOf(
     through: 10,
     left: 0,
     part_types: [typesOf(null, 0)],
-    summary: [
-      '作りたいもの: 3D。',
-      '成果物: 観測の元になった状態。',
-      '三。',
-      '四。',
-      '五。',
-    ],
+    summary: ['作りたいもの: 3D。', '成果物: 観測の元になった状態。', '三。', '四。', '五。'],
   },
 )
 

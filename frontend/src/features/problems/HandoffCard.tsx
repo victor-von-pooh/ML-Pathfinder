@@ -200,7 +200,8 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (example)
     return (
       <span className="flex flex-wrap items-center gap-1">
-        {STAGE_NAMES.model}のテンプレート: <Code>{example}</Code> ({STAGE_NAMES.model}の段階で開ける例)
+        {STAGE_NAMES.model}のテンプレート: <Code>{example}</Code> ({STAGE_NAMES.model}
+        の段階で開ける例)
       </span>
     )
   // 元にする公開のモデルと層を選んであれば, 入れたデータに合うその層のテンプレートに決まる
@@ -346,8 +347,8 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
           <>
             <span>自作の環境 (環境の登録名は答えていません)</span>
             <span className="text-xs text-ink-2">
-              テンプレートには自作の環境のテンプレート (env.py) を書き出します。中身 (実機とのつなぎなど)
-              は自分で書きます。Gymnasium に登録された環境なら、
+              テンプレートには自作の環境のテンプレート (env.py) を書き出します。中身
+              (実機とのつなぎなど) は自分で書きます。Gymnasium に登録された環境なら、
               {onJump ? (
                 <button
                   type="button"
@@ -573,7 +574,7 @@ function PartHandoff({
   const handoff = problem.handoff
   if (!handoff) return null
   const { part, data } = handoff
-  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の入力データ) を使わないので,
+  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の材料) を使わないので,
   // データの場所と書き出した場所だけを出す
   const composed = part.role === 'compose'
   const rows: [string, string | null][] = [
@@ -674,7 +675,7 @@ function PartHandoff({
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
           <dd className="flex flex-col gap-1">
-            <span>意思決定の入力データは作りません (列の予測だけ)</span>
+            <span>意思決定の材料は作りません (列の予測だけ)</span>
             {handoff.rank && (
               <span>
                 学習の後に、推論パッケージを実験の inference/

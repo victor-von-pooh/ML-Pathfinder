@@ -69,7 +69,10 @@ describe('restartOf', () => {
 
   it('式で組み立てる道と, 始点にできるテンプレートがある道を分けて返す', () => {
     const near = restartOf(ownOf([['predict', 'compose', 'own']], [supportOf('partial')]))
-    expect(near).toMatchObject({ template: '近いテンプレート', question: { id: 'ml.parts.0.role' } })
+    expect(near).toMatchObject({
+      template: '近いテンプレート',
+      question: { id: 'ml.parts.0.role' },
+    })
     expect(near?.compose?.result).toBe('学習のコードを書き出せます')
     expect(restartOf(ownOf([['compose', 'own']], [ROBOT]))).toMatchObject({
       template: null,

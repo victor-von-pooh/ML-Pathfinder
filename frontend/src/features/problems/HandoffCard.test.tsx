@@ -173,7 +173,7 @@ describe('HandoffCard の要点と詳しく', () => {
     )
     fireEvent.click(screen.getByText('詳しく'))
     expect(screen.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
-    expect(screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の入力データ/)).toBeNull()
+    expect(screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の材料/)).toBeNull()
     expect(screen.queryByText(/役割と出力の形から選ぶ/)).toBeNull()
   })
 
@@ -262,7 +262,9 @@ describe('HandoffCard の要点と詳しく', () => {
     cleanup()
     const support = supportOf('ready')
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true, support }} />)
-    expect(screen.getByText(/^「合うテンプレートは無い」を選んだので、渡す値はありません。/)).toBeVisible()
+    expect(
+      screen.getByText(/^「合うテンプレートは無い」を選んだので、渡す値はありません。/),
+    ).toBeVisible()
   })
 })
 
@@ -453,7 +455,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.queryByText(/^提示の列/)).not.toBeInTheDocument()
     expect(screen.getByText(/分割は時刻の順/)).toHaveTextContent('反応の時刻の列 ts の順')
-    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('two_tower_retrieval')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'two_tower_retrieval',
+    )
     expect(screen.getByText(/推論パッケージを実験の inference\/ に作ります/)).toBeInTheDocument()
 
     // 反応の強さの列を答えなければ, 全ての行を反応とみなすことを出す
@@ -571,7 +575,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^評価は、グループの安定性/)).toHaveTextContent('グループの要約')
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('contrastive_encoder')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'contrastive_encoder',
+    )
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
       '監視する指標 valid/silhouette (シルエット係数)',
     )
@@ -683,7 +689,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/件数の上限は 20 件/)).toHaveTextContent('K は 20')
     expect(screen.getByText(/Precision@K と PR-AUC/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_autoencoder')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'tabular_autoencoder',
+    )
     expect(screen.getByText(/出力の大きさ 2/)).toBeInTheDocument()
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
@@ -923,13 +931,15 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^効果の決め方は/)).toHaveTextContent(
       '効果の決め方は 処置の列を入力の終わりに足して 1 つの予測で学ぶ (S-learner)',
     )
-    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_uplift_s')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'tabular_uplift_s',
+    )
     expect(screen.getByText(/^出力は結果の予測 outcome/)).toHaveTextContent('列の数 + 1')
     expect(screen.queryByText(/^出力は処置したとき/)).toBeNull()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
-    expect(screen.queryByText(/^意思決定の入力データは作りません/)).toBeNull()
+    expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
     expect(screen.queryByText(/^推論パッケージは作りません/)).toBeNull()
     expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()

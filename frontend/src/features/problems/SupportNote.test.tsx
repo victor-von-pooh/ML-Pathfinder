@@ -45,7 +45,9 @@ describe('SupportNote', () => {
 
   it('テンプレートに要るのに答えに無いものは, 結論の文と次にできることで読める', () => {
     const { note } = show(POLICY)
-    expect(note).toHaveTextContent('「環境やシミュレータ」が無いと、このテンプレートでは学べません。')
+    expect(note).toHaveTextContent(
+      '「環境やシミュレータ」が無いと、このテンプレートでは学べません。',
+    )
     expect(screen.getByRole('list', { name: '次にできること' })).toHaveTextContent(
       '入力データの「環境やシミュレータ」が実際にあるなら、答えに足してください。',
     )
