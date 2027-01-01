@@ -248,8 +248,8 @@ export function SensitivityPanel({
             <ul className="mt-1 list-disc pl-5">
               <li>値を 1 つずつ変え、決め方の値と件数の上限を求める。</li>
               <li>データと今のやり方があれば、今のやり方の損も求める。</li>
-              <li>他の値は、保存した値のままにする。</li>
-              <li>行動の件数と量そのものは、予測が要るので出さない。</li>
+              <li>他の値は保存した値のままにする。</li>
+              <li>行動の件数と量そのものは予測が要るので出さない。</li>
             </ul>
           </details>
           {usable.length === 0 ? (

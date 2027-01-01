@@ -138,7 +138,7 @@ function Names({ names }: { names: string[] }) {
 }
 
 /**
- * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, テンプレートが記録しない表の指標は, 置き換えた
+ * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, テンプレートが記録しない表の指標は置き換えた
  * 指標を出し, 記録しないことを添える)
  */
 function TrainingRow({ problem }: { problem: Problem }) {
@@ -314,7 +314,7 @@ function PolicyRow({ problem }: { problem: Problem }) {
             </span>
           ))}
         <span className="text-xs text-ink-2">
-          方策を実機に出してよいかと、安全上の制約の範囲は、
+          方策を実機に出してよいかと、安全上の制約の範囲は
           {policy.approver
             ? `人 (${policy.approver}) が決めます。`
             : '人が決めます (決める人はまだ答えていません)。'}
@@ -460,8 +460,8 @@ function GroupRow({ problem }: { problem: Problem }) {
         )}
         <span>グループの安定性の測り方: {stability ?? <Absent reason="まだ答えていません" />}</span>
         <span className="text-xs text-ink-2">
-          {'評価は、グループの安定性 (作り直したときの一致) とグループの要約で見ます。'}
-          {'要約は、グループごとの行の数、割合と、列の平均か最も多い値です。'}
+          {'評価はグループの安定性 (作り直したときの一致) とグループの要約で見ます。'}
+          {'要約はグループごとの行の数、割合と、列の平均か最も多い値です。'}
           {'正解が無いので、列をそのままグループに分けたものと比べます。'}
         </span>
       </dd>
@@ -518,7 +518,7 @@ function RequiresRow({ problem }: { problem: Problem }) {
       <dd className="flex flex-col gap-1">
         <span>{names.map((name) => labels.get(name) ?? name).join('、')}</span>
         <span className="text-xs text-ink-2">
-          入れ方は、画面の上の「{STAGE_NAMES.train}の段階の準備」に出ます。
+          入れ方は画面の上の「{STAGE_NAMES.train}の段階の準備」に出ます。
         </span>
       </dd>
     </div>
@@ -527,7 +527,7 @@ function RequiresRow({ problem }: { problem: Problem }) {
 
 /**
  * 書き出した学習のプロジェクト. データの分析の書き出し先, モデルの定義の保存場所, 学習の
- * プロジェクトは, 後ろの段階がこの記録から写さずに使う
+ * プロジェクトは後ろの段階がこの記録から写さずに使う
  */
 function ProjectRow({ problem }: { problem: Problem }) {
   const project = problem.project
@@ -551,7 +551,7 @@ function ProjectRow({ problem }: { problem: Problem }) {
         )}
         <span className="text-xs text-ink-2">
           {STAGE_NAMES.data}、{STAGE_NAMES.model}、{STAGE_NAMES.train}
-          の段階は、この場所を使います。書き出し直すと、記録を書き換えます。
+          の段階はこの場所を使います。書き出し直すと、記録を書き換えます。
         </span>
       </dd>
     </div>
@@ -574,7 +574,7 @@ function PartHandoff({
   const handoff = problem.handoff
   if (!handoff) return null
   const { part, data } = handoff
-  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の入力データ) を使わないので,
+  // 式で組み立てる課題は列の予測の案内 (分割, テンプレート, 意思決定の入力データ) を使わないので,
   // データの場所と書き出した場所だけを出す
   const composed = part.role === 'compose'
   const rows: [string, string | null][] = [
@@ -803,8 +803,8 @@ function AnomalyHandoff({ problem, splits }: { problem: Problem; splits: Choice[
           )}
           <span className="text-xs text-ink-2">
             {labeled
-              ? '評価は、異常の行のある分割で Precision@K と PR-AUC を数えます。異常の割合が小さいと、Precision@K は低く出ます。'
-              : '正解が無いので、当たり具合は数えません。評価は、異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
+              ? '評価は異常の行のある分割で Precision@K と PR-AUC を数えます。異常の割合が小さいと、Precision@K は低く出ます。'
+              : '正解が無いので、当たり具合は数えません。評価は異常スコアの分布と上位 K 行の要約 (行の id、異常スコア、最も外れた列) で見ます。'}
           </span>
         </dd>
       </div>
@@ -970,7 +970,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
               `。${budgetName}は ${String(decision.budget)} (ガードレール指標)`}
           </span>
           <div className="text-xs text-ink-2">
-            顧客ごとの正解の効果は見えません。評価は、効果の見積もりの高い順に次の 3 つで数えます。
+            顧客ごとの正解の効果は見えません。評価は効果の見積もりの高い順に次の 3 つで数えます。
             <ul className="list-disc pl-5">
               <li>Qini 曲線</li>
               <li>Qini 係数 (でたらめに配るよりどれだけ良いか)</li>
@@ -1026,7 +1026,7 @@ function UpliftHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            効果は無作為に配った記録からの見積もりです。配った効果は、配る相手を無作為に分けて試して確認します。
+            効果は無作為に配った記録からの見積もりです。配った効果は配る相手を無作為に分けて試して確認します。
           </span>
         </dd>
       </div>
@@ -1152,7 +1152,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
         </dt>
         <dd className="flex flex-col gap-1">
           <span>
-            今の値段は、
+            今の値段は
             {price.product
               ? '商品ごとの記録の値段の中央値 (試しに上げ下げした値段の真ん中)'
               : 'その行の記録の値段'}
@@ -1172,7 +1172,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             予測した販売数。商品ごとに、候補の中で利益が最も大きい値段を選びます。
           </span>
           <span className="text-xs text-ink-2">
-            {'評価は、記録の値段での販売数の誤差を数えます。'}
+            {'評価は記録の値段での販売数の誤差を数えます。'}
             {
               '弾力性も数えます。値段を 1 % 上げたときに、販売数が何 % 変わるかです (負なら値上げで売れる数が減る)。'
             }
@@ -1220,7 +1220,7 @@ function PriceHandoff({ problem, splits }: { problem: Problem; splits: Choice[] 
             (仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            選ぶ値段は試しに値段を変えた記録からの見積もりです。値段を変えた効果は、値段を試して確認します。
+            選ぶ値段は試しに値段を変えた記録からの見積もりです。値段を変えた効果は値段を試して確認します。
           </span>
         </dd>
       </div>
@@ -1372,12 +1372,12 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
           </span>
           <span>
             発注の数は τ の分位点から在庫の数を引いた数の切り捨てと切り上げ (0 より下は 0)
-            のうち見込みの損の小さい方 (同じなら少ない方) を、{maxName}で切ったもの。2
-            つの損は、商品 1 つあたりの同じお金の単位で書く。
+            のうち見込みの損の小さい方 (同じなら少ない方) を、{maxName}で切ったもの。2 つの損は商品
+            1 つあたりの同じお金の単位で書く。
           </span>
           <span className="text-xs text-ink-2">
-            {'評価は、0.5 の分位点の誤差と pinball loss を数えます。'}
-            {'実際の需要での発注の数の損は、前の期間と同じ数を発注した損と比べて数えます。'}
+            {'評価は 0.5 の分位点の誤差と pinball loss を数えます。'}
+            {'実際の需要での発注の数の損は前の期間と同じ数を発注した損と比べて数えます。'}
           </span>
         </dd>
       </div>
@@ -1420,7 +1420,7 @@ function DemandHandoff({ problem, splits }: { problem: Problem; splits: Choice[]
             (仮のモデルでは作りません)。
           </span>
           <span className="text-xs text-ink-2">
-            発注の数は見積もりです。品切れの日の販売数は、需要より少なく記録されます。そのため、欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります。実際の損は、発注の後の販売数で確認します。
+            発注の数は見積もりです。品切れの日の販売数は需要より少なく記録されます。そのため、欠品で抑えられた過去の販売数から学ぶと需要を少なめに見積もります。実際の損は発注の後の販売数で確認します。
           </span>
         </dd>
       </div>
@@ -1450,7 +1450,7 @@ function HandoffBody({
         <Badge tone="todo">渡すものなし</Badge>
         <p className="mt-2 text-sm text-ink-3">
           {noCodeCause(problem.support)}
-          、渡す値はありません。データの分析から推論までの段階は、自分で用意するコードで進めます。
+          、渡す値はありません。データの分析から推論までの段階は自分で用意するコードで進めます。
         </p>
       </Card>
     )
@@ -1467,7 +1467,7 @@ function HandoffBody({
         </p>
       </Card>
     )
-  // 異常の検知は, タスクがあっても列の予測と別の欄
+  // 異常の検知はタスクがあっても列の予測と別の欄
   if (handoff.anomaly) return <AnomalyHandoff problem={problem} splits={splits} />
   // 効果の見積もりも, タスクがあっても列の予測と別の欄
   if (handoff.uplift) return <UpliftHandoff problem={problem} splits={splits} />

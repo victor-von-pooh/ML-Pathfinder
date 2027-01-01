@@ -113,7 +113,7 @@ describe('QuestionField', () => {
     expect(onAnswer).toHaveBeenCalledWith(null)
   })
 
-  it('古い答えは, 名前 (value_label) があれば英字の値でなく名前で出す', () => {
+  it('古い答えは名前 (value_label) があれば英字の値でなく名前で出す', () => {
     render(
       <QuestionField
         question={{
@@ -135,7 +135,7 @@ describe('QuestionField', () => {
     expect(screen.queryByText(/success_rate/)).toBeNull()
   })
 
-  it('指標の選択肢は, 名前の下に説明の文を出し, 選択肢の説明として結ぶ', () => {
+  it('指標の選択肢は名前の下に説明の文を出し, 選択肢の説明として結ぶ', () => {
     const note =
       '正解のアイテムのうち、上位 K 件に入った割合。0 から 1。正解のアイテムが K 件より多い問いでは、上位 K 件に正解のアイテムの全ては入りきらないので、1 に届きません。'
     render(
@@ -162,7 +162,7 @@ describe('QuestionField', () => {
     expect(screen.getByRole('radio', { name: 'その他' })).not.toHaveAttribute('aria-describedby')
   })
 
-  it('文の問いは, 問いの欄の形 (multiline) で 1 行の欄か複数行の欄にする', () => {
+  it('文の問いは問いの欄の形 (multiline) で 1 行の欄か複数行の欄にする', () => {
     const text = (id: string, multiline: boolean): Question => ({
       id,
       section: 5,
@@ -381,7 +381,7 @@ describe('QuestionField', () => {
       expect(checked()).toEqual([LEVERS[1]])
     })
 
-    it('「自分で書く」は, 施策の文を空にし, 自分で書いた文は残して欄にフォーカスを移す', () => {
+    it('「自分で書く」は施策の文を空にし, 自分で書いた文は残して欄にフォーカスを移す', () => {
       render(<QuestionField question={what} {...props} onAnswer={vi.fn()} levers={LEVERS} />)
       fireEvent.click(screen.getByRole('radio', { name: LEVERS[1] }))
       expect(box()).toHaveValue(LEVERS[1])
@@ -461,7 +461,7 @@ describe('QuestionField', () => {
       expect(checked()).toEqual([LEVERS[1]])
     })
 
-    it('「自分で書く」は, やめたときと, 外で答えが変わったときに外れる', () => {
+    it('「自分で書く」はやめたときと, 外で答えが変わったときに外れる', () => {
       vi.stubGlobal(
         'confirm',
         vi.fn(() => true),
@@ -661,7 +661,7 @@ describe('QuestionField', () => {
       expect(screen.queryByText(/確定した答えが変わりました/)).not.toBeInTheDocument()
     })
 
-    it('確定した文は, この問いの保存の結果が来るまで書きかけを残し, 結果が成功か失敗かで扱いを分ける', () => {
+    it('確定した文はこの問いの保存の結果が来るまで書きかけを残し, 結果が成功か失敗かで扱いを分ける', () => {
       const ok = (n: number) => ({ n, failed: false, message: null })
       const { rerender } = render(<QuestionField question={pain} {...props} />)
       write('A の書きかけ')
@@ -878,7 +878,7 @@ describe('QuestionField', () => {
       ),
     ).toBeInTheDocument()
 
-    // 種類の無い項目は, 組の種類とみなす
+    // 種類の無い項目は組の種類とみなす
     rerender(
       <QuestionField
         question={source}
@@ -891,7 +891,7 @@ describe('QuestionField', () => {
     ).toBeInTheDocument()
   })
 
-  it('数値の配列は, 中の配列の名前と 1 件の形を出す. 多ければ残りの数にする', () => {
+  it('数値の配列は中の配列の名前と 1 件の形を出す. 多ければ残りの数にする', () => {
     const source: Question = {
       ...OUTPUT,
       id: 'data.source',
@@ -908,7 +908,7 @@ describe('QuestionField', () => {
     ]
     const { rerender } = render(<QuestionField question={source} {...props} arrays={arrays} />)
     expect(
-      screen.getByText('1 件の形は、observations が 7、images が 64 × 64 × 3、rewards が 1 です。'),
+      screen.getByText('1 件の形は observations が 7、images が 64 × 64 × 3、rewards が 1 です。'),
     ).toBeInTheDocument()
 
     // 一覧が長いデータ
@@ -921,7 +921,7 @@ describe('QuestionField', () => {
     )
     expect(
       screen.getByText(
-        '1 件の形は、v0 が 2、v1 が 3、v2 が 4、v3 が 5、v4 が 6、v5 が 7 です（ほかに 3 つ）。',
+        '1 件の形は v0 が 2、v1 が 3、v2 が 4、v3 が 5、v4 が 6、v5 が 7 です（ほかに 3 つ）。',
       ),
     ).toBeInTheDocument()
   })
@@ -1000,7 +1000,7 @@ describe('QuestionField', () => {
     vi.unstubAllGlobals()
   })
 
-  it('1 行の欄は, 前の答えの改行を空白にして出し, 直すと空白のまま保存する', () => {
+  it('1 行の欄は前の答えの改行を空白にして出し, 直すと空白のまま保存する', () => {
     const onAnswer = vi.fn()
     const owner: Question = {
       id: 'issue.owner',
@@ -1055,7 +1055,7 @@ describe('QuestionField', () => {
     expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
   })
 
-  it('式を書く欄は, 使える名前と見本を出し, 写すで見本の行を欄に書き足す', () => {
+  it('式を書く欄は使える名前と見本を出し, 写すで見本の行を欄に書き足す', () => {
     const question: Question = {
       ...OUTPUT,
       id: 'ml.parts.0.compose.terms',
@@ -1110,7 +1110,7 @@ describe('QuestionField', () => {
     expect(screen.queryByText('回答済み')).not.toBeInTheDocument()
   })
 
-  it('任意のはいかいいえの問いは, 答えた後に外せる (答えていなければ出さない)', () => {
+  it('任意のはいかいいえの問いは答えた後に外せる (答えていなければ出さない)', () => {
     const onAnswer = vi.fn()
     const gpu: Question = {
       id: 'ml.gpu',
@@ -1229,14 +1229,14 @@ describe('QuestionField', () => {
     it('押すと選び, もう一度押すと外れ, 確定するまで保存しない', () => {
       const { onAnswer } = show(SHAPES)
       const shape = screen.getByRole('checkbox', { name: '3D の形' })
-      // 括弧の中の説明は, 名前の下に出して選択肢の説明として結ぶ
+      // 括弧の中の説明は名前の下に出して選択肢の説明として結ぶ
       expect(shape).toHaveAccessibleDescription('点群、メッシュ、Gaussian')
       expect(screen.getByRole('button', { name: '確定' })).toBeDisabled()
       fireEvent.click(screen.getByRole('checkbox', { name: 'テキスト' }))
       fireEvent.click(shape)
       fireEvent.click(screen.getByRole('checkbox', { name: 'クラス' }))
       fireEvent.click(screen.getByRole('checkbox', { name: 'クラス' }))
-      // 選んだものは, 値 (英字) でなく名前で, 選択肢の順に並ぶ
+      // 選んだものは値 (英字) でなく名前で, 選択肢の順に並ぶ
       expect(chosen()).toEqual(['3D の形', 'テキスト'])
       expect(onAnswer).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: '確定' }))
@@ -1517,7 +1517,7 @@ describe('QuestionField', () => {
       expect(screen.getByLabelText('何を（2 件目）')).toBeInTheDocument()
     })
 
-    it('足りない項目のエラーは, 「やめる」で消える', () => {
+    it('足りない項目のエラーは「やめる」で消える', () => {
       vi.stubGlobal('confirm', () => true)
       show({ ...USES, parts: ['潜在空間', '教師'] })
       pick(screen.getByLabelText('何を（1 件目）'), 'model')
@@ -1581,7 +1581,7 @@ describe('QuestionField', () => {
       })
     })
 
-    it('確定していない行は, 開き直しても残る', () => {
+    it('確定していない行は開き直しても残る', () => {
       const { unmount } = show(USES, { problemId: 'aaaaaaaaaaaa' })
       pick(screen.getByLabelText('何を（1 件目）'), 'model')
       unmount()
@@ -1591,7 +1591,7 @@ describe('QuestionField', () => {
     })
   })
 
-  it('知らない形の問いは, 答えを読むだけにして, 押せる欄を出さない', () => {
+  it('知らない形の問いは答えを読むだけにして, 押せる欄を出さない', () => {
     const onAnswer = vi.fn()
     render(
       <QuestionField

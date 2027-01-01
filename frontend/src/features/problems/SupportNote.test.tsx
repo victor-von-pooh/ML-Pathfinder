@@ -70,7 +70,7 @@ describe('SupportNote', () => {
       '「クラス」を出す段学習できるテンプレート: 予測する',
       '「位置ごとのクラス」を出す段学習できるテンプレート: 予測する',
     ])
-    // 段ごとに選ぶものは, 次にできることの文だけが言う
+    // 段ごとに選ぶものは次にできることの文だけが言う
     expect(note.textContent?.split('その段で出すものの形だけ')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: '「どんな形で出しますか」を選び直す' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '段を足す欄へ' }))
@@ -85,7 +85,7 @@ describe('SupportNote', () => {
     ])
   })
 
-  it('どの段も同じ手がかりは, 選び直さなくてよいので添えない', () => {
+  it('どの段も同じ手がかりは選び直さなくてよいので添えない', () => {
     const stages = ORDER.stages.map((stage) => ({ ...stage, clues: ORDER.stages[0]!.clues }))
     show({ ...ORDER, stages })
     expect(stageTexts()).toEqual([
@@ -94,7 +94,7 @@ describe('SupportNote', () => {
     ])
   })
 
-  it('学習できない段は, 近いテンプレートがあるか, 使えるテンプレートが無いかを言い分ける', () => {
+  it('学習できない段は近いテンプレートがあるか, 使えるテンプレートが無いかを言い分ける', () => {
     show(NEAR)
     expect(stageTexts()[1]).toBe(
       '「動作の系列」を出す段まだ学習できない成果物: 方策手がかり: 報酬や目的関数近いテンプレート: 強化学習',
@@ -107,7 +107,7 @@ describe('SupportNote', () => {
     ])
   })
 
-  it('段に分けた後は, 見出しと欄の名前に段の名前を入れ, 見出しを段の見出しの下の階層にする', () => {
+  it('段に分けた後は見出しと欄の名前に段の名前を入れ, 見出しを段の見出しの下の階層にする', () => {
     const level = (name: string, at: number) => screen.getByRole('heading', { name, level: at })
     show(DEFECT)
     expect(level('学習のコードを書き出せるか', 3)).toBeVisible()
@@ -120,7 +120,7 @@ describe('SupportNote', () => {
     expect(level('次にできること', 5)).toBeVisible()
   })
 
-  it('段に分けた後は, 出すものの形を選び直す問いへ移るボタンを, 段を足すボタンより先に出す', () => {
+  it('段に分けた後は出すものの形を選び直す問いへ移るボタンを, 段を足すボタンより先に出す', () => {
     const onShapes = vi.fn()
     show(DEFECT, onShapes)
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([

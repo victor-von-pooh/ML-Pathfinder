@@ -44,7 +44,7 @@ export function SupportNote({
       className="mt-4 flex scroll-mt-20 flex-col gap-3 rounded-lg border border-line bg-surface-2 px-3 py-3 text-sm"
     >
       <div>
-        {/* 下の余白は, 見出しだけでなく, 文の初めも見える幅にする */}
+        {/* 下の余白は見出しだけでなく, 文の初めも見える幅にする */}
         <Title id={`${id}-title`} className="scroll-mt-24 scroll-mb-[40vh] font-medium">
           {title}
         </Title>
@@ -123,7 +123,7 @@ const anyOf = (labels: string[]) =>
   labels.length > 1 ? labels.map((label) => `「${label}」`).join('か') : labels.join('')
 
 /**
- * 段で使うものと, 始点にするテンプレート. 成果物と手がかりは, 段によって違うときだけ出す (どの段も同じなら,
+ * 段で使うものと, 始点にするテンプレート. 成果物と手がかりは段によって違うときだけ出す (どの段も同じなら,
  * 選び直さなくてよいため)
  *
  * @param stage - 段

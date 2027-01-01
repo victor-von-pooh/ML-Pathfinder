@@ -57,7 +57,7 @@ describe('withHeaderRow', () => {
     expect(draft.names[0]).toBe('2016/1/1')
   })
 
-  it('変えた名前は, 列の名前の行を選び直しても残す', () => {
+  it('変えた名前は列の名前の行を選び直しても残す', () => {
     const draft = initialDraft(JMA_SHAPE, null)
     draft.names[1] = 'rain'
     const moved = withHeaderRow(JMA_SHAPE, draft, 4)
@@ -84,7 +84,7 @@ describe('draftProblems と draftOptions', () => {
     draft.names[0] = 'date'
     draft.names[1] = 'rain'
     draft.derive = [{ name: 'rain', position: 1, compare: '>=', value: '1' }]
-    expect(draftProblems(draft, paramName)).toEqual(['作る列の名前「rain」は、他の列と同じです。'])
+    expect(draftProblems(draft, paramName)).toEqual(['作る列の名前「rain」は他の列と同じです。'])
   })
 
   it('名前の表を読めなかったときは, 欄の名前をキーのまま出す', () => {
@@ -93,7 +93,7 @@ describe('draftProblems と draftOptions', () => {
     draft.names[1] = 'rain'
     draft.derive = [{ name: 'rain', position: 1, compare: '>=', value: '' }]
     expect(draftProblems(draft, (key) => key)).toEqual([
-      'name「rain」は、他の列と同じです。',
+      'name「rain」は他の列と同じです。',
       '1 番目の作る列のvalueを書いてください。',
     ])
   })

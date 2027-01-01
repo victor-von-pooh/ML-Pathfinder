@@ -54,12 +54,12 @@ export function restartOf(problem: Problem): Restart | null {
     roles.find((role) => has(role, isTemplate)) ??
     roles.find((role) => has(role, (value) => value === COMPOSE_ROLE))
   if (!question) return null
-  // 書き出せるかの答えは, 段に分けた問題では段ごとにある
+  // 書き出せるかの答えは段に分けた問題では段ごとにある
   const support =
     problem.parts.length > 0
       ? problem.parts[localOf(question.id).part ?? 0]?.support
       : problem.support
-  // 学ばない課題で書き出すのは, 学習でなく, 式を解くためのコード (言い方は ML-Quest の案内と同じ)
+  // 学ばない課題で書き出すのは学習でなく, 式を解くためのコード (言い方は ML-Quest の案内と同じ)
   const compose =
     support?.status === 'untrained'
       ? { when: '良さや条件を式で書けるなら', result: '解くためのコードを書き出せます' }
@@ -77,7 +77,7 @@ export function restartOf(problem: Problem): Restart | null {
 
 /**
  * 答えの全てを使うテンプレートがあるときに, テンプレートの問いの下に出す注意の文. 別のテンプレートか「合うテンプレートは無い」を選んだ
- * 後は, 注意が当てはまらないので出さない
+ * 後は注意が当てはまらないので出さない
  *
  * @param support - 書き出せるかの答え (課題の形を答え終えていなければ無い)
  * @param role - テンプレートの問いの答え (まだ無ければ null)
@@ -91,7 +91,7 @@ export function readyNotes(support: FormSupport | null | undefined, role: unknow
 /**
  * 課題の形の答えで学習のコードを書き出せるかの案内を出すか. 答えの全てを使うテンプレートがある課題では出さない
  * (よくある予測の課題を解く人の, 読む量を増やさないため). 近いテンプレートを自分で選んだ後も出さない (使わない
- * 答えは, 選んだテンプレートの選択肢と確認の欄に出るため). どちらも, テンプレートに要るものが答えに無ければ出す
+ * 答えは選んだテンプレートの選択肢と確認の欄に出るため). どちらも, テンプレートに要るものが答えに無ければ出す
  *
  * @param support - 書き出せるかの答え (課題の形を答え終えていなければ無い)
  * @param chosen - 学習のコードを始めるテンプレートを, 自分で選んだか (自動で入ったときは選んでいない)

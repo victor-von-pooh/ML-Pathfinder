@@ -42,13 +42,13 @@ describe('isTodo', () => {
     expect(isTodo(QUESTIONS, error('b'))).toBe(false)
     expect(isTodo(QUESTIONS, error('c'))).toBe(false)
     expect(isTodo(QUESTIONS, error('data'))).toBe(false)
-    // 任意の問いに条件付きで付くエラーは, 理由を出すために直すところ
+    // 任意の問いに条件付きで付くエラーは理由を出すために直すところ
     expect(isTodo(QUESTIONS, error('d'))).toBe(false)
     // エラーでない確認は数えない
     expect(isTodo(QUESTIONS, { level: 'warning', id: 'a', message: 'm' })).toBe(false)
   })
 
-  it('答えていない問いのエラーは, 同じ問いなら 1 件と数える', () => {
+  it('答えていない問いのエラーは同じ問いなら 1 件と数える', () => {
     const questions = [question('x', false), ...QUESTIONS]
     const { todo, rest } = splitTodo(questions, [error('a'), error('b'), error('x')])
     expect(todo.map((f) => f.id)).toEqual(['a', 'x'])

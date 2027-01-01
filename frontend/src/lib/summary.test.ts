@@ -34,7 +34,7 @@ describe('answerSummary', () => {
     ).toBe('意思決定しない')
   })
 
-  it('ほかの段から受け取るものは, 段の名前と選択肢の短い名前, 使い方を出す', () => {
+  it('ほかの段から受け取るものは段の名前と選択肢の短い名前, 使い方を出す', () => {
     const choices = [{ value: 'representation', label: '表現 (潜在ベクトル、埋め込み)' }]
     const value = [
       { part: '潜在空間', gives: 'representation', how: '固定して入力に' },
@@ -46,7 +46,7 @@ describe('answerSummary', () => {
     expect(answerSummary({ ...BASE, kind: 'uses', choices, value: 'x' })).toBe('回答済み')
   })
 
-  it('複数選ぶ問いは, 値 (英字) でなく選択肢の短い名前を「、」でつなぎ, 自分の言葉はそのまま出す', () => {
+  it('複数選ぶ問いは値 (英字) でなく選択肢の短い名前を「、」でつなぎ, 自分の言葉はそのまま出す', () => {
     const choices = [
       { value: 'scene', label: '観測の元になった状態 (場面の 3D、元の信号)' },
       { value: 'model', label: 'モデル (基盤モデルなど)' },

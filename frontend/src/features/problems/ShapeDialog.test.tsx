@@ -80,7 +80,7 @@ describe('ShapeDialog', () => {
     )
   })
 
-  it('使わない列は, 見ると決めたときだけ並べる', () => {
+  it('使わない列は見ると決めたときだけ並べる', () => {
     open()
     expect(screen.queryByText('3 列目')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('checkbox', { name: '使わない列（2 列）も見る' }))

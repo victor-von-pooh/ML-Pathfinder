@@ -390,7 +390,7 @@ export interface Handoff {
     own: boolean
     items: { id: string; name: string; value: unknown; texts: string[] }[]
   } | null
-  /** 段に分けた問題で, 段のつなぎ (ML-Quest の part_link. 段が 1 つなら無い). final は, その段が最後かどうか */
+  /** 段に分けた問題で, 段のつなぎ (ML-Quest の part_link. 段が 1 つなら無い). final はその段が最後かどうか */
   chain?: { final: boolean } | null
   data: {
     target: string | null

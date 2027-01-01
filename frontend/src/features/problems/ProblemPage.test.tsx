@@ -154,7 +154,7 @@ function stubApi(source: { value: string | null } = { value: null }) {
 
 /**
  * fetch の代わりに, 「答えない」の記録 (POST /problems/{id}/declined) をバックエンドのように保持し, 問題を
- * 返す応答の declined に足す. afterDecline は, 1 つでも記録した後の応答に重ねる値 (進み具合など,
+ * 返す応答の declined に足す. afterDecline は 1 つでも記録した後の応答に重ねる値 (進み具合など,
  * バックエンドが記録から数え直す値)
  */
 function trackDeclined(
@@ -234,7 +234,7 @@ describe('ProblemPage のパス', () => {
     expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
     expect(
       screen.getByText(
-        '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。',
+        '書き出す段が見つかりませんでした。まだ書き出せない理由は下の文で確認してください。',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '学習のプロジェクトを書き出す' })).toBeDisabled()
@@ -365,7 +365,7 @@ describe('ProblemPage のパス', () => {
     ['終えた', true],
     ['終えていない', false],
   ])(
-    '機械学習を使わないで%s問題は, export=0 で開いても書き出すダイアログも通知も出さずに引数を外す',
+    '機械学習を使わないで%s問題は export=0 で開いても書き出すダイアログも通知も出さずに引数を外す',
     async (_, finished) => {
       HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
         this.open = true
@@ -381,7 +381,7 @@ describe('ProblemPage のパス', () => {
     },
   )
 
-  it('たどり着いた節より後の節の, まだ答えていない問いの「見直す」は, その節を開くまで出さない', async () => {
+  it('たどり着いた節より後の節の, まだ答えていない問いの「見直す」はその節を開くまで出さない', async () => {
     renderProblem(
       {
         ...PROBLEM,
@@ -514,10 +514,10 @@ describe('ProblemPage のパス', () => {
     expect(within(checks).getByRole('heading', { name: '確認 (2)' })).toBeInTheDocument()
     expect(within(checks).getByRole('heading', { name: '見直す 2 件' })).toBeInTheDocument()
     expect(checks).toHaveTextContent(
-      '直すところはありません。見直すところは、答えなくても書き出しを止めません。',
+      '直すところはありません。見直すところは答えなくても書き出しを止めません。',
     )
     expect(checks).not.toHaveTextContent('まだ答えていない問いもありません')
-    expect(checks).toHaveTextContent('このうち 1 件は、推論の段階で結論の文に使います。')
+    expect(checks).toHaveTextContent('このうち 1 件は推論の段階で結論の文に使います。')
     const items = within(within(checks).getByRole('list', { name: '見直すところ' })).getAllByRole(
       'listitem',
     )
@@ -535,7 +535,7 @@ describe('ProblemPage のパス', () => {
     expect(screen.queryByRole('heading', { name: /^1\. / })).toBeNull()
   })
 
-  it('機械学習を使う問題は, export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
+  it('機械学習を使う問題は export=0 で開くと書き出すダイアログを開いて引数を外す', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
     }
@@ -549,7 +549,7 @@ describe('ProblemPage のパス', () => {
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
   })
 
-  it('データの読み直しが要る問題は, export=0 で開いてもダイアログを出さず, 引数だけを外す', async () => {
+  it('データの読み直しが要る問題は export=0 で開いてもダイアログを出さず, 引数だけを外す', async () => {
     const reason = 'データを読み直してから書き出してください。'
     renderProblem(
       {
@@ -567,12 +567,12 @@ describe('ProblemPage のパス', () => {
     expect(screen.queryByText(/書き出す段が見つかりませんでした/)).toBeNull()
   })
 
-  it('書き出すダイアログの見直すところは, データからの確認も含めて要点と同じ数にする', async () => {
+  it('書き出すダイアログの見直すところはデータからの確認も含めて要点と同じ数にする', async () => {
     HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
       this.open = true
     }
     const kpi = { ...PROBLEM.questions[1]!, value: '廃棄の数', answered: true }
-    // データからの確認は, 手元のデータを入れたときだけ読む
+    // データからの確認は手元のデータを入れたときだけ読む
     const source = dataQuestion('/data/churn.csv')
     renderProblem(
       {
@@ -795,7 +795,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(note).queryByRole('button', { name: '直すところへ' })).toBeNull()
   })
 
-  it('機械学習を使わない問題は, 終えていなくても要点の欄に書き出すボタンを出さず, 残りの問いへ案内する', async () => {
+  it('機械学習を使わない問題は終えていなくても要点の欄に書き出すボタンを出さず, 残りの問いへ案内する', async () => {
     // jsdom は scrollIntoView を持たない
     Element.prototype.scrollIntoView = () => undefined
     renderMixed(
@@ -882,7 +882,7 @@ describe('まだ答えていない問いと直すところ', () => {
     ask: true,
   }
 
-  it('要点と確認の欄の数は, 答えなくても書き出せる任意の問いを数えない', async () => {
+  it('要点と確認の欄の数は答えなくても書き出せる任意の問いを数えない', async () => {
     // 流れで問う任意の問いが残っても, 要点, 確認の欄, 書き出す前の一覧は同じ 1 問と出す
     renderMixed({
       ...MIXED,
@@ -905,9 +905,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       within(dialog).getByRole('heading', { name: 'まだ答えていない問いが 1 問あります' }),
     ).toBeInTheDocument()
-    expect(dialog).toHaveTextContent(
-      '答えなくても書き出せる任意の問いは、この一覧に出していません。',
-    )
+    expect(dialog).toHaveTextContent('答えなくても書き出せる任意の問いはこの一覧に出していません。')
   })
 
   it('前の節に流れで問う任意の問いが残っても, 確認の欄の「次は」は要点と同じ必須の問いを指す', async () => {
@@ -977,9 +975,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       within(dialog).getByRole('heading', { name: '直すところが 1 件残っています' }),
     ).toBeInTheDocument()
-    expect(dialog).toHaveTextContent(
-      '答えなくても書き出せる任意の問いは、この一覧に出していません。',
-    )
+    expect(dialog).toHaveTextContent('答えなくても書き出せる任意の問いはこの一覧に出していません。')
   })
 
   it('答えていない問いは赤い「直す」にせず, 残りの数と次の問いを出す', async () => {
@@ -1039,7 +1035,7 @@ describe('まだ答えていない問いと直すところ', () => {
     required: false,
   }
 
-  it('任意の問いだけの節は, 答えていない間は回答済みでも問いなしでもなく「任意」と出す', async () => {
+  it('任意の問いだけの節は答えていない間は回答済みでも問いなしでもなく「任意」と出す', async () => {
     // 6 の節に任意の「分かっていても使ってはいけない列はどれですか」だけが出る形
     renderMixed(optionalOnly([FORBIDDEN]))
     const nav = await screen.findByRole('navigation', { name: '問いの節' })
@@ -1067,7 +1063,7 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
-  it('任意の問いだけの節は, 全て答えたか「答えない」にしたら回答済みの印を出す', async () => {
+  it('任意の問いだけの節は全て答えたか「答えない」にしたら回答済みの印を出す', async () => {
     // 答えた後
     renderMixed(optionalOnly([{ ...FORBIDDEN, value: 'rain', answered: true }]))
     let nav = await screen.findByRole('navigation', { name: '問いの節' })
@@ -1097,7 +1093,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^6\b/ })).not.toHaveTextContent('回答済み')
   })
 
-  it('書き出せない理由は, 答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
+  it('書き出せない理由は答えていない問いの催促だけなら言い換え, 他の理由は隠さない', async () => {
     const todoOnly = { ...MIXED, findings: [MIXED.findings[0]!] }
     renderMixed({
       ...todoOnly,
@@ -1113,7 +1109,7 @@ describe('まだ答えていない問いと直すところ', () => {
     ).toBeInTheDocument()
   })
 
-  it('答えの組で書き出せない理由は, 答えていない問いが残っても確認の欄とボタンの下に同じ文で出す', async () => {
+  it('答えの組で書き出せない理由は答えていない問いが残っても確認の欄とボタンの下に同じ文で出す', async () => {
     // API は理由を, 変える問い (ここでは答えた 2 の節の問い) の error として確認に足す
     const reason = '作り方を「一から学習」に変えると書き出せます。'
     renderMixed({
@@ -1128,7 +1124,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(
       screen.queryByText('まだ答えていない問いに答えると、書き出せるかが分かります。'),
     ).toBeNull()
-    // 確認の欄の「次は」は, 答えていない問いでなく, 理由を直すために変える問いを指す
+    // 確認の欄の「次は」は答えていない問いでなく, 理由を直すために変える問いを指す
     const checks = screen.getByRole('region', { name: '確認' })
     expect(checks).toHaveTextContent(/今の答えの組み合わせでは書き出せないので、2 の節の「/)
     expect(checks).not.toHaveTextContent(/次は 1 の節/)
@@ -1473,7 +1469,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
   })
 
-  it('書きかけのある問いは, 画面を開き直しても畳まない', async () => {
+  it('書きかけのある問いは画面を開き直しても畳まない', async () => {
     await clearOwnerAndType()
     // 別のアプリへ移って戻ったときのように, focus の無い状態で描き直す
     cleanup()
@@ -1545,7 +1541,7 @@ describe('まだ答えていない問いと直すところ', () => {
         { level: 'warning', id: 'b', message: '見直してください。' },
       ],
     })
-    // 手元のデータの欄は, 後ろに必須の問いが残る間は先に答える問いにする
+    // 手元のデータの欄は後ろに必須の問いが残る間は先に答える問いにする
     expect(await screen.findByText('次に答える問い')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '必須の問い' })).toBeVisible()
     // 答えた問いは答えの要約 1 行に畳み, 押すと開く
@@ -1641,7 +1637,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(screen.getByRole('textbox', { name: '問い C' })).toBeVisible()
   })
 
-  it('押して開いた問いは, 次の問いに答えても畳まない', async () => {
+  it('押して開いた問いは次の問いに答えても畳まない', async () => {
     renderSteps('あ')
     // 開いたときに次に答える問いがある節なので, 答えた問いは畳む
     const row = await screen.findByRole('button', { name: /^問い A、答え: あ/ })
@@ -1805,7 +1801,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
   }
 
-  it('列を 2 つ以上選べる問いは, 1 つ目に印を付けても「選び終えた」を押すまで次に答える問いのままにする', async () => {
+  it('列を 2 つ以上選べる問いは 1 つ目に印を付けても「選び終えた」を押すまで次に答える問いのままにする', async () => {
     renderColumnsAsk(['humidity', 'pressure'])
     const box = () => screen.getByText('次に答える問い').parentElement!
     await screen.findByText('次に答える問い')
@@ -1928,7 +1924,7 @@ describe('まだ答えていない問いと直すところ', () => {
   })
 
   it('保存に失敗した後に他の読み直しで次の問いが替わっても, 画面を動かさない', async () => {
-    // 動かすのは, 保存できた答えが描かれたときだけ
+    // 動かすのは保存できた答えが描かれたときだけ
     const scrolled: Element[] = []
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this)
@@ -2146,7 +2142,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
   })
 
-  it('「答えない」を選んだ問いは, 開き直しても次に答える問いにしない. まだ送っていない記録は送り直し, 古い識別子は送らない', async () => {
+  it('「答えない」を選んだ問いは開き直しても次に答える問いにしない. まだ送っていない記録は送り直し, 古い識別子は送らない', async () => {
     localStorage.clear()
     // positive はまだ送っていない記録. information.unknown は段を変える前の古い識別子
     localStorage.setItem(
@@ -2202,7 +2198,7 @@ describe('まだ答えていない問いと直すところ', () => {
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('残り')
     expect(within(nav).getByRole('button', { name: /^1\b/ })).not.toHaveTextContent('回答済み')
     expect(screen.getByRole('region', { name: '要点' })).toHaveTextContent('全ての節に答えた')
-    // 確認の欄は, 必須の問いには答えたことと, 次の任意の問いを出す
+    // 確認の欄は必須の問いには答えたことと, 次の任意の問いを出す
     const checks = screen.getByRole('region', { name: '確認' })
     expect(checks).toHaveTextContent(
       '必須の問いには全て答えました。任意の問いに答えなくても、書き出せます。',
@@ -2629,7 +2625,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })
     const again = await enabled('書き出し直す')
-    // 何が変わったかは, 進捗の API の文をそのまま出す
+    // 何が変わったかは進捗の API の文をそのまま出す
     expect(screen.getByText(STALE_REASON)).toBeInTheDocument()
     fireEvent.click(again)
     expect(screen.getByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeInTheDocument()
@@ -2680,7 +2676,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     ).toBeInTheDocument()
   })
 
-  it('export の段が無かった通知は, 主なボタンで書き出せたら消す', async () => {
+  it('export の段が無かった通知は主なボタンで書き出せたら消す', async () => {
     stubExport('none')
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=1')
@@ -2692,7 +2688,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     )
   })
 
-  it('export の段が無かった通知は, ダイアログで書き出せたら消す', async () => {
+  it('export の段が無かった通知はダイアログで書き出せたら消す', async () => {
     stubExport('done')
     renderWith({ onStageChange: vi.fn(), nextStage: 'data' }, '/problems/aaaaaaaaaaaa?export=1')
     expect(await screen.findByText(/^書き出す段が見つかりませんでした。/)).toBeInTheDocument()
@@ -2970,7 +2966,7 @@ describe('段を足す入口と目的変数の他の列', () => {
     }))
     expect(
       await screen.findByText(
-        '目的変数は 1 つ選びます。他の列もまとめて予測できるのは、問題の種類が回帰か時系列の予測のときです。',
+        '目的変数は 1 つ選びます。他の列もまとめて予測できるのは問題の種類が回帰か時系列の予測のときです。',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'その問いへ' })).toBeNull()
@@ -3150,7 +3146,7 @@ describe('段に分けた問題', () => {
     )
   }
 
-  it('機械学習を使わない段に分けた問題は, 段ごとに書き出す文も書き出すボタンも要点の欄に出さない', async () => {
+  it('機械学習を使わない段に分けた問題は段ごとに書き出す文も書き出すボタンも要点の欄に出さない', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
@@ -3259,7 +3255,7 @@ describe('段に分けた問題', () => {
     expect(
       await screen.findByRole('dialog', { name: '学習のプロジェクトを書き出す' }),
     ).toBeInTheDocument()
-    // 既定の書き出す場所は, 問題の名前と段の名前から作る
+    // 既定の書き出す場所は問題の名前と段の名前から作る
     const path = screen.getByLabelText('書き出すフォルダ (無ければ作る)')
     expect(path).toHaveValue('~/ml-projects/総菜を作る量 傘')
     // handoff があっても, ダイアログの初めのフォーカスを問いの入力に取られない
@@ -3558,7 +3554,7 @@ describe('段に分けた問題', () => {
     fireEvent.click(screen.getByRole('button', { name: '別の問題の 5 の節へ' }))
     await waitFor(() => expect(screen.getByText('解約の引き止め')).toBeInTheDocument())
     expect(mark('humidity')).not.toBeChecked()
-    // 移った先の保存は, 移る前の保存を待たずに送られる
+    // 移った先の保存は移る前の保存を待たずに送られる
     fireEvent.click(mark('pressure'))
     await waitFor(() => expect(releases).toHaveLength(2))
     expect(sent.map((s) => s.problem)).toEqual(['aaaaaaaaaaaa', 'bbbbbbbbbbbb'])

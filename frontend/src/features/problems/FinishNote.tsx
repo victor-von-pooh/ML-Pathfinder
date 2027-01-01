@@ -29,7 +29,7 @@ export interface PendingQuestion {
  * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
  * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
  * 「書き出す」と同じ流れ). 合うテンプレートの無い課題では, 選び直せば学習のコードまで進めることを先に伝え, ここで
- * 終える人には, 書き出す代わりに, 書いた課題の形を読んでコピーできるようにする. テンプレートに足りないものは, 書いた課題の形の「テンプレートの状況」の行に ML-Quest の文で出るので, 案内の文では
+ * 終える人には, 書き出す代わりに, 書いた課題の形を読んでコピーできるようにする. テンプレートに足りないものは書いた課題の形の「テンプレートの状況」の行に ML-Quest の文で出るので, 案内の文では
  * その行を指す
  *
  * @param problem - 問題
@@ -68,10 +68,10 @@ export function FinishNote({
 }) {
   // 「答えない」を押した後に focus を移す先 (節を終えたときの「先へ進む」と同じ識別子). 最初のボタンに付ける
   const id = 'field-section-forward'
-  // 直すところの文. 問いに結べない直すところは, 文の最後で確認の欄から開くよう案内する
+  // 直すところの文. 問いに結べない直すところは文の最後で確認の欄から開くよう案内する
   const errors = errorCount > 0 ? `直すところが ${errorCount} 件残っています。` : ''
   const unlinked =
-    errorCount > 0 && firstError === null ? '直すところは、確認の欄の一覧から開けます。' : ''
+    errorCount > 0 && firstError === null ? '直すところは確認の欄の一覧から開けます。' : ''
   const fix = errorCount > 0 && firstError !== null && (
     <Button id={id} icon={ArrowRight} onClick={() => onJump(firstError)}>
       直すところへ
@@ -93,7 +93,7 @@ export function FinishNote({
   } else if (problem.own && problem.written) {
     // 選び直すと進める道. ここで終わりと受け取られないように, 終えるときの案内より先に出す
     const restart = restartOf(problem)
-    // 段に分けた問題では, 書き出せるかの答えは段ごとにある. 段の分け方は, 当てはまる最初の段のもの
+    // 段に分けた問題では, 書き出せるかの答えは段ごとにある. 段の分け方は当てはまる最初の段のもの
     const supports =
       problem.parts.length > 0 ? problem.parts.map((part) => part.support) : [problem.support]
     const split = supports.findIndex((support) => support && splittable(support))
@@ -124,7 +124,7 @@ export function FinishNote({
             restart ? '「合うテンプレートは無い」のままなら、' : '',
             `学習のコードは書き出さず、${STAGE_NAMES.problem}はこれで終わりです。`,
             supports.some((support) => support && lacking(support))
-              ? '詳しくは、下の「テンプレートの状況」の行に書いてあります。'
+              ? '詳しくは下の「テンプレートの状況」の行に書いてあります。'
               : '',
             '下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。',
           ].join('')}
@@ -148,7 +148,7 @@ export function FinishNote({
     // 後ろの段階は全て要らず, 学習のプロジェクトも組めないので, 書き出さずに終える.
     // 使わない判断はデータで確かめていないので, 確かめる道 (「はい」と比べる相手) も添える
     if (problem.finished) {
-      text = `問いは全て済みました。機械学習は使わないので、学習のプロジェクトは書き出しません。${STAGE_NAMES.problem}はこれで終わりです。使わない理由は、この問題の答えに残っています。使わない判断は、データでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「はい」に戻し、「機械学習を使わない比べる相手は何ですか」に今のやり方を書いてください。配分やルートを最適にしたいときや、方程式を解きたいときは、5 の「機械学習を使いますか」で「はい」に変えて、使うものと式を書くと、解くためのコードを書き出せます。`
+      text = `問いは全て済みました。機械学習は使わないので、学習のプロジェクトは書き出しません。${STAGE_NAMES.problem}はこれで終わりです。使わない理由はこの問題の答えに残っています。使わない判断はデータでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「はい」に戻し、「機械学習を使わない比べる相手は何ですか」に今のやり方を書いてください。配分やルートを最適にしたいときや、方程式を解きたいときは、5 の「機械学習を使いますか」で「はい」に変えて、使うものと式を書くと、解くためのコードを書き出せます。`
       action = (
         <Link
           id={id}
@@ -226,7 +226,7 @@ export function FinishNote({
     text = `全ての問いに答えましたが、${errors}直すと、学習のプロジェクトを書き出せます。${unlinked}`
     action = fix
   } else if (problem.reread?.length) {
-    // データを読み直すまで書き出せない. 読み直すボタンは, 問いのカードの下の端の案内に出ている
+    // データを読み直すまで書き出せない. 読み直すボタンは問いのカードの下の端の案内に出ている
     text = `全ての問いに答えましたが、まだ書き出せません。${
       problem.export_error ? withPeriod(problem.export_error) : ''
     }`
@@ -259,7 +259,7 @@ export function FinishNote({
         <ul className="w-full text-xs text-ink-2">
           {blockedParts.map((part) => (
             <li key={part.index} id={`finish-part-${part.index}`}>
-              {`「${part.label}」の段は、${part.reason}`}
+              {`「${part.label}」の段は${part.reason}`}
             </li>
           ))}
         </ul>

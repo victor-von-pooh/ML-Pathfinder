@@ -86,7 +86,7 @@ function answeredOf(ids: string[], version: string, key: string | null): Problem
     findings:
       key === null
         ? []
-        : [{ level: 'error', id: TIME.id, message: 'データは、日ごとの列で読み込んであります。' }],
+        : [{ level: 'error', id: TIME.id, message: 'データは日ごとの列で読み込んであります。' }],
     questions: PROBLEM.questions.map((q) =>
       ids.includes(q.id) ? { ...q, value: '答え', answered: true } : q,
     ),
@@ -203,7 +203,7 @@ describe('ProblemPage のデータの読み直し', () => {
   it.each([
     ['関わらない答えでは繰り返さず, 理由を出したままにする', () => 'month', 1],
     ['関わる答えを直すと読む', (saved: string[]) => saved.join(' '), 2],
-  ] as const)('読めなかった読み直しは, 読み方に%s', async (_name, keyOf, count) => {
+  ] as const)('読めなかった読み直しは読み方に%s', async (_name, keyOf, count) => {
     const bodies = openPage(
       PROBLEM,
       async () => Response.json({ detail: '歩数が多すぎます。' }, { status: 400 }),

@@ -10,7 +10,7 @@ describe('fileName', () => {
     expect(fileName('sales.csv')).toBe('sales.csv')
   })
 
-  it('空の文字と区切りだけのパスは, そのまま返す', () => {
+  it('空の文字と区切りだけのパスはそのまま返す', () => {
     expect(fileName('')).toBe('')
     expect(fileName('/')).toBe('/')
   })
@@ -25,7 +25,7 @@ describe('shortPath', () => {
     expect(shortPath('/Users/alice/x', '/Users/alice/')).toBe('~/x')
   })
 
-  it('ホームでない場所は, 名前の形が似ていても縮めない', () => {
+  it('ホームでない場所は名前の形が似ていても縮めない', () => {
     expect(shortPath('/home/datasets/x', '/home/runner')).toBe('/home/datasets/x')
     expect(shortPath('/Users/Shared/data', '/Users/alice')).toBe('/Users/Shared/data')
     expect(shortPath('/Users/alice2/x', '/Users/alice')).toBe('/Users/alice2/x')
@@ -52,7 +52,7 @@ describe('nextSectionText', () => {
     expect(nextSectionText(10, 0, 10, true)).toBe('全ての節に答えた')
   })
 
-  it('読めない問題 (節の数が 0) は, これから答えるとする', () => {
+  it('読めない問題 (節の数が 0) はこれから答えるとする', () => {
     expect(nextSectionText(0, 0, 0, false)).toBe('これから答える')
   })
 })

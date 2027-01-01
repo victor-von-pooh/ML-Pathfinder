@@ -39,7 +39,7 @@ export function RepositoryImport({
     <>
       <p className="mb-3 text-xs text-ink-2">
         リポジトリの直下にある {FOLDER}{' '}
-        フォルダから、問題のファイルを選んで作ります。書いていない問いは、作った後に画面で答えます。
+        フォルダから、問題のファイルを選んで作ります。書いていない問いは作った後に画面で答えます。
       </p>
       <Button ref={start} icon={FolderGit2} onClick={() => setPicking(true)}>
         リポジトリを選ぶ

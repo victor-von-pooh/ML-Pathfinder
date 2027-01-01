@@ -53,7 +53,7 @@ describe('ProblemsPage の空の一覧', () => {
     expect(screen.queryByRole('list', { name: '5 つの段階の流れ' })).toBeNull()
   })
 
-  it('問題を一覧から選ぶ欄は, 作る欄と取り込む欄だけで, 決まった問題の一覧を出さない', async () => {
+  it('問題を一覧から選ぶ欄は作る欄と取り込む欄だけで, 決まった問題の一覧を出さない', async () => {
     renderEmpty(true)
     expect(await screen.findByRole('button', { name: '作る' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /problem.yaml を選ぶ/ })).toBeInTheDocument()

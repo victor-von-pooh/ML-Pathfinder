@@ -1,7 +1,7 @@
 import type { Problem } from '../api/types'
 
 /**
- * 作る課題か知る課題か (行動を決めない課題. 種類を答えていない問題は, 何かを決める課題として扱う)
+ * 作る課題か知る課題か (行動を決めない課題. 種類を答えていない問題は何かを決める課題として扱う)
  */
 export function buildsOrLearns(problem: Problem): boolean {
   const kind = problem.questions.find((q) => q.id === 'issue.kind')?.value

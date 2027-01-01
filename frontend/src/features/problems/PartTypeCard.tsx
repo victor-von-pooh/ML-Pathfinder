@@ -33,7 +33,7 @@ function answerText(problem: Problem, id: string): string {
 /**
  * 5 の節の段ごとの問いの頭 (成果物の問いの前) に出す「型」の欄. よくある答えの組み合わせを
  * カードで選ぶと, 役割から問題の種類までの答えがまとめて入る. 7 問ほどを 1 つずつ選ぶのは重いため.
- * どの型にも近くない人は, 選ばずに次の問いへ進む. 問いに答え始めたら, カードは 1 行に畳む
+ * どの型にも近くない人は選ばずに次の問いへ進む. 問いに答え始めたら, カードは 1 行に畳む
  */
 export function PartTypeCard({
   problem,
@@ -89,7 +89,7 @@ export function PartTypeCard({
     choose.mutate(type)
   }
   const chosen = state.value === null ? undefined : types.find((t) => t.value === state.value)
-  // 型を選ばずに, 成果物か役割に答えたか. どちらも自動で決まるのは, 片方に自分で答えたか, 選んだ
+  // 型を選ばずに, 成果物か役割に答えたか. どちらも自動で決まるのは片方に自分で答えたか, 選んだ
   // 役割が後の答えで替わったときなので, 自動で入った答えも答えたとみなす
   const answering = problem.questions.some(
     (q) => (q.id === `ml.parts.${index}.keeps` || q.id === `ml.parts.${index}.role`) && q.answered,

@@ -30,6 +30,6 @@ describe('CarriedNote', () => {
     )
     expect(container).toHaveTextContent('env.py がほかのファイルを読むときは、')
     rerender(<CarriedNote environment={environment} written kept />)
-    expect(container.textContent).toBe('既にある env.py は、上書きせずに残しました。')
+    expect(container.textContent).toBe('既にある env.py は上書きせずに残しました。')
   })
 })

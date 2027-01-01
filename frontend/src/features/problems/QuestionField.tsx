@@ -160,7 +160,7 @@ function useTyped(storeKey?: string): [string, (text: string) => void] {
  * 確定した答えが変わったときは, 確定した直後か, 書きかけが無いか, ユーザー自身の操作によるものなら
  * 書きかけを作り直す. 書いている間に別のタブや他の段階で答えが書き換えられたときは, 書きかけを残して
  * 変わったことを出す. 保存のエラーが出たら書ける形に戻す (書いた文は残す). same は確定した答えと
- * 同じ文かを見る関数. discard は書きかけを捨てる前に確認する文. open は, 初めから書ける形で開くか
+ * 同じ文かを見る関数. discard は書きかけを捨てる前に確認する文. open は初めから書ける形で開くか
  */
 function useConfirm(
   saved: string,
@@ -196,7 +196,7 @@ function useConfirm(
   if (base !== saved) {
     setBase(saved)
     setOwnBase(own)
-    // 書きかけ (書ける形で, 前の確定した答えと違う文) は, 外で書き換えられたときだけ残す
+    // 書きかけ (書ける形で, 前の確定した答えと違う文) は外で書き換えられたときだけ残す
     const writing = editing && !same(draft, base)
     if (sent || !writing || own !== ownBase) {
       setText(saved)
@@ -240,7 +240,7 @@ function useConfirm(
     else saveDraft(storeKey, { text, base: saved })
   }
   /**
-   * 確定する (send は書きかけを保存する関数. 確定した答えと同じなら送らない. text は, 押したときに書きかけへ
+   * 確定する (send は書きかけを保存する関数. 確定した答えと同じなら送らない. text は押したときに書きかけへ
    * 足して確定する文があるときだけ渡す)
    */
   const confirm = (send: (text: string) => void, text = draft) => {
@@ -369,7 +369,7 @@ function TextInput({
   // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
   // 書き換えられた) 外れる. 確定とやめるでも外す
   const [ownAt, setOwnAt] = useState<string | null>(null)
-  // 選んだ形にする施策は, 欄の文から決める (欄の文が施策と同じ文なら, その施策を選んだ形).
+  // 選んだ形にする施策は欄の文から決める (欄の文が施策と同じ文なら, その施策を選んだ形).
   // 確定した後, やめた後, 書きかけを戻したときも, 欄の文と選んだ形が合うようにするため
   const typed = oneLine(draft)
   const picked =
@@ -470,7 +470,7 @@ function TextInput({
 
 /**
  * 使える名前の一覧の行. 名前を書いた行 (「D: 0.1」「f = …」「x, t: 0..1」) は左側に名前があるので,
- * 名前を重ねて出さない. 1 行に並べて書いた名前は, その行を 1 回だけ出す
+ * 名前を重ねて出さない. 1 行に並べて書いた名前はその行を 1 回だけ出す
  */
 function knownRows(known: { name: string; text: string }[]) {
   const rows = known.map(({ name, text }) => {
@@ -713,7 +713,7 @@ function ChoiceInput({ question, onAnswer, errorId, nextId, saving }: InputState
 
 /**
  * 複数選ぶ問い: 選び終えたら「確定」で保存する. 1 つ押すたびには保存しない (途中の組み合わせで次の問いへ
- * 移ったり, 役割が自動で入ったりしないように). 選んでいる途中のものは, 文の欄の書きかけと同じく残す
+ * 移ったり, 役割が自動で入ったりしないように). 選んでいる途中のものは文の欄の書きかけと同じく残す
  */
 function PickInput({
   question,
@@ -873,7 +873,7 @@ function UnknownInput({ question, nextId }: InputState) {
   return (
     <div>
       <p className="text-xs text-warning-text">
-        この画面は、この問いの答え方にまだ対応していません。今の答えはそのまま残ります。アプリを更新すると、答えられます。
+        この画面はこの問いの答え方にまだ対応していません。今の答えはそのまま残ります。アプリを更新すると、答えられます。
       </p>
       <textarea
         id={`q-${question.id}`}
@@ -1443,7 +1443,7 @@ function ArraysNote({ arrays }: { arrays: ArrayShape[] }) {
   const rest = arrays.length - SHOWN_ARRAYS
   return (
     <p className="text-xs text-ink-2">
-      {`1 件の形は、${shapes} です${rest > 0 ? `（ほかに ${rest} つ）` : ''}。`}
+      {`1 件の形は ${shapes} です${rest > 0 ? `（ほかに ${rest} つ）` : ''}。`}
     </p>
   )
 }
@@ -1569,11 +1569,11 @@ function SourceInput({
                 など)、画像のフォルダ、テキストのファイル、データセットのフォルダ、頂点の表と辺の表のフォルダを選べます。
               </p>
               <p>選ぶと、読めるかどうかと、入れるのにかかる時間の目安が下に出ます。</p>
-              <p>選んだデータは、問題の設定の保存先にコピーします。</p>
+              <p>選んだデータは問題の設定の保存先にコピーします。</p>
               <details className="mt-1">
                 <summary className="cursor-pointer">詳しく</summary>
                 <ul className="mt-1 list-disc pl-5">
-                  <li>画像のフォルダは、フォルダの行を選んで「選ぶ」を押す。</li>
+                  <li>画像のフォルダはフォルダの行を選んで「選ぶ」を押す。</li>
                   <li>
                     画像のラベルは、クラスごとのフォルダ (cat、dog など)
                     に分けて付ける。ラベルを書いた表のファイルは使わない。
@@ -1756,7 +1756,7 @@ function BaselineInput({
       {stuck && (
         <FieldError id={stuckId}>
           保存した書き方（{savedType}
-          ）は、今の意思決定の型では使えません。選び直すか、「-」を選んで保存して消してください。
+          ）は今の意思決定の型では使えません。選び直すか、「-」を選んで保存して消してください。
         </FieldError>
       )}
       <div className="flex gap-2">
@@ -1910,7 +1910,7 @@ export function QuestionField({
   unchecked?: boolean
 }) {
   // ユーザー自身の操作 (データからの候補を選ぶ, データから列を読む) で答えを書き換えた回数.
-  // 文の欄は, この操作で答えが変わったら書きかけを残さずに上書きする
+  // 文の欄はこの操作で答えが変わったら書きかけを残さずに上書きする
   const [own, setOwn] = useState(0)
   // 相談の欄を開いているか (null は一度も開いていない. 閉じても, 前の質問と返事を残す)
   const [asking, setAsking] = useState<boolean | null>(null)
@@ -1924,7 +1924,7 @@ export function QuestionField({
         onReadColumns(...path)
       }
     : undefined
-  // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは, 使える列が
+  // 保存した答えが変わったら書きかけの入力を作り直す. 列から選ぶ問いは使える列が
   // 変わったときも作り直す
   const usesColumns = question.kind === 'column' || question.kind === 'columns'
   // 候補で絞るときは, 使える列のうち候補にあるものだけを選べるようにする
@@ -1935,7 +1935,7 @@ export function QuestionField({
     question.value,
     usesColumns ? choices : question.kind === 'links' ? columns : null,
   ])
-  // 文の欄は, 保存した答えが変わっても作り直さない (確定した後も focus を欄かボタンに残すため.
+  // 文の欄は保存した答えが変わっても作り直さない (確定した後も focus を欄かボタンに残すため.
   // 書きかけは欄の中で作り直す)
   const textKey = JSON.stringify([problemId, question.id, usesColumns ? choices : null])
   const errorId = error ? `e-${question.id}` : undefined

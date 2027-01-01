@@ -20,8 +20,8 @@ export function BaseNote({ base }: { base: ChosenBase }) {
         {base.revision !== null && `バージョンは ${base.revision} です。`}
         {base.example !== null &&
           (base.drafted
-            ? 'データの分析の手順の下書きと、モデルのテンプレートは、この層に合わせて作ります。'
-            : 'モデルのテンプレートは、この層に合わせて作ります。')}
+            ? 'データの分析の手順の下書きと、モデルのテンプレートはこの層に合わせて作ります。'
+            : 'モデルのテンプレートはこの層に合わせて作ります。')}
       </p>
     </section>
   )
