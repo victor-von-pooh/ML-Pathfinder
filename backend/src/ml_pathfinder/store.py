@@ -162,7 +162,8 @@ class Store:
         Returns
         ----------
         loaded: tuple[dict[str, Any], str, Optional[int]]
-            問題の設定, 中身の sha256 の 16 進, ファイルのバージョン
+            問題の設定 (バージョン 1 は ML-Quest がバージョン 2 に移す),
+            中身の sha256 の 16 進, ファイルに書いてあるバージョン
         """
         # 前後のハッシュ値が同じ読み込み (書き換えが続けば最後の読み込み)
         before = self.version(problem_id)

@@ -508,7 +508,7 @@ def moved_declined(
     段を足すか消した後の, 「答えない」を選んだ問いの識別子を返す関数
 
     同じ問いを指すよう付け替え, 消した段の問いは捨てる (残った段の同じ番号の
-    問いを飛ばさないため)
+    問いを飛ばさないため). どの段にも関係する問いはそのまま
 
     Parameters
     ----------
@@ -972,7 +972,8 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     ----------
     view: Optional[dict[str, Any]]
         text (モデルと層の言い方), revision (変更の番号), kind_name (データ
-        の種類), example (テンプレートの名前), drafted (下書きも作るか)
+        の種類), example (テンプレートの名前), drafted (下書きも作るか).
+        記録が無いか, 読めなければ None
     """
     base = ml_quest.base_of(problem)
     if base is None:
@@ -1209,7 +1210,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     """
     他の答えから自動で決まった答えの, 問いの識別子を返す関数
 
-    答えた覚えの無い答えが入っている理由を, 画面で伝えるために使う
+    答えた覚えの無い答えが入っている理由を, 画面で伝えるために使う. 役割は
+    答えた他の問いから, 成果物は役割から自動で入る
 
     Parameters
     ----------
@@ -1221,7 +1223,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     ids: set[str]
         役割と, 成果物のうち, 自動で決まった問いの識別子
     """
-    # 役割は ML-Quest が自動で入れたことを残した記録と比べる
+    # 役割は ML-Quest が自動で入れたことを残した記録と比べる (自分で選び直すと
+    # 記録と違うか, 記録が無い. 観測から動作を決める役割から替わった記録は act)
     ids: set[str] = set()
     chained = ml_quest.is_chained(problem)
     for index, part in enumerate(parts_of(problem)):
@@ -1298,10 +1301,11 @@ def part_view(
     Returns
     ----------
     view: dict[str, Any]
-        index, name (段の名前), final (最終の段か), own (合うテンプレートが
-        無い段か), support, handoff, handoff_error, exportable,
-        export_error, skeleton_type, data_table, data_needed,
-        column_examples, open_errors, project, requires, base
+        index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
+        段か), own (合うテンプレートが無い段か), support (学習のコードを書き
+        出せるか), handoff, handoff_error, exportable, export_error,
+        skeleton_type, data_table, data_needed, column_examples, open_errors,
+        project, requires, base
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める
     chained = ml_quest.is_chained(problem)
@@ -1608,7 +1612,7 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     Returns
     ----------
     examples: dict[str, str]
-        入力の種類から同梱の例の名前 (画面に出す順)
+        入力の種類から同梱の例の名前 (画面に出す順. 当たるものが無ければ空)
     """
     # 判定と名前は ML-Quest だけが持つ (求められなければ空)
     examples: dict[str, str] = {}
@@ -1954,8 +1958,9 @@ def check_data(body: PathRequest) -> dict[str, Any]:
     ----------
     result: dict[str, Any]
         ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
-        truncated, loader) と, seconds ([短い, 長い]), memory ([少ない,
-        多い]), choosable (列を選べば読めるか)
+        truncated, loader) と, seconds (秒の目安の [短い, 長い]), memory
+        (バイトの目安の [少ない, 多い]. 表でなければ None), choosable (列を
+        選べば読めるか)
 
     Raises
     ----------
@@ -3374,9 +3379,10 @@ def part_step(
     答えていない問い, データ, 書き出しの順に, 問いの並びのまま見る. 段に
     分けた問題では, その段の問いと, どの段にも関係する問いだけを見る
 
-    - 前の節に他の段の必須の問いが残れば, その問いを指す
+    - 最初に答えていない問いか, データを入れる問いより前の節に, 他の段の必須の
+      問いが残れば, その問いを指す (問題の画面は節の順に答えるため)
     - データの分析が要らない問題では, データを指さない
-    - 流れで問う任意の問い (ask) は指さない
+    - 流れで問う任意の問い (ask) は指さない (書き出しを止めないため)
 
     Parameters
     ----------
@@ -3616,7 +3622,8 @@ def copy_state(
     Returns
     ----------
     result: tuple[str, str]
-        状態 (none, done, stale) と短い文
+        状態 (none, done, stale) と短い文. コピーの元が別の問題なら none,
+        コピーが無いか読めなければ done
     """
     # 目印が無いものは古いと出さない
     unknown = ("done", UNKNOWN)
@@ -4598,8 +4605,10 @@ def suggest_shape(
     Returns
     ----------
     result: dict[str, Any]
-        shape (ML-EDA の suggest_shape の戻り値), options (今の読み方),
-        from_part (options を取った段の番号), tables (選べる列)
+        shape (ML-EDA の suggest_shape の戻り値. CSV でなければ None),
+        options (入れたデータの今の読み方. 場所を渡せば, 同じファイルを入れた
+        他の段の読み方), from_part (options を取った段の番号. 無ければ None),
+        tables (頂点と辺の表として読むときに選べる列. 表のファイルの名前ごと)
     """
     # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
     store = get_store(request)
