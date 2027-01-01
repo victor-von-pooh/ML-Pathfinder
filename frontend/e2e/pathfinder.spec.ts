@@ -591,7 +591,7 @@ test('課題の種類で前半と損得の問いが変わり, 決める課題に
   const costs = nav.getByRole('button', { name: /^7\b/ })
   await expect(costs).not.toContainText('損得')
   await expect(page.getByRole('list', { name: '注意と参考', exact: true })).toContainText(
-    '前に答えた行動の損得と制約は、「モデルや仕組みを作る」課題では使いません',
+    '前に答えた行動の損得と制約は「モデルや仕組みを作る」課題では使いません',
   )
   // 損得の要る使い道は選べなくなるので, 前に選んだ答えの選び直しを確認の欄で伝える
   await expect(page.getByRole('region', { name: '確認' })).toContainText(

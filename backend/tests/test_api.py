@@ -2773,7 +2773,7 @@ def test_base_gives_template(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(written, file)
     applied = client.get(page).json()
     assert applied["base"] == {**based["base"], "drafted": False}
-    assert any(item["message"].startswith("反映したレシピは、元にする公開")
+    assert any(item["message"].startswith("反映したレシピは元にする公開")
                for item in applied["findings"])
     written["data"].pop("recipe")
     ml_quest.save_problem(written, file)
