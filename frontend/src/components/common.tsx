@@ -558,7 +558,7 @@ export function Dialog({
       onCancel={(event) => {
         if (event.target === ref.current && busy) event.preventDefault()
       }}
-      // 中のダイアログ (ファイルを選ぶなど) の閉じる通知は, 外の枠を閉じない. 途中に
+      // 中のダイアログ (ファイルを選ぶなど) の閉じる通知は外の枠を閉じない. 途中に
       // ブラウザが閉じた場合 (Esc を続けて押したなど) は開き直す
       onClose={(event) => {
         if (event.target !== ref.current) return
