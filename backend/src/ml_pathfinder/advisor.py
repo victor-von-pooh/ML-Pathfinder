@@ -14,9 +14,8 @@ from typing import Any, Optional
 
 from ml_advisor import LlmMissingError, advise, llm
 
-# 最後の相談からこの秒数だけ待って, LLM のメモリ (約 2.4 GB) を手放す. メモリが
-# 8 GB の Mac では, 残したままだと次の学習が遅くなるため. 続けて相談する間は
-# 読み込み直さずに済む長さにする
+# 最後の相談からこの秒数だけ待って, LLM のメモリ (約 2.4 GB) を手放す.
+# 残したままだとメモリが 8 GB の Mac で次の学習が遅くなるため
 IDLE_SECONDS = 300.0
 
 # LLM の入れ方. ML-Studio の中で動くときも同じ名前のコマンドなので, アプリの
