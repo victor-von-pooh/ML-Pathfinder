@@ -20,7 +20,7 @@ const HELP: Record<Field, string> = {
 
 /**
  * 「グラフの列を選ぶ」: 頂点の表と辺の表のフォルダで, 辺の両端の列などを選んで読むダイアログ.
- * 辺の両端の列は, 列の名前から自動で見つからないときに選ぶ
+ * 辺の両端の列は列の名前から自動で見つからないときに選ぶ
  */
 export function GraphDialog({
   fileName,
@@ -60,11 +60,11 @@ export function GraphDialog({
     }
   })
   const base = useId()
-  // 辺の両端は, 2 つとも選ぶか, 2 つとも自動にする (ML-EDA が片方だけを受け付けないため)
+  // 辺の両端は 2 つとも選ぶか, 2 つとも自動にする (ML-EDA が片方だけを受け付けないため)
   const halfEnds = (chosen.from_column === '') !== (chosen.to_column === '')
   const sameEnds = chosen.from_column !== '' && chosen.from_column === chosen.to_column
   const problem = halfEnds
-    ? `「${optionName('from_column')}」と「${optionName('to_column')}」は、2 つとも選んでください。`
+    ? `「${optionName('from_column')}」と「${optionName('to_column')}」は 2 つとも選んでください。`
     : sameEnds
       ? `「${optionName('from_column')}」と「${optionName('to_column')}」には、違う列を選んでください。`
       : null
@@ -82,8 +82,8 @@ export function GraphDialog({
       <div className="flex flex-col gap-4 text-sm">
         <p>
           {'頂点の表と辺の表を読むときに、どの列を使うかを選びます。' +
-            '「自動で決める」のままの欄は、列の名前と値から決めます。' +
-            '選ばなかった列は、列の名前のまま式に書けます。'}
+            '「自動で決める」のままの欄は列の名前と値から決めます。' +
+            '選ばなかった列は列の名前のまま式に書けます。'}
         </p>
         {reason && <ErrorBox error={reason} live={false} />}
         {FIELDS.map((field) => (

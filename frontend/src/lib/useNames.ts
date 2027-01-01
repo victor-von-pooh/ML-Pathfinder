@@ -19,7 +19,7 @@ export function useFormulaFunctions(): FormulaFunction[] {
   return useNames()?.formula_functions ?? []
 }
 
-/** 表からキーの名前を引く (表が無いときと表に無いキーは, キーのまま) */
+/** 表からキーの名前を引く (表が無いときと表に無いキーはキーのまま) */
 function lookup(table: Record<string, string> | undefined, key: string): string {
   return table && Object.hasOwn(table, key) ? table[key]! : key
 }

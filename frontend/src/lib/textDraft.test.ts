@@ -74,20 +74,20 @@ describe('dropPartDrafts', () => {
 })
 
 describe('sameDraft', () => {
-  it('数の並びは, 区切りの前後の空白だけが違えば同じと見る', () => {
+  it('数の並びは区切りの前後の空白だけが違えば同じと見る', () => {
     expect(sameDraft('numbers', '0.1, 0.5', '0.1,0.5')).toBe(true)
     expect(sameDraft('numbers', ' 0.1 ,0.5 ', '0.1, 0.5')).toBe(true)
     expect(sameDraft('numbers', '0.1, 0.5', '0.1, 0.9')).toBe(false)
   })
 
-  it('文は, 前後の空白だけが違えば同じと見る', () => {
+  it('文は前後の空白だけが違えば同じと見る', () => {
     expect(sameDraft('text', '  廃棄が多い\n', '廃棄が多い')).toBe(true)
     expect(sameDraft('text', '廃棄が多い', '廃棄が少ない')).toBe(false)
-    // 数の並びでない欄は, 区切りの空白の違いを同じと見ない
+    // 数の並びでない欄は区切りの空白の違いを同じと見ない
     expect(sameDraft('list', 'a,b', 'a, b')).toBe(false)
   })
 
-  it('複数選ぶ問いは, 選んだものが同じなら順が違っても同じと見る', () => {
+  it('複数選ぶ問いは選んだものが同じなら順が違っても同じと見る', () => {
     expect(sameDraft('choices', 'image\nwave', 'wave\nimage')).toBe(true)
     expect(sameDraft('choices', 'image', 'image\nwave')).toBe(false)
   })

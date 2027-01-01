@@ -156,7 +156,7 @@ describe('HandoffCard の要点と詳しく', () => {
     inference: { ...POINT_CLOUD.inference, horizon: 3, horizon_mode: 'point' },
   }
 
-  it('式で組み立てる課題は, 列の予測の案内を出さず, データと書き出した場所を出す', () => {
+  it('式で組み立てる課題は列の予測の案内を出さず, データと書き出した場所を出す', () => {
     // 式で組み立てる課題の受け渡しは, 正解, タスク, 分割が無い
     const composed: Handoff = {
       ...COLUMN,
@@ -187,7 +187,7 @@ describe('HandoffCard の要点と詳しく', () => {
     expect(screen.getByText('3 期先だけを予測します')).toBeVisible()
   })
 
-  it('意思決定しない予測は, 「なし」とし括弧に使い道ごとの理由を書く', () => {
+  it('意思決定しない予測は「なし」とし括弧に使い道ごとの理由を書く', () => {
     const uses = ['human', 'rule', 'system', 'model', 'deliver']
     const consumer = (value: string | null, applies = true, open = uses): Question => ({
       id: 'ml.parts.0.consumer',
@@ -223,7 +223,7 @@ describe('HandoffCard の要点と詳しく', () => {
     // 今の課題の種類では選べない古い答えも同じ (損得を聞かないのに, 未入力とは書かない)
     const others = uses.filter((use) => use !== 'rule')
     expect(text(COLUMN, [consumer('rule', true, others)])).toBe('意思決定: なし')
-    // 最後でない段は, 使い道によらず次の段に渡す. 最後の段は使い道のまま
+    // 最後でない段は使い道によらず次の段に渡す. 最後の段は使い道のまま
     expect(text({ ...COLUMN, chain: { final: false } }, [consumer('human')])).toBe(
       '意思決定: なし (予測を次の段に渡す)',
     )
@@ -232,7 +232,7 @@ describe('HandoffCard の要点と詳しく', () => {
     )
   })
 
-  it('開いた「詳しく」は, 答えで欄の形が替わっても開いたまま', async () => {
+  it('開いた「詳しく」は答えで欄の形が替わっても開いたまま', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
     client.setQueryData(['info'], { home: '/Users/alice' } as Info)
     client.setQueryData(['names'], NAMES)
@@ -254,7 +254,7 @@ describe('HandoffCard の要点と詳しく', () => {
     expect(screen.getByText('まだ渡せない')).toBeVisible()
   })
 
-  it('合うテンプレートの無い課題は, 渡すものが無いとだけ伝え, 値の表と学習済みの重みや監視の案内を出さない', () => {
+  it('合うテンプレートの無い課題は渡すものが無いとだけ伝え, 値の表と学習済みの重みや監視の案内を出さない', () => {
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true }} />)
     expect(screen.getByText('渡すものなし')).toBeVisible()
     expect(screen.getByText(/^合うテンプレートが無いので、渡す値はありません。/)).toBeVisible()
@@ -314,7 +314,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/分割は/)).not.toBeInTheDocument()
   })
 
-  it('表の生成は, テンプレート diffusion_denoiser と, 列ごとの分布の近さの監視と向きを出す', () => {
+  it('表の生成はテンプレート diffusion_denoiser と, 列ごとの分布の近さの監視と向きを出す', () => {
     const table: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -390,7 +390,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(/^監視する指標 valid\/loss$/)
   })
 
-  it('並べるは, 並べる件数 K と反応の表の列の役割と, 時刻の順の分割を出す', () => {
+  it('並べるは並べる件数 K と反応の表の列の役割と, 時刻の順の分割を出す', () => {
     const rank: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -507,7 +507,7 @@ describe('HandoffCard', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('まとめるは, 群の数, 群を作る列, 数え方の言葉と, 評価が群の安定性と群の要約であることを出す', () => {
+  it('まとめるは群の数, 群を作る列, 数え方の言葉と, 評価が群の安定性と群の要約であることを出す', () => {
     const group: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -575,7 +575,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/グループの安定性の測り方/)).toHaveTextContent(
       'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
     )
-    expect(screen.getByText(/^評価は、グループの安定性/)).toHaveTextContent('グループの要約')
+    expect(screen.getByText(/^評価はグループの安定性/)).toHaveTextContent('グループの要約')
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
     expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
       'contrastive_encoder',
@@ -609,7 +609,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/ガードレール指標を問いません/)).not.toBeInTheDocument()
   })
 
-  it('異常の検知は, 度合いの決め方の言葉, 件数の上限と K, 正解の有る無しの評価と振り分けを出す', () => {
+  it('異常の検知は度合いの決め方の言葉, 件数の上限と K, 正解の有る無しの評価と振り分けを出す', () => {
     const anomaly: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -748,7 +748,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/異常スコアを出す推論パッケージ/)).not.toHaveTextContent('仮のモデル')
   })
 
-  it('効果の見積もりは, 処置と結果の列, 効果の意味, K と配る数の上限, 群の差の評価と配る判断を出す', () => {
+  it('効果の見積もりは処置と結果の列, 効果の意味, K と配る数の上限, 群の差の評価と配る判断を出す', () => {
     const uplift: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -912,7 +912,7 @@ describe('HandoffCard', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(/効果の高い順に、配る数の上限まで/)).toBeNull()
 
-    // S-learner は, 結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージ
+    // S-learner は結果の予測 1 つの出力と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージ
     const learner = choice('ml.parts.0.uplift.learner', 's_learner', [
       ['t_learner', '処置群と対照群で 2 つの予測を別々に学ぶ (T-learner)'],
       ['s_learner', '処置の列を入力の終わりに足して 1 つの予測で学ぶ (S-learner)'],
@@ -947,7 +947,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/s_learner/)).toBeNull()
   })
 
-  it('価格の最適化は, 値段と売れた数と原価の列, 今の値段, 候補と上限, 評価と値段の判断を出す', () => {
+  it('価格の最適化は値段と売れた数と原価の列, 今の値段, 候補と上限, 評価と値段の判断を出す', () => {
     const price: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -1103,7 +1103,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^今の値段は/)).toHaveTextContent('その行の記録の値段')
   })
 
-  it('需要の予測と発注は, 商品と日付と売れた数と在庫の列, 期間と水準, τ, 評価と発注の判断を出す', () => {
+  it('需要の予測と発注は商品と日付と売れた数と在庫の列, 期間と水準, τ, 評価と発注の判断を出す', () => {
     const demand: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -1225,7 +1225,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^発注の数は τ の分位点/)).toHaveTextContent(
       '切り捨てと切り上げ (0 より下は 0) のうち見込みの損の小さい方',
     )
-    expect(screen.getByText(/^評価は、0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
+    expect(screen.getByText(/^評価は 0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
     expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_demand')
     expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4。学ぶ水準の数)')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/loss')
@@ -1497,7 +1497,7 @@ describe('HandoffCard', () => {
     )
   })
 
-  it('テンプレートが記録しない表の指標は, 値でなく指標の名前で置き換えたことを出す', () => {
+  it('テンプレートが記録しない表の指標は値でなく指標の名前で置き換えたことを出す', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,
       training: {

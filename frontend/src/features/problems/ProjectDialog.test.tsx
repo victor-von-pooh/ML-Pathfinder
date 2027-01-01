@@ -124,7 +124,7 @@ describe('ProjectDialog', () => {
     expect(onStageChange).toHaveBeenCalledWith('train')
   })
 
-  it('式で組み立てる課題は, 手順が届かないときに列の予測の手順を出さない', async () => {
+  it('式で組み立てる課題は手順が届かないときに列の予測の手順を出さない', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
@@ -145,7 +145,7 @@ describe('ProjectDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /^書き出す$/ }))
 
     expect(
-      await screen.findByText('手順は、書き出した README.md を見てください。'),
+      await screen.findByText('手順は書き出した README.md を見てください。'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/models\/model.yaml/)).not.toBeInTheDocument()
   })
@@ -352,7 +352,7 @@ describe('ProjectDialog', () => {
     const init = await waitFor(() => exportInit(fetchMock))
     expect(JSON.parse(String(init.body))).toMatchObject({ path: '/x', accept_errors: true })
 
-    // 書き出した後は, 場所などを変えるまで押せない. 領域の推論パッケージも確かめて書き出したと添える
+    // 書き出した後は場所などを変えるまで押せない. 領域の推論パッケージも確かめて書き出したと添える
     expect(await screen.findByRole('button', { name: '書き出し済み' })).toBeDisabled()
     expect(screen.getByText(/inference\/ に推論パッケージを作るので/)).toHaveTextContent(
       'README.md の最後の一覧を直すまで問題にはつながりません',
@@ -410,7 +410,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/既定値を付けずに/)).toBeNull()
   })
 
-  it('作るで画像は, 画像の生成の次にすることを出し, 損得と制約の注意を出さない', async () => {
+  it('作るで画像は画像の生成の次にすることを出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -440,7 +440,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('部品の組の型は, 文, 時間の区間, 雑音を除いた音声, 数値の配列を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
+  it('部品の組の型は文, 時間の区間, 雑音を除いた音声, 数値の配列を出す課題の次にすることを出し, 損得と制約の注意も出す', async () => {
     // 手順の名前はバックエンド (/api/names) から読む
     const fetchMock = vi.fn(async (url: string) =>
       url.endsWith('/names')
@@ -490,7 +490,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/意思決定の既定値は付きません/)).toBeInTheDocument()
   })
 
-  it('作るで表は, 表の生成の次にすることを出し, 損得と制約の注意を出さない', async () => {
+  it('作るで表は表の生成の次にすることを出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -525,7 +525,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('並べるは, 並べるの次にすることと品物の列の実験の名前を出し, 損得と制約の注意を出さない', async () => {
+  it('並べるは並べるの次にすることと品物の列の実験の名前を出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -562,7 +562,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('まとめるは, まとめるの次にすることと群の数の実験の名前を出し, 損得と制約の注意を出さない', async () => {
+  it('まとめるはまとめるの次にすることと群の数の実験の名前を出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -600,7 +600,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
   })
 
-  it('異常の検知は, 正解の有る無しと度合いの決め方に合う次にすることと実験の名前を出す', async () => {
+  it('異常の検知は正解の有る無しと度合いの決め方に合う次にすることと実験の名前を出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -685,7 +685,7 @@ describe('ProjectDialog', () => {
     expect(pick).not.toHaveTextContent('確認')
   })
 
-  it('効果の見積もりは, 介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
+  it('効果の見積もりは介入の記録の表の次にすることと実験の名前と, 配る数の上限の注意を出す', async () => {
     // 手順の名前はバックエンド (/api/names) から読む
     const fetchMock = vi.fn(async (url: string) =>
       url.endsWith('/names')
@@ -745,7 +745,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/tabular_uplift_s/)).toBeNull()
     unmount()
 
-    // S-learner は, 処置の列を足した入力のテンプレートと, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージを出す
+    // S-learner は処置の列を足した入力のテンプレートと, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージを出す
     const learner: Question = { ...KIND, id: 'ml.parts.0.uplift.learner', value: 's_learner' }
     const second = renderDialog({
       ...problemWith([]),
@@ -811,7 +811,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
   })
 
-  it('価格の最適化は, 値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
+  it('価格の最適化は値段を変えた記録の表の次にすることと実験の名前と, 候補と上限の注意を出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -886,7 +886,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/ML-Studio でこの問題を開いて進みます/)).toBeInTheDocument()
   })
 
-  it('需要の予測と発注は, 需要の記録の表の次にすることと実験の名前と, 損と上限の注意を出す', async () => {
+  it('需要の予測と発注は需要の記録の表の次にすることと実験の名前と, 損と上限の注意を出す', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -927,7 +927,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/目的変数/)).toBeNull()
   })
 
-  it('異常の検知の距離の型は, 書き出す前の頭の説明で学習しないことを出す', () => {
+  it('異常の検知の距離の型は書き出す前の頭の説明で学習しないことを出す', () => {
     const kind: Question = { ...KIND, value: 'anomaly' }
     const role: Question = { ...KIND, id: 'ml.parts.0.role', value: 'predict' }
     const method: Question = { ...KIND, id: 'ml.parts.0.method', value: 'scratch' }
@@ -977,7 +977,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/目的変数とタスクから/)).toBeInTheDocument()
   })
 
-  it('方策は, 環境と守りと学習の次にすることを出し, 損得と制約の注意を出さない', async () => {
+  it('方策は環境と守りと学習の次にすることを出し, 損得と制約の注意を出さない', async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ path: '/x', files: ['train.py'], project: { path: '/x' } }),
     )
@@ -1029,7 +1029,7 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/config の guards に/)).toBeInTheDocument()
     // 方策の骨組みはデータセットとモデルの定義の保存場所を持たない (空の場所を出さない)
     expect(screen.getByText(/この場所を問題に記録しました/)).toHaveTextContent(
-      'この場所を問題に記録しました。後続の段階は、この記録から場所を読みます。',
+      'この場所を問題に記録しました。後続の段階はこの記録から場所を読みます。',
     )
     expect(screen.queryByText(/データセットは/)).toBeNull()
     expect(screen.getByText(/policy\/ に安全上の制約と一緒に/)).toHaveTextContent(
@@ -1228,7 +1228,7 @@ describe('ProjectDialog', () => {
     expect(list).toHaveTextContent('「80 件のうち 20 件」の「件」が、この数え方になります。')
     expect(
       screen.getByText(
-        'このうち 1 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。',
+        'このうち 1 件は推論の段階で結論の文に使います。使い道は項目の下に書いてあります。',
       ),
     ).toBeInTheDocument()
     expect(list).not.toHaveTextContent('止める条件')
@@ -1324,7 +1324,7 @@ describe('ProjectDialog', () => {
       expect(screen.getByText(/^詳しく/).closest('details')).not.toHaveAttribute('open')
     })
 
-    it('書き出した直後は, 前に書き出したファイルがあるという注意を出さない', async () => {
+    it('書き出した直後は前に書き出したファイルがあるという注意を出さない', async () => {
       // 書き出すと記録の場所が今の場所と同じになる (読み直した問題の設定)
       const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
         String(input).includes('/project')
@@ -1352,7 +1352,7 @@ describe('ProjectDialog', () => {
       )
       const note = /前に書き出したファイルがあります/
       expect(
-        screen.getByText('書き出しました。次の段階は、この場所を自動で読みます。'),
+        screen.getByText('書き出しました。次の段階はこの場所を自動で読みます。'),
       ).toBeInTheDocument()
       expect(screen.queryByText(note)).toBeNull()
       // 場所を変えて戻すと, 書き出し直しの注意が出る

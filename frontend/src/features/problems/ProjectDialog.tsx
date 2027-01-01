@@ -72,7 +72,7 @@ function WarningItems({ problem, warnings }: { problem: Problem; warnings: Findi
 
 /**
  * 書き出すダイアログの見直すところの一覧 (見出しと, 問いごとの節の番号, 題, 確認の文の一覧).
- * 見出しの数と一覧は, 問題の画面の要点の「見直す <数> 件」と確認の欄と同じ. 問題の画面にまだ出して
+ * 見出しの数と一覧は問題の画面の要点の「見直す <数> 件」と確認の欄と同じ. 問題の画面にまだ出して
  * いない先の節の見直すところ (ahead) は, 数を混ぜずに別の見出しで後に並べる.
  * 見直すところは書き出しを止めないので, 失敗の色にしない
  */
@@ -95,7 +95,7 @@ function WarningList({
           </h3>
           {usedLater > 0 && (
             <p className="mb-1 text-xs">
-              {`このうち ${usedLater} 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
+              {`このうち ${usedLater} 件は推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
             </p>
           )}
           <ul aria-labelledby="review-findings-title" className="mb-2 list-disc pl-5 text-xs">
@@ -190,7 +190,7 @@ export function ProjectDialog({
   const projectsDir = useProjectsDir()
   const [typed, setPath] = useState<string | null>(null)
   const path = typed ?? defaultProjectPath(problem, projectsDir ?? undefined)
-  // 名前とフォルダ名が違う理由を欄の下に出すか. 出すのは, 欄の値が名前から作った既定の場所のままで,
+  // 名前とフォルダ名が違う理由を欄の下に出すか. 出すのは欄の値が名前から作った既定の場所のままで,
   // 名前にフォルダ名で替える記号があるとき
   const named =
     !problem.project?.path?.startsWith('/') &&
@@ -209,7 +209,7 @@ export function ProjectDialog({
   // 「直すところ」と出すと, 間違えていないのに怒られているように読めるため)
   const { todo, rest } = splitTodo(problem.questions, errors)
   // 見直すところ. 問題の画面から渡されたら, 要点と確認の欄と同じ一覧と数を出す (数が食い違うと, どれかを
-  // 見落としたように読めるため). 問題の画面は, まだたどり着いていない節にある, 答えていない問いの
+  // 見落としたように読めるため). 問題の画面はまだたどり着いていない節にある, 答えていない問いの
   // 「見直す」を出さないが, ここではそれも別の見出しで出す (書き出す前に一度は目に入るように).
   // 書き出しは止めないので, 確認の印は要らない
   const own = problem.findings.filter((f) => f.level === 'warning')
@@ -374,7 +374,7 @@ export function ProjectDialog({
         {again && !overwrite && !write.data && (
           <p id="overwrite-note" className="-mt-2 pl-6 text-xs text-ink-2">
             この場所には前に書き出したファイルがあります。書き出し直すには「上書きする」に印を付けてください。手で書き換えたファイルも、新しく書き出す中身に置き換わります。
-            {problem.environment && 'env.py は、上書きせずに残します。'}
+            {problem.environment && 'env.py は上書きせずに残します。'}
           </p>
         )}
         {errors.length > 0 && !write.data && (
@@ -394,7 +394,7 @@ export function ProjectDialog({
             </h3>
             {optionalLeft && (
               <p className="mb-1 text-xs text-ink-2">
-                答えなくても書き出せる任意の問いは、この一覧に出していません。
+                答えなくても書き出せる任意の問いはこの一覧に出していません。
               </p>
             )}
             <p id="open-errors-note" className="mb-2 text-xs text-ink-2">
@@ -485,7 +485,7 @@ export function ProjectDialog({
           >
             <p className="mb-2 flex flex-wrap items-center gap-2">
               <Badge tone="done">書き出し済み</Badge>
-              <span>書き出しました。次の段階は、この場所を自動で読みます。</span>
+              <span>書き出しました。次の段階はこの場所を自動で読みます。</span>
             </p>
             {problem.environment && (
               <div className="mb-2">
@@ -515,7 +515,7 @@ export function ProjectDialog({
                 ))}
               </ul>
               <p className="mb-2 text-xs text-ink-2">
-                この場所を問題に記録しました。後続の段階は、この記録から場所を読みます。
+                この場所を問題に記録しました。後続の段階はこの記録から場所を読みます。
                 {places.map(([label, place]) => (
                   <Fragment key={label}>
                     {label}は <span className="font-mono [overflow-wrap:anywhere]">{place}</span>{' '}
@@ -527,14 +527,14 @@ export function ProjectDialog({
               {problem.next_steps ? (
                 <StepList steps={problem.next_steps} />
               ) : type === 'compose' ? (
-                <p className="text-xs">手順は、書き出した README.md を見てください。</p>
+                <p className="text-xs">手順は書き出した README.md を見てください。</p>
               ) : type === 'policy' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
                     {envId
                       ? `環境は Gymnasium の ${envId} (config の env.id)。学習する環境に ML-Found と Gymnasium を入れる。`
                       : problem.environment
-                        ? '環境は、前の問題から引き継いだ env.py (ProjectEnv) です。報酬などを変えるときは、学習する前に書き換えます。登録した環境なら config の env.id に名前を書きます。'
+                        ? '環境は前の問題から引き継いだ env.py (ProjectEnv) です。報酬などを変えるときは、学習する前に書き換えます。登録した環境なら config の env.id に名前を書きます。'
                         : '環境の登録名を答えていないので、自作の環境のテンプレート env.py (ProjectEnv) を実際の環境 (自作のシミュレータ、実機とのつなぎ) に書き換えます。登録した環境なら config の env.id に名前を書きます。'}
                   </li>
                   <li>
@@ -617,7 +617,7 @@ export function ProjectDialog({
                     の段階でユーザーとアイテムの点数を出すモデルを組み、models/model.yaml
                     に保存します。{STAGE_NAMES.model}の段階で開ける例 two_tower_retrieval を、
                     {
-                      'ユーザーとアイテムの数に合わせて使えます。合わせる数は、学習の記録 train.log の初めの行に出ます。'
+                      'ユーザーとアイテムの数に合わせて使えます。合わせる数は学習の記録 train.log の初めの行に出ます。'
                     }
                     定義が無いうちは仮のモデルで学習します。
                   </li>
@@ -647,7 +647,7 @@ export function ProjectDialog({
                     の段階で行の特徴から埋め込みを作るモデルを組み、models/model.yaml に保存します。
                     {STAGE_NAMES.model}の段階で開ける例 contrastive_encoder を、
                     {
-                      'エンコード後の列数に合わせて使えます。幅は、学習の記録 train.log の初めの行に出ます。'
+                      'エンコード後の列数に合わせて使えます。幅は学習の記録 train.log の初めの行に出ます。'
                     }
                     定義が無いうちは仮のモデルで学習します。
                   </li>
@@ -670,7 +670,7 @@ export function ProjectDialog({
                   <li>
                     {distance
                       ? 'モデルの定義は必要ありません (距離は学習用の正常の行の中心と散らばりを数えるだけ)'
-                      : `${STAGE_NAMES.model}の段階で行を縮めて戻すオートエンコーダーを組み、models/model.yaml に保存します。その段階で開ける例 tabular_autoencoder を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
+                      : `${STAGE_NAMES.model}の段階で行を縮めて戻すオートエンコーダーを組み、models/model.yaml に保存します。その段階で開ける例 tabular_autoencoder を、列の数に合わせて使えます。列の数は学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
                     {STAGE_NAMES.train}の段階で train.py を動かします。
@@ -685,7 +685,7 @@ export function ProjectDialog({
                       ? '。推論の 1 回で、異常スコアの高い順に、答えた件数の行を取り出します。'
                       : '。推論の 1 回で、異常スコアの高い順に、人が確認できる件数の上限まで行を確認に回します。'}
                     {write.variables?.accept &&
-                      `推論パッケージは${STAGE_NAMES.infer}の段階で登録して使えます。件数などは、README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。`}
+                      `推論パッケージは${STAGE_NAMES.infer}の段階で登録して使えます。件数などは README.md の最後に書いた問いに答え、直すところを直すまで問題につながりません。`}
                   </li>
                 </ol>
               ) : type === 'uplift' ? (
@@ -695,8 +695,8 @@ export function ProjectDialog({
                   </li>
                   <li>
                     {sLearner
-                      ? `${STAGE_NAMES.model}の段階で、行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift_s を、列の数 + 1 (処置の列の分) に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`
-                      : `${STAGE_NAMES.model}の段階で、行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
+                      ? `${STAGE_NAMES.model}の段階で、行の特徴の最後に処置の列 (1 か 0) を足した x から結果の予測 outcome を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift_s を、列の数 + 1 (処置の列の分) に合わせて使えます。列の数は学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`
+                      : `${STAGE_NAMES.model}の段階で、行の特徴 x から処置したときの予測 treated としないときの予測 control を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_uplift を、列の数に合わせて使えます。列の数は学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
                     {STAGE_NAMES.train}の段階で train.py
@@ -707,7 +707,7 @@ export function ProjectDialog({
                   </li>
                   <li>
                     {`学習の後に、${STAGE_NAMES.infer}の段階が読む効果の決め方 (uplift_estimator.json) と前処理のレシピのコピーを実験に残し、効果の推論パッケージを実験の inference/ に作ります (${sLearner ? '処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。' : ''}仮のモデルでは作りません)。${asksDecision(problem) ? '推論の 1 回で、効果の高い順に上限の数まで配ります' : '推論のときに配る数の上限を書くと、効果の高い順にその数まで、配る相手を選びます'}`}
-                    。配った効果は、配る相手を無作為に分けて試して確認します。
+                    。配った効果は配る相手を無作為に分けて試して確認します。
                     {write.variables?.accept &&
                       'README.md の最後の一覧を直すまで問題にはつながりません。'}
                     {write.variables?.dropped &&
@@ -720,7 +720,7 @@ export function ProjectDialog({
                     {`${STAGE_NAMES.data}の段階で、値段を変えた記録の表をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は値段の段 (値段の高さで行を分けた組) で層を作ります。値段は試しに変えた記録 (無作為に近い) を前提にするので、商品ごとの試した値段と、値段と他の列の偏りを、${STAGE_NAMES.data}の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
-                    {`${STAGE_NAMES.model}の段階で、行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_price を、列の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
+                    {`${STAGE_NAMES.model}の段階で、行の特徴 x (最後の列が値段) から販売数の予測 units を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_price を、列の数に合わせて使えます。列の数は学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
                     {STAGE_NAMES.train}の段階で train.py
@@ -747,7 +747,7 @@ export function ProjectDialog({
                     {`${STAGE_NAMES.data}の段階で、需要の記録の表 (1 行が商品と発注を決める日。正解は予測期間の販売数の合計) をデータセットの書き出し先 (config の data.dataset。既定は outputs/dataset) に書き出します。分割は発注を決める日の順。過去の販売数は${quoted('lag')}の手順でずらした列に、曜日は${quoted('datetime_parts')}の手順で列にします。商品ごとの記録の日数、欠損の日、在庫が 0 の日を、${STAGE_NAMES.data}の段階で確認します。欠損値は前処理で無くします。種類の列は${quoted('one_hot')}の手順で数の列にします。表を入れていれば、data/ にコピーしてあります。`}
                   </li>
                   <li>
-                    {`${STAGE_NAMES.model}の段階で、行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_demand を、列の数と学ぶ水準の数に合わせて使えます。列の数は、学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
+                    {`${STAGE_NAMES.model}の段階で、行の特徴 x から水準の小さい順の分位点 quantiles を出す定義を組みます。定義は models/model.yaml に保存します。その段階で開ける例 tabular_demand を、列の数と学ぶ水準の数に合わせて使えます。列の数は学習の記録 train.log の初めの行に出ます。定義が無いうちは仮のモデルで学習します。`}
                   </li>
                   <li>
                     {STAGE_NAMES.train}の段階で train.py を動かします。学ぶ水準 (0.5 と水準 τ
@@ -772,7 +772,7 @@ export function ProjectDialog({
               ) : type === 'assembly' ? (
                 <ol className="list-decimal pl-5 text-xs">
                   <li>
-                    {`${STAGE_NAMES.data}の段階でデータを読み、README.md の値でレシピを作り、検証用の分割を必ず作って outputs/dataset に書き出します。文字起こしのように文を出す課題では、正解の文を、文を出すモデルと同じ学習済みのモデルの tokenizer で番号にする手順も入れます。話している区間を探すように時間の区間を出す課題では、正解の区間に${quoted('segment_frames')}の手順をかけ、音声を先頭から決まった秒にそろえる前処理も入れます。そろえる秒は${STAGE_NAMES.data}の段階で音声の長さに合わせて変えてください。音声から雑音を除く課題では、正解の音声に${quoted('align_audio')}の手順をかけ、音声を 4 秒にそろえる前処理も入れます。同じ正解の音声を指す件は、学習用と検証用に分かれないよう同じ分割に入れます。数値の配列を出す課題では、正解の配列に${quoted('align_array')}の手順をかけ、入力をチャンネルごとに標準化する前処理も入れます。`}
+                    {`${STAGE_NAMES.data}の段階でデータを読み、README.md の値でレシピを作り、検証用の分割を必ず作って outputs/dataset に書き出します。文字起こしのように文を出す課題では、正解の文を、文を出すモデルと同じ学習済みのモデルの tokenizer で番号にする手順も入れます。話している区間を探すように時間の区間を出す課題では、正解の区間に${quoted('segment_frames')}の手順をかけ、音声を先頭から決まった秒にそろえる前処理も入れます。そろえる秒は${STAGE_NAMES.data}の段階で音声の長さに合わせて変えてください。音声から雑音を除く課題では、正解の音声に${quoted('align_audio')}の手順をかけ、音声を 4 秒にそろえる前処理も入れます。同じ正解の音声を指す件は学習用と検証用に分かれないよう同じ分割に入れます。数値の配列を出す課題では、正解の配列に${quoted('align_array')}の手順をかけ、入力をチャンネルごとに標準化する前処理も入れます。`}
                   </li>
                   <li>
                     {STAGE_NAMES.model}の段階で、README.md

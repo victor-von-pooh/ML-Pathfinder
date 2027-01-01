@@ -219,7 +219,7 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   // 課題の持ち主を消すと受け渡せないが, 骨組みは組めるので押せる. 答えを消しただけなので,
   // 直すところでなく, まだ答えていない問いとして数える
   await write(page, questionTitle('issue.owner'), '')
-  // 要点, 確認の欄, 書き出すボタンの下の文は, 同じく書き出しに要る問いだけを数える (答えなくても
+  // 要点, 確認の欄, 書き出すボタンの下の文は同じく書き出しに要る問いだけを数える (答えなくても
   // 先へ進める任意の問いは数えない)
   const checks = page.getByRole('region', { name: '確認' })
   await expect(checks).toContainText('まだ答えていない問いが 1 問あります。')
@@ -235,7 +235,7 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
 
   // 一覧を出し, 「それでも書き出す」を確かめるまで書き出せない (キーボードで確かめる)
   const dialog = page.getByRole('dialog')
-  // 答えていないだけの問いは, 「直すところ」と呼ばずに別の一覧に出す
+  // 答えていないだけの問いは「直すところ」と呼ばずに別の一覧に出す
   await expect(
     dialog.getByRole('heading', { name: 'まだ答えていない問いが 1 問あります' }),
   ).toBeVisible()
@@ -243,7 +243,7 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
     questionTitle('issue.owner'),
   )
   await expect(
-    dialog.getByText('答えなくても書き出せる任意の問いは、この一覧に出していません。'),
+    dialog.getByText('答えなくても書き出せる任意の問いはこの一覧に出していません。'),
   ).toBeVisible()
   await expect(dialog.getByRole('list', { name: '残っている直すところ' })).toHaveCount(0)
   const target = `${process.cwd()}/e2e/.work/open-errors-project`
@@ -254,7 +254,7 @@ test('答えていない問いが残ると, 一覧を確かめてから書き出
   await dialog.getByRole('button', { name: '答えていない問いが残ったまま書き出す' }).click()
   await expect(dialog.getByRole('status')).toContainText('train.py')
   const readme = readFileSync(`${target}/README.md`, 'utf-8')
-  // 答えていないだけの問いは, README でも直すところと別の節に題で残る
+  // 答えていないだけの問いは README でも直すところと別の節に題で残る
   expect(readme).toContain('## 書き出した時点でまだ答えていない問い')
   expect(readme).toContain(`- 「${questionTitle('issue.owner')}」(\`issue.owner\`)`)
   expect(readme).not.toContain('書き出した時点で残っていた直すところ')
@@ -423,7 +423,7 @@ test('書きかけは節を移っても残り, 列の並びは 1 行に 1 つで
     .getByLabel('はい')
     .check()
   await expect(page.getByText(`「${questionTitle('ml.use')}」を保存しました`)).toBeVisible()
-  // 6 の問いは, 役割が表の列の予測のときだけ出る
+  // 6 の問いは役割が表の列の予測のときだけ出る
   await answerColumnPart(page)
   await page
     .getByRole('navigation', { name: '問いの節' })
@@ -481,7 +481,7 @@ test('分解の欄は長い文を折り返して全て見せ, 機械学習の行
   await expect(note).toContainText('状態から傘が要るかを決める')
 })
 
-test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄になる', async ({ page }) => {
+test('文の問いは問いの欄の形で 1 行の欄か複数行の欄になる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   await expect(page.getByRole('heading', { name: FORECAST_SAMPLE })).toBeVisible()
@@ -523,9 +523,7 @@ test('文の問いは, 問いの欄の形で 1 行の欄か複数行の欄にな
   expect(names).toEqual(expect.arrayContaining(['issue.owner', 'issue.kpi.name', 'action.who']))
 })
 
-test('1 行の欄は, 手で書いた答えの改行を空白にして出し, 直すと 1 行で保存する', async ({
-  page,
-}) => {
+test('1 行の欄は手で書いた答えの改行を空白にして出し, 直すと 1 行で保存する', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await page.getByLabel(/問題の名前/).fill('改行')
   await page.getByRole('button', { name: '作る', exact: true }).click()
@@ -722,9 +720,7 @@ test('手元のデータを入れると, 答えの候補が出て押すと答え
   ).toBeVisible({ timeout: 20_000 })
 })
 
-test('説明の行がある CSV は, 読み方を決めて入れられ, 後から読み方を変えられる', async ({
-  page,
-}) => {
+test('説明の行がある CSV は読み方を決めて入れられ, 後から読み方を変えられる', async ({ page }) => {
   // 気象庁の CSV の形 (先頭に説明の行, 項目の行, 補足の行. 1 つの項目が値と補足の列に分かれる)
   const rows = [
     'ダウンロードした時刻：2026/12/08 21:28:31',
@@ -927,7 +923,7 @@ test('値を決める手伝いで損得の幅を書くと, 振れ幅の大きい
   await expect(sections.first()).toContainText('置く分位点の水準は 0.40 から 0.67')
   await expect(page.getByRole('list', { name: '通知' })).toContainText('予測')
 
-  // 幅のエラーは, ML-Quest の文を画面のエラーに出す
+  // 幅のエラーは ML-Quest の文を画面のエラーに出す
   await page.getByLabel('1 単位余ったときの損の上').fill('100')
   await page.getByRole('button', { name: '求める' }).click()
   await expect(page.getByRole('alert')).toContainText(
@@ -999,7 +995,7 @@ test('守る指標の名前を書くと, 向きとしきい値の問いが出て
   await expect(
     page.getByText(`「${questionTitle('issue.guard.name')}」を保存しました`),
   ).toBeVisible()
-  // 新しく出た問いは, 次に答える問い (向き) より後なので畳まれる. 全て出してしきい値に答える
+  // 新しく出た問いは次に答える問い (向き) より後なので畳まれる. 全て出してしきい値に答える
   await unfold(page)
   await expect(page.getByRole('textbox', { name: questionTitle('issue.guard.line') })).toBeVisible()
   // しきい値を成功の基準に書く案内は通知なので, ③ 詳しく見る欄の「注意と参考」に出る
@@ -1131,7 +1127,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await write(page, questionTitle('ml.parts.0.what'), '形の点群')
   await write(page, questionTitle('ml.parts.0.baseline'), '今の計算')
 
-  // 8 の節の指標の候補は, 役割と正解の種類に合うもの
+  // 8 の節の指標の候補は役割と正解の種類に合うもの
   await page
     .getByRole('navigation', { name: '問いの節' })
     .getByRole('button', { name: /^8\b/ })
@@ -1155,7 +1151,7 @@ test('予測するで点群の正解が今の処理の出力なら, 処理を問
   await expect(card).toContainText('処理の設定: 既定の設定')
   await expect(card).toContainText('valid/chamfer')
   await expect(card.getByText(/監視の向き/)).toHaveText(/監視の向き\s*min\s*\(小さいほど良い\)/)
-  // 一から学習する点群の予測は, 役割に合うテンプレートの名前を渡す
+  // 一から学習する点群の予測は役割に合うテンプレートの名前を渡す
   await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(
     /モデルの作成・選定のテンプレート:\s*point_cloud_predictor\s*\(モデルの作成・選定の段階で開ける例\)/,
   )
@@ -1238,7 +1234,7 @@ test('最良を選ぶ指標をその他にすると, 名前と向きを問い, �
   await expect(card.getByText(/目的変数\s*sales/)).toBeVisible()
   await expect(card.getByText(/監視する指標\s*valid\/mae/)).toBeVisible()
   await expect(card.getByText(/監視の向き\s*min\s*\(小さいほど良い\)/)).toBeVisible()
-  // 時系列の予測は, データセットが表なら mlp のテンプレートになる
+  // 時系列の予測はデータセットが表なら mlp のテンプレートになる
   await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toContainText(
     'モデルの作成・選定のテンプレート: データセットの入力の種類で決まります (表なら mlp)',
   )
@@ -1415,7 +1411,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   const file = await (await page.request.get(`/api/problems/${id}/download`)).text()
   expect(file).toContain('env_id: Hopper-v5')
 
-  // 書き出した骨組みは, config の env.id にその登録名を書き, 自作の環境のテンプレートは書かない
+  // 書き出した骨組みは config の env.id にその登録名を書き, 自作の環境のテンプレートは書かない
   const named = await exportProject(page, 'policy-named', [
     'Gymnasium の Hopper-v5 (config の env.id)',
     'config の guards に',
@@ -1476,7 +1472,7 @@ test('方策をシミュレータで学ぶと, 準備のカードと方策の守
   await expect(envBox).toBeFocused()
   expect(await envBox.evaluate((node) => node.tagName)).toBe('INPUT')
 
-  // 書き出した骨組みは, env.id が null で, 自作の環境のテンプレート env.py を持つ
+  // 書き出した骨組みは env.id が null で, 自作の環境のテンプレート env.py を持つ
   const own = await exportProject(page, 'policy-own', [
     '自作の環境のテンプレート env.py (ProjectEnv)',
   ])
@@ -1532,7 +1528,7 @@ test('作るで画像と答えると, 画像の生成の骨組みを書き出し
   }
   await page.reload()
 
-  // 後ろの段階に渡す値は, 画像と表の生成では分割を渡すと書く
+  // 後ろの段階に渡す値は画像と表の生成では分割を渡すと書く
   const card = page.getByRole('region', { name: '後続の段階に渡す値' })
   await openHandoff(page)
   await expect(card).toContainText(
@@ -1939,7 +1935,7 @@ test('まとめると画面で答え, 表を入れると, 群の列と数と数�
   await expect(card.getByText(/グループの安定性の測り方/)).toHaveText(
     'グループの安定性の測り方: 標本を変えて作り直す (行の 8 割を引き直す)',
   )
-  await expect(card.getByText(/^評価は、グループの安定性/)).toContainText('グループの要約')
+  await expect(card.getByText(/^評価はグループの安定性/)).toContainText('グループの要約')
   await expect(card.getByText(/分割は無作為/)).toBeVisible()
   await expect(card.getByText(/モデルの作成・選定のテンプレート/)).toHaveText(/contrastive_encoder/)
   await expect(card.getByText(/監視する指標/)).toHaveText(
@@ -2777,7 +2773,7 @@ test('意思決定のある問題は 7 の節で行動の言い方, 数え方, �
   await expect(lossUnit).toHaveValue('分')
 })
 
-test('データの場所が文字でないファイルは, 確認に形のエラーを 1 件だけ出し, 欄から外せる', async ({
+test('データの場所が文字でないファイルは確認に形のエラーを 1 件だけ出し, 欄から外せる', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -2846,7 +2842,7 @@ test('データの場所が文字でないファイルは, 確認に形のエラ
 })
 
 // 選べなくなった作り方の答えが残った古い問題も開け, 確認に選び直す文が出て, 済みにはならない
-test('選べなくなった作り方の古い問題は, 開くと作り方を選び直すよう伝える', async ({ page }) => {
+test('選べなくなった作り方の古い問題は開くと作り方を選び直すよう伝える', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
@@ -2872,8 +2868,8 @@ test('選べなくなった作り方の古い問題は, 開くと作り方を選
   })
 })
 
-// 学習する画像の分類の問題は, 画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
-test('図形の写真の仕分けの問題は, 画像のフォルダを入れて書き出す', async ({ page }) => {
+// 学習する画像の分類の問題は画像のフォルダを手元のデータに入れ, 学習の骨組みを書き出す
+test('図形の写真の仕分けの問題は画像のフォルダを入れて書き出す', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, IMAGE_SAMPLE)
   await expect(page.getByRole('heading', { name: IMAGE_SAMPLE })).toBeVisible()
@@ -2914,8 +2910,8 @@ test('図形の写真の仕分けの問題は, 画像のフォルダを入れて
   expect(existsSync(`${dir}/data`)).toBe(true)
 })
 
-// 効果を見積もる問題は, 問いに全て答えた状態で開き, 直すところが無く書き出せる
-test('クーポンを配る相手の問題は, 全て答えた状態で開き, 書き出せる', async ({ page }) => {
+// 効果を見積もる問題は問いに全て答えた状態で開き, 直すところが無く書き出せる
+test('クーポンを配る相手の問題は全て答えた状態で開き, 書き出せる', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, EFFECT_SAMPLE)
   await expect(page.getByRole('heading', { name: EFFECT_SAMPLE })).toBeVisible()
@@ -2925,7 +2921,7 @@ test('クーポンを配る相手の問題は, 全て答えた状態で開き, �
   await exportProject(page, 'uplift-sample-project')
 })
 
-// 節の問いの欄は, 右の確認の欄が長くても中身の高さで終わる (下に空の余白を作らない)
+// 節の問いの欄は右の確認の欄が長くても中身の高さで終わる (下に空の余白を作らない)
 test('問題の画面の節の問いの欄は中身の下に余白を作らない', async ({ page }) => {
   await page.goto('/api/auth?token=e2e-token')
   await openSample(page, FORECAST_SAMPLE)
@@ -3054,7 +3050,7 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
   await expect(note).toContainText(
     '機械学習は使わないので、学習のプロジェクトは書き出しません。問題の設定はこれで終わりです。',
   )
-  await expect(note).toContainText('使わない判断は、データでは確かめていません。')
+  await expect(note).toContainText('使わない判断はデータでは確かめていません。')
   await expect(page.getByRole('button', { name: '先へ進む' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /書き出/ })).toHaveCount(0)
   const progress = await (await page.request.get(`/api/progress?problem=${id}`)).json()
@@ -3073,7 +3069,7 @@ test('新しく作って機械学習を使わないと答えると, 書き出さ
 // 機械学習を使うときも, 最後の節の問いに答え終えると終わりの案内と書き出すボタンを出す.
 // ボタンは要点の欄と同じ書き出すダイアログを開く. 方策でない問題では 10 の節に問いが無いので,
 // 問いのある最後の節 (9 の節) に出る
-test('最後の節まで答えた問題は, 節の下の書き出すボタンで書き出すダイアログを開く', async ({
+test('最後の節まで答えた問題は節の下の書き出すボタンで書き出すダイアログを開く', async ({
   page,
 }) => {
   await page.goto('/api/auth?token=e2e-token')
@@ -3112,7 +3108,7 @@ test('型のカードを押すと段の答えがまとめて入り, 答えを直
     name: questionTitle('ml.parts.0.method'),
     exact: true,
   })
-  // まだ選んでいない段は, 部品の最初の問いの前にカードを並べる. どれにも近くない人は,
+  // まだ選んでいない段は部品の最初の問いの前にカードを並べる. どれにも近くない人は,
   // カードを押さずに次の問いへ進める
   await expect(area.getByRole('button', { name: /クラス分類/ })).toBeVisible()
   await expect(area).toContainText('どれにも近くなければ、選ばずに次の問いへ進んでください。')
@@ -3250,7 +3246,7 @@ test('リポジトリの ml-studio のファイルから問題を作ると, 書�
   ).toContainText('問題の種類: クラス分類')
   await expect(page.getByText('3 行、3 列')).toBeVisible({ timeout: 20_000 })
 
-  // 書き間違えたキーは, ③ 詳しく見る欄の「注意と参考」に出る
+  // 書き間違えたキーは③ 詳しく見る欄の「注意と参考」に出る
   await openFold(page, '詳しく見る')
   await expect(
     page.getByRole('list', { name: '注意と参考', exact: true }).getByText(/isue は知らない項目/),
@@ -3279,7 +3275,7 @@ function shortLabel(id: string, value: string): string {
 
 // テンプレートの無い難しい課題 (写真から 3D を 1 回で出すモデル. 再描画の誤差で学ぶ) を, 事実と違う答えを
 // 選ばずに最後まで書ける. 学習のプロジェクトは書き出さず, 進捗は済み (done) になる
-test('合うテンプレートの無い課題は, 複数選べる問いで形を書き, 書き出さずに済みになって文をコピーできる', async ({
+test('合うテンプレートの無い課題は複数選べる問いで形を書き, 書き出さずに済みになって文をコピーできる', async ({
   page,
   context,
 }) => {
@@ -3376,7 +3372,7 @@ test('合うテンプレートの無い課題は, 複数選べる問いで形を
   // テンプレートに足りないものは, 案内の文が指す行に ML-Quest の文で出る
   const reason = (await (await page.request.get(`/api/problems/${id}`)).json()).support.text
   const lines = note.getByRole('list', { name: '書いた課題の形' }).getByRole('listitem')
-  await expect(note).toContainText('詳しくは、下の「テンプレートの状況」の行に書いてあります。')
+  await expect(note).toContainText('詳しくは下の「テンプレートの状況」の行に書いてあります。')
   await expect(lines.filter({ hasText: /^学習のコード: / })).toHaveCount(1)
   const state = lines.filter({ hasText: /^テンプレートの状況: / })
   await expect(state).toHaveCount(1)
@@ -3388,7 +3384,7 @@ test('合うテンプレートの無い課題は, 複数選べる問いで形を
   expect(copied).toContain('場面の 3D (Gaussian の並び)')
   expect(copied).toContain(shortLabel(`${part}.keeps`, 'scene'))
   expect(copied).not.toMatch(/three_d|formula|scene/)
-  // 後続の段階に渡す値の欄は, 合わない表や案内を出さない
+  // 後続の段階に渡す値の欄は合わない表や案内を出さない
   await openFold(page, '詳しく見る')
   await expect(page.getByRole('region', { name: '後続の段階に渡す値' })).toContainText(
     '渡すものなし',
@@ -3701,7 +3697,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
   await pick(`${first}.builds`, ['scratch'])
   await fill(`${first}.baseline`, 'メルスペクトログラム')
 
-  // 段を足す. 段の名前は, 受け取る段を選ぶときに出る
+  // 段を足す. 段の名前は受け取る段を選ぶときに出る
   await page.getByRole('button', { name: '段を足す欄へ' }).first().click()
   await page.getByLabel('足す段の名前').fill('読み上げ')
   await page.getByRole('button', { name: '段を足す', exact: true }).click()
@@ -3778,7 +3774,7 @@ test('音声の課題を 2 段に分け, 2 段目が 1 段目の表現を受け�
 
 // 普通の予測の人の手間を増やさない: 型のカードを押すと, 成果物, 入力データ, 出すものの形,
 // 手がかりを聞かず, 列や先の長さなど, 型だけでは決まらない問いだけを聞いて書き出せる
-test('普通の予測は, 型のカードを押すと部品の問いを聞かずに, 列の問いだけで書き出せる', async ({
+test('普通の予測は型のカードを押すと部品の問いを聞かずに, 列の問いだけで書き出せる', async ({
   page,
 }) => {
   // 60 日の傘の売上

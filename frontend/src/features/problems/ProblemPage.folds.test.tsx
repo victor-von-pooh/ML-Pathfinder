@@ -177,7 +177,7 @@ describe('問題の画面の 3 つの欄', () => {
     expect(screen.queryByRole('region', { name: '注意と参考' })).toBeNull()
     expect(screen.queryByRole('button', { name: '読み方を変える' })).toBeNull()
     expect(screen.queryByRole('button', { name: '値を決める手伝い' })).toBeNull()
-    // たたんだ行の要約は, 何も変えていなければ「既定のまま」
+    // たたんだ行の要約は何も変えていなければ「既定のまま」
     expect(adjust).toHaveTextContent('既定のまま')
   })
 
@@ -225,7 +225,7 @@ describe('問題の画面の 3 つの欄', () => {
     expect(await foldButton('調整する')).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('② の要約は, 今の節で変えた数を出し, 他の節にもあれば全体の数を添える', async () => {
+  it('② の要約は今の節で変えた数を出し, 他の節にもあれば全体の数を添える', async () => {
     const changed = problemOf({}, { value: '120', answered: true })
     // 1 の節には変えた項目が無い (2 の節の任意の問いを変えた)
     renderPage(changed)

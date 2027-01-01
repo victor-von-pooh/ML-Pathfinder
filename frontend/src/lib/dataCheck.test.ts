@@ -57,7 +57,7 @@ describe('pickedCheck', () => {
     ])
   })
 
-  it('ファイルの多いフォルダは, ファイルの数で言う', () => {
+  it('ファイルの多いフォルダはファイルの数で言う', () => {
     const result = pickedCheck({
       ...BASE,
       files: 2500,
@@ -69,7 +69,7 @@ describe('pickedCheck', () => {
     )
   })
 
-  it('数えきらなかったフォルダは, 件数を万の単位で「以上」, 時間を「〜分以上」で言う', () => {
+  it('数えきらなかったフォルダは件数を万の単位で「以上」, 時間を「〜分以上」で言う', () => {
     const result = pickedCheck({
       ...BASE,
       files: 100001,

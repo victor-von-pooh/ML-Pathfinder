@@ -91,7 +91,7 @@ function sentBody(fetcher: ReturnType<typeof renderCard>['fetcher']): unknown {
 }
 
 describe('PartTypeCard', () => {
-  it('まだ選んでいない段は、型のカードと 1 つずつ答えるカードを並べる', async () => {
+  it('まだ選んでいない段は型のカードと 1 つずつ答えるカードを並べる', async () => {
     const { fetcher, onSaved } = renderCard(NONE)
     expect(screen.getByRole('button', { name: /時系列予測/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /クラス分類/ })).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('PartTypeCard', () => {
     expect(sentBody(fetcher)).toEqual({ type: 'forecasting' })
   })
 
-  it('まだ選んでいない段は、カードを押さずに次の問いへ進めると伝え、押すカードにはしない', () => {
+  it('まだ選んでいない段はカードを押さずに次の問いへ進めると伝え、押すカードにはしない', () => {
     renderCard(NONE)
     expect(
       screen.getByText(/どれにも近くなければ、選ばずに次の問いへ進んでください。/),
@@ -109,7 +109,7 @@ describe('PartTypeCard', () => {
     expect(screen.queryByRole('button', { name: /どれにも近くない/ })).toBeNull()
   })
 
-  it('型を選んだ後の「どれにも近くない」は、型を外す null を送る', async () => {
+  it('型を選んだ後の「どれにも近くない」は型を外す null を送る', async () => {
     const { fetcher, onSaved } = renderCard({ ...NONE, value: 'forecasting', chosen: true })
     fireEvent.click(screen.getByRole('button', { name: '型を変える' }))
     fireEvent.click(
@@ -119,14 +119,14 @@ describe('PartTypeCard', () => {
     expect(sentBody(fetcher)).toEqual({ type: null })
   })
 
-  it('成果物に自分で答えた段は、カードを畳み、型から選ぶ道だけを残す', () => {
+  it('成果物に自分で答えた段はカードを畳み、型から選ぶ道だけを残す', () => {
     renderCard(NONE, { answers: [{ id: 'ml.parts.0.keeps', answered: true }] })
     expect(screen.queryByRole('button', { name: /時系列予測/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '型から選ぶ' }))
     expect(screen.getByRole('button', { name: /時系列予測/ })).toBeInTheDocument()
   })
 
-  it('型を選んだ段は、選んだカードと答えの一覧、型を変えると答えを直すを出す', () => {
+  it('型を選んだ段は選んだカードと答えの一覧、型を変えると答えを直すを出す', () => {
     const { onOpen } = renderCard({
       ...NONE,
       value: 'forecasting',
@@ -159,7 +159,7 @@ describe('PartTypeCard', () => {
     expect(screen.queryByRole('button', { name: '答えを直す' })).toBeNull()
   })
 
-  it('答えを直した段は、外れた問いを並べ、入れ直す前に確認する', async () => {
+  it('答えを直した段は外れた問いを並べ、入れ直す前に確認する', async () => {
     const { fetcher, onSaved } = renderCard({
       ...NONE,
       value: 'forecasting',
@@ -183,7 +183,7 @@ describe('PartTypeCard', () => {
     expect(sentBody(fetcher)).toEqual({ type: 'classification' })
   })
 
-  it('1 つずつ答える段は、型から選ぶボタンだけを出す', () => {
+  it('1 つずつ答える段は型から選ぶボタンだけを出す', () => {
     renderCard({ ...NONE, manual: true })
     expect(screen.queryByRole('button', { name: /時系列予測/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '型から選ぶ' }))

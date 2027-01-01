@@ -290,7 +290,7 @@ describe('段を消したときの書きかけ', () => {
   }
 
   it('消した段より前の段の「保存」で送る欄は, 選びかけを残す', async () => {
-    // 「保存」で送る欄は, 選びかけを端末に残さないので, 欄を作り直すと消える
+    // 「保存」で送る欄は選びかけを端末に残さないので, 欄を作り直すと消える
     const finalOf = (part: number) =>
       questionOf(`ml.parts.${part}.final`, 5, '最終の答えですか', {
         kind: 'baseline',
@@ -319,7 +319,7 @@ describe('段を消したときの書きかけ', () => {
     fireEvent.click(screen.getByRole('button', { name: '「生成」の段を消す' }))
     await waitFor(() => expect(document.getElementById('field-ml.parts.2.final')).toBeNull())
     expect(pick(0)).toHaveValue('constant')
-    // 消した段の選びかけは, 詰めて来た後ろの段に出さない
+    // 消した段の選びかけは詰めて来た後ろの段に出さない
     expect(pick(1)).toHaveValue('')
   })
 
@@ -351,7 +351,7 @@ describe('流れで問う任意の問いの説明', () => {
     expect(await screen.findByText(PICKS)).toBeVisible()
     cleanup()
     renderPage(problemOf([keeps, optional('traits'), ROLE]))
-    expect(await screen.findByText(/答えは、課題の形として残ります。/)).toBeVisible()
+    expect(await screen.findByText(/答えは課題の形として残ります。/)).toBeVisible()
     expect(screen.queryByText(PICKS)).toBeNull()
     cleanup()
     // 合うテンプレートが無いと決まった後は, 答えてもテンプレートは変わらない
@@ -360,7 +360,7 @@ describe('流れで問う任意の問いの説明', () => {
         own: true,
       }),
     )
-    expect(await screen.findByText(/答えは、課題の形として残ります。/)).toBeVisible()
+    expect(await screen.findByText(/答えは課題の形として残ります。/)).toBeVisible()
     expect(screen.queryByText(PICKS)).toBeNull()
   })
 })
@@ -745,7 +745,7 @@ describe('学習のコードを書き出せるかの案内', () => {
       await waitFor(() => expect(noteOf('領域')).toHaveFocus())
     })
 
-    it('段を消した後は, 案内へ動かさない', async () => {
+    it('段を消した後は案内へ動かさない', async () => {
       open(
         chainOf('v1', [
           ['種類', DEFECT],

@@ -64,7 +64,7 @@ function countText(files: number, truncated: boolean): string {
  * 読めれば, 使わないもの, 時間とメモリの目安 (大きいときだけ) を出す
  */
 export function pickedCheck(check: DataCheck): PickedCheck {
-  // 頂点と辺の表のフォルダは, 辺の両端の列を選べば読めることがあるので止めない
+  // 頂点と辺の表のフォルダは辺の両端の列を選べば読めることがあるので止めない
   if (check.choosable)
     return {
       blocked: false,

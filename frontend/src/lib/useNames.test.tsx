@@ -87,7 +87,7 @@ it('意思決定の型の名前を読むまではキーのまま, 読んだら M
   await waitFor(() => expect(result.current('triage')).toBe('振り分ける'))
 })
 
-it('意思決定の欄の名前は, 型ごとの名前を先に引き, 無ければ欄の名前を引く', async () => {
+it('意思決定の欄の名前は型ごとの名前を先に引き, 無ければ欄の名前を引く', async () => {
   const wrapper = wrapperWith(() =>
     Promise.resolve({
       ...EMPTY,

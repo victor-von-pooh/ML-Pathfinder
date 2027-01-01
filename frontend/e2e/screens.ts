@@ -47,7 +47,7 @@ async function confirmText(box: Locator, text: string) {
 }
 
 async function choose(page: Page, title: string, label: string | RegExp) {
-  // 流れで 1 問ずつ出す段は, 先の問いもまとめて出す
+  // 流れで 1 問ずつ出す段は先の問いもまとめて出す
   const more = page.getByRole('button', { name: 'この節の問いを全て出す' })
   if (await more.isVisible()) await more.click()
   await page.getByRole('radiogroup', { name: title, exact: true }).getByLabel(label).check()
@@ -153,7 +153,7 @@ await shot(page, 'decision', true)
 await openSample(page, '総菜を作る量')
 await shot(page, 'problem', true)
 await section(page, 5)
-// 型を選んだ段は, 型が答えを入れた問い (問題の種類など) を閉じるので, 「答えを直す」で開く
+// 型を選んだ段は型が答えを入れた問い (問題の種類など) を閉じるので, 「答えを直す」で開く
 await page.getByRole('button', { name: '答えを直す', exact: true }).click()
 await page.getByRole('radio', { name: /分類/ }).check()
 await expect(page.getByRole('list', { name: '確認', exact: true })).toContainText(

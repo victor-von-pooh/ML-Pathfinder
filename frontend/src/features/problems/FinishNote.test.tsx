@@ -131,7 +131,7 @@ describe('FinishNote', () => {
   it('直すところが問いに結べなければ, 確認の欄から開くよう案内する', () => {
     show({ problem: { ...PROBLEM, exportable: false }, errorCount: 1, firstError: null })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '直すところが 1 件残っています。直すと、学習のプロジェクトを書き出せます。直すところは、確認の欄の一覧から開けます。',
+      '直すところが 1 件残っています。直すと、学習のプロジェクトを書き出せます。直すところは確認の欄の一覧から開けます。',
     )
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -162,7 +162,7 @@ describe('FinishNote', () => {
     expect(onSection).toHaveBeenCalledWith(5)
   })
 
-  it('段に分けた問題は, 段ごとに書き出すボタンを出す', () => {
+  it('段に分けた問題は段ごとに書き出すボタンを出す', () => {
     const parts = [
       { index: 0, name: '天気', exportable: true, export_error: null },
       { index: 1, name: '傘', exportable: false, export_error: '答えがそろっていません' },
@@ -173,11 +173,11 @@ describe('FinishNote', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: '「天気」の段を書き出す' }))
     expect(onExport).toHaveBeenCalledWith(0)
-    // 押せない段の理由は, ボタンの下に文で出す
+    // 押せない段の理由はボタンの下に文で出す
     const blocked = screen.getByRole('button', { name: '「傘」の段を書き出す' })
     expect(blocked).toBeDisabled()
     expect(blocked).toHaveAccessibleDescription(
-      '「傘」の段は、まだ書き出せません。答えがそろっていません。',
+      '「傘」の段はまだ書き出せません。答えがそろっていません。',
     )
     expect(screen.getByRole('listitem')).toBeVisible()
   })
@@ -203,7 +203,7 @@ describe('FinishNote', () => {
   it('機械学習を使わないで終えれば, データで確かめていないことと確かめ方を添えて一覧へのリンクを出す', () => {
     show({ problem: { ...PROBLEM, uses_ml: false, exportable: false, finished: true } })
     expect(screen.getByRole('group')).toHaveTextContent(
-      '使わない判断は、データでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「はい」に戻し、「機械学習を使わない比べる相手は何ですか」に今のやり方を書いてください。配分やルートを最適にしたいときや、方程式を解きたいときは、5 の「機械学習を使いますか」で「はい」に変えて、使うものと式を書くと、解くためのコードを書き出せます。',
+      '使わない判断はデータでは確かめていません。今のやり方で足りるかを確かめるなら、5 の「機械学習を使いますか」を「はい」に戻し、「機械学習を使わない比べる相手は何ですか」に今のやり方を書いてください。配分やルートを最適にしたいときや、方程式を解きたいときは、5 の「機械学習を使いますか」で「はい」に変えて、使うものと式を書くと、解くためのコードを書き出せます。',
     )
     expect(screen.getByRole('link', { name: '問題の一覧へ' })).toBeInTheDocument()
   })
@@ -296,7 +296,7 @@ describe('FinishNote', () => {
   })
 
   it('足りないものがある課題だけで, テンプレートの状況の行を指す', () => {
-    const POINT = '詳しくは、下の「テンプレートの状況」の行に書いてあります。'
+    const POINT = '詳しくは下の「テンプレートの状況」の行に書いてあります。'
     for (const support of [ROBOT, supportOf('partial'), DEFECT, PARTLY]) {
       show({ problem: { ...ownOf(true), support } })
       expect(screen.getByRole('group')).toHaveTextContent(`${ENDING}${POINT}`)
@@ -341,7 +341,7 @@ describe('FinishNote', () => {
   })
 
   it('足りないものは書いた課題の形に任せ, 案内の文では繰り返さない', () => {
-    // 要約は, 上の行と重なる 1 文目を省く
+    // 要約は上の行と重なる 1 文目を省く
     const reason = `テンプレートの状況: ${ROBOT.text.replace(/^.*?。/, '')}`
     const problem = { ...ownOf(false), support: ROBOT }
     show({ problem: { ...problem, summary: [...problem.summary, reason] } })
@@ -385,7 +385,7 @@ describe('FinishNote', () => {
     expect(screen.queryByRole('button', { name: '「潜在空間」の段を書き出す' })).toBeNull()
     expect(screen.getByRole('button', { name: '「分類」の段を書き出す' })).toBeEnabled()
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      '「潜在空間」の段は、合うテンプレートが無いので、書き出しません。',
+      '「潜在空間」の段は合うテンプレートが無いので、書き出しません。',
     )
   })
 

@@ -10,7 +10,7 @@ import json
 
 import ml_quest
 
-# 選択肢は, 条件ごとに同じ値で名前が違うものがあるので, 同じ値の中での並びの順 (nth) で持つ
+# 選択肢は条件ごとに同じ値で名前が違うものがあるので, 同じ値の中での並びの順 (nth) で持つ
 found = {}
 for item in ml_quest.QUESTIONS:
     found[item["id"]] = item["title"]

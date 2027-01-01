@@ -120,7 +120,7 @@ export function sampleValues(
 
 /**
  * 最初の読み方を作る. 入れたデータの今の読み方 (current) があればそれを, 無ければ案を使う.
- * 名前を付けていない列は, 列の名前の行の文字にする
+ * 名前を付けていない列は列の名前の行の文字にする
  */
 export function initialDraft(shape: Shape, current: Record<string, unknown> | null): ShapeDraft {
   const width = widthOf(shape)
@@ -138,7 +138,7 @@ export function initialDraft(shape: Shape, current: Record<string, unknown> | nu
     if (name && position < width) names[position] = name
   })
   const used = Array.from({ length: width }, (_, p) => positions.includes(p))
-  // 作る列の元の列は, 付けた名前から位置に戻す
+  // 作る列の元の列は付けた名前から位置に戻す
   const rules = hasCurrent ? current?.derive : undefined
   const list = Array.isArray(rules) ? rules : rules && typeof rules === 'object' ? [rules] : []
   const derive = list.flatMap((rule): DeriveDraft[] => {
@@ -163,7 +163,7 @@ export function initialDraft(shape: Shape, current: Record<string, unknown> | nu
 
 /**
  * 列の名前の行を選び直した読み方 (変えていない名前は新しい行の文字にし, 変えた名前は残す.
- * データの始まる行は, 列の名前の行の次より前なら次の行にする)
+ * データの始まる行は列の名前の行の次より前なら次の行にする)
  */
 export function withHeaderRow(
   shape: Shape,
@@ -198,7 +198,7 @@ export function draftProblems(draft: ShapeDraft, paramName: (key: string) => str
     const name = rule.name.trim()
     if (name === '') problems.push(`${label}に名前を付けてください。`)
     else if (names.includes(name) || made.has(name))
-      problems.push(`${paramName('name')}「${name}」は、他の列と同じです。`)
+      problems.push(`${paramName('name')}「${name}」は他の列と同じです。`)
     made.add(name)
     if (rule.position === null || !draft.used[rule.position])
       problems.push(`${label}の元の列を、使う列から選んでください。`)

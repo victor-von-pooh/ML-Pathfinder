@@ -137,7 +137,7 @@ function ExtraMlRows({ problem, onGo }: { problem: Problem; onGo: () => void }) 
       </ul>
       <ul aria-label="書き方" className="list-disc pl-5">
         <li>前の行の出力を次の行で使うなら、「段を足す」で段に分ける。</li>
-        <li>つながらない行は、新しい問題を作って書く。</li>
+        <li>つながらない行は新しい問題を作って書く。</li>
       </ul>
       <GoPartsButton onGo={onGo} />
     </div>
@@ -180,7 +180,7 @@ function RoleParts({ onGo }: { onGo: () => void }) {
 
 /**
  * 役割の問いの下の, 上の答えから自動で入ったことの説明. 答えた覚えの無い答えが入っている理由と, 変えられる
- * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は, 合うテンプレートが
+ * ことが分かるようにする. 学習のコードを書き出せるかの案内がすぐ上に出ているとき (explained) は合うテンプレートが
  * あるか無いかを案内に任せる. 「合うテンプレートは無い」が自動で入るのは, 近いテンプレートも無い, 学ばない課題だけなので, ふだんは
  * 案内が出ている. 案内が無いときは理由が分からないので, 入ったことだけを伝える
  */
@@ -199,12 +199,12 @@ function DerivedRole({ question, explained }: { question: Question; explained: b
 
 /**
  * 流れで問う任意の問いの, 「答えない」のボタンの上の文. 課題の形を書いている間 (テンプレートが決まる前と, 合うテンプレート
- * の無い課題) は, 後の結果でなく, 書き残す形に使うことを言う. テンプレートが決まる前に, テンプレートを選ぶのに使う問いでは,
+ * の無い課題) は後の結果でなく, 書き残す形に使うことを言う. テンプレートが決まる前に, テンプレートを選ぶのに使う問いでは,
  * そのことも言う (picking)
  */
 function askText(shaping: boolean, picking: boolean): string {
   return shaping
-    ? `任意の問いです。答えは、課題の形として残${picking ? 'り、合うテンプレートを選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
+    ? `任意の問いです。答えは課題の形として残${picking ? 'り、合うテンプレートを選ぶときにも使います' : 'ります'}。決まっていないときは「答えない」を押すと、次の問いへ進みます。`
     : '任意の問いですが、答えによって後の結果が変わります。答えが決まっていないときは「答えない」を押すと、次の問いへ進みます。'
 }
 
@@ -234,7 +234,7 @@ function TargetExtra({
   return (
     <p className="mt-2 text-xs text-ink-2">
       目的変数は 1
-      つ選びます。他の列もまとめて予測できるのは、問題の種類が回帰か時系列の予測のときです。
+      つ選びます。他の列もまとめて予測できるのは問題の種類が回帰か時系列の予測のときです。
     </p>
   )
 }
@@ -525,7 +525,7 @@ function FindingsCard({
   const name = notes ? '注意と参考' : '確認'
   // 答えの組み合わせで書き出せない理由 (文が export_error と同じ error. 確認の文は末尾を「。」で
   // 閉じるので, そろえて比べる). あれば「次は」は答えていない問いでなく, 理由を直すために変える問いを
-  // 指す (答えを進めても書き出せないため). 段に分けた問題は, 段の順に, 頭に「「<段の名前>」の段: 」を
+  // 指す (答えを進めても書き出せないため). 段に分けた問題は段の順に, 頭に「「<段の名前>」の段: 」を
   // 付けたその段の export_error と同じ文の項目を探し, 最初に当たった段の理由を指す. 次にすることの
   // バーも同じ段を指す
   const reasons = (
@@ -645,11 +645,11 @@ function FindingsCard({
               {findings.length > 0 ? '' : '直すところはありません。'}
               {problem.own
                 ? '見直すところが残っていても、問題の設定を終えられます。'
-                : '見直すところは、答えなくても書き出しを止めません。'}
+                : '見直すところは答えなくても書き出しを止めません。'}
             </p>
             {usedLater > 0 && (
               <p className="mt-1">
-                {`このうち ${usedLater} 件は、推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
+                {`このうち ${usedLater} 件は推論の段階で結論の文に使います。使い道は項目の下に書いてあります。`}
               </p>
             )}
           </div>
@@ -778,7 +778,7 @@ export function ProblemPage() {
   // 結果から求めて持つ)
   const [saved, setSaved] = useState<{ title: string; next?: string } | null>(null)
   // 答えたことで答える問いの数が変わったときの一言 (分母が増えても, なぜ, どの節で増えたかが
-  // 分かるように). 前に見た数は問題ごとに持ち, 数が変わった描画で文を作る. 理由は, この画面で
+  // 分かるように). 前に見た数は問題ごとに持ち, 数が変わった描画で文を作る. 理由はこの画面で
   // 保存した結果 (問題のバージョン) と今の問題が同じときだけ, 保存した操作から作る
   const [seenRequired, setSeenRequired] = useState<{
     id: string
@@ -814,10 +814,10 @@ export function ProblemPage() {
     )
   }
   // 他のアプリ (データの分析の段階の反映など) の書き換えで読み直したか (通知のため. 値の
-  // 変わった問いの入力は, QuestionField が保存した値ごとに作り直す)
+  // 変わった問いの入力は QuestionField が保存した値ごとに作り直す)
   const [reloaded, setReloaded] = useState(false)
   // 全ての問いを出した節 (キーは問題と節. 上から順に答えるため, 次に答える問いより後のまだ答えていない
-  // 問いは, 押すまで畳む)
+  // 問いは押すまで畳む)
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   // 「答えを直す」で, 型が答えを入れた問いを開いた段 (キーは問題と段の番号)
   const [typeOpened, setTypeOpened] = useState<Record<string, boolean>>({})
@@ -833,13 +833,13 @@ export function ProblemPage() {
   const [cleared, setCleared] = useState<Record<string, number>>({})
   // 節を初めて描いたときに, 次に答える問いがあったか (キーは問題と節). 答えながら進む節だけ, 答えた問いを
   // 畳む. 答えの埋まった節を開いたときは, 答えを直して次に答える問いが出ても畳まない (見直すために開いた
-  // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は, 最後の問いに答えても畳んだまま
+  // 節で, 急に問いが畳まれると戸惑うため). 一度畳み始めた節は最後の問いに答えても畳んだまま
   const [stepping, setStepping] = useState<Record<string, boolean>>({})
   // 畳むと決めた答えた問い (キーは問題と問い) と, 決めたときの節と次に答える問い. 決め直すのは次に
   // 答える問いが替わったときだけ (focus が外れたときに畳むと, 押した瞬間に下の問いがずれて押し損ねるため)
   const [collapsing, setCollapsing] = useState<Record<string, boolean>>({})
   const [collapsedAt, setCollapsedAt] = useState('')
-  // 最後に答えた問い (キーは問題と問い). 答えた直後の問いは, 次の問いに答えるまで畳まない (保存の文と
+  // 最後に答えた問い (キーは問題と問い). 答えた直後の問いは次の問いに答えるまで畳まない (保存の文と
   // 一緒に答えを見られるように. 「確定」の後は focus が外れることがあるので, focus では決めない)
   const [lastAnswered, setLastAnswered] = useState<string | null>(null)
   // 流れで問う任意の問い (ML-Quest の ask) のうち, 「答えない」を選んだ問い (問題ごと). 正はバックエンドの
@@ -878,7 +878,7 @@ export function ProblemPage() {
       nextInPart(questions, todoIds, number, sourceFirst(view), part)
   }
   // 保存した結果を画面に入れ, 一覧も読み直す (自分の保存の目印も記録する)
-  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文). keepChanges は, データを
+  // reason は答える問いの数が変わったときに添える理由 (「〜ので、」で終わる文). keepChanges はデータを
   // 読み直して変わった項目の一覧を残すか (次の答えを保存したら, 前の答えの一覧は消す). keepInsight は,
   // データからの候補を読み直さないか
   const store = (
@@ -992,8 +992,8 @@ export function ProblemPage() {
   }, [Boolean(query.data), pendingKey, askedKey, recordedKey])
   // 次に答える問いに答えて保存できたとき, 画面を動かすための記録 (動かす所は advancing の効果の欄).
   // 保存できた答えの問題のバージョンと, 答える前の次に答える問い (次に答える問いが無かったときは空の
-  // 文字. 次に答える問いへ動かさないときは null). 保存に失敗したときは入れない. stay は, 次に答える問いへ
-  // 動かさないときに見せる要素. note は, 保存の前に学習のコードを書き出せるかの案内が出ていないか, 案内の文が
+  // 文字. 次に答える問いへ動かさないときは null). 保存に失敗したときは入れない. stay は次に答える問いへ
+  // 動かさないときに見せる要素. note は保存の前に学習のコードを書き出せるかの案内が出ていないか, 案内の文が
   // 変わった段 (保存の後に案内が出ていれば見せる)
   const advancing = useRef<{
     from: string | null
@@ -1320,7 +1320,7 @@ export function ProblemPage() {
         }
       : undefined,
   }
-  // まとめて予測する列は, 入れたデータを ML-Quest が見て絞った候補だけから選ぶ (目的変数, ID の
+  // まとめて予測する列は入れたデータを ML-Quest が見て絞った候補だけから選ぶ (目的変数, ID の
   // ような列, 定数の列, 時刻と系列の列を除いた数の列). データを見ていない間は絞らない
   const candidatesOf = (questionId: string): string[] | undefined => {
     const { part, local } = localOf(questionId)
@@ -1422,7 +1422,7 @@ export function ProblemPage() {
       pane?.focus({ preventScroll: true })
     })
   }
-  // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある). from は, 案内の
+  // ② の段の欄へ移り, 足す段の名前の欄に focus を移す (段に分けた問題では段の欄は ① にある). from は案内の
   // ボタンで移るときの, 案内の段
   const goParts = (from: number | null = null) => {
     addingFrom.current = from
@@ -1618,7 +1618,7 @@ export function ProblemPage() {
       .map((f) => findingQuestion(problem, f.id)?.id)
       .filter((questionId) => questionId !== undefined && isSource(questionId)),
   )
-  // 列の問いは, 応答待ちの答えを先に出す
+  // 列の問いは応答待ちの答えを先に出す
   const visible = problem.questions
     .filter((q) => q.applies || broken.has(q.id))
     .map((q) =>
@@ -1653,7 +1653,7 @@ export function ProblemPage() {
         : typeKeysOf(pair, index).filter((key) => !pair.state.changed.includes(key)),
     ),
   )
-  // 保存中とエラーは, その問いだけに出す
+  // 保存中とエラーはその問いだけに出す
   const savingId = answer.isPending ? answer.variables?.question : undefined
   // 節は引数を置き換えて移す (履歴は増やさない. ML-Studio の検索の引数は残す). 片付けは下の effect
   const select = (number: number) => {
@@ -1722,7 +1722,7 @@ export function ProblemPage() {
   const errorCount = shownFindings.filter((f) => f.level === 'error').length
   // 一度に全ての問いを並べず, 上から順に 1 問ずつ答えられるように, 節ごとに次に答える問いを決め,
   // まだ答えていない最初の必須の問い (か流れで問う任意の問い) より後の, まだ答えていない問いを畳む
-  // (決め方は nextInSection). 確認の付いた問いは, 場所が見えるように畳まない. 入力中の問いと書きかけの
+  // (決め方は nextInSection). 確認の付いた問いは場所が見えるように畳まない. 入力中の問いと書きかけの
   // ある問いも畳まない. 必須の問いと流れで問う任意の問いが残っていなければ, 節を終えたことにする
   const todoIds = pendingOf(visible, new Set(todo.map((f) => f.id)))
   const flagged = new Set(shownFindings.map((f) => findingQuestion(problem, f.id)?.id))
@@ -1747,9 +1747,9 @@ export function ProblemPage() {
     !typeKeys.has(question.id) &&
     !broke.has(question.id)
   // 書いて答える欄 (文, 数, 数の並び, 列, 並び) と複数選ぶ欄に書きかけ (確定していない値) があるか. 書きかけの
-  // ある問いは, focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
+  // ある問いは focus が外れても畳まない (別のアプリへ移ったり節の下のボタンを押したりした後に戻ると,
   // 書いていた欄が見えなくなるため). 1 つだけ選ぶ問いは書きかけを残さないので, いつも偽になる. 比べ方は欄と
-  // 同じ. 複数選ぶ欄は, まだ足していない自分の言葉も書きかけとして見る
+  // 同じ. 複数選ぶ欄はまだ足していない自分の言葉も書きかけとして見る
   const drafting = (question: Question): boolean => {
     const key = draftKey(id, question.id)
     const draft = loadDraft(key)
@@ -1785,7 +1785,7 @@ export function ProblemPage() {
   // 節を初めて描いたときに, 次に答える問いがあれば, その節では答えた問いを畳む (描く間に覚える)
   if (!(`${id}:${section}` in stepping))
     setStepping((now) => ({ ...now, [`${id}:${section}`]: !!nextHere }))
-  // 答えた問いは, 答えの要約 1 行に畳む. 次に答える問いのある節で, 次に答える問いが替わったときに, その
+  // 答えた問いは答えの要約 1 行に畳む. 次に答える問いのある節で, 次に答える問いが替わったときに, その
   // 節の答えた問いを畳む問いに足す. 次に答える問い, 確認の付いた問い, 入力中の問い (focus があるか書き
   // かけがある), 保存中か保存に失敗した問い, 列を選び終える前の問い, 手元のデータの問いは足さない. 押して
   // 開いた問いは畳まない
@@ -2062,7 +2062,7 @@ export function ProblemPage() {
     // ほかの段から受け取るものの問いか. 教師を作る段などは何も受け取らないのが本当の答えなので, 「答えない」の
     // 代わりに「何も受け取らない」と出す
     const receiving = question.kind === 'uses'
-    // 段の見出しは, 段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
+    // 段の見出しは段の問いが全て畳まれたときだけ隠す (答えた問いが見出し無しで
     // 前の段の下に並ばないように)
     const partFolded = list
       .filter((q) => q.section === question.section && partOf(q.id) === part)
@@ -2473,7 +2473,7 @@ export function ProblemPage() {
               )}
               {chained && exports && (
                 <p className="mt-4 text-[13px] text-ink-2">
-                  段に分けた問題です。学習のプロジェクトは、5
+                  段に分けた問題です。学習のプロジェクトは 5
                   の節の「段」の欄で段ごとに書き出します。
                 </p>
               )}
@@ -2488,7 +2488,7 @@ export function ProblemPage() {
                     : // ボタンが押せない (テンプレートを組めない) ときは押すように促さず, 理由の文を案内する
                       problem.exportable
                       ? `書き出す段が見つかりませんでした。上の「${exportButton}」ボタンから書き出してください。`
-                      : '書き出す段が見つかりませんでした。まだ書き出せない理由は、下の文で確認してください。'
+                      : '書き出す段が見つかりませんでした。まだ書き出せない理由は下の文で確認してください。'
                   : ''}
               </p>
               {!chained && !problem.exportable && exports && (
@@ -2524,8 +2524,7 @@ export function ProblemPage() {
                 >
                   {go.writes
                     ? `押すと ${short(go.path)} に書き出します。書き出した後は${STAGE_NAMES[go.stage]}の段階へ移ります。`
-                    : (go.stale ??
-                      '書き出し済みです。後続の段階は、問題の記録から場所を読みます。')}
+                    : (go.stale ?? '書き出し済みです。後続の段階は問題の記録から場所を読みます。')}
                 </p>
               )}
               {!chained && problem.exportable && problem.environment && (
@@ -2587,7 +2586,7 @@ export function ProblemPage() {
                         : errorCount > 0
                           ? `直すところが ${errorCount} 件残っています。直すと、${STAGE_NAMES.problem}を終えられます。${
                               firstErrorQuestion === undefined
-                                ? '直すところは、確認の欄の一覧から開けます。'
+                                ? '直すところは確認の欄の一覧から開けます。'
                                 : ''
                             }`
                           : // 答えていない問いが今は出ない問いにだけ付いているときなど (直すところの数にも入らない)

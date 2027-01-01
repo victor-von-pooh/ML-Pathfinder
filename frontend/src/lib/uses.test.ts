@@ -44,7 +44,7 @@ describe('uses', () => {
     expect(textRows('壊れた文')).toEqual([])
   })
 
-  it('空白と空の行だけの違いは, 同じ答えと見る', () => {
+  it('空白と空の行だけの違いは同じ答えと見る', () => {
     const saved = usesText([{ part: '教師', gives: 'model', how: '固定' }])
     const typed = [{ part: '教師', gives: 'model', how: ' 固定 ', own: false }, BLANK_USE]
     expect(sameDraft('uses', rowsText(typed), saved)).toBe(true)
@@ -90,7 +90,7 @@ describe('uses', () => {
     expect(renamedRows(rows, ['1 段目', '教師'], ['教師', '生徒'])).toEqual(rows)
   })
 
-  it('今は無い段を指す行は, 段だけを選んでいない形に戻す', () => {
+  it('今は無い段を指す行は段だけを選んでいない形に戻す', () => {
     const rows = [
       { part: '教師', gives: 'model', how: '蒸留する', own: false },
       { part: '潜在空間', gives: 'model', how: '', own: false },

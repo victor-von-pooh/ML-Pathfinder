@@ -109,7 +109,7 @@ export function ShapeDialog({
         ) : (
           <div className="flex flex-col gap-1">
             <p>
-              {'このファイルは、先頭に説明の行があるなど、そのままでは表として読めません。' +
+              {'このファイルは先頭に説明の行があるなど、そのままでは表として読めません。' +
                 'ファイルを直さなくても、ここで読み方を決めれば読み込めます。'}
             </p>
             <p>
@@ -125,7 +125,7 @@ export function ShapeDialog({
           </h3>
           <p className="text-xs text-ink-2">
             ファイルの先頭の {shape.rows.length}{' '}
-            行を出しています。左の番号は、ファイルの上から何行目かを表します。
+            行を出しています。左の番号はファイルの上から何行目かを表します。
           </p>
           <div className="flex flex-wrap gap-4">
             <label className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
@@ -221,7 +221,7 @@ export function ShapeDialog({
             {`2. 使う列と${optionName('columns')}`}
           </h3>
           <p className="text-xs text-ink-2">
-            {`名前は、${optionName('header')}の文字のままでも、rain のような短い英字の名前に変えてもかまいません。` +
+            {`名前は${optionName('header')}の文字のままでも、rain のような短い英字の名前に変えてもかまいません。` +
               'この後の問いや学習では、ここで付けた名前で列を選びます。'}
           </p>
           {unused > 0 && (
@@ -319,7 +319,7 @@ export function ShapeDialog({
           <p className="text-xs text-ink-2">
             {'条件に合う行は 1、合わない行は 0 になる列を足せます。' +
               '例えば、降水量が 1 以上なら 1 になる列 umbrella を作ると、' +
-              '傘が要るかを当てる問題の目的変数に選べます。元の値が空の行は、空のままです。'}
+              '傘が要るかを当てる問題の目的変数に選べます。元の値が空の行は空のままです。'}
           </p>
           {draft.derive.map((rule, i) => (
             <div
