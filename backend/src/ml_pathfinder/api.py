@@ -134,9 +134,8 @@ def condition_ids(node: Any) -> set[str]:
     return found
 
 
-# 答えで他の問いを出すか決める問い (段の問いは 1 段目の識別子). 画面は,
-# 任意の問いでもこの問いは決める欄に残す (答えで後の問いが変わり, 問題の
-# 形を決めるため)
+# 答えで他の問いを出すか決める問い (段の問いは 1 段目の識別子). 任意の
+# 問いでも画面は決める欄に残す (問題の形を決めるため)
 GATES = frozenset(
     key
     for question in QUESTIONS
@@ -292,8 +291,7 @@ class PartRequest(BaseModel):
 
 
 class TypeRequest(BaseModel):
-    # 段の型の値 (ML-Quest の PART_TYPES の value). null は型を外して 1 つずつ
-    # 答える形にする
+    # 段の型の値 (ML-Quest の PART_TYPES の value). null は型を外す
     # 欠けた本文や綴りの違うキーで型を外さないよう, 必須 (欠ければ 422)
     type: Optional[str] = Field(...)
 
@@ -526,8 +524,7 @@ def moved_declined(
 
     段が 1 つから 2 つになると段の問いは ml.parts.0 の下へ移り, 段を消すと
     後ろの段の番号が詰まる. 同じ問いを指すように付け替え, 消した段の問いは
-    捨てる (残った段の同じ番号の問いを飛ばさないため). どの段にも関係する
-    問いはそのまま
+    捨てる (残った段の同じ番号の問いを飛ばさないため)
 
     Parameters
     ----------
@@ -581,9 +578,8 @@ def read_failure(
     """
     読めない問題のファイルの 422 を作る関数
 
-    知っているバージョンより新しいファイルは壊れていないので, 消すことを勧めず,
-    アプリを新しくするように伝える (新しいアプリが書いた正しいファイルを
-    消さないように)
+    知っているバージョンより新しいファイルは壊れていないので, 消すことを
+    勧めず, アプリを新しくするように伝える (正しいファイルを消さないように)
 
     Parameters
     ----------
@@ -999,11 +995,10 @@ def base_view(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     view: Optional[dict[str, Any]]
-        text (モデルの名前と層の言い方), revision (配布元での変更の番号. 無け
-        れば None), kind_name (モデルに渡すデータの種類の名前), example (その層
-        から組むテンプレートの名前. 今の答えと入れたデータで記録を使わなければ None),
-        drafted (データの分析の手順の下書きも, その層に合わせて作るか. 記録を
-        使わないか, レシピを反映してあれば偽). 記録が無いか, 読めなければ None
+        text (モデルの名前と層の言い方), revision (配布元での変更の番号),
+        kind_name (モデルに渡すデータの種類の名前), example (その層から組む
+        テンプレートの名前), drafted (データの分析の手順の下書きも層に
+        合わせて作るか). 記録が無いか, 読めなければ None
     """
     base = ml_quest.base_of(problem)
     if base is None:
@@ -1062,10 +1057,8 @@ def problem_view(
     problem: dict[str, Any]
         問題の設定
     with_requires: bool = True
-        要る機能と入れ方, 残っている直すところ, 列の予測のテンプレートの候補を含める
-        場合は True (一覧
-        では使わないので False. ML-Found の読み込みとデータの分析を一覧で
-        起こさないため)
+        要る機能と入れ方, 残っている直すところ, 列の予測のテンプレートの
+        候補を含めるか (一覧では使わないので False)
     failed: Optional[list[dict[str, str]]] = None
         渡すと, 作れない値があっても例外にせず, ここに記録して代わりの値で
         返す. 問いと進み具合は作れなければ例外
@@ -1183,8 +1176,8 @@ def reread_parts(problem: dict[str, Any]) -> list[dict[str, Any]]:
     """
     入れたデータの読み直しが要る段を返す関数
 
-    時刻の列や入力データのように, データの読み方に効く答えが, データを入れた後に
-    変わった段. 読み直すまでは, 前の答えで読んだ列や時刻の間隔のまま
+    時刻の列や入力データのように, データの読み方に効く答えが, データを入れた
+    後に変わった段. 読み直すまでは前の答えで読んだまま
 
     Parameters
     ----------
@@ -1194,10 +1187,9 @@ def reread_parts(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     parts: list[dict[str, Any]]
-        part (段の番号. 段が 1 つの問題では None), ids (答えが変わった問いの識別
-        子. 読み直している間, 画面はこの問いの「直す」を出さない) と key (どの
-        データを何の答えで読み直すかを表す文字列. 同じなら, 読めなかった読み直
-        しを画面が自動で繰り返さない). 読み直しが要らなければ空
+        part (段の番号. 段が 1 つの問題では None), ids (答えが変わった問いの
+        識別子), key (どのデータを何の答えで読み直すかを表す文字列. 同じなら
+        画面は読み直しを自動で繰り返さない). 要らなければ空
     """
     numbers: list[Optional[int]] = [None]
     if ml_quest.is_chained(problem):
@@ -1251,11 +1243,8 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
     """
     他の答えから自動で決まった答えの, 問いの識別子を返す関数
 
-    課題の形の答えの全てを使うテンプレートが 1 つなら, ML-Quest が役割を自動で入れる.
-    近いテンプレートも無い, 学ばない課題では「合うテンプレートは無い」が入る. 反対に, 型か役
-    割から先に答えた段では, 成果物が役割から決まる. 観測から動作
-    を決める役割は部品の答えでテンプレートが決まると, そのテンプレートの役割に替わる. 答え
-    た覚えの無い答えが入っている理由を, 画面で伝えるため
+    答えた覚えの無い答えが入っている理由を, 画面で伝えるために使う. 役割も
+    成果物も, 答えた他の問いからテンプレートが決まると自動で入る
 
     Parameters
     ----------
@@ -1268,8 +1257,7 @@ def derived_ids(problem: dict[str, Any]) -> set[str]:
         役割と, 成果物のうち, 自動で決まった問いの識別子
     """
     # 役割は ML-Quest が自動で入れたことを残した記録と比べる (自分で選び
-    # 直した役割は記録と違うか記録が無い. 観測から動作を決める役割から替
-    # わったときの記録は act)
+    # 直した役割は記録と違うか, 記録が無い)
     ids: set[str] = set()
     chained = ml_quest.is_chained(problem)
     for index, part in enumerate(parts_of(problem)):
@@ -1302,12 +1290,10 @@ def part_types_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     pairs: list[dict[str, Any]]
-        段の順に並べた一覧で, 要素は 1 段ごとに, 選べる型 types (ML-Quest の
+        段の順の一覧で, 要素は 1 段ごとに選べる型 types (ML-Quest の
         part_types) と選んでいる型 state (ML-Quest の part_type) をまとめた
-        もの. 段が 1 つの問題と, 役割にまだ答えていない問題でも, 要素を 1 つ
-        返す. ML-Quest が型を求められない段 (段の中身が正しくないなど) は,
-        types を空にし, state は何も選んでいない値 (value が None, chosen が
-        False) にする
+        もの. ML-Quest が型を求められない段は types を空にし, state は何も
+        選んでいない値にする
     """
     # 段が 1 つの問題と段が無い問題は 1 段目 (番号 0) だけ
     count = (len(problem["ml"]["parts"]) if ml_quest.is_chained(problem)
@@ -1344,8 +1330,8 @@ def part_view(
     index: int
         段の番号
     with_requires: bool
-        要る機能, 残っている直すところ, 列の予測のテンプレートの候補を含める場合は
-        True
+        要る機能, 残っている直すところ, 列の予測のテンプレートの候補を
+        含めるか
     failed: Optional[list[dict[str, str]]] = None
         渡すと, 作れない値があっても例外にせず, ここに記録して代わりの値で
         返す
@@ -1353,13 +1339,11 @@ def part_view(
     Returns
     ----------
     view: dict[str, Any]
-        index, name (段の名前. 段が 1 つなら None), final (最終の答えを決める
-        段か), own (合うテンプレートが無い段か), support (課題の形の答えで学習の
-        コードを書き出せるか. support_of の結果), handoff, handoff_error,
-        exportable, export_error, skeleton_type, data_table, data_needed
-        (データの分析の段階が要るか. ML-Quest の stage_needs),
-        column_examples, open_errors, project, requires, base (元にする公開
-        のモデル. base_view の結果)
+        index, name (段の名前), final (最終の答えを決める段か), own (合う
+        テンプレートが無い段か), support (学習のコードを書き出せるか),
+        handoff, handoff_error, exportable, export_error, skeleton_type,
+        data_table, data_needed, column_examples, open_errors, project,
+        requires, base
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める. 受け渡しは段のつなぎ
     # を足した ML-Quest の handoff(part=...)
@@ -1385,9 +1369,8 @@ def part_view(
         handoff = None
         reason = note_failure(failed, "handoff",
                               f"{head}後続の段階に渡す値", error)
-    # 骨組みを組めない理由 (ML-Quest の make_project の文). 直すところが
-    # 残っていても組めれば, 確かめた上で書き出せる. 理由か直すところを
-    # 確かめられないときは書き出せない
+    # 骨組みを組めない理由 (ML-Quest の make_project の文). 組めれば,
+    # 直すところが残っていても確かめた上で書き出せる
     remaining: list[dict[str, Any]] = []
     try:
         export_error = ml_quest.project_error(single)
@@ -1527,11 +1510,10 @@ def graph_count_of(problem: dict[str, Any]) -> Optional[int]:
 
 def pairs_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
-    フォルダに分けた画像, 音声, 点群の組として読んだときの, 組の数と, 式で使う名
-    前ごとの種類とフォルダを返す関数
+    フォルダに分けた画像, 音声, 点群の組として読んだときの, 組の数と,
+    式で使う名前ごとの種類とフォルダを返す関数
 
-    式の名前は image や audio になり, フォルダの名前が残らない. 画面が, どれがど
-    のフォルダのものかを出すのに使う
+    式の名前は image や audio になり, フォルダの名前が残らないため
 
     Parameters
     ----------
@@ -1542,8 +1524,8 @@ def pairs_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     ----------
     pairs: Optional[dict[str, Any]]
         kind (1 件ずつのデータにした側の種類. image, audio, pointcloud),
-        count (組の数), items (name, folder, kind の並び. 1 件ずつのデータにし
-        たフォルダが始め). 組として読んでいなければ None
+        count (組の数), items (name, folder, kind の並び). 組として読んで
+        いなければ None
     """
     folders = ml_quest.get_value(problem, "data.reading.folders")
     if not isinstance(folders, dict) or not folders.get("paired"):
@@ -1663,10 +1645,8 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     一から学習するか学習済みの重みを元に学ぶ列の予測で, データセットの入力の
     種類ごとのモデルの作成のテンプレートの名前を返す関数
 
-    列の予測のテンプレートは入力の種類 (EXAMPLE_KINDS) が決まる書き出した
-    データセットから, モデルの作成・選定の段階が選ぶ (ML-Quest の
-    column_model_example).
-    問題の設定の画面は入力の種類ごとの候補を出す
+    テンプレートは, 書き出したデータセットの入力の種類 (EXAMPLE_KINDS) から
+    モデルの作成・選定の段階が選ぶ. 問題の設定の画面は種類ごとの候補を出す
 
     Parameters
     ----------
@@ -1676,8 +1656,7 @@ def column_examples_of(problem: dict[str, Any]) -> dict[str, str]:
     Returns
     ----------
     examples: dict[str, str]
-        入力の種類から同梱の例の名前 (画面に出す順. 当たらないか, 答えが
-        崩れていて求められなければ空)
+        入力の種類から同梱の例の名前 (画面に出す順. 求められなければ空)
     """
     # 当たるかの判定と名前は ML-Quest だけが持つ. 手で崩した答え (数の並び
     # のタスクなど) では求められないので空
@@ -1753,7 +1732,7 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     今のファイルを読み, 画面に出す全てと中身のハッシュ値を返す関数
 
     保存した後も読み直す (保存の直後に他のアプリが書き換えても, 画面の
-    中身とハッシュ値がずれて, その変更を見逃さないように)
+    中身とハッシュ値がずれないように)
 
     Parameters
     ----------
@@ -1765,17 +1744,15 @@ def view_of(store: Store, problem_id: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        problem_view と version (他で書き換わったことに気付くため) と
-        file_version (ファイルに書いてあるバージョン. バージョン 1 は次の保存で
-        バージョン 2 に), declined (「答えない」を選んだ問い), environment
-        (前の問題から引き継いだ環境), 進み具合の through と left
-        (answered_through の値)
+        problem_view と version (他で書き換わったことに気付くため),
+        file_version (ファイルに書いてあるバージョン), declined
+        (「答えない」を選んだ問い), environment (前の問題から引き継いだ
+        環境), 進み具合の through と left (answered_through の値)
 
     Raises
     ----------
     HTTPException
-        無い (読む間に消えた場合も) 問題の設定は 404, 壊れたファイルは
-        422
+        無い問題の設定は 404, 壊れたファイルは 422
     """
     # 中身とハッシュ値は同じ読み込みから
     try:
@@ -1819,12 +1796,8 @@ def answered_through(
     1 の節から順に答え終えた最後の節と, 書き出しに要る問いの残りの数を
     返す関数
 
-    数えるのは書き出しに要る問い (今問う必須の問い) だけ. 流れで問う任意の
-    問いは答えなくても書き出せるので数えない (画面の全ての数と同じ数え方).
-    止まる節は必須の問いに答えた数が足りない節か, まだ答えていない必須の
-    問いが残る節. 問いの無い節は終えたとみなす. 一覧の行も問題の応答も, この
-    関数で数える (画面の要点は応答の値を使う). 一覧と要点の進み具合が
-    食い違わないようにするため
+    数えるのは書き出しに要る必須の問いだけで, 流れで問う任意の問いは
+    数えない (画面の全ての数と同じ数え方). 問いの無い節は終えたとみなす
 
     Parameters
     ----------
@@ -1838,10 +1811,8 @@ def answered_through(
     through: int
         答え終えた最後の節 (まだ 1 の節も終えていなければ 0)
     left: int
-        全ての節を合わせた, 書き出しに要る問いの残りの数 (全ての節を終えて
-        いれば 0). 節ごとに, 必須の問いにあと何問足りないかと, まだ答えて
-        いない必須の問いの数を比べ, 大きい方を足す (節の一覧の「残り」の
-        合計)
+        全ての節を合わせた, 書き出しに要る問いの残りの数. 節ごとに, 必須の
+        問いに足りない数と, 答えていない必須の問いの数の大きい方を足す
     """
     # 節ごとの, まだ答えていない必須の問いの数
     waiting: dict[int, int] = {}
@@ -1951,9 +1922,8 @@ def get_info() -> dict[str, Any]:
     ----------
     info: dict[str, Any]
         sections, home (動かしているユーザーのホーム), projects_dir (学習の
-        プロジェクトの書き出し先の既定の親), format_version, splits (受け渡しの分割の値と
-        説明とグループを使うか. ML-Quest の SPLITS), sensitivity_fields
-        (意思決定の型ごとの, 幅を渡せる損得と制約の項目. ML-Quest の
+        プロジェクトの書き出し先の既定の親), format_version, splits
+        (ML-Quest の SPLITS), sensitivity_fields (ML-Quest の
         SENSITIVITY_FIELDS)
     """
     # 画面が固定で持たずに済むもの
@@ -1961,8 +1931,8 @@ def get_info() -> dict[str, Any]:
         "format_version": ml_quest.FORMAT_VERSION,
         "sections": [{"number": number, "title": title}
                      for number, title in ml_quest.SECTIONS.items()],
-        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~ から書くため. 記録や表示の
-        # 場所は expanduser().resolve() なので, リンクを通るホームでも合うように解決する)
+        # このアプリを動かしているユーザーのホームの実パス (画面が場所を ~
+        # から書くため). リンクを通るホームでも合うように解決する
         "home": str(Path.home().resolve()),
         # 学習のプロジェクトの書き出し先の既定の親 (環境変数 ML_PATHFINDER_PROJECTS か
         # ホームの下. 画面が書き出す場所の既定に使う)
@@ -1989,17 +1959,11 @@ def get_names() -> dict[str, Any]:
     Returns
     ----------
     names: dict[str, Any]
-        steps (前処理の手順の名前. ML-EDA の STEP_NAMES), kinds (データの
-        種類の名前. ML-EDA の KIND_NAMES), options (読み込みの設定の名前.
-        ML-EDA の OPTION_NAMES), params (手順の引数の名前. ML-EDA の
-        PARAM_NAMES), decision_fields (意思決定の欄の名前. ML-Quest の
-        DECISION_FIELD_NAMES), decision_type_fields (意思決定の型ごとに
-        名前の変わる欄. ML-Quest の DECISION_TYPE_FIELD_NAMES),
-        effect_units (効果の単位の名前. ML-Quest の EFFECT_UNIT_NAMES),
-        decision_types (意思決定の型の名前. ML-Quest の
-        DECISION_TYPE_NAMES), metrics (指標の名前. ML-Quest の
-        METRIC_NAMES), formula_functions (式に使える関数の一覧. ML-Quest の
-        formula_functions)
+        ML-EDA の名前の表から steps (前処理の手順), kinds (データの種類),
+        options (読み込みの設定), params (手順の引数). ML-Quest の名前の表
+        から decision_fields, decision_type_fields (意思決定の欄),
+        effect_units (効果の単位), decision_types (意思決定の型), metrics
+        (指標), formula_functions (式に使える関数)
     """
     # ML-EDA は ml-quest[data] で入る. 起動を重くしないよう, 使うときに読む
     eda = importlib.import_module("ml_eda")
@@ -2022,13 +1986,10 @@ def get_names() -> dict[str, Any]:
     return names
 
 
-# 手元のデータを入れるのにかかる時間の目安. 手元の Mac で 1 回ずつ測った値
-# (コピー, 読み込み, データの確認の合計. 表は 17 MB で約 4 秒, 176 MB で
-# 15〜90 秒. 画像は 1 枚 4 KB を 2000 枚 (8 MB) で約 15 秒) に幅を持たせたもの.
-# TABLE_RATES は表が 1 秒に読める大きさ (速い時, 遅い時). ITEM_SECONDS は
-# ファイルの集まりの 1 件あたりの秒数 (短い時, 長い時). ファイルの集まりは
-# 1 件が大きいとコピーに時間がかかるので, 合計の大きさを TABLE_RATES で
-# 割った秒を下限にする
+# 手元のデータを入れるのにかかる時間の目安 (手元の Mac で測った値に幅を
+# 持たせたもの). TABLE_RATES は表が 1 秒に読める大きさ, ITEM_SECONDS は
+# ファイルの集まりの 1 件あたりの秒数で, どちらも (速い時, 遅い時). 集まり
+# は合計の大きさを TABLE_RATES で割った秒を下限にする
 TABLE_RATES = (10_000_000, 2_000_000)
 ITEM_SECONDS = (0.004, 0.010)
 
@@ -2046,10 +2007,8 @@ def check_data(body: PathRequest) -> dict[str, Any]:
     手元のデータを入れる前に, 読めるか, 読めない理由と直し方, 使わない
     もの, 大きさ, 時間とメモリの目安を返す関数
 
-    コピーも読み込みもせず, ファイルの数と大きさ, 先頭だけを見る (画像
-    10 万枚で数秒. ファイルの情報が OS のキャッシュに無い 1 回目は数十秒).
-    async でない def なので FastAPI のスレッドで走り, 確認の間も他の
-    API は止まらない
+    コピーも読み込みもせず, ファイルの数と大きさ, 先頭だけを見る. async で
+    ない def なので FastAPI のスレッドで走り, 確認の間も他の API は止まらない
 
     Parameters
     ----------
@@ -2061,10 +2020,8 @@ def check_data(body: PathRequest) -> dict[str, Any]:
     result: dict[str, Any]
         ML-EDA の check_place の値 (readable, reason, notes, bytes, files,
         truncated, loader) と, seconds (入れるのにかかる秒の目安の
-        [短い, 長い]. 読めなければ None), memory (表を読むのに使う
-        メモリのバイトの目安の [少ない, 多い]. 表でなければ None),
-        choosable (そのままでは読めないが, 頂点と辺の表のフォルダとして,
-        列を選べば読めるかもしれないか)
+        [短い, 長い]), memory (表を読むのに使うメモリのバイトの目安の
+        [少ない, 多い]), choosable (列を選べば読めるかもしれないか)
 
     Raises
     ----------
@@ -2154,10 +2111,9 @@ def browse(path: str = "~") -> dict[str, Any]:
     return listing
 
 
-# 骨組みの書き出しが必ず書く, 学習のプロジェクトの目印のファイル
-# (train.yaml. bundle.yaml は, 選べなくなった「学習済みのモデルをそのまま」の
-# 作り方で前に書き出したプロジェクトの目印. 古い問題の書き出しの記録を,
-# 書き出していないと読まないため)
+# 骨組みの書き出しが必ず書く, 学習のプロジェクトの目印のファイル.
+# bundle.yaml は選べなくなった作り方で前に書き出したプロジェクトの目印で,
+# 古い問題の記録を書き出していないと読まないために残す
 PROJECT_FILES = ("configs/default/train.yaml",
                  "configs/default/bundle.yaml")
 
@@ -2167,8 +2123,7 @@ def is_project(path: Path) -> bool:
     ディレクトリが骨組みの書き出した学習のプロジェクトかを返す関数
 
     問題の答えを替えると書き出す種類が変わるので, 今の答えでなく, 目印の
-    ファイルのどれかがあるかで決める (答えが変わった分はコピーの比べが
-    古いと通知する)
+    ファイルのどれかがあるかで決める
 
     Parameters
     ----------
@@ -2379,9 +2334,8 @@ def importable(problem: dict[str, Any]) -> dict[str, Any]:
     HTTPException
         項目の形が崩れているか, 確認が落ちる形の場合は 400
     """
-    # 取り込んだものが元になる. コピーの元の場所 (origin) を持ち込むと,
-    # ここから書き出したコピーが取り込み元の古い問題の設定をたどるため.
-    # テーマの写しも外す. 残すと, 付いていないテーマの評価で測ってしまうため
+    # 取り込んだものが元になるので, コピーの元の場所 (origin) とテーマの
+    # 写しは外す (取り込み元の古い問題の設定やテーマをたどらないため)
     problem.pop("origin", None)
     problem = ml_quest.without_theme(problem)
 
@@ -2458,9 +2412,8 @@ def broken_error(error: Exception) -> HTTPException:
     exception: HTTPException
         400 の例外
     """
-    # 例外の文が「。」で終わると, 括弧の中で「。)。」になるので, 末尾の
-    # 「。」を外す (組み込みの例外は文が理由にならないので, 固定の文にして
-    # ログに残す)
+    # 例外の文が「。」で終わると括弧の中で「。)。」になるので, 末尾の
+    # 「。」を外す (組み込みの例外は固定の文にしてログに残す)
     reason = str(error).strip().rstrip("。")
     exception = HTTPException(400, message_of(
         error, "問題の取り込みに失敗しました",
@@ -2617,8 +2570,7 @@ def create_from_repository(
     作る関数
 
     作った問題の設定は保存場所へのコピーで, 元のファイルの場所は覚えない.
-    ファイルにデータの場所があれば, データを入れるときと同じく写して読む
-    (読めなくても問題の設定は作る)
+    ファイルにデータの場所があれば写して読む (読めなくても設定は作る)
 
     Parameters
     ----------
@@ -2631,13 +2583,12 @@ def create_from_repository(
     ----------
     view: dict[str, Any]
         作った問題の設定. data_errors に, 読めずに外したデータの場所と
-        理由の文 (読めたか, データの場所が無ければ空)
+        理由の文
 
     Raises
     ----------
     HTTPException
-        場所がリポジトリのフォルダでない場合と, ファイルを読めない場合は
-        400
+        場所がリポジトリのフォルダでない場合と, 読めない場合は 400
     """
     # 作ってから, 書いてあるデータを読む
     root = repository_root(body.path)
@@ -2657,9 +2608,9 @@ def attach_written(
     リポジトリから作った問題の設定に書いてあるデータを, 書いた読み方の
     まま写して読む関数
 
-    読めないデータ, リポジトリの外を指すデータ, 読み方が辞書でないデータ
-    は読まずにデータの記録を外し, 理由の文を返す (読めていない場所を入れた
-    データに見せないため. 問題の画面の手元のデータの欄で入れ直す)
+    読めないデータ, リポジトリの外を指すデータ, 読み方が辞書でないデータは
+    読まずにデータの記録を外し, 理由の文を返す (読めていない場所を入れた
+    データに見せないため)
 
     Parameters
     ----------
@@ -2786,14 +2737,14 @@ def get_progress(
     """
     ML-Studio の段階の並びに出す, 問題の設定の段階の進みを返す関数
 
-    書き出した学習のプロジェクトの有無 (is_project) と, 書き出した後に
-    答えか入力データが変わったかから決める. 書き出した答えのままでも, 答えていない必須の
-    問いが残れば partial にする (with_left). 問題の設定の段階は全ての問題で要り, 前提の
-    物が無く, 長く動く処理も無いので skip, blocked, running は返さない.
-    機械学習を使わないと決めた問題は書き出さないので, 書き出しは見ずに,
-    答え終えたら done を返す (declined_progress. 段に分けた問題でも同じ).
-    合うテンプレートの無い問題も書き出さないので, 書き終えたら done を返す
-    (own_state)
+    書き出した学習のプロジェクトの有無と, 書き出した後に答えかデータが
+    変わったかから決める
+
+    - 答えていない必須の問いが残れば partial にする (with_left)
+    - skip, blocked, running は返さない (この段階は全ての問題で要り,
+      前提の物も長く動く処理も無いため)
+    - 機械学習を使わない問題と, 合うテンプレートの無い問題は書き出さない
+      ので, 書き出しを見ずに答え終われば done
 
     Parameters
     ----------
@@ -2802,15 +2753,14 @@ def get_progress(
     problem: str
         問題の識別子
     part: Optional[str] = None
-        段に分けた問題で見る段の名前 (段が 1 つの問題では見ない. 無いか
-        知らない名前なら全ての段の書き出しから決める)
+        段に分けた問題で見る段の名前 (無いか知らない名前なら全ての段の
+        書き出しから決める)
 
     Returns
     ----------
     progress: dict[str, Any]
-        state (none, partial, done, stale), summary (短い文), back (常に None.
-        比べる物が自分の段階の答えで, 戻る先が無いため), next (次にすること.
-        することが無ければ None)
+        state (none, partial, done, stale), summary (短い文), back (戻る先が
+        無いので常に None), next (次にすること. 無ければ None)
 
     Raises
     ----------
@@ -2977,14 +2927,11 @@ def with_left(
     state: str, summary: str, items: list[dict[str, Any]]
 ) -> tuple[str, str]:
     """
-    書き出し済み (done) でも答えていない必須の問いが残れば, 途中 (partial) に
-    替える関数
+    書き出し済み (done) でも答えていない必須の問いが残れば, 途中 (partial)
+    に替える関数
 
-    「答えていない問いが残ったまま書き出す」で書き出すと, 答えは書き出した
-    ときと同じなので done になる. 済みの印を出すと, 次にすることの「問いに
-    答える」と食い違うので, 途中にする. 書き出した学習のプロジェクトはある
-    ので, データの分析には進める. stale と none は替えない (どちらも済みと
-    読めず, 書き出し直すか書き出すことを先に伝えるため)
+    済みの印は, 次にすることの「問いに答える」と食い違うため. stale と none
+    は替えない (どちらも済みとは読めないため)
 
     Parameters
     ----------
@@ -3015,11 +2962,9 @@ def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     確認の欄の項目を返す関数
 
     ML-Quest の確認 (check) に, 答えの組で学習のプロジェクトを書き出せない
-    理由 (project_finding) を足す. 理由は直すために変える問いに付くので, 確認
-    の欄から押すとその問いの節が開く. 次にすることのバーと書き出すボタンの
-    下の文も, 同じ理由を出す. ML-Quest の check に入れないのは, 書き出せる
-    かを決める関数が check を呼ぶため. 段に分けた問題は段ごとに書き出す
-    ので, 段ごとの理由を段の順に足す (場所は段の問い)
+    理由 (project_finding) を足す. 書き出せるかを決める関数が check を呼ぶ
+    ので, ML-Quest の check には入れない. 段に分けた問題は段ごとに書き出す
+    ので, 段ごとの理由を段の順に足す
 
     Parameters
     ----------
@@ -3029,8 +2974,7 @@ def findings_of(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     findings: list[dict[str, Any]]
-        check の結果と, 書き出せない理由 (あれば最後に. 段に分けた問題では
-        段ごとに 1 件まで)
+        check の結果と, 書き出せない理由 (あれば最後に)
     """
     # 段が 1 つの問題は check の結果を使い回す
     findings: list[dict[str, Any]] = ml_quest.check(problem)
@@ -3085,10 +3029,8 @@ def declined_progress(
     返す関数
 
     学習のプロジェクトは書き出さないので, 書き出しの記録は見ない. 直すところ
-    (確認の error) が無ければ, 問題の設定はここで終わるので done にする.
-    後ろの 4 つの段階は不要 (skip) になる. done の短い文は, 使わない判断を
-    データで確かめていないことを伝える. next は返さない (考えて決めた人に,
-    問題を開くたびに戻る案内を出し続けないため)
+    が無ければ done にする. next は返さない (考えて決めた人に, 問題を開く
+    たびに戻る案内を出し続けないため)
 
     Parameters
     ----------
@@ -3129,16 +3071,14 @@ def chained_progress(
     """
     段に分けた問題の, 問題の設定の段階の進みを返す関数
 
-    書き出しは段ごとなので, 選んだ段の書き出しから決める. 段を選んでいなければ
-    全ての段から決める (書き出していない段があれば none, 次に古い段があれば
-    stale, 次に答えていない必須の問いが残る段があれば partial, 全て書き出し
-    済みで残る問いも無ければ done).
-    次にすることは状態を決めた段の問い, データ, 直すところ, 書き出しと, 段に
-    関係のない問いから決める (他の段の答えていない問いとデータは, その段で出す).
-    ただし段を選んでいなければ, 答えの組で書き出せない段があるとき, 次にする
-    ことだけはその段で決める (答えを進めても書き出せないため). 合うテンプレートの
-    無い段は書き出しを見ずに, 書き終えたかだけを見る (own_state. この段の
-    ために全体が済まないことが無いように)
+    書き出しは段ごとなので, 選んだ段の書き出しから決める. 段を選んで
+    いなければ, 全ての段から none, stale, partial, done の順に強い方を取る
+
+    - 次にすることは, 状態を決めた段の問い, データ, 直すところ, 書き出し
+      と, 段に関係のない問いから決める
+    - 段を選んでいないときだけ, 答えの組で書き出せない段があれば, 次に
+      することはその段で決める (答えを進めても書き出せないため)
+    - 合うテンプレートの無い段は, 書き終えたかだけを見る (own_state)
 
     Parameters
     ----------
@@ -3243,10 +3183,9 @@ def part_error_section(
     段に分けた問題の 1 つの段に, 直すところ (確認の error) があるかと,
     その最初の節を返す関数
 
-    取り出した段の確認 (段の答えと, その段に掛かる段に関係のない答え) と,
-    段に分けた問題の確認のうちその段の場所 (ml.parts.<番号>. の下. 前の段との
-    つなぎなど) に付くものを見る. 最終の答えを決める段の確認はその問いを出す
-    最後の段で見る (part_items と同じ)
+    取り出した段の確認と, 段に分けた問題の確認のうちその段の場所
+    (ml.parts.<番号>. の下) に付くものを見る. 最終の答えを決める段の確認は,
+    その問いを出す最後の段で見る (part_items と同じ)
 
     Parameters
     ----------
@@ -3262,8 +3201,8 @@ def part_error_section(
         ければ None)
     """
     # 手元のデータの項目と元の場所の確認は, 手元のデータの問いで直す. 取り
-    # 出した段の確認の識別子は 2 段目以降でも ml.parts.0.* (ML-Quest の
-    # part_problem は段を 1 つ目に置くため)
+    # 出した段の確認の識別子は 2 段目以降でも ml.parts.0.* (ML-Quest は段を
+    # 1 つ目に置くため)
     single = scoped(current, part)
     prefix = f"ml.parts.{part}."
     final = part == len(current["ml"]["parts"]) - 1
@@ -3299,10 +3238,8 @@ def part_items(
     """
     段に分けた問題の問いから, 1 つの段で次にすることを決める問いを選ぶ関数
 
-    その段の問いと, 段に関係のない問いのうち, その段を取り出した問題でも
-    要るものを残す (最後でない段は最終の答えの問いを持たないため). 段に
-    分けた問題だけの段に関係のない問い (最終の答えを決める段など) は,
-    最後の段で残す
+    その段の問いと, 段に関係のない問いのうちその段を取り出した問題でも要る
+    ものを残す. 段に分けた問題だけの段に関係のない問いは, 最後の段で残す
 
     Parameters
     ----------
@@ -3313,8 +3250,7 @@ def part_items(
     part: int
         段の番号
     declined: Collection[str] = ()
-        「答えない」を選んだ問いの識別子 (流れで問う任意の問いのうち,
-        これに無いものも要る問いとして残す)
+        「答えない」を選んだ問いの識別子
 
     Returns
     ----------
@@ -3425,11 +3361,9 @@ def retired_method_summary(problem: dict[str, Any]) -> Optional[str]:
     作り方の答えが選べなくなった作り方なら, 選び直すよう伝える短い文を返す
     関数
 
-    選べなくなった作り方 (規則, 学習済みのモデルをそのまま) の答えが残った古い
-    問題は前に書き出した学習のプロジェクトがあっても後ろの段階へ渡せない.
-    ML-Studio のバーが問題の設定の段階を済みと読んで飛ばさないよう, 進捗の
-    状態を決める前に見る. 選べなくなった作り方の組は ML-Quest の
-    RETIRED_METHODS
+    選べなくなった作り方 (ML-Quest の RETIRED_METHODS) の答えが残った古い
+    問題は, 前に書き出した学習のプロジェクトがあっても後ろの段階へ渡せない.
+    ML-Studio のバーが済みと読んで飛ばさないよう, 状態を決める前に見る
 
     Parameters
     ----------
@@ -3508,7 +3442,7 @@ def next_step(
     ML-Studio の「次にすること」(label, detail, path) を決める関数
 
     決め方は part_step. 段に分けた問題では, 指す段の名前 (part) を添える
-    (ML-Studio が, 他の段の問いを指すときもバーにその段の名前を出せるように)
+    (ML-Studio がバーにその段の名前を出せるように)
 
     Parameters
     ----------
@@ -3549,18 +3483,13 @@ def part_step(
     """
     「次にすること」(label, detail, path) を決める関数. next_step から呼ばれる
 
-    問いの並びのまま進める (1 から 4 の節はデータ無しで答える順のまま).
-    答えていない問い, データ, 書き出しの順に見る. 段に分けた問題では, その段
-    の問いと, どの段にも関係する問いだけを見る (他の段の答えていない問いと
-    データで, その段ですることが隠れないように). ただし, その段で最初に答えて
-    いない問いか, データを入れる問いのどちらかより前の節に, 他の段の必須の
-    問いが残っていれば, その問いを指す (問題の画面は節の順に答えるので, 前の
-    節の問いを残して次の節へ進ませないため). データの分析の段階が要らない
-    問題 (ML-Quest の stage_needs. 段に分けた問題ではその段) では, データを
-    指さない. 書き出しと直すところは段ごとにできるので, 他の段の問いを
-    待たない. 流れで問う任意の問い (ask) は指さない (問題の画面の要点の
-    進み具合, 確認の欄の「次は」, 書き出すダイアログの一覧と同じく, 必須の
-    問いの残りだけを見る. 任意の問いは書き出しを止めないため)
+    答えていない問い, データ, 書き出しの順に, 問いの並びのまま見る. 段に
+    分けた問題では, その段の問いと, どの段にも関係する問いだけを見る
+
+    - 前の節に他の段の必須の問いが残っていれば, その問いを指す (問題の
+      画面は節の順に答えるため)
+    - データの分析の段階が要らない問題では, データを指さない
+    - 流れで問う任意の問い (ask) は指さない (書き出しを止めないため)
 
     Parameters
     ----------
@@ -3571,8 +3500,7 @@ def part_step(
     state: str
         進みの状態 (none, partial, done, stale)
     recorded: Optional[str]
-        書き出しの記録の場所 (記録が無いか場所が文字でなければ None.
-        progress_state の文と合わせるため)
+        書き出しの記録の場所 (記録が無いか場所が文字でなければ None)
     part: Optional[int] = None
         段に分けた問題で見る段の番号 (段が 1 つの問題は None)
     declined: Collection[str] = ()
@@ -3590,9 +3518,7 @@ def part_step(
     if part is not None and state == "done":
         return None
     # 要る問いの最初の答えていない問いと, 今要るのに入っていない手元のデータ
-    # まだ答えていない問いは答えていない必須の問いだけ. 前の節に流れで問う
-    # 任意の問いが残っていても指さない (問題の画面の要点と確認の欄と同じ節を
-    # 指すため)
+    # 見るのは必須の問いだけ (画面の要点と確認の欄と同じ節を指すため)
     def waiting(item: dict[str, Any]) -> bool:
         return bool(item["applies"] and not item["answered"]
                     and item["required"])
@@ -3601,9 +3527,8 @@ def part_step(
     items = (every if part is None
              else part_items(current, every, part, declined))
     left = next((item for item in items if waiting(item)), None)
-    # データの分析の段階が要らない問題 (シミュレータで集める方策など. ML-Quest
-    # の stage_needs) では, 手元のデータが空でも指さない (要らないデータを
-    # 探させないため). 段に分けた問題では, その段で要るかを見る
+    # データの分析の段階が要らない問題 (ML-Quest の stage_needs) では, 手元
+    # のデータが空でも指さない (要らないデータを探させないため)
     data = next((item for item in items
                  if item["id"].endswith("data.source")
                  and item["applies"] and not item["answered"]), None)
@@ -3635,11 +3560,9 @@ def part_step(
         return step
 
     def owner_of(item: dict[str, Any]) -> Optional[int]:
-        # 段の番号が無い問いは, どの段にも関係する問い. part_items で, その
-        # 問いを見る最初の段を探し, その段の問いとして指す. 最後の段でだけ見る
-        # 問い (最終の答えをどの段から決めるか) は, 最後の段になる. どの段でも
-        # 見ない問いは指さない. 指した段の次にすることが, その問いを飛ばす
-        # ため
+        # 段の番号が無い問いは, どの段にも関係する問い. part_items でその
+        # 問いを見る最初の段を探し, その段の問いとして指す. どの段でも見ない
+        # 問いは指さない (指した段の次にすることが飛ばすため)
         owner: Optional[int] = item.get("part")
         if owner is not None:
             return owner
@@ -3656,8 +3579,7 @@ def part_step(
         return {**retired, "path": base + retired["path"]}
 
     # 答えの組で書き出せないなら, 答えていない問いとデータより先に, 変える
-    # 問いを指す (答えを進めても書き出せないため). 文と行き先は確認の欄の
-    # 項目と同じ. 段に分けた問題では, その段の理由と段の問い
+    # 問いを指す (答えを進めても書き出せないため)
     found = ml_quest.project_finding(current, part=part)
     if found is not None:
         sections = {item["id"]: item["section"] for item in every}
@@ -3680,9 +3602,8 @@ def part_step(
             if owner is not None:
                 return answer_step(item, owner)
 
-    # 段に分けた問題は段の手元のデータの問いが段の問いの途中にあり, 画面は
-    # 最初の答えていない問いより後の問いを畳むので, 節でなく問いの並びで比べる (画面
-    # の「次に答える問い」と同じ問いを指すように)
+    # 段に分けた問題は, 節でなく問いの並びで比べる (画面の「次に答える問い」
+    # と同じ問いを指すように)
     if left is not None and (data is None or (
         left["section"] < data["section"] if part is None
         else items.index(left) < items.index(data)
@@ -3725,9 +3646,8 @@ def part_step(
                     "detail": "確認で出た直すところを直すと書き出せます。",
                     "path": error_path(base, current, items)}
     else:
-        # 段に分けた問題はテンプレートを組めても直すところが残れば先に直す (前の段
-        # とのつなぎや最終の答えの直すところを残して書き出すと, 段をつないだ
-        # 推論で食い違うため)
+        # 段に分けた問題は, 組めても直すところが残れば先に直す (残したまま
+        # 書き出すと, 段をつないだ推論で食い違うため)
         # 合うテンプレートの無い段は書き出さないので, 書き終えることだけを言う
         single = scoped(current, part)
         own_part = ml_quest.is_own(single)
@@ -3757,9 +3677,8 @@ def part_step(
                     item["section"] for item in every if item["id"] == key
                 ), part)}
 
-    # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数 export
-    # に段の番号. 段が 1 つの問題は 0). 段に分けた問題は段の欄のある 5 の節と,
-    # 受け渡しの欄でその段を開く
+    # 書き出すときは, 問題の画面で書き出すダイアログを開く (検索の引数
+    # export に段の番号. 段が 1 つの問題は 0)
     export = (f"{base}?export=0" if part is None
               else f"{base}?section=5&handoff={part}&export={part}")
     if state == "none":
@@ -3783,8 +3702,8 @@ def part_step(
     return None
 
 
-# 書き出した学習のコードが古いときの文 (画面の書き出し直すボタンの説明にも使う).
-# 入力データはデータの分析の段階で足すので, 答えを変えていなくても古くなる
+# 書き出した学習のコードが古いときの文. 入力データはデータの分析の段階で
+# 足すので, 答えを変えていなくても古くなる
 STALE = {
     ml_quest.OUTDATED_ANSWERS: (
         "学習のプロジェクトを書き出した後に問題の答えが変わりました。書き出し直"
@@ -3828,8 +3747,7 @@ def copy_state(
     result: tuple[str, str]
         状態 (none, done, stale) と短い文. コピーの元が別の問題なら none
         (この問題からは書き出していないため). コピーが無い, 読めない,
-        元が書いていないか調べられない場合は, 古いと出さずに done で
-        新しさが分からない文
+        調べられない場合は done で, 新しさが分からない文
     """
     # 目印が無いものは古いと出さない
     unknown = ("done", UNKNOWN)
@@ -4157,9 +4075,9 @@ def choose_type(
     """
     段の型を選んで, 型の答えをまとめて入れる関数 (ML-Quest の apply_type)
 
-    型を外すと, 型が入れた役割も消す. 役割が残ると, 成果物, 入力データ,
-    出すものの形, 手がかりを順に聞かず, 選んだ型と違う課題を書き始められない
-    ため. 他の答えは残し, 型を選び直すと役割も入り直す
+    型を外すと, 型が入れた役割も消す (役割が残ると, 成果物から先を順に
+    聞けず, 選んだ型と違う課題を書き始められるため). 他の答えは残し, 型を
+    選び直すと役割も入り直す
 
     Parameters
     ----------
@@ -4200,8 +4118,7 @@ def choose_type(
 
 
 # 次の問いの問題に引き継がない項目 (作った時刻と, 前の問題だけの記録).
-# project (書き出したプロジェクトの場所) を残すと, 新しい問題を消したときに
-# 前の問題の学習の結果まで消えるため
+# project を残すと, 新しい問題を消したときに前の問題の学習の結果まで消える
 NOT_CARRIED = (
     "created_at", "updated_at", "origin", "origin_part", "project"
 )
@@ -4248,8 +4165,8 @@ def create_next(
     """
     前の問題の答えとデータと環境を引き継いで, 次の問いの問題を作る関数
 
-    データと環境のコピーは新しい問題の保存場所に写す (前の問題を消しても残る
-    ように). 代わりのデータを渡されたら, 前の問題のデータは引き継がない
+    データと環境のコピーは新しい問題の保存場所に写す (前の問題を消しても
+    残るように). 代わりのデータを渡されたら, 前の問題のデータは引き継がない
 
     Parameters
     ----------
@@ -4268,9 +4185,9 @@ def create_next(
     Raises
     ----------
     HTTPException
-        前の問題が無ければ 404, 名前が空か, 前の問題が画面に出せない形か,
-        データか環境を写せないか, 代わりのデータを読めないか, 渡された環境が
-        無ければ 400 (問題は作らない)
+        前の問題が無ければ 404. 名前が空, 前の問題が画面に出せない形,
+        データか環境を写せない, 代わりのデータを読めない, 渡された環境が
+        無い場合は 400 (問題は作らない)
     """
     # 前の問題は変えない
     name = body.name.strip()
@@ -4466,9 +4383,8 @@ def attached_columns(problem: dict[str, Any], path: Path) -> list[str]:
     """
     入れたデータを, 入れたときと同じ読み方で読み, 列の名前を返す関数
 
-    読み方をファイルの名前や今の答えから選び直さない. 選び直すと, 区切り文字
-    を推定した表や, 入れた後に正解の種類を変えた数値の配列で, 入れたときと
-    違う列になるため
+    読み方をファイルの名前や今の答えから選び直さない (選び直すと, 区切り
+    文字を推定した表などで, 入れたときと違う列になるため)
 
     Parameters
     ----------
@@ -4634,8 +4550,7 @@ def attach_and_clean(
     HTTPException
         読めない場合は 400, 問題の設定が無い場合は 404
     """
-    # 大きなデータの読み込みの間も他の答えを止めないように, 読むのは鍵の
-    # 外で, 書くときに今の問題の設定へ重ねる
+    # 大きなデータの読み込みの間も他の答えを止めないよう, 読むのは鍵の外
     # コピー終えたら (失敗も), 写している途中が無ければ古いコピーの片付け
     snapshot = scoped(load_or_404(store, problem_id), part)
     copies = store.problems_dir / problem_id / "data"
@@ -4838,12 +4753,10 @@ def suggest_shape(
     Returns
     ----------
     result: dict[str, Any]
-        shape (ML-EDA の suggest_shape の戻り値. CSV でないか, 表の形の
-        行が見つからなければ None), options (入れたデータの今の読み方.
-        場所を渡した場合は, 同じファイルを入れた他の段の読み方. 無ければ
-        None), from_part (options を取った他の段の番号. 無ければ None),
-        tables (頂点と辺の表として読むときに選べる列. 表のファイルの名前ご
-        と. フォルダと, グラフとして読んで入れたファイル以外は空)
+        shape (ML-EDA の suggest_shape の戻り値. 表の形の行が無ければ
+        None), options (入れたデータの今の読み方. 無ければ None),
+        from_part (options を取った他の段の番号. 無ければ None), tables
+        (頂点と辺の表として読むときに選べる列. 表のファイルの名前ごと)
     """
     # 案は ML-EDA の推定をそのまま使う (読み込みと同じ推定にするため)
     store = get_store(request)
@@ -4873,7 +4786,8 @@ def suggest_shape(
         except USER_ERRORS as error:
             raise user_error(error) from error
     # 表の先頭だけを読む. 新しく入れる 1 つのファイルは対象にしない (表として
-    # 読めるため). 辺の表 1 つをグラフとして読んだ後は, 列を選び直せるようにする
+    # 読めるため). 辺の表 1 つをグラフとして読んだ後は, 列を選び直せるように
+    # する
     tables: dict[str, list[str]] = {}
     if path.is_dir() or body.path is None and (
         ml_quest.get_value(problem, "data.loader") == GRAPH_LOADER
@@ -5066,13 +4980,12 @@ def insight_key(problem_id: str, problem: dict[str, Any]) -> str:
     Returns
     ----------
     key: str
-        識別子と, ML-Quest の分析の結果の目印 (inspect_key. 答えとデータの
-        場所, 大きさ, 更新の時刻. ディレクトリは中のファイルまで) をつない
-        だ文字列
+        識別子と, ML-Quest の分析の結果の目印 (inspect_key) をつないだ
+        文字列
     """
-    # ML-Quest が open_errors と make_project でキャッシュした結果を確かめる目印と
-    # 同じにする (食い違うと, 古い結果を返し続けるか毎回求め直すため).
-    # 場所を調べる権限が無ければ答えの全てで
+    # ML-Quest がキャッシュした結果を確かめる目印と同じにする (食い違うと,
+    # 古い結果を返し続けるか毎回求め直すため). 場所を調べる権限が無ければ
+    # 答えの全てで
     try:
         mark = inspect_key(problem)
     except OSError:
@@ -5110,10 +5023,8 @@ def detach_data(
         外した後の全て (使えるデータの列は残す)
     """
     # 場所と読み方と, 保存場所に写したデータの消去 (元のデータは変えない)
-    # (大きなコピーを消す間も他の保存を止めないように, 鍵の中では名前を変え
-    # るだけ)
-    # 段に分けた問題では, 他の段のコピーを残して, その段のコピーだけを
-    # 片付けで消す
+    # 大きなコピーを消す間も他の保存を止めないよう, 鍵の中では名前を変える
+    # だけにし, 片付けで消す (段に分けた問題では, その段のコピーだけ)
     store = get_store(request)
     removing: list[Path] = []
     with EDIT_LOCK:
@@ -5255,9 +5166,8 @@ def open_errors_of(
         直すところ. データの場所を調べられない (例外になる) 場合は,
         問題の設定の確認の error と, 読めないことの error
     """
-    # 組めるなら問題の設定の確認の error は全て組める直すところなので,
-    # 場所を調べられないときはそれと読めないことを並べる (詳しい画面を
-    # 開けるように)
+    # 組めるなら確認の error は全て組める直すところなので, 場所を調べ
+    # られないときはそれと読めないことを並べる (詳しい画面を開けるように)
     try:
         errors: list[dict[str, Any]] = ml_quest.open_errors(
             problem, inspected=inspected
@@ -5298,8 +5208,7 @@ def get_sensitivity(
         意思決定しない問題の設定, 損得と制約に直すところがある, 幅を
         渡せない項目, 幅のエラーは 400 (文は ML-Quest のエラーメッセージ)
     """
-    # データを読むので重い. 画面は値を決める手伝いを開いて求めるときだけ
-    # 呼ぶ
+    # データを読むので重く, 画面は値を決める手伝いのときだけ呼ぶ
     # 段に分けた問題の損得は最後の段の出力から決めるので, 最後の段で
     whole = load_or_404(get_store(request), problem_id)
     problem = (scoped(whole, len(whole["ml"]["parts"]) - 1)
@@ -5345,9 +5254,8 @@ def write_project(
         直すところが残っていて accept_errors でなければ 409 (detail に
         message と open_errors)
     """
-    # 組めるなら, 重いデータの分析は鍵の外で先に求めてキャッシュする (他の保存を
-    # 長く止めないように. 鍵の中で答えかデータが変わっていれば, 目印が違う
-    # ので鍵の中で求め直す). 組めなければ 400 なので分析しない
+    # 組めるなら, 重いデータの分析は鍵の外で先に求めてキャッシュする (他の
+    # 保存を長く止めないように). 組めなければ 400 なので分析しない
     store = get_store(request)
     target = local_path(body.path).resolve()
     part = body.part
@@ -5355,9 +5263,8 @@ def write_project(
     if ml_quest.project_error(before) is None:
         insight_of(problem_id, before)
 
-    # 書き出したプロジェクトの場所 (データセットとモデルの定義の保存場所も)
-    # は問題の設定に保存し, 後ろの段階のアプリが写さずに使えるように
-    # 段に分けた問題は段ごとに書き出し, 記録も段の中に
+    # 書き出したプロジェクトの場所は問題の設定に保存する (後ろの段階の
+    # アプリが写さずに使えるように). 段に分けた問題は記録も段の中に
     with EDIT_LOCK:
         whole = load_or_404(store, problem_id)
         problem = scoped(whole, part)
@@ -5760,9 +5667,8 @@ def shared_places(
         ほかの問題が同じ場所か, この場所の中の場所か, この場所を含む場所を
         記録している場所
     """
-    # 読めない問題の設定はファイルにこの場所のパスの文字列があれば共有と
-    # みなす
-    # (消してよいと言い切れないため)
+    # 読めない問題の設定は, ファイルにこの場所のパスの文字列があれば共有と
+    # みなす (消してよいと言い切れないため)
     shared: set[Path] = set()
     for other_id, other in store.list_all():
         if other_id == problem_id:
@@ -6021,9 +5927,8 @@ def delete_problem(
         消さない). フォルダを消せなければ 500 (問題は消さずに残す)
     """
     # 無ければ 404 (壊れたファイルも消せるように中身は読まない)
-    # (大きなコピーを消す間も他の保存を止めないように, 問題のフォルダを
-    # 消すのは鍵の外. 学習のプロジェクトのフォルダは共有の判定と同じ鍵の中で
-    # 消す)
+    # 問題のフォルダを消すのは鍵の外 (他の保存を止めないため). 学習の
+    # プロジェクトのフォルダは共有の判定と同じ鍵の中で消す
     store = get_store(request)
     with EDIT_LOCK:
         exists_or_404(store, problem_id)
