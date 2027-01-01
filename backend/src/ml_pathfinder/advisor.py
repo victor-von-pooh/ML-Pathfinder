@@ -23,11 +23,11 @@ IDLE_SECONDS = 300.0
 # 名前は書かない
 HOW_TO_INSTALL = (
     "相談に答える LLM が、この PC に入っていません。アプリを起動したフォルダで"
-    "「make advisor」を実行すると入ります (約 3 GB)。入れた後は、アプリを起動し"
+    "「make advisor」を実行すると入ります (約 3 GB)。入れた後はアプリを起動し"
     "直してください。"
 )
 UNSUPPORTED = (
-    "この PC では相談を使えません。相談に答える LLM は、Apple silicon の Mac で"
+    "この PC では相談を使えません。相談に答える LLM は Apple silicon の Mac で"
     "だけ動きます。"
 )
 

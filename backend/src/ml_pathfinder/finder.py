@@ -145,7 +145,7 @@ def stop() -> bool:
     stopped: bool
         止めたダイアログがあれば True
     """
-    # 止めたダイアログは, 待っている choose が閉じたとして None を返す
+    # 止めたダイアログは待っている choose が閉じたとして None を返す
     with CURRENT_LOCK:
         running = [p for p in CURRENT if p.poll() is None]
         for process in running:
