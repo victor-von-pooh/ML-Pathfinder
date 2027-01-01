@@ -173,7 +173,9 @@ describe('HandoffCard の要点と詳しく', () => {
     )
     fireEvent.click(screen.getByText('詳しく'))
     expect(screen.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
-    expect(screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の入力データ/)).toBeNull()
+    expect(
+      screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の入力データ/),
+    ).toBeNull()
     expect(screen.queryByText(/役割と出力の形から選ぶ/)).toBeNull()
   })
 
