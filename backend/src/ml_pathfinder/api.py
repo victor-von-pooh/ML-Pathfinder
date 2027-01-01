@@ -92,10 +92,11 @@ FINDER_LOCK = threading.Lock()
 # データを写している途中の数 (途中のコピーを消さないよう 0 のときだけ片付ける)
 ATTACHING: Counter[str] = Counter()
 
-# 「読み方を決める」の案を出すファイルの拡張子 (大文字と小文字は区別しない)
+# 「読み方を決める」の案を出すファイルの拡張子 (ML-EDA の csv の読み込みと同じ)
 SHAPE_SUFFIXES = (".csv", ".tsv", ".txt", ".dat", ".data")
 
 # ファイルを組にしたデータを入れたときに ML-Quest が data.loader に書く値
+# (ML-EDA の load_data では読めない)
 ITEMS_LOADER = "items"
 
 # 頂点と辺の表を入れたときに, ML-Quest が data.loader に書く値
@@ -1297,10 +1298,10 @@ def part_view(
     Returns
     ----------
     view: dict[str, Any]
-        index, name (段の名前), final (最終の段か), own (テンプレートの有無),
-        support, handoff, handoff_error, exportable, export_error,
-        skeleton_type, data_table, data_needed, column_examples,
-        open_errors, project, requires, base
+        index, name (段の名前), final (最終の段か), own (合うテンプレートが
+        無い段か), support, handoff, handoff_error, exportable,
+        export_error, skeleton_type, data_table, data_needed,
+        column_examples, open_errors, project, requires, base
     """
     # 段を取り出して, 段が 1 つの問題と同じに求める
     chained = ml_quest.is_chained(problem)
@@ -1513,7 +1514,8 @@ def arrays_of(problem: dict[str, Any]) -> Optional[list[dict[str, Any]]]:
     Returns
     ----------
     arrays: Optional[list[dict[str, Any]]]
-        name (元の配列の名前) と shape (1 件の形) の並び (無ければ None)
+        name (元の配列の名前) と shape (1 件の形) の並び. 数値の配列として
+        読んでいなければ None
     """
     shapes = ml_quest.get_value(problem, "data.shapes")
     if ml_quest.get_value(problem, "data.loader") not in ARRAY_LOADERS or (
@@ -1940,7 +1942,8 @@ def check_data(body: PathRequest) -> dict[str, Any]:
     手元のデータを入れる前に, 読めるか, 読めない理由と直し方, 使わない
     もの, 大きさ, 時間とメモリの目安を返す関数
 
-    コピーも読み込みもせず, ファイルの数と大きさ, 先頭だけを見る
+    コピーも読み込みもせず, ファイルの数と大きさ, 先頭だけを見る. 確認の間も
+    他の API を止めないよう, async でない def にする
 
     Parameters
     ----------
@@ -3327,7 +3330,8 @@ def next_step(
     """
     ML-Studio の「次にすること」(label, detail, path) を決める関数
 
-    決め方は part_step. 段に分けた問題では, 指す段の名前 (part) を添える
+    決め方は part_step. 段に分けた問題では, ML-Studio がバーに出せるように
+    指す段の名前 (part) を添える
 
     Parameters
     ----------
@@ -4924,7 +4928,8 @@ def insight_of(problem_id: str, problem: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     insight: dict[str, Any]
-        overview, suggestions, findings と目印 key
+        overview, suggestions, findings と目印 key (データを入れていなければ
+        key 無し)
     """
     # データと答えが同じ間はキャッシュした結果
     key = insight_key(problem_id, problem)
@@ -5031,6 +5036,7 @@ def get_sensitivity(
     HTTPException
         意思決定しない問題の設定と, 幅のエラーは 400
     """
+    # データを読むので重く, 画面は値を決める手伝いのときだけ呼ぶ
     # 段に分けた問題の損得は最後の段の出力から決めるので, 最後の段で
     whole = load_or_404(get_store(request), problem_id)
     problem = (scoped(whole, len(whole["ml"]["parts"]) - 1)
@@ -5221,6 +5227,9 @@ def todo_ids(questions: list[dict[str, Any]]) -> set[str]:
     今の答えで問う必須の問いのうち, まだ答えていない問いの識別子を返す
     関数
 
+    これに付いた error は直すところに数えない (画面の lib/findings.ts の
+    isTodo と同じ決まり)
+
     Parameters
     ----------
     questions: list[dict[str, Any]]
@@ -5306,7 +5315,7 @@ def finder_info(request: Request) -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        available (使えれば True)
+        available (osascript があり, 手元の画面からの要求なら True)
     """
     # 画面は使えるときだけボタンを出す
     info = {"available": finder.available() and local_screen(request)}
@@ -5510,6 +5519,7 @@ def project_exists(place: Path) -> bool:
     ----------
     exists: bool
         リンクでないフォルダで, 骨組みの目印のファイルがあるとき True
+        (使う人が別の物に置き換えたフォルダは消さないように)
     """
     # 調べられなければ無いとみなす
     try:
@@ -5714,7 +5724,7 @@ def delete_problem(
     problem_id: str
         識別子
     projects: bool = False
-        True なら学習のプロジェクトのフォルダも消す
+        True なら, 消さない理由の無い学習のプロジェクトのフォルダも消す
 
     Returns
     ----------

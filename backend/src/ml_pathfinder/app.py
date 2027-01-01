@@ -346,7 +346,8 @@ def create_api(
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
 
-    ML-Studio が頭の下に mount し, トークンと Origin の確認も ML-Studio が持つ
+    ML-Studio が頭の下に mount し, トークン, Origin, ホスト名の確認は
+    ML-Studio が持つ
 
     Parameters
     ----------
@@ -437,7 +438,7 @@ def create_app(
         openapi_url=None, lifespan=lifespan
     )
 
-    # トークンの無い呼び出しと, 他のサイトやホスト名からの接続の拒否
+    # トークンの無い呼び出しと, 他のサイトやホスト名 (DNS rebinding) の拒否
     app.state.token = get_token(token)
     if not token and not os.environ.get(TOKEN_ENV):
         # トークンを渡さずに作った場合は, 開き方を表示

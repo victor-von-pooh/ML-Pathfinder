@@ -93,7 +93,7 @@ def is_inside(place: Path, name: str) -> bool:
     Returns
     ----------
     inside: bool
-        中のファイルなら True
+        中のファイルなら True (外を指す場所とリンクは False)
     """
     path = place / name
     inside = (

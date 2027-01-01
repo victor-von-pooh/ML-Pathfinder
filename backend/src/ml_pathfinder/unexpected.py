@@ -2,7 +2,7 @@
 想定外の例外を, 画面に出す固定の日本語の文に替える関数とミドルウェア
 
 固定の文の正は ML-Studio の parts/unexpected-messages.json で, そのコピーを
-tests/unexpected_messages.json に置く
+tests/unexpected_messages.json に置く. 5 つのアプリが同じ文と形を持つ
 """
 import logging
 import re
