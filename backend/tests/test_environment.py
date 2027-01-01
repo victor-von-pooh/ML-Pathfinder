@@ -240,7 +240,7 @@ def test_next_problem_starts_with_trained_environment(
     for name in ("env.py", "floor.py", "maps/a.json"):
         assert (after / name).read_text(encoding="utf-8") == TRAINED[name]
 
-    # 方策のモデルは新しい雛形. 鍵は, 次の問題にもプロジェクトにも無い
+    # 方策のモデルは新しいテンプレート. 鍵は, 次の問題にもプロジェクトにも無い
     assert (after / "model.py").read_text() != TRAINED["model.py"]
     home = tmp_path / "home" / "problems" / second
     for place in (home, after):

@@ -173,7 +173,9 @@ describe('HandoffCard の要点と詳しく', () => {
     )
     fireEvent.click(screen.getByText('詳しく'))
     expect(screen.getByText('学習のプロジェクト (書き出した場所)')).toBeVisible()
-    expect(screen.queryByText(/分割は|役割ごとに渡すもの|雛形|意思決定の材料/)).toBeNull()
+    expect(
+      screen.queryByText(/分割は|役割ごとに渡すもの|テンプレート|意思決定の入力データ/),
+    ).toBeNull()
     expect(screen.queryByText(/役割と出力の形から選ぶ/)).toBeNull()
   })
 
@@ -252,17 +254,19 @@ describe('HandoffCard の要点と詳しく', () => {
     expect(screen.getByText('まだ渡せない')).toBeVisible()
   })
 
-  it('合う雛形の無い課題は, 渡すものが無いとだけ伝え, 値の表と既製の重みや監視の案内を出さない', () => {
+  it('合うテンプレートの無い課題は, 渡すものが無いとだけ伝え, 値の表と学習済みの重みや監視の案内を出さない', () => {
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true }} />)
     expect(screen.getByText('渡すものなし')).toBeVisible()
-    expect(screen.getByText(/^合う雛形が無いので、渡す値はありません。/)).toBeVisible()
+    expect(screen.getByText(/^合うテンプレートが無いので、渡す値はありません。/)).toBeVisible()
     expect(screen.queryByText('詳しく')).toBeNull()
-    expect(screen.queryByText(/既製の重み|監視/)).toBeNull()
-    // 合う雛形があるのに選ばなかった課題では, 合う雛形が無いとは言わない
+    expect(screen.queryByText(/学習済みの重み|監視/)).toBeNull()
+    // 合うテンプレートがあるのに選ばなかった課題では, 合うテンプレートが無いとは言わない
     cleanup()
     const support = supportOf('ready')
     render(<HandoffCard problem={{ ...problemWith(COLUMN, []), own: true, support }} />)
-    expect(screen.getByText(/^「合う雛形は無い」を選んだので、渡す値はありません。/)).toBeVisible()
+    expect(
+      screen.getByText(/^「合うテンプレートは無い」を選んだので、渡す値はありません。/),
+    ).toBeVisible()
   })
 })
 
@@ -310,7 +314,7 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/分割は/)).not.toBeInTheDocument()
   })
 
-  it('表の生成は, 雛形 diffusion_denoiser と, 列ごとの分布の近さの監視と向きを出す', () => {
+  it('表の生成は, テンプレート diffusion_denoiser と, 列ごとの分布の近さの監視と向きを出す', () => {
     const table: Handoff = {
       ...POINT_CLOUD,
       part: {
@@ -347,8 +351,8 @@ describe('HandoffCard', () => {
       ]),
     ]
     render(<HandoffCard problem={problemWith(table, questions)} splits={SPLITS} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: diffusion_denoiser (モデルの作成・選定の段階で開ける例)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: diffusion_denoiser (モデルの作成・選定の段階で開ける例)',
     )
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
       '監視する指標 valid/column_distance (作った表と本物の表の列ごとの分布の近さ)',
@@ -453,7 +457,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.queryByText(/^提示の列/)).not.toBeInTheDocument()
     expect(screen.getByText(/分割は時刻の順/)).toHaveTextContent('反応の時刻の列 ts の順')
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('two_tower_retrieval')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'two_tower_retrieval',
+    )
     expect(screen.getByText(/推論パッケージを実験の inference\/ に作ります/)).toBeInTheDocument()
 
     // 反応の強さの列を答えなければ, 全ての行を反応とみなすことを出す
@@ -571,7 +577,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/^評価は、グループの安定性/)).toHaveTextContent('グループの要約')
     expect(screen.getByText(/分割は無作為/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('contrastive_encoder')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'contrastive_encoder',
+    )
     expect(screen.getByText(/監視する指標/)).toHaveTextContent(
       '監視する指標 valid/silhouette (シルエット係数)',
     )
@@ -683,7 +691,9 @@ describe('HandoffCard', () => {
     )
     expect(screen.getByText(/件数の上限は 20 件/)).toHaveTextContent('K は 20')
     expect(screen.getByText(/Precision@K と PR-AUC/)).toBeInTheDocument()
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_autoencoder')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'tabular_autoencoder',
+    )
     expect(screen.getByText(/出力の大きさ 2/)).toBeInTheDocument()
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/average_precision')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent('意思決定: 振り分ける件数の上限: 20')
@@ -848,7 +858,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/顧客ごとの正解の効果は見えません/)).toHaveTextContent(
       'Qini 係数 (でたらめに配るよりどれだけ良いか)',
     )
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_uplift')
     expect(screen.getByText(/^出力は処置したとき/)).toHaveTextContent('それぞれの大きさ 1')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/qini')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent(
@@ -923,13 +933,15 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^効果の決め方は/)).toHaveTextContent(
       '効果の決め方は 処置の列を入力の終わりに足して 1 つの予測で学ぶ (S-learner)',
     )
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_uplift_s')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'tabular_uplift_s',
+    )
     expect(screen.getByText(/^出力は結果の予測 outcome/)).toHaveTextContent('列の数 + 1')
     expect(screen.queryByText(/^出力は処置したとき/)).toBeNull()
     expect(screen.getByText(/uplift_estimator\.json/)).toHaveTextContent(
       '効果の推論パッケージを実験の inference/ に作ります (処置の列を入力の終わりに足した 1 つの予測の推論パッケージ。仮のモデルでは作りません)',
     )
-    expect(screen.queryByText(/^意思決定の材料は作りません/)).toBeNull()
+    expect(screen.queryByText(/^意思決定の入力データは作りません/)).toBeNull()
     expect(screen.queryByText(/^推論パッケージは作りません/)).toBeNull()
     expect(screen.queryByText(/^モデルは作りません/)).toBeNull()
     expect(screen.queryByText(/s_learner/)).toBeNull()
@@ -1052,7 +1064,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText(/^値段を変える幅の上限 \(/)).toHaveTextContent('は 10 %')
     expect(screen.getByText(/^利益は/)).toHaveTextContent('(値段 − 原価) × 予測した販売数')
     expect(screen.getByText(/弾力性も数えます/)).toHaveTextContent('見込みの利益を比べて数えます')
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_price')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_price')
     expect(screen.getByText(/^入力の最後の列が値段/)).toHaveTextContent(
       '販売数の予測 units (大きさ 1)',
     )
@@ -1214,7 +1226,7 @@ describe('HandoffCard', () => {
       '切り捨てと切り上げ (0 より下は 0) のうち見込みの損の小さい方',
     )
     expect(screen.getByText(/^評価は、0.5 の分位点の誤差/)).toHaveTextContent('発注の数の損')
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent('tabular_demand')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent('tabular_demand')
     expect(screen.getByText(/^入力は行 x/)).toHaveTextContent('quantiles (大きさ 4。学ぶ水準の数)')
     expect(screen.getByText(/監視する指標/)).toHaveTextContent('valid/loss')
     expect(screen.getByText(/^意思決定:/)).toHaveTextContent(
@@ -1333,37 +1345,37 @@ describe('HandoffCard', () => {
     expect(screen.queryByText(/ガードレール指標:/)).not.toBeInTheDocument()
   })
 
-  it('モデルの作成・選定の雛形の名前を見出しと出し, 無ければ理由を言葉で出す', () => {
+  it('モデルの作成・選定のテンプレートの名前を見出しと出し, 無ければ理由を言葉で出す', () => {
     const { rerender } = render(<HandoffCard problem={problemWith(POINT_CLOUD, [])} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: point_cloud_predictor (モデルの作成・選定の段階で開ける例)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: point_cloud_predictor (モデルの作成・選定の段階で開ける例)',
     )
 
     // 一から学習するが合う例が無い役割
     const none: Handoff = { ...POINT_CLOUD, model: { ...POINT_CLOUD.model, example: null } }
     rerender(<HandoffCard problem={problemWith(none, [])} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 役割に合う雛形はありません (モデルの作成・選定の段階で定義を選ぶ)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: 役割に合うテンプレートはありません (モデルの作成・選定の段階で定義を選ぶ)',
     )
     expect(screen.queryByText('point_cloud_predictor')).not.toBeInTheDocument()
 
-    // 既製の重みから学習するが, 合う既製の重みの雛形が無い役割
+    // 学習済みの重みから学習するが, 合う学習済みの重みのテンプレートが無い役割
     const tuned: Handoff = { ...none, part: { ...none.part, method: 'finetune' } }
     rerender(<HandoffCard problem={problemWith(tuned, [])} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: この作り方と役割に合う既製の重みの雛形はありません (モデルの作成・選定の段階で既製の重みを読む部品を置く)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: この作り方と役割に合う学習済みの重みのテンプレートはありません (モデルの作成・選定の段階で学習済みの重みを読む部品を置く)',
     )
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).not.toHaveTextContent('定義を選ぶ')
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).not.toHaveTextContent('定義を選ぶ')
 
-    // 既製の重みの雛形が画像だけで, 入れたデータが表なら, 表には合わないと出す
+    // 学習済みの重みのテンプレートが画像だけで, 入れたデータが表なら, 表には合わないと出す
     const based = {
       ...problemWith(tuned, []),
       column_examples: { image: 'pretrained_image_classifier' },
       data_table: true,
     }
     rerender(<HandoffCard problem={based} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: 入れたデータが表なので、この作り方に合う雛形はありません (画像なら pretrained_image_classifier)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: 入れたデータが表なので、この作り方に合うテンプレートはありません (画像なら pretrained_image_classifier)',
     )
   })
 
@@ -1434,9 +1446,9 @@ describe('HandoffCard', () => {
       'その他の指標 wape は書き出す学習のスクリプトが記録しないので、候補の指標 valid/mae に置き換えて渡します。',
     )
     expect(screen.queryByText(/役割:/)).not.toBeInTheDocument()
-    // 入力の種類ごとの候補も無ければ, 合う雛形が無い (一から学習)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      '役割に合う雛形はありません',
+    // 入力の種類ごとの候補も無ければ, 合うテンプレートが無い (一から学習)
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      '役割に合うテンプレートはありません',
     )
 
     // 入力の種類ごとの候補があれば, データセットの入力の種類で決まると出す
@@ -1448,26 +1460,26 @@ describe('HandoffCard', () => {
     }
     const candidates = { ...problemWith(handoff, questions), column_examples: examples }
     rerender(<HandoffCard problem={candidates} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: データセットの入力の種類で決まります (表なら mlp、画像なら cnn_classifier、文なら lstm_classifier、点群なら point_cloud_classifier)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: データセットの入力の種類で決まります (表なら mlp、画像なら cnn_classifier、文なら lstm_classifier、点群なら point_cloud_classifier)',
     )
-    expect(screen.queryByText(/役割に合う雛形はありません/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/役割に合うテンプレートはありません/)).not.toBeInTheDocument()
 
     // 種類の並びは API が決めるので, 届いた種類を全て, 届いた順に出す
     const based = { audio: 'pretrained_audio_classifier', image: 'pretrained_image_classifier' }
     rerender(<HandoffCard problem={{ ...candidates, column_examples: based }} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
       '決まります (音声なら pretrained_audio_classifier、画像なら pretrained_image_classifier)',
     )
 
-    // 入れたデータが表のファイルなら, 表の雛形を開くと出す
+    // 入れたデータが表のファイルなら, 表のテンプレートを開くと出す
     rerender(<HandoffCard problem={{ ...candidates, data_table: true }} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: mlp (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます。文の列を文として読むときは lstm_classifier)。',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: mlp (入れたデータが表なので、モデルの作成・選定の段階でこの例を開きます。文の列を文として読むときは lstm_classifier)。',
     )
     expect(screen.queryByText('cnn_classifier')).not.toBeInTheDocument()
 
-    // 元にする公開のモデルの層を使うなら, その層から組む雛形だけを出す. 使わなければ今までと同じ
+    // 元にする公開のモデルの層を使うなら, その層から組むテンプレートだけを出す. 使わなければ今までと同じ
     const base = {
       text: 'someone/seen の 3 番目の層の後 (層 3)',
       revision: null,
@@ -1476,16 +1488,16 @@ describe('HandoffCard', () => {
       drafted: true,
     }
     rerender(<HandoffCard problem={{ ...candidates, base }} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
-      'モデルの作成・選定の雛形: pretrained_layer_image_classifier (someone/seen の 3 番目の層の後 (層 3) から組みます)',
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
+      'モデルの作成・選定のテンプレート: pretrained_layer_image_classifier (someone/seen の 3 番目の層の後 (層 3) から組みます)',
     )
     rerender(<HandoffCard problem={{ ...candidates, base: { ...base, example: null } }} />)
-    expect(screen.getByText(/モデルの作成・選定の雛形/)).toHaveTextContent(
+    expect(screen.getByText(/モデルの作成・選定のテンプレート/)).toHaveTextContent(
       /データセットの入力の種類で決まります/,
     )
   })
 
-  it('雛形が記録しない表の指標は, 値でなく指標の名前で置き換えたことを出す', () => {
+  it('テンプレートが記録しない表の指標は, 値でなく指標の名前で置き換えたことを出す', () => {
     const handoff: Handoff = {
       ...POINT_CLOUD,
       training: {
@@ -1554,7 +1566,7 @@ describe('HandoffCard', () => {
     expect(screen.getByText('強化学習、mujoco')).toBeInTheDocument()
   })
 
-  it('方策を学ぶ環境に, 答えた登録名か, 答えないと自作の環境の雛形を書き出すことを出す', () => {
+  it('方策を学ぶ環境に, 答えた登録名か, 答えないと自作の環境のテンプレートを書き出すことを出す', () => {
     const policy = {
       action_limits: null,
       stop: null,
@@ -1580,13 +1592,13 @@ describe('HandoffCard', () => {
     expect(screen.getByText('方策を学ぶ環境 (学習、評価)')).toBeInTheDocument()
     expect(screen.getByText('CartPole-v1')).toBeInTheDocument()
     expect(screen.getByText(/config の env\.id に書き/)).toBeInTheDocument()
-    expect(screen.queryByText(/自作の環境の雛形/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/自作の環境のテンプレート/)).not.toBeInTheDocument()
 
-    // 答えていなければ, 自作の環境の雛形を書き出すことと答え方を添える
+    // 答えていなければ, 自作の環境のテンプレートを書き出すことと答え方を添える
     rerender(<HandoffCard problem={problemWith(handoff(null), [envQuestion(null)])} />)
     expect(screen.getByText(/自作の環境 \(環境の登録名は答えていません\)/)).toBeInTheDocument()
     expect(
-      screen.getByText(/雛形には自作の環境の雛形 \(env\.py\) を書き出します/),
+      screen.getByText(/テンプレートには自作の環境のテンプレート \(env\.py\) を書き出します/),
     ).toBeInTheDocument()
 
     // 問いへ移れるときは, 問いの節と題をリンクにする

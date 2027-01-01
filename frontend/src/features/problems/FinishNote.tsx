@@ -28,8 +28,8 @@ export interface PendingQuestion {
  * 「先へ進む」の行き先が無い節 (機械学習を使わないと答えた 5 の節, 使うときの最後の節) で,
  * 答え終わったのか, まだ何か要るのかが分かるようにする. どの分岐でも次にすることを出す.
  * 書き出すボタンは要点の欄の「書き出す」と同じく書き出すダイアログを開く (ML-Studio のバーの
- * 「書き出す」と同じ流れ). 合う雛形の無い課題では, 選び直せば学習のコードまで進めることを先に伝え, ここで
- * 終える人には, 書き出す代わりに, 書いた課題の形を読んでコピーできるようにする. 雛形に足りないものは, 書いた課題の形の「雛形の状況」の行に ML-Quest の文で出るので, 案内の文では
+ * 「書き出す」と同じ流れ). 合うテンプレートの無い課題では, 選び直せば学習のコードまで進めることを先に伝え, ここで
+ * 終える人には, 書き出す代わりに, 書いた課題の形を読んでコピーできるようにする. テンプレートに足りないものは, 書いた課題の形の「テンプレートの状況」の行に ML-Quest の文で出るので, 案内の文では
  * その行を指す
  *
  * @param problem - 問題
@@ -81,7 +81,7 @@ export function FinishNote({
   let action: ReactNode = null
   // 押せない段の理由 (ボタンの下に文で出す)
   let blockedParts: { index: number; label: string; reason: string }[] = []
-  // ここで終えるときの案内と, 書いた課題の形 (合う雛形の無い課題を書き終えたときだけ出す)
+  // ここで終えるときの案内と, 書いた課題の形 (合うテンプレートの無い課題を書き終えたときだけ出す)
   let ending: ReactNode = null
   if (pending) {
     text = `この節の問いは全て済みました。${pending.section} の「${pending.title}」の節に、まだ答えていない問いがあります。`
@@ -111,7 +111,7 @@ export function FinishNote({
       <>
         {restart && (
           <Button id={id} onClick={() => onJump(restart.question.id)}>
-            雛形を選び直す
+            テンプレートを選び直す
           </Button>
         )}
         {split >= 0 && <Button onClick={() => onSupport(split)}>段の分け方を見る</Button>}
@@ -121,10 +121,10 @@ export function FinishNote({
       <>
         <p className="mt-2 w-full text-ink-2">
           {[
-            restart ? '「合う雛形は無い」のままなら、' : '',
+            restart ? '「合うテンプレートは無い」のままなら、' : '',
             `学習のコードは書き出さず、${STAGE_NAMES.problem}はこれで終わりです。`,
             supports.some((support) => support && lacking(support))
-              ? '詳しくは、下の「雛形の状況」の行に書いてあります。'
+              ? '詳しくは、下の「テンプレートの状況」の行に書いてあります。'
               : '',
             '下の文はコピーできます。研究の記録に残したり、学習のコードを自分で書くときの説明に使ったりしてください。',
           ].join('')}
@@ -178,7 +178,7 @@ export function FinishNote({
           ? `${noCodeCause(part.support)}、書き出しません。`
           : `まだ書き出せません。${withPeriod(part.export_error ?? '答えがそろうと書き出せます')}`,
       }))
-    // 書き出す段だけにボタンを出す (合う雛形の無い段は, 答えがそろっても書き出さないため)
+    // 書き出す段だけにボタンを出す (合うテンプレートの無い段は, 答えがそろっても書き出さないため)
     const exporting = problem.parts.filter((part) => !part.own)
     action = (
       <>
@@ -231,13 +231,13 @@ export function FinishNote({
       problem.export_error ? withPeriod(problem.export_error) : ''
     }`
   } else {
-    // 雛形を組めない理由 (ML-Quest の文) は, 5 の節の雛形や作り方などの答えから決まる
+    // テンプレートを組めない理由 (ML-Quest の文) は, 5 の節のテンプレートや作り方などの答えから決まる
     // (節の名前は ML-Quest から来る. 名前が無い応答では番号だけで指す)
     const title = problem.progress.sections.find((s) => s.number === 5)?.title
     const place = title ? `5 の「${title}」の節` : '5 の節'
     text = `全ての問いに答えましたが、まだ書き出せません。${
       problem.export_error ? withPeriod(problem.export_error) : ''
-    }書き出せる形にするには、${place}で、雛形や作り方などの答えを見直します。`
+    }書き出せる形にするには、${place}で、テンプレートや作り方などの答えを見直します。`
     action = (
       <Button id={id} icon={ArrowRight} onClick={() => onSection(5)}>
         {title ? `「${title}」の節へ` : '5 の節へ'}

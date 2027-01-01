@@ -163,7 +163,7 @@ def test_names_are_read_from_ml_eda(client: TestClient) -> None:
     copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
     assert json.loads(copy.read_text(encoding="utf-8")) == names
     assert names["steps"]["one_hot"] == "ワンホットエンコード"
-    # 列の予測の雛形の候補を出す入力の種類は, 全て名前がある
+    # 列の予測のテンプレートの候補を出す入力の種類は, 全て名前がある
     assert {"table", "image", "text", "pointcloud"} <= set(names["kinds"])
 
 
@@ -928,8 +928,8 @@ def test_progress_materials(
     client: TestClient, tmp_path: Path, refused: bool
 ) -> None:
     """
-    書き出した後にデータの分析で材料を足すと, 答えが同じでも stale になり, 書き
-    出し直すか材料を外すと done に戻ること, 材料を足すと書き出しを断られる問題
+    書き出した後にデータの分析で入力データを足すと, 答えが同じでも stale になり, 書き
+    出し直すか入力データを外すと done に戻ること, 入力データを足すと書き出しを断られる問題
     では done のままなことを確かめる関数
 
     Parameters
@@ -939,7 +939,7 @@ def test_progress_materials(
     tmp_path: Path
         一時ディレクトリ
     refused: bool
-        材料を足すと書き出しを断られる問題 (効果の見積もり) か
+        入力データを足すと書き出しを断られる問題 (効果の見積もり) か
 
     Returns
     ----------
@@ -979,7 +979,7 @@ def test_progress_materials(
     plain = progress()
     assert plain["state"] in ("done", "partial")
 
-    # 材料は問題の設定のレシピに入る. 答えのバージョンは変わらない
+    # 入力データは問題の設定のレシピに入る. 答えのバージョンは変わらない
     saved = ml_quest.load_problem(file)
     before = ml_quest.answer_version(saved)
     data = dict(saved.get("data") or {})
@@ -998,9 +998,9 @@ def test_progress_materials(
         )
         return
     assert added["state"] == "stale" and added["back"] is None
-    assert "材料を足したか外しました" in added["summary"]
+    assert "入力データを足したか外しました" in added["summary"]
     assert added["next"]["label"] == "書き出し直す"
-    assert "一緒に使う材料" in added["next"]["detail"]
+    assert "一緒に使う入力データ" in added["next"]["detail"]
 
     # 書き出し直すと戻り, 今度は外すと stale
     assert write(True) == 200
@@ -1853,9 +1853,9 @@ def test_progress_retired_method(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 規則と既製のモデルの両方で, 書き出した後に古い答えにする. 既製の
+    # 規則と学習済みのモデルの両方で, 書き出した後に古い答えにする. 学習済みの
     # モデルは, 前に書き出した推論パッケージの骨組み (bundle.yaml) の形
-    names = {"rule": "規則", "pretrained": "既製のモデルをそのまま"}
+    names = {"rule": "規則", "pretrained": "学習済みのモデルをそのまま"}
     for index, (method, name) in enumerate(names.items()):
         problem_id = client.post(
             "/api/problems", json={"example": FORECAST_SAMPLE}
@@ -2062,8 +2062,8 @@ def test_progress_unusable_copy(client: TestClient, tmp_path: Path) -> None:
 
 def test_every_example_kind_is_offered(client: TestClient) -> None:
     """
-    既製の重みを元に学ぶ分類で, 音声を含む全ての入力の種類の雛形が候補に出る
-    ことと, 雛形を引く種類が ML-Quest の雛形の表の種類を全て含み, 画面に出す
+    学習済みの重みを元に学ぶ分類で, 音声を含む全ての入力の種類のテンプレートが候補に出る
+    ことと, テンプレートを引く種類が ML-Quest のテンプレートの表の種類を全て含み, 画面に出す
     名前もあることを確かめる関数
 
     Parameters
@@ -2130,7 +2130,7 @@ def test_example_handoff_and_project(
                        json={"example": examples[0]}).json()
     assert view["ready"] is True
     assert view["handoff"]["training"]["monitor"] == "valid/mae"
-    # 列の予測には問題の設定だけで決まる雛形が無い. 時系列の予測は表の
+    # 列の予測には問題の設定だけで決まるテンプレートが無い. 時系列の予測は表の
     # 入力なら mlp
     assert view["handoff"]["model"]["example"] is None
     assert view["column_examples"] == {"table": "mlp"}
@@ -2669,7 +2669,7 @@ def test_write_base(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 書いた記録は ML-Quest で読める. 何を当てるかが決まるまでは, 使う雛形も
+    # 書いた記録は ML-Quest で読める. 何を当てるかが決まるまでは, 使うテンプレートも
     # 決まらない
     view = client.post("/api/problems", json={"name": "層"}).json()
     assert view["base"] is None
@@ -2730,7 +2730,7 @@ def test_write_base(client: TestClient, tmp_path: Path) -> None:
 
 def test_base_gives_template(client: TestClient, tmp_path: Path) -> None:
     """
-    既製の重みを元に学ぶ問題では, 選んだ層から組む雛形を返し, 次の問いの問題
+    学習済みの重みを元に学ぶ問題では, 選んだ層から組むテンプレートを返し, 次の問いの問題
     と取り込んだ問題にも記録を引き継ぐことを確かめる関数
 
     Parameters
@@ -3570,7 +3570,7 @@ def test_other_roles_and_metric(client: TestClient, tmp_path: Path) -> None:
     assert handoff["data"]["target"] is None
     assert handoff["training"]["monitor"] == "valid/chamfer"
     assert handoff["training"]["mode"] == "min"
-    # 一から学習する点群の予測は, 役割に合う雛形の名前を渡す
+    # 一から学習する点群の予測は, 役割に合うテンプレートの名前を渡す
     assert handoff["model"]["example"] == "point_cloud_predictor"
     assert handoff["model"]["example"] in ml_quest.MODEL_EXAMPLES.values()
     # データ無しでも点群の骨組みは書き出せる (README で書き出しを案内)
@@ -3676,7 +3676,7 @@ def test_table_generate(client: TestClient, tmp_path: Path) -> None:
     assert errors == [] and view["open_errors"] == [], errors
     assert view["ready"] is True, view["handoff_error"]
 
-    # 受け渡しは雛形 diffusion_denoiser と, 分布の近さを小さく見る監視
+    # 受け渡しはテンプレート diffusion_denoiser と, 分布の近さを小さく見る監視
     handoff = view["handoff"]
     assert handoff["model"]["example"] == "diffusion_denoiser"
     assert handoff["model"]["example"] in ml_quest.MODEL_EXAMPLES.values()
@@ -3754,7 +3754,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     assert ids.index("information.columns") < ids.index(f"{part}.rank.user")
     assert f"{part}.target.column" not in ids and f"{part}.task" not in ids
     assert view["exportable"] is False and view["handoff"] is None
-    # 列の予測でなければ, 入力の種類ごとの雛形の候補は無い
+    # 列の予測でなければ, 入力の種類ごとのテンプレートの候補は無い
     assert view["column_examples"] == {}
 
     # 反応の表を入れると列が読め, 列と件数 (画面は文で送る) に答えられる
@@ -3782,7 +3782,7 @@ def test_rank(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [] and view["ready"] is True, errors
 
-    # 受け渡しに並べ方 (件数は数), 時刻の順の分割, 2 塔の雛形, NDCG の監視
+    # 受け渡しに並べ方 (件数は数), 時刻の順の分割, 2 塔のテンプレート, NDCG の監視
     handoff = view["handoff"]
     assert handoff["rank"] == {"user": "member", "item": "item_id",
                                "time": "ts", "reaction": "qty",
@@ -3920,7 +3920,7 @@ def test_group(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [] and view["ready"] is True, errors
 
-    # 受け渡しに群 (群の数は数), 無作為の分割, 対照学習の雛形, シルエット
+    # 受け渡しに群 (群の数は数), 無作為の分割, 対照学習のテンプレート, シルエット
     # 係数の監視. 守る指標と意思決定は渡さない
     handoff = view["handoff"]
     assert handoff["group"] == {"columns": ["spend", "visits", "region"],
@@ -4208,7 +4208,7 @@ def test_uplift(client: TestClient, tmp_path: Path) -> None:
     ml_quest.make_project(copied, again, accept_errors=True)
     assert readme == (again / "README.md").read_text(encoding="utf-8")
 
-    # 効果の決め方を S-learner にすると, 受け渡しの決め方と雛形が変わり,
+    # 効果の決め方を S-learner にすると, 受け渡しの決め方とテンプレートが変わり,
     # 骨組みの学習のスクリプトの決め方も変わる. 推論パッケージは S-learner でも
     # 実験の inference/ に作る (処置の列を入力の終わりに足した 1 つの予測の
     # 推論パッケージ. ML-Inference のパッケージのバージョン 18)
@@ -4587,7 +4587,7 @@ def test_guard_counted(client: TestClient) -> None:
     guard = view["handoff"]["inference"]["guard"]
     assert guard["counted"] == "selected"
 
-    # 割合の量では, 守る線 (2 の節の 5 件) を 0 から 1 で書くよう出る
+    # 割合の量では, しきい値 (2 の節の 5 件) を 0 から 1 で書くよう出る
     view = client.put(f"{url}/answers",
                       json={"id": "issue.guard.counted",
                             "value": "selected_hit_rate"}).json()
@@ -4713,7 +4713,7 @@ def write_segment_sounds(folder: Path) -> None:
 def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
     """
     音声のフォルダを入れたときだけ出力の形「時間の区間」と指標
-    segment_error を選べ, 書き出した問題からレシピの下書きと勧める雛形が
+    segment_error を選べ, 書き出した問題からレシピの下書きと勧めるテンプレートが
     出ることを確かめる関数
 
     Parameters
@@ -4781,7 +4781,7 @@ def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [] and view["ready"] is True, errors
 
-    # 勧める雛形は既製の音声のモデルに刻みごとの頭を置いた例
+    # 勧めるテンプレートは学習済みの音声のモデルに刻みごとの頭を置いた例
     assert view["skeleton_type"] == "assembly"
     assert view["handoff"]["model"]["example"] == "pretrained_audio_segments"
     assert view["handoff"]["model"]["target_kind"] == "segments"
@@ -4803,7 +4803,7 @@ def test_segments_from_audio(client: TestClient, tmp_path: Path) -> None:
     assert last["seconds"] > 0
     # そろえる秒を音声の長さに合わせて変えるよう, 通知に出る. 手順と引数は,
     # 英字でなく画面の名前で呼ぶ
-    assert any("「既製のモデルの特徴の抽出」の「長さの秒数」" in note
+    assert any("「学習済みのモデルの特徴の抽出」の「長さの秒数」" in note
                for note in start["notes"])
 
 
@@ -4843,7 +4843,7 @@ def test_denoise_from_audio(client: TestClient, tmp_path: Path) -> None:
     """
     音声のフォルダを入れたときだけ出力の形と正解の種類に「音声」を選べ,
     雑音を除く答えで指標 si_sdr が既定になり, 書き出した問題から
-    レシピの下書きと勧める雛形が出ることを確かめる関数
+    レシピの下書きと勧めるテンプレートが出ることを確かめる関数
 
     Parameters
     ----------
@@ -4919,7 +4919,7 @@ def test_denoise_from_audio(client: TestClient, tmp_path: Path) -> None:
     errors = [f for f in view["findings"] if f["level"] == "error"]
     assert errors == [] and view["ready"] is True, errors
 
-    # 勧める雛形は一から学ぶ雑音の除去の例
+    # 勧めるテンプレートは一から学ぶ雑音の除去の例
     assert view["skeleton_type"] == "assembly"
     assert view["handoff"]["model"]["example"] == "denoise_audio"
     assert view["handoff"]["model"]["target_kind"] == "audio"
@@ -5086,7 +5086,7 @@ def test_requires_and_policy(
     assert items["ros2"]["source"] == "ml_quest"
 
     # 方策でなくすると守りは渡さない. シミュレータで試して集める効果の
-    # 見積もりは方策のときだけ雛形があるので, 方策をやめると受け渡しごと
+    # 見積もりは方策のときだけテンプレートがあるので, 方策をやめると受け渡しごと
     # 作らない
     view = client.put(f"{url}/answers",
                       json={"id": f"{part}.autonomous",
@@ -6491,7 +6491,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     }).status_code == 200
     assert next_of("1 段目") is None
 
-    # その段に材料を足すと, その段だけを書き出し直す
+    # その段に入力データを足すと, その段だけを書き出し直す
     file = tmp_path / "home" / "problems" / view["id"] / "problem.yaml"
     saved = ml_quest.load_problem(file)
     first, second = saved["ml"]["parts"]
@@ -6575,7 +6575,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
         "part": "傘"
     }
 
-    # 雛形を組めない直すところは, 直すと書き出せると言う
+    # テンプレートを組めない直すところは, 直すと書き出せると言う
     client.put(f"{url}/answers", json={"id": "action.decision", "value": {
         "type": "triage", "miss_cost": 5, "false_alarm_cost": 1
     }})
@@ -6605,7 +6605,7 @@ def test_progress_next_per_part(client: TestClient, tmp_path: Path) -> None:
     })
     assert next_of("1 段目") == {
         "label": "書き出し直す",
-        "detail": "書き出した後に、答えか一緒に使う材料が変わりました。",
+        "detail": "書き出した後に、答えか一緒に使う入力データが変わりました。",
         "path": f"{base}?section=5&handoff=0&export=0",
         "part": "1 段目"
     }
@@ -7148,7 +7148,7 @@ def test_shape_from_other_part(client: TestClient, tmp_path: Path) -> None:
 
 def test_add_part_after_any_role(client: TestClient) -> None:
     """
-    どの雛形の段の後ろにも段を足せて, 列を渡せない組み合わせでは, 前の段から
+    どのテンプレートの段の後ろにも段を足せて, 列を渡せない組み合わせでは, 前の段から
     何を受け取るかを聞くことを確かめる関数
 
     Parameters
@@ -7169,7 +7169,7 @@ def test_add_part_after_any_role(client: TestClient) -> None:
     added = client.post(f"{url}/parts", json={"name": "判定"})
     assert added.status_code == 200, added.text
 
-    # 足した段の雛形を決めても, 前の段の雛形を直すようには求めない. 出力の列の
+    # 足した段のテンプレートを決めても, 前の段のテンプレートを直すようには求めない. 出力の列の
     # 無い段なので, 列の代わりに受け取るものを聞く
     decided = client.put(f"{url}/answers", json={
         "id": "ml.parts.1.role", "value": "predict"

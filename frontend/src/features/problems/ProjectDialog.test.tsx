@@ -481,10 +481,10 @@ describe('ProjectDialog', () => {
     expect(screen.getByText(/tokenizer で番号にする手順/)).toHaveTextContent(
       '正解の配列に「正解の配列をそろえる」の手順をかけ、入力をチャンネルごとに標準化する',
     )
-    expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toHaveTextContent(
+    expect(screen.getByText(/手を加える前の学習済みのモデルとも比べます/)).toHaveTextContent(
       '入力をそのまま返すモデルと比べます',
     )
-    expect(screen.getByText(/手を加える前の既製のモデルとも比べます/)).toHaveTextContent(
+    expect(screen.getByText(/手を加える前の学習済みのモデルとも比べます/)).toHaveTextContent(
       '数値の配列を出す課題では、位置ごとの平均を返すモデルなどと比べます',
     )
     expect(screen.getByText(/意思決定の既定値は付きません/)).toBeInTheDocument()
@@ -745,7 +745,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/tabular_uplift_s/)).toBeNull()
     unmount()
 
-    // S-learner は, 処置の列を足した入力の雛形と, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージを出す
+    // S-learner は, 処置の列を足した入力のテンプレートと, 処置の列を入力の終わりに足した 1 つの予測の推論パッケージを出す
     const learner: Question = { ...KIND, id: 'ml.parts.0.uplift.learner', value: 's_learner' }
     const second = renderDialog({
       ...problemWith([]),
@@ -941,7 +941,7 @@ describe('ProjectDialog', () => {
     })
     expect(
       screen.getByText(
-        '正常の行の中心と散らばりから異常スコアを数える雛形を書き出します。学習はしません。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
+        '正常の行の中心と散らばりから異常スコアを数えるテンプレートを書き出します。学習はしません。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
       ),
     ).toBeInTheDocument()
     unmount()
@@ -952,7 +952,9 @@ describe('ProjectDialog', () => {
       data_table: false,
       questions: [kind, role, method, source, { ...score, value: 'autoencoder' }, OWNER],
     })
-    expect(screen.getByText(/^学習のプロジェクトの雛形を書き出します。/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/^学習のプロジェクトのテンプレートを書き出します。/),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/学習はしません/)).toBeNull()
   })
 
@@ -1036,7 +1038,7 @@ describe('ProjectDialog', () => {
     expect(screen.queryByText(/意思決定の既定値は付かない/)).toBeNull()
     unmount()
 
-    // 答えていなければ, 自作の環境の雛形を書き換える
+    // 答えていなければ, 自作の環境のテンプレートを書き換える
     const own = renderDialog({
       ...problem,
       skeleton_type: 'policy',
@@ -1044,7 +1046,7 @@ describe('ProjectDialog', () => {
       questions: [role, autonomous, env(null), OWNER],
     })
     await write()
-    expect(screen.getByText(/自作の環境の雛形 env\.py \(ProjectEnv\)/)).toBeInTheDocument()
+    expect(screen.getByText(/自作の環境のテンプレート env\.py \(ProjectEnv\)/)).toBeInTheDocument()
     own.unmount()
 
     // 前の問題の env.py を引き継いでいれば, 上書きするファイルに挙げず, 書き出す前と後に知らせる
@@ -1062,7 +1064,7 @@ describe('ProjectDialog', () => {
     await write()
     expect(screen.getByText(/ほかのファイル 1 個を引き継いでいます/)).toBeInTheDocument()
     expect(screen.getByText(/前の問題から引き継いだ env\.py \(ProjectEnv\)/)).toBeInTheDocument()
-    expect(screen.queryByText(/自作の環境の雛形 env\.py/)).toBeNull()
+    expect(screen.queryByText(/自作の環境のテンプレート env\.py/)).toBeNull()
   })
 
   it('入れたデータの確認だけなら渡す値は作れると書き, 損得と制約が残れば既定値を付けないと添える', async () => {
@@ -1304,7 +1306,7 @@ describe('ProjectDialog', () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: 'data' })
       expect(
         screen.getByText(
-          '学習のプロジェクトの雛形を書き出します。書き出すと、データの分析の段階へ移ります。',
+          '学習のプロジェクトのテンプレートを書き出します。書き出すと、データの分析の段階へ移ります。',
         ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/README の手順で/)).toBeNull()
@@ -1314,7 +1316,7 @@ describe('ProjectDialog', () => {
       await exportWith({ embedded: false })
       expect(
         screen.getByText(
-          '学習のプロジェクトの雛形を書き出します。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
+          '学習のプロジェクトのテンプレートを書き出します。次の段階へは、書き出した後に ML-Studio でこの問題を開いて進みます。',
         ),
       ).toBeInTheDocument()
       expect(screen.queryByText(/README の手順で/)).toBeNull()
@@ -1363,7 +1365,9 @@ describe('ProjectDialog', () => {
       await exportWith({ onStageChange: vi.fn(), nextStage: null })
       expect(screen.queryByRole('button', { name: /の段階へ$/ })).toBeNull()
       // ML-Studio の中では, 次の段階が無くても README の手順を案内しない
-      expect(screen.getByText('学習のプロジェクトの雛形を書き出します。')).toBeInTheDocument()
+      expect(
+        screen.getByText('学習のプロジェクトのテンプレートを書き出します。'),
+      ).toBeInTheDocument()
       expect(screen.queryByText(/README の手順で/)).toBeNull()
     })
 

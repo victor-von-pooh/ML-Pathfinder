@@ -96,7 +96,7 @@ export function partProblem(problem: Problem, part: ProblemPart): Problem {
     open_errors: part.open_errors.map(localFinding),
     project: part.project,
     requires: part.requires,
-    // 合う雛形の無い段は, 書き終えても後続の段階に渡す物が無い
+    // 合うテンプレートの無い段は, 書き終えても後続の段階に渡す物が無い
     ready: part.handoff !== null && part.own !== true,
     own: part.own,
     support: part.support,

@@ -104,7 +104,7 @@ function savedText(value: unknown, numbers = false): string {
   return Array.isArray(value) ? value.join(numbers ? ', ' : '\n') : String(value)
 }
 
-/** 打ち手の選択肢で「自分で書く」を選んだ印 (打ち手の文と重ならない値) */
+/** 施策の選択肢で「自分で書く」を選んだ印 (施策の文と重ならない値) */
 const OWN = '\u0000own'
 
 /** 複数選ぶ欄で, 選びかけたものと書きかけた文を捨てる前に確認する文 */
@@ -343,7 +343,7 @@ function TextInput({
 }: InputState &
   TextState & {
     multiline: boolean
-    /** 欄の上に出して選べる文 (4 の節の「何を決めますか」で, 3 の節の打ち手) */
+    /** 欄の上に出して選べる文 (4 の節の「何を決めますか」で, 3 の節の施策) */
     levers?: string[]
   }) {
   // 1 行の欄は改行を出せない (input は改行を消して詰める) ので, 前の答えの改行は空白にして出す.
@@ -369,7 +369,7 @@ function TextInput({
   // 「自分で書く」を押したときの確定した答え. 押した後に確定した答えが変わったら (確定した, 外で
   // 書き換えられた) 外れる. 確定とやめるでも外す
   const [ownAt, setOwnAt] = useState<string | null>(null)
-  // 選んだ形にする打ち手は, 欄の文から決める (欄の文が打ち手と同じ文なら, その打ち手を選んだ形).
+  // 選んだ形にする施策は, 欄の文から決める (欄の文が施策と同じ文なら, その施策を選んだ形).
   // 確定した後, やめた後, 書きかけを戻したときも, 欄の文と選んだ形が合うようにするため
   const typed = oneLine(draft)
   const picked =
@@ -403,17 +403,17 @@ function TextInput({
           picked={picked}
           saving={saving}
           onPick={(lever) => {
-            // 自分で書いた文 (打ち手のどれとも違う書きかけ) は, 確認してから替える
+            // 自分で書いた文 (施策のどれとも違う書きかけ) は, 確認してから替える
             const writing = editing && dirty && typed !== '' && !levers.includes(typed)
-            if (writing && !window.confirm('書いた文を捨てて、打ち手の文に替えますか。')) return
+            if (writing && !window.confirm('書いた文を捨てて、施策の文に替えますか。')) return
             setOwnAt(null)
-            // 選んだ打ち手の文を書きかけとして欄に入れる (保存は「確定」で)
+            // 選んだ施策の文を書きかけとして欄に入れる (保存は「確定」で)
             setDraft(lever)
             setEditing(true)
           }}
           onOwn={() => {
             setOwnAt(saved)
-            // 打ち手の文が入っていたら空にする. 自分で書いた文は残す
+            // 施策の文が入っていたら空にする. 自分で書いた文は残す
             if (levers.includes(typed)) setDraft('')
             setEditing(true)
             field.current?.focus()
@@ -568,8 +568,8 @@ function FormulaGuide({
 }
 
 /**
- * 文の欄の上に出す, 3 の節の打ち手の選択肢と「自分で書く」.
- * 選んでも保存せず, 打ち手の文を下の欄に書きかけとして入れる
+ * 文の欄の上に出す, 3 の節の施策の選択肢と「自分で書く」.
+ * 選んでも保存せず, 施策の文を下の欄に書きかけとして入れる
  */
 function LeverChoices({
   question,
@@ -590,7 +590,7 @@ function LeverChoices({
   return (
     <div className="mb-2">
       <p id={hintId} className="mb-1 text-xs text-ink-2">
-        3 の節の打ち手から選ぶと、下の欄に入ります。決めることの形に短く直してから確定します。
+        3 の節の施策から選ぶと、下の欄に入ります。決めることの形に短く直してから確定します。
       </p>
       <div
         role="radiogroup"
@@ -1058,12 +1058,12 @@ function ListInput({
 }
 
 /**
- * 要因と打ち手の欄. 書いた文を全て読めるように, 折り返して書いた分だけ高くする
+ * 要因と施策の欄. 書いた文を全て読めるように, 折り返して書いた分だけ高くする
  * (field-sizing の無いブラウザは縦に広げられる)
  */
 const LEVER_TEXT = clsx(INPUT, 'min-h-8 resize-y py-1.5 [field-sizing:content]')
 
-/** 要因と打ち手: 行を足して書き, 保存を押す */
+/** 要因と施策: 行を足して書き, 保存を押す */
 function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
   const saved = toLevers(question.value)
   const [rows, setRows] = useState<Lever[]>(
@@ -1077,7 +1077,7 @@ function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
   return (
     <div className="flex flex-col gap-2">
-      {/* 1 行ずつ, 要因と打ち手を縦に並べる (狭い列に横に並べると文が細く切れるため) */}
+      {/* 1 行ずつ, 要因と施策を縦に並べる (狭い列に横に並べると文が細く切れるため) */}
       <ol className="flex flex-col gap-2" aria-labelledby={`t-${question.id}`}>
         {rows.map((row, index) => (
           <li key={index} className="flex flex-col gap-1 rounded-lg border border-line p-2">
@@ -1094,10 +1094,10 @@ function LeversInput({ question, onAnswer, saving, nextId }: InputState) {
               className={LEVER_TEXT}
             />
             <span aria-hidden className="text-xs text-ink-3">
-              打ち手
+              施策
             </span>
             <textarea
-              aria-label={`打ち手 ${index + 1}`}
+              aria-label={`施策 ${index + 1}`}
               value={row.lever}
               onChange={(event) => update(index, { lever: event.target.value })}
               rows={1}
@@ -1904,7 +1904,7 @@ export function QuestionField({
   problemId?: string
   /** この問いの最後の保存の結果 (文の欄が, 自分の問いの保存の成功と失敗を知るため) */
   result?: SaveResult
-  /** 文の欄の上に出して選べる, 3 の節の打ち手の文 (4 の節の「何を決めますか」だけ) */
+  /** 文の欄の上に出して選べる, 3 の節の施策の文 (4 の節の「何を決めますか」だけ) */
   levers?: string[]
   /** 確認の一覧を作れなかったか (直すところがあるか分からないので, 緑の印を付けない) */
   unchecked?: boolean

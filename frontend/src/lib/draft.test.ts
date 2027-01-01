@@ -107,7 +107,7 @@ describe('toLevers', () => {
 })
 
 describe('leverChoices', () => {
-  it('機械学習で手伝う打ち手を先に並べ, 空の打ち手は出さず, 同じ文の打ち手は 1 つにする', () => {
+  it('機械学習で手伝う施策を先に並べ, 空の施策は出さず, 同じ文の施策は 1 つにする', () => {
     expect(
       leverChoices([
         { cause: '前の日に見ない', lever: '前の日の天気予報を見る習慣を付ける', ml: false },

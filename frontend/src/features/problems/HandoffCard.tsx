@@ -138,7 +138,7 @@ function Names({ names }: { names: string[] }) {
 }
 
 /**
- * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, 雛形が記録しない表の指標は, 置き換えた
+ * 学習・評価の段階に渡す, 監視する指標と向き (その他の指標と, テンプレートが記録しない表の指標は, 置き換えた
  * 指標を出し, 記録しないことを添える)
  */
 function TrainingRow({ problem }: { problem: Problem }) {
@@ -147,7 +147,7 @@ function TrainingRow({ problem }: { problem: Problem }) {
   // 距離に基づく異常スコアは学習しない (監視する指標が無い)
   if (!training || training.monitor === null) return null
   const metric = problem.questions.find((q) => q.id === `${PART}.evaluation.metric`)
-  // その他の指標と, 雛形が記録しない表の指標 (mIoU など) は, 受け渡しが代わりの指標 (ML-Quest の
+  // その他の指標と, テンプレートが記録しない表の指標 (mIoU など) は, 受け渡しが代わりの指標 (ML-Quest の
   // stand_in_metric) を渡す. 表の指標は値 (miou など) で来るので名前を引く. その他は書いた名前のまま出す
   const other = training.other
   const otherLabel = metric?.value === 'other' ? 'その他の指標' : '選んだ指標'
@@ -188,8 +188,8 @@ function TrainingRow({ problem }: { problem: Problem }) {
 }
 
 /**
- * モデルの作成・選定の雛形 (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
- * 既製の重みを元に学ぶ列の予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の
+ * モデルの作成・選定のテンプレート (役割に合う ML-ModelControl の同梱の例の名前). 一から学習するか
+ * 学習済みの重みを元に学ぶ列の予測は, データセットの入力の種類ごとの候補を出す (モデルの作成・選定の
  * 段階が書き出したデータセットから選ぶため). 無ければ理由を言葉で出す
  */
 function ModelExample({ problem }: { problem: Problem }) {
@@ -200,15 +200,16 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (example)
     return (
       <span className="flex flex-wrap items-center gap-1">
-        {STAGE_NAMES.model}の雛形: <Code>{example}</Code> ({STAGE_NAMES.model}の段階で開ける例)
+        {STAGE_NAMES.model}のテンプレート: <Code>{example}</Code> ({STAGE_NAMES.model}
+        の段階で開ける例)
       </span>
     )
-  // 元にする公開のモデルと層を選んであれば, 入れたデータに合うその層の雛形に決まる
+  // 元にする公開のモデルと層を選んであれば, 入れたデータに合うその層のテンプレートに決まる
   const base = problem.base
   if (base?.example)
     return (
       <span className="[overflow-wrap:anywhere]">
-        {STAGE_NAMES.model}の雛形: <Code>{base.example}</Code> ({base.text} から組みます)
+        {STAGE_NAMES.model}のテンプレート: <Code>{base.example}</Code> ({base.text} から組みます)
       </span>
     )
   // 入力の種類の順は API が決める (種類の名前は ML-EDA の KIND_NAMES を /api/names で受け取る)
@@ -219,12 +220,12 @@ function ModelExample({ problem }: { problem: Problem }) {
   }))
   const table = candidates.find((item) => item.kind === 'table')
   const text = candidates.find((item) => item.kind === 'text')
-  // 入れたデータが表のファイルなら, 表の雛形を開く. 表の中の文の列を文として読むと
-  // 文の雛形になるので, それも添える
+  // 入れたデータが表のファイルなら, 表のテンプレートを開く. 表の中の文の列を文として読むと
+  // 文のテンプレートになるので, それも添える
   if (problem.data_table && table)
     return (
       <span className="flex flex-wrap items-center gap-1">
-        {STAGE_NAMES.model}の雛形: <Code>{table.name}</Code> (入れたデータが表なので、
+        {STAGE_NAMES.model}のテンプレート: <Code>{table.name}</Code> (入れたデータが表なので、
         {STAGE_NAMES.model}の段階でこの例を開きます
         {text && (
           <>
@@ -234,14 +235,14 @@ function ModelExample({ problem }: { problem: Problem }) {
         )。
       </span>
     )
-  // 表のファイルなのに表の雛形が無い (既製の重みを読む雛形は画像だけなど) なら, 他の入力の
-  // 雛形を選ぶ雛形のように見せない
+  // 表のファイルなのに表のテンプレートが無い (学習済みの重みを読むテンプレートは画像だけなど) なら, 他の入力の
+  // テンプレートを選ぶテンプレートのように見せない
   if (problem.data_table && candidates.length > 0)
     return (
       <span>
-        {STAGE_NAMES.model}の雛形:{' '}
+        {STAGE_NAMES.model}のテンプレート:{' '}
         <span className="text-ink-3">
-          入れたデータが表なので、この作り方に合う雛形はありません (
+          入れたデータが表なので、この作り方に合うテンプレートはありません (
           {candidates.map((item, index) => (
             <Fragment key={item.kind}>
               {index > 0 && '、'}
@@ -255,7 +256,7 @@ function ModelExample({ problem }: { problem: Problem }) {
   if (candidates.length > 0)
     return (
       <span>
-        {STAGE_NAMES.model}の雛形: データセットの入力の種類で決まります (
+        {STAGE_NAMES.model}のテンプレート: データセットの入力の種類で決まります (
         {candidates.map((item, index) => (
           <Fragment key={item.kind}>
             {index > 0 && '、'}
@@ -267,11 +268,11 @@ function ModelExample({ problem }: { problem: Problem }) {
     )
   return (
     <span>
-      {STAGE_NAMES.model}の雛形:{' '}
+      {STAGE_NAMES.model}のテンプレート:{' '}
       <span className="text-ink-3">
         {handoff.part.method === 'scratch'
-          ? `役割に合う雛形はありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
-          : `この作り方と役割に合う既製の重みの雛形はありません (${STAGE_NAMES.model}の段階で既製の重みを読む部品を置く)`}
+          ? `役割に合うテンプレートはありません (${STAGE_NAMES.model}の段階で定義を選ぶ)`
+          : `この作り方と役割に合う学習済みの重みのテンプレートはありません (${STAGE_NAMES.model}の段階で学習済みの重みを読む部品を置く)`}
       </span>
     </span>
   )
@@ -326,7 +327,7 @@ function PolicyRow({ problem }: { problem: Problem }) {
 
 /**
  * 方策を学ぶ環境 (方策で, 環境の登録名の問いが要るときだけ). 登録名を答えていれば
- * Gymnasium のその環境, 答えていなければ自作の環境の雛形 (env.py) を骨組みに書き出すことを出す
+ * Gymnasium のその環境, 答えていなければ自作の環境のテンプレート (env.py) を骨組みに書き出すことを出す
  */
 function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: string) => void }) {
   const policy = problem.handoff?.policy
@@ -339,15 +340,15 @@ function EnvRow({ problem, onJump }: { problem: Problem; onJump?: (questionId: s
       <dd className="flex flex-col gap-1">
         {policy.env_id ? (
           <span>
-            Gymnasium の <Code>{policy.env_id}</Code> (雛形は config の env.id
+            Gymnasium の <Code>{policy.env_id}</Code> (テンプレートは config の env.id
             に書き、登録名で環境を作ります)。
           </span>
         ) : (
           <>
             <span>自作の環境 (環境の登録名は答えていません)</span>
             <span className="text-xs text-ink-2">
-              雛形には自作の環境の雛形 (env.py) を書き出します。中身 (実機とのつなぎなど)
-              は自分で書きます。Gymnasium に登録された環境なら、
+              テンプレートには自作の環境のテンプレート (env.py) を書き出します。中身
+              (実機とのつなぎなど) は自分で書きます。Gymnasium に登録された環境なら、
               {onJump ? (
                 <button
                   type="button"
@@ -573,7 +574,7 @@ function PartHandoff({
   const handoff = problem.handoff
   if (!handoff) return null
   const { part, data } = handoff
-  // 式で組み立てる課題は, 列の予測の案内 (分割, 雛形, 意思決定の材料) を使わないので,
+  // 式で組み立てる課題は, 列の予測の案内 (分割, テンプレート, 意思決定の入力データ) を使わないので,
   // データの場所と書き出した場所だけを出す
   const composed = part.role === 'compose'
   const rows: [string, string | null][] = [
@@ -674,7 +675,7 @@ function PartHandoff({
         <div>
           <dt className="mb-1 text-xs font-medium text-ink-2">{STAGE_NAMES.infer}</dt>
           <dd className="flex flex-col gap-1">
-            <span>意思決定の材料は作りません (列の予測だけ)</span>
+            <span>意思決定の入力データは作りません (列の予測だけ)</span>
             {handoff.rank && (
               <span>
                 学習の後に、推論パッケージを実験の inference/
@@ -1442,7 +1443,7 @@ function HandoffBody({
   const paramName = useNameOf('params')
   const fieldName = useDecisionFieldName()
   const handoff = problem.handoff
-  // 合う雛形の無い課題は, 値がそろっても使う段階が無い (既製の重みや監視する指標の案内も当たらない)
+  // 合うテンプレートの無い課題は, 値がそろっても使う段階が無い (学習済みの重みや監視する指標の案内も当たらない)
   if (problem.own)
     return (
       <Card title="後続の段階に渡す値">

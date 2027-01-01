@@ -119,7 +119,7 @@ describe('PartTypeCard', () => {
     expect(sentBody(fetcher)).toEqual({ type: null })
   })
 
-  it('手元に残したいものに自分で答えた段は、カードを畳み、型から選ぶ道だけを残す', () => {
+  it('成果物に自分で答えた段は、カードを畳み、型から選ぶ道だけを残す', () => {
     renderCard(NONE, { answers: [{ id: 'ml.parts.0.keeps', answered: true }] })
     expect(screen.queryByRole('button', { name: /時系列予測/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '型から選ぶ' }))

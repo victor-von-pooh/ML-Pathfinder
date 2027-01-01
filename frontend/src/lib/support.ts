@@ -4,14 +4,14 @@ import { localOf } from './parts'
 /** 役割の答えのうち, 書いた式から学習のコードを組み立てることを表す値 (ML-Quest の COMPOSE) */
 const COMPOSE_ROLE = 'compose'
 
-/** 役割の答えのうち, 合う雛形が無いことを表す値 (ML-Quest の OWN) */
+/** 役割の答えのうち, 合うテンプレートが無いことを表す値 (ML-Quest の OWN) */
 export const OWN_ROLE = 'own'
 
 /** 段に分ければ, 出すものの全てか一部を学べる課題か */
 export const splittable = (support: FormSupport) =>
   support.status === 'stages' || support.status === 'some_stages'
 
-/** 雛形に足りないものがあるか (要約に「雛形の状況」の行が出る課題と同じ) */
+/** テンプレートに足りないものがあるか (要約に「テンプレートの状況」の行が出る課題と同じ) */
 export const lacking = (support: FormSupport) =>
   support.status !== 'ready' && support.status !== 'untrained'
 
@@ -19,31 +19,31 @@ export const lacking = (support: FormSupport) =>
  * 学習のコードを書き出さない理由の, 文の前半 (後ろに「、書き出しません。」などをつなぐ). 何が足りないかは
  * 課題の形の問いの下の案内と要約に ML-Quest の文で出るので, ここでは繰り返さない
  *
- * @param support - 合う雛形の無い問題か段の, 書き出せるかの答え (課題の形を書いていなければ無い)
+ * @param support - 合うテンプレートの無い問題か段の, 書き出せるかの答え (課題の形を書いていなければ無い)
  */
 export function noCodeCause(support: FormSupport | null | undefined): string {
-  if (!support || support.status === 'missing') return '合う雛形が無いので'
-  if (support.status === 'ready') return '「合う雛形は無い」を選んだので'
+  if (!support || support.status === 'missing') return '合うテンプレートが無いので'
+  if (support.status === 'ready') return '「合うテンプレートは無い」を選んだので'
   if (support.status === 'untrained') return '学ばない課題なので'
-  return '答えの全てに合う雛形が無いので'
+  return '答えの全てに合うテンプレートが無いので'
 }
 
-/** 「合う雛形は無い」から選び直すと進める道 */
+/** 「合うテンプレートは無い」から選び直すと進める道 */
 export interface Restart {
   /** 選び直す役割の問い */
   question: Question
   /** 「式で組み立てる」を選べるときに, 選び直すと何を書き出せるかの文の前半と後半 (選べなければ null) */
   compose: { when: string; result: string } | null
-  /** 始点にできる雛形の呼び方 (無ければ null) */
-  template: '合う雛形' | '近い雛形' | null
+  /** 始点にできるテンプレートの呼び方 (無ければ null) */
+  template: '合うテンプレート' | '近いテンプレート' | null
 }
 
 /**
- * 「合う雛形は無い」を選んだ課題で, 役割を選び直すと進める道を返す. 段に分けた問題では, 始点にできる雛形の
+ * 「合うテンプレートは無い」を選んだ課題で, 役割を選び直すと進める道を返す. 段に分けた問題では, 始点にできるテンプレートの
  * ある最初の段 (どの段にも無ければ, 選び直せる最初の段) の道を返す
  *
- * @param problem - 全ての段で「合う雛形は無い」を選んだ問題
- * @returns 道 (「合う雛形は無い」しか選べなければ null)
+ * @param problem - 全ての段で「合うテンプレートは無い」を選んだ問題
+ * @returns 道 (「合うテンプレートは無い」しか選べなければ null)
  */
 export function restartOf(problem: Problem): Restart | null {
   const roles = problem.questions.filter((q) => /^ml\.parts\.\d+\.role$/.test(q.id))
@@ -70,17 +70,17 @@ export function restartOf(problem: Problem): Restart | null {
     template: !has(question, isTemplate)
       ? null
       : support?.status === 'ready'
-        ? '合う雛形'
-        : '近い雛形',
+        ? '合うテンプレート'
+        : '近いテンプレート',
   }
 }
 
 /**
- * 答えの全てを使う雛形があるときに, 雛形の問いの下に出す注意の文. 別の雛形か「合う雛形は無い」を選んだ
+ * 答えの全てを使うテンプレートがあるときに, テンプレートの問いの下に出す注意の文. 別のテンプレートか「合うテンプレートは無い」を選んだ
  * 後は, 注意が当てはまらないので出さない
  *
  * @param support - 書き出せるかの答え (課題の形を答え終えていなければ無い)
- * @param role - 雛形の問いの答え (まだ無ければ null)
+ * @param role - テンプレートの問いの答え (まだ無ければ null)
  */
 export function readyNotes(support: FormSupport | null | undefined, role: unknown): string[] {
   if (support?.status !== 'ready') return []
@@ -89,12 +89,12 @@ export function readyNotes(support: FormSupport | null | undefined, role: unknow
 }
 
 /**
- * 課題の形の答えで学習のコードを書き出せるかの案内を出すか. 答えの全てを使う雛形がある課題では出さない
- * (よくある予測の課題を解く人の, 読む量を増やさないため). 近い雛形を自分で選んだ後も出さない (使わない
- * 答えは, 選んだ雛形の選択肢と確認の欄に出るため). どちらも, 雛形に要るものが答えに無ければ出す
+ * 課題の形の答えで学習のコードを書き出せるかの案内を出すか. 答えの全てを使うテンプレートがある課題では出さない
+ * (よくある予測の課題を解く人の, 読む量を増やさないため). 近いテンプレートを自分で選んだ後も出さない (使わない
+ * 答えは, 選んだテンプレートの選択肢と確認の欄に出るため). どちらも, テンプレートに要るものが答えに無ければ出す
  *
  * @param support - 書き出せるかの答え (課題の形を答え終えていなければ無い)
- * @param chosen - 学習のコードを始める雛形を, 自分で選んだか (自動で入ったときは選んでいない)
+ * @param chosen - 学習のコードを始めるテンプレートを, 自分で選んだか (自動で入ったときは選んでいない)
  */
 export function supportShown(
   support: FormSupport | null | undefined,

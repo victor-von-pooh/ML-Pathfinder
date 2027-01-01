@@ -228,7 +228,7 @@ function renderAt(
 
 describe('ProblemPage のパス', () => {
   it('段が 1 つの問題で export が 0 でなく, まだ書き出せなければ, 押すよう促さずに理由を案内する', async () => {
-    // 雛形を組めない問題では, 上のボタンは押せない
+    // テンプレートを組めない問題では, 上のボタンは押せない
     renderAt('/problems/aaaaaaaaaaaa?section=2&export=1')
     await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?section=2$/))
     expect(screen.queryByRole('dialog', { name: '学習のプロジェクトを書き出す' })).toBeNull()
@@ -1107,9 +1107,9 @@ describe('まだ答えていない問いと直すところ', () => {
       await screen.findByText('まだ答えていない問いに答えると、書き出せるかが分かります。'),
     ).toBeInTheDocument()
     cleanup()
-    renderMixed({ ...todoOnly, export_error: 'この正解の種類の雛形はまだ書き出せません' })
+    renderMixed({ ...todoOnly, export_error: 'この正解の種類のテンプレートはまだ書き出せません' })
     expect(
-      await screen.findByText('この正解の種類の雛形はまだ書き出せません。'),
+      await screen.findByText('この正解の種類のテンプレートはまだ書き出せません。'),
     ).toBeInTheDocument()
   })
 
@@ -1990,7 +1990,7 @@ describe('まだ答えていない問いと直すところ', () => {
     Element.prototype.scrollIntoView = () => undefined
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const asked: Question = {
-      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      ...questionOf('positive', 1, '陽性クラスはどれですか'),
       required: false,
       ask: true,
     }
@@ -2155,7 +2155,7 @@ describe('まだ答えていない問いと直すところ', () => {
     )
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const asked: Question = {
-      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      ...questionOf('positive', 1, '陽性クラスはどれですか'),
       required: false,
       ask: true,
     }
@@ -2408,7 +2408,7 @@ describe('まだ答えていない問いと直すところ', () => {
     localStorage.clear()
     const pain = { ...MIXED.questions[0]!, value: '廃棄が多い', answered: true }
     const asked: Question = {
-      ...questionOf('positive', 1, '当たりのクラスはどれですか'),
+      ...questionOf('positive', 1, '陽性クラスはどれですか'),
       required: false,
       ask: true,
     }
@@ -2446,7 +2446,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     return button
   }
   /**
-   * 答えがそろって雛形を組める問題. 1 の節に「保存」のボタンを持つ問い (要因と打ち手) を置く
+   * 答えがそろってテンプレートを組める問題. 1 の節に「保存」のボタンを持つ問い (要因と施策) を置く
    * (緑のボタンを数えるときに, 問いの保存のボタンも数えるため)
    */
   const READY: Problem = {
@@ -2461,7 +2461,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
 
   /** 進捗の状態と書き出しの応答を答える API (呼んだ要求を返す) */
   /** 書き出した学習のプロジェクトが古い理由 (進捗の API の文) */
-  const STALE_REASON = '一緒に使う材料が変わりました。書き出し直すと反映されます。'
+  const STALE_REASON = '一緒に使う入力データが変わりました。書き出し直すと反映されます。'
 
   function stubExport(
     state: string | { value: string },
@@ -2624,7 +2624,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.some((call) => call.url.endsWith('/project'))).toBe(false)
   })
 
-  it('答えか材料が変わった後 (stale) は, 理由を出し, 書き出し直すダイアログを開く', async () => {
+  it('答えか入力データが変わった後 (stale) は, 理由を出し, 書き出し直すダイアログを開く', async () => {
     const calls = stubExport('stale')
     const onStageChange = vi.fn()
     renderWith({ onStageChange, nextStage: 'data' })
@@ -2800,9 +2800,9 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
     expect(calls.filter((call) => call.url.endsWith('/project'))).toHaveLength(1)
   })
 
-  it('分解で機械学習で手伝う行が 2 つ以上なら, 手元に残したいものの問いの下で, 段に分けるか別の問題で書くよう案内する', async () => {
+  it('分解で機械学習で手伝う行が 2 つ以上なら, 成果物の問いの下で, 段に分けるか別の問題で書くよう案内する', async () => {
     const levers = (ml: boolean[]): Question => ({
-      ...questionOf('decomposition', 3, '課題を生んでいる要因と、打ち手は何ですか'),
+      ...questionOf('decomposition', 3, '課題を生んでいる要因と、施策は何ですか'),
       kind: 'levers',
       value: ml.map((flag, index) => ({ cause: `要因 ${index}`, lever: `手 ${index}`, ml: flag })),
       answered: true,
@@ -2820,7 +2820,7 @@ describe('ML-Studio の下で書き出して次の段階へ', () => {
         if (url.endsWith('/version')) return Promise.resolve(Response.json({ version: 'v1' }))
         if (url.endsWith('/insight'))
           return Promise.resolve(Response.json({ overview: null, suggestions: [], findings: [] }))
-        // 手元のデータは入れた後 (手元に残したいものを次に答える問いにする)
+        // 手元のデータは入れた後 (成果物を次に答える問いにする)
         const problem = problemOf('aaaaaaaaaaaa', '/data/sales.csv')
         return Promise.resolve(
           Response.json({
