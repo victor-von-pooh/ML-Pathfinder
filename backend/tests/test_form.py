@@ -571,7 +571,7 @@ def test_own_part_beside_template(
                                      for item in view["questions"]]
     assert progress(client, url, "1 段目")["state"] == "done"
 
-    # 次にすることは, テンプレートのある段の問い
+    # 次にすることはテンプレートのある段の問い
     whole = progress(client, url)
     assert whole["state"] == "none"
     assert whole["next"]["part"] == "判定"

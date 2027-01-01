@@ -828,7 +828,7 @@ describe('ほかの段から受け取るもの', () => {
       const field = document.getElementById(`field-${next.id}`)!
       expect(field.closest('[data-next-question]')).not.toBeNull()
     })
-    // 選んだことが問いに残り, 使う段の無いことは, ここから見直すところに出る
+    // 選んだことが問いに残り, 使う段の無いことはここから見直すところに出る
     expect(screen.getByText(DECLINED)).toBeVisible()
     expect(screen.getAllByText(UNUSED).length).toBeGreaterThan(0)
   })

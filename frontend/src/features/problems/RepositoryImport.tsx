@@ -31,7 +31,7 @@ export function RepositoryImport({
   // 前に選んだリポジトリ (選び直すときは, そこから開く)
   const [last, setLast] = useState('~')
   const start = useRef<HTMLButtonElement>(null)
-  // ダイアログを閉じ終えたら「リポジトリを選ぶ」へ focus を戻す. ダイアログが覚える戻り先は, 前の
+  // ダイアログを閉じ終えたら「リポジトリを選ぶ」へ focus を戻す. ダイアログが覚える戻り先は前の
   // ダイアログの消えたボタンのことがあるので, ダイアログの戻しの後 (次の次の描画) に置き直す
   const backToStart = () =>
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => start.current?.focus()))
