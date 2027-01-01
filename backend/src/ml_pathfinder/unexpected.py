@@ -17,8 +17,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 LOGGER = logging.getLogger(__name__)
 
-# 想定外の理由と直し方 (reason), どこでも受けずに上がってきた例外の文
-# (message)
+# 想定外の理由と直し方 (reason) と, 受けずに上がってきた例外の文 (message)
 UNEXPECTED_REASON = (
     "想定していないエラーが起きたためで、不具合の可能性があります。入力を"
     "見直して再実行してください。直らないときは、サーバーを起動した端末に"
@@ -26,12 +25,10 @@ UNEXPECTED_REASON = (
 )
 UNEXPECTED_MESSAGE = "処理に失敗しました。" + UNEXPECTED_REASON
 
-# 組み込みの例外のうち, ユーザーの環境 (ファイル, 権限, 文字コード, 足りない
-# ライブラリ) を指すので想定どおりとするもの
+# ユーザーの環境を指すので, 想定どおりとする組み込みの例外
 ENVIRONMENT_ERRORS = (OSError, ImportError, UnicodeError)
 
-# ユーザーのコードを動かす所の HTTPException に付ける目印の名前と, 目印を
-# 付ける例外の型
+# ユーザーのコードを動かす所の HTTPException に付ける目印の名前と型
 USER_CODE = "user_code"
 HTTPExceptionT = TypeVar("HTTPExceptionT", bound=HTTPException)
 
@@ -51,11 +48,8 @@ def is_unexpected(error: BaseException) -> bool:
     Returns
     ----------
     unexpected: bool
-        組み込みのクラスそのものの例外で, OSError, ImportError,
-        UnicodeError (子のクラスを含む) でなく, 文が日本語の理由 (仮名を
-        含む) でなければ True. KeyError の文はキーそのものなので, 仮名を
-        含んでも True.
-        ライブラリが作ったクラスの例外は False
+        組み込みのクラスで, ENVIRONMENT_ERRORS でなく, 文に仮名が無ければ
+        True (KeyError はキーなので仮名があっても True)
     """
     japanese = (
         not isinstance(error, KeyError)
@@ -76,8 +70,8 @@ def log_unexpected(
     """
     例外を, 種類と traceback の場所だけでログに残す関数
 
-    例外の文はユーザーのデータの値 (列の名前など) を含みうるので残さない.
-    想定外の例外は error, 受けずに上がってきた想定どおりの例外は warning
+    例外の文はユーザーのデータの値を含みうるので残さない. 想定外は error,
+    想定どおりは warning
 
     Parameters
     ----------
@@ -116,9 +110,9 @@ def message_of(
     error: BaseException
         起きた例外
     failed: str
-        起きたことの文 (「前処理の試しに失敗しました」. 「。」は付けない)
+        起きたことの文 (「。」は付けない)
     text: Optional[str] = None
-        想定どおりの例外のときの文, None の場合は例外の文
+        想定どおりの例外のときの文 (None なら例外の文)
 
     Returns
     ----------
@@ -140,13 +134,12 @@ def mark_user_code(exception: HTTPExceptionT) -> HTTPExceptionT:
     """
     ユーザーのコードを動かす所の HTTPException に目印を付ける関数
 
-    目印の付いた HTTPException は, 原因が想定外の例外でも文を替えない
-    (ユーザーが自分のコードを直すのに, 種類と文が要るため)
+    目印が付くと, 原因が想定外でも文を替えない (ユーザーがコードを直すため)
 
     Parameters
     ----------
     exception: HTTPExceptionT
-        応答にする例外 (FastAPI の HTTPException も)
+        応答にする例外
 
     Returns
     ----------
@@ -172,7 +165,7 @@ def leaks(detail: str, error: BaseException) -> bool:
     Returns
     ----------
     leaked: bool
-        固定の文でなく, 例外の文 (空でない) か種類の名前が入っていれば True
+        例外の文か種類の名前が入っていれば True
     """
     if UNEXPECTED_REASON in detail:
         return False
@@ -237,10 +230,8 @@ class UnexpectedErrors:
     """
     どこでも受けずに上がってきた例外を, 500 と文の JSON にするミドルウェア
 
-    create_api の一番外に置く (CORS のミドルウェアを置くなら, その内側).
-    想定外の例外は固定の文にして error でログに残し, 想定どおりの例外は
-    warning でログに残して例外の文を返す. 応答を送り始めた後の例外は,
-    ログに残してから外へ投げる
+    create_api の一番外に置く (CORS を置くならその内側). 想定外は固定の文,
+    想定どおりは例外の文. 応答を送り始めた後はログに残してから外へ投げる
     """
 
     def __init__(self, app: ASGIApp) -> None:

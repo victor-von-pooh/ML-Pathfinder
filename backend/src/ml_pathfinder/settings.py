@@ -18,7 +18,7 @@ def get_data_dir() -> Path:
     data_dir: Path
         問題の設定の保存場所 (書き込むときに作成)
     """
-    # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
+    # 環境変数があればそれを使い, 無ければホームの下に置く
     value = os.environ.get(HOME_ENV)
     if value:
         data_dir = Path(value).expanduser().resolve()
@@ -36,8 +36,7 @@ def get_projects_dir() -> Path:
     """
     学習のプロジェクトを書き出す既定のディレクトリを取得する関数
 
-    画面はこのディレクトリの下に問題の名前から作ったフォルダ名を足した
-    場所を, 書き出す場所の既定にする
+    画面は, この下に問題の名前のフォルダを足した場所を既定にする
 
     Parameters
     ----------
@@ -48,7 +47,7 @@ def get_projects_dir() -> Path:
     projects_dir: Path
         書き出し先の既定の親 (実パス. 書き出すときに作成)
     """
-    # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
+    # 環境変数があればそれを使い, 無ければホームの下に置く
     value = os.environ.get(PROJECTS_ENV)
     if value:
         projects_dir = Path(value).expanduser().resolve()

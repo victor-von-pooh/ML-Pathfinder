@@ -27,29 +27,26 @@ ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 # 読めない問題の設定のファイルのエラー
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
-# 「答えない」を選んだ問いを置くファイル (問題の設定のディレクトリの中)
+# 「答えない」を選んだ問いを置くファイル
 DECLINED_FILE = "declined.json"
 
-# データのコピーを置くディレクトリ (問題の設定のディレクトリの中)
+# データのコピーを置くディレクトリ
 DATA_DIR = "data"
 
-# 作っている途中の問題の設定のディレクトリの名前の頭 (一覧に出ない)
+# 作っている途中のディレクトリの名前の頭 (一覧に出ない)
 MAKING = ".making-"
 
-# 作っている途中のディレクトリを, アプリが止まって残ったものとみなすまでの
-# 秒数. 大きなデータを写している, ほかに起動したアプリのものを消さない長さ
+# 作っている途中のディレクトリを, 残ったものとみなすまでの秒数
 LEFTOVER_SECONDS = 24 * 60 * 60
 
-# 前の問題のデータの代わりに渡したデータの, 元になった場所の並びを書く項目
-# (data の中). 使う人のファイルを消さないために使う. origin と分けるのは,
-# コピーが消えたときに元のデータの全ての行を読み, 評価に使う行まで学習に
-# 入るため
+# 代わりに渡したデータの元の場所を書く項目 (data の中). 使う人のファイルを
+# 消さないために使う. origin と分けるのは, コピーが消えたときに元のデータの
+# 全ての行を読み, 評価に使う行まで学習に入るため
 TAKEN_FROM = "taken_from"
 
 
 class PassedData(NamedTuple):
-    # 前の問題のデータの代わりに渡すファイル (絶対パス) と, ML-EDA の読み方の
-    # 設定 (None なら推定のまま)
+    # 代わりに渡すファイル (絶対パス) と, ML-EDA の読み方の設定
     path: Path
     options: Optional[dict[str, Any]]
 
@@ -108,8 +105,7 @@ class Store:
         Returns
         ----------
         items: list[tuple[str, Any]]
-            識別子と問題の設定の組 (読めないファイルは問題の設定の代わりに
-            読めない理由の例外)
+            識別子と問題の設定の組 (読めないファイルは設定の代わりに例外)
         """
         # 保存場所が無ければ空
         items: list[tuple[str, Any]] = []
@@ -156,8 +152,7 @@ class Store:
         問題の設定と, 同じ中身のハッシュ値と, ファイルに書いてある
         バージョンを読む関数
 
-        読む前と後のハッシュ値が同じになるまで読み直す (他のアプリが読む間
-        に書き換えても, 中身とハッシュ値がずれないように)
+        読む前と後のハッシュ値が同じになるまで読み直す (ずれないように)
 
         Parameters
         ----------
@@ -167,8 +162,8 @@ class Store:
         Returns
         ----------
         loaded: tuple[dict[str, Any], str, Optional[int]]
-            問題の設定 (バージョン 1 は ML-Quest がバージョン 2 に移した
-            もの), 中身の sha256 の 16 進, ファイルに書いてあるバージョン
+            問題の設定 (バージョン 1 は ML-Quest がバージョン 2 に移す),
+            中身の sha256 の 16 進, ファイルに書いてあるバージョン
         """
         # 前後のハッシュ値が同じ読み込み (書き換えが続けば最後の読み込み)
         before = self.version(problem_id)
@@ -187,8 +182,8 @@ class Store:
         """
         問題の設定のファイルに書いてあるバージョンを返す関数
 
-        ML-Quest はバージョン 1 を読むとバージョン 2 に移すので,
-        ファイルがまだバージョン 1 かを画面に出すため
+        ML-Quest が読むときに新しい形へ移すので, 元のバージョンを画面に出す
+        ため
 
         Parameters
         ----------
@@ -214,8 +209,8 @@ class Store:
         """
         問題の設定のファイルの中身のハッシュ値を返す関数
 
-        他のアプリ (ML-Fathom の反映など) が書き換えたことに画面が
-        気付くため. 更新の時刻は秒の単位なので中身で
+        他のアプリ (ML-Fathom の反映など) が書き換えたことに画面が気付く
+        ため. 更新の時刻は秒の単位なので中身で見る
 
         Parameters
         ----------
@@ -244,15 +239,14 @@ class Store:
         problem: dict[str, Any]
             問題の設定
         numbered: bool
-            一覧に同じ名前があれば, 名前に番号を付けるか (テスト用の問題の設定のコピー)
+            一覧に同じ名前があれば, 名前に番号を付けるか
 
         Returns
         ----------
         problem_id: str
             識別子
         """
-        # 重ならない識別子のディレクトリ (名前は保存と同じ鍵の中で決め,
-        # 同時に作っても番号が重ならないように)
+        # 重ならない識別子のディレクトリ (名前も同じ鍵の中で決める)
         with self.lock:
             if numbered:
                 problem = {
@@ -275,22 +269,19 @@ class Store:
         前の問題のデータと環境のコピーと「答えない」の記録を写して, 次の
         問いの問題の設定を作る関数
 
-        データは読み直さずにファイルのまま写し, 前の問題の中を指す場所だけ
-        を書き換える. 使う人の元のファイルの場所は, 消すときの判断に使うので
-        変えない. 代わりのデータを渡されたら, 前のコピーは写さずにそれを
-        入れる
+        データはファイルのまま写し, 前の問題の中を指す場所だけ書き換える.
+        使う人の元のファイルの場所は, 消すときの判断に使うので変えない
 
         Parameters
         ----------
         previous_id: str
             前の問題の識別子
         problem: dict[str, Any]
-            次の問いの問題の設定 (データの場所は前の問題のまま)
+            次の問いの問題の設定
         passed: Optional[PassedData] = None
             前の問題のデータの代わりに渡すデータ (段に分けていない問題だけ)
         environment: Optional[Path] = None
-            引き継ぐ環境のコピーを置いた, 実験の中のディレクトリ (無ければ
-            前の問題から探す)
+            引き継ぐ環境のコピーのディレクトリ (無ければ前の問題から探す)
 
         Returns
         ----------
@@ -308,8 +299,7 @@ class Store:
         ValueError
             ディスクの空きが足りない場合
         """
-        # 一覧に出ない名前で作り, 全て写し終えてから識別子の名前に変える
-        # (途中で止まっても, 半分だけの問題が一覧に残らないように)
+        # 半分だけの問題を残さないよう, 写し終えてから識別子の名前に変える
         previous = self.place(previous_id)
         self.clear_unfinished()
         problem_id = uuid.uuid4().hex[:12]
@@ -332,8 +322,7 @@ class Store:
             if found is not None:
                 keep_environment(found, making / ENVIRONMENT_DIR)
 
-            # 写し終えたときに前の問題が同じコピーを指していれば, 写している間に
-            # 外されていない
+            # 前の問題が同じコピーを指していれば, 写している間に外れていない
             if not named_copies(problem, previous) <= named_copies(
                 self.load(previous_id), previous
             ):
@@ -385,7 +374,7 @@ class Store:
         Returns
         ----------
         names: set[str]
-            名前 (読めないファイルと, 名前が文字列でないものは除く)
+            名前 (読めないものは除く)
         """
         # 保存場所の全ての名前
         names = {
@@ -429,9 +418,8 @@ class Store:
         """
         流れで問う任意の問いのうち, 「答えない」を選んだ問いを返す関数
 
-        答えではないので問題の設定のファイルには書かず, 同じディレクトリの
-        declined.json に置く (問題の画面と「次にすること」が同じ問いを
-        飛ばすため). 読めないファイルは選んでいないものとする
+        答えではないので問題の設定に書かず, declined.json に置く (画面と
+        「次にすること」が同じ問いを飛ばすため)
 
         Parameters
         ----------
@@ -483,8 +471,7 @@ class Store:
         """
         「答えない」を選んだ問いの記録を書き直す関数
 
-        段を足すか消して問いの識別子が替わったときに, 付け替えた並びを
-        書く. 空なら記録を消す
+        問いの識別子が替わったときに, 付け替えた並びを書く. 空なら消す
 
         Parameters
         ----------
@@ -531,8 +518,7 @@ class Store:
         """
         問題の設定を消す関数
 
-        大きなコピーを消す間も他の保存を止めないように, ここでは識別子の形に
-        合わない名前に変えるだけ. 返した場所は呼び出し側が鍵の外で消す
+        他の保存を止めないよう, 名前を変えるだけにする (消すのは呼び出し側)
 
         Parameters
         ----------
@@ -564,7 +550,7 @@ def moved_paths(value: Any, before: Path, after: Path) -> Any:
     before: Path
         前のディレクトリ
     after: Path
-        新しいディレクトリ (まだ無くてよい)
+        新しいディレクトリ
 
     Returns
     ----------
@@ -596,7 +582,7 @@ def with_passed(
     Parameters
     ----------
     problem: dict[str, Any]
-        次の問いの問題の設定 (段に分けていない. 元は変えない)
+        次の問いの問題の設定 (元は変えない)
     passed: PassedData
         渡されたデータ
     previous: Path
@@ -607,7 +593,7 @@ def with_passed(
     Returns
     ----------
     updated: dict[str, Any]
-        データを入れた問題の設定. 使えるデータの列に前の答えがあれば残す
+        データを入れた問題の設定
 
     Raises
     ----------
@@ -624,13 +610,11 @@ def with_passed(
     data = {key: value for key, value in attached["data"].items()
             if key not in ("origin", TAKEN_FROM)}
 
-    # 書き出しの入力と正解は前のデータのフォルダを指すので, 下書きに戻す.
-    # 分割とグループの対応は残す (外すと無作為の分割に替わるため)
+    # 前のフォルダを指す入力と正解は下書きに戻す (分割の対応は残す)
     if isinstance(data.get("export"), dict):
         data["export"] = {**data["export"], "inputs": None, "targets": None}
 
-    # 使う人のファイルでありうる場所を全て残す (前の問題のデータの元と,
-    # 渡されたファイル). 前の問題の中のコピーは除く
+    # 使う人のファイルでありうる場所を全て残す (中のコピーは除く)
     old = problem.get("data")
     places = [*original_places(old if isinstance(old, dict) else {}),
               str(passed.path.expanduser().resolve())]
@@ -659,7 +643,7 @@ def original_places(data: dict[str, Any]) -> list[str]:
     Returns
     ----------
     places: list[str]
-        source, origin と, taken_from の並びの場所 (文字でないものは除く)
+        source, origin, taken_from の場所
     """
     taken = data.get(TAKEN_FROM)
     values = [*(taken if isinstance(taken, list) else []),
@@ -695,8 +679,7 @@ def copy_name(value: str, place: Path) -> Optional[str]:
         name = value[len(str(root)) + 1:].split("/")[0]
         if name in ("", ".", ".."):
             continue
-        # データのディレクトリがリンクなら, その先には使う人の元のファイルも
-        # ありうるので, コピーの名前の形だけ
+        # リンクの先には使う人のファイルもありうるので, コピーの名前の形だけ
         if root in (direct, real) or ml_quest.COPY_NAME.fullmatch(name):
             return name
 
@@ -720,8 +703,7 @@ def named_copies(problem: dict[str, Any], place: Path) -> set[str]:
     names: set[str]
         データのディレクトリの直下の名前 (もう無いものも含む)
     """
-    # 設定の中の文字列を全て見る (場所の項目は段ごとの記録と書き出しの設定に
-    # 分かれているため)
+    # 場所の項目は散らばっているので, 設定の中の文字列を全て見る
     names = set()
     waiting: list[Any] = [problem]
     while waiting:
@@ -774,8 +756,7 @@ def free_name(name: str, names: set[str]) -> str:
     Returns
     ----------
     free: str
-        元の名前が無ければそのまま, あれば「名前 (2)」のように, 一覧に無い
-        最小の 2 以上の番号を付けた名前
+        元の名前. 一覧にあれば「名前 (2)」のように番号を付けた名前
     """
     # 元の名前か, 空いている最小の番号
     free = name

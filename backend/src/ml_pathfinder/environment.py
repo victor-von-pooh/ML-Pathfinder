@@ -1,13 +1,9 @@
 """
 前の問題で使った環境 (env.py と, 環境が読むファイル) を, 次の問題に引き継ぐ
 
-次の問題を作るときに問題のディレクトリへコピーし, 学習のプロジェクトを
-書き出した後にプロジェクトへコピーする. 前の問題のファイルを直接は使わない
-(前の問題を消しても残るように)
-
-コピーするのは, ML-Quest の書き出した train.py が実験に残す一覧
-(environment.json) にあるファイルだけにする. 鍵や認証の情報が入っていそうな
-ファイルは, train.py が一覧から外している
+前の問題を消しても残るように, 問題のディレクトリへコピーしてから使う.
+コピーするのは, ML-Quest の train.py が実験に残す一覧 (environment.json) に
+あるファイルだけ. 鍵や認証の情報が入っていそうなものは train.py が外している
 """
 import json
 import shutil
@@ -17,13 +13,12 @@ from typing import Any, NamedTuple, Optional
 
 import ml_quest
 
-# 環境のコピーを置くディレクトリ (実験の中と, 問題の設定のディレクトリの中.
-# 並びは同じ), コピーのディレクトリと一覧の名前
+# 環境のコピーを置くディレクトリ, その中のコピーの場所, 一覧の名前
 ENVIRONMENT_DIR = "environment"
 COPY_DIR = "files"
 COPY_LIST = "environment.json"
 
-# プロジェクトの中の実験の一覧の場所 (実験の名前, 日付, 時刻の順に並ぶ)
+# プロジェクトの中の実験の一覧の場所 (名前, 日付, 時刻の順)
 COPY_LISTS = f"outputs/*/*/*/{ENVIRONMENT_DIR}/{COPY_LIST}"
 
 # 学習を終えた実験だけにある, 方策パッケージのディレクトリ
@@ -34,23 +29,21 @@ OWN_FILE = "env.py"
 OWN_PACKAGE = "env/"
 OWN_FILES = {OWN_FILE, f"{OWN_PACKAGE}__init__.py"}
 
-# 環境のコードと一緒にコピーされるが, 次の問題では新しいテンプレートを使う, 方策の
-# モデルのコード
+# 次の問題では新しいテンプレートを使う, 方策のモデルのコード
 MODEL_FILE = "model.py"
 
-# 環境が使うのにコピーが無いファイルのうち, 使う人に知らせる理由 (鍵が入って
-# いそう, 大きい, 読めない). プロジェクトの外のファイルは同じ場所から
-# 読めるので知らせない
+# 環境が使うのにコピーが無いファイルのうち知らせる理由 (鍵が入っていそう,
+# 大きい, 読めない). プロジェクトの外は同じ場所から読めるので知らせない
 LEFT_REASONS = ("secret", "large", "failed")
 
 
 class Environment(NamedTuple):
-    # コピー元のディレクトリと, その中のファイル (「/」で区切った場所)
+    # コピー元のディレクトリと, その中のファイル
     place: Path
     files: list[str]
     # 環境が使うのに, コピーの無いファイルと理由
     left: dict[str, str]
-    # 学習に使った環境のコピーか (偽なら, プロジェクトの env.py だけ)
+    # 学習に使った環境のコピーか (偽なら env.py だけ)
     trained: bool
 
 
@@ -66,8 +59,7 @@ def read_environment(folder: Path) -> Optional[Environment]:
     Returns
     ----------
     found: Optional[Environment]
-        自作の環境のコピー (一覧を読めないか, 自作の環境のコードが無ければ
-        None)
+        自作の環境のコピー (読めなければ None)
     """
     # 一覧にあり, コピーのディレクトリの中に実物があるファイルだけ
     try:
@@ -129,9 +121,7 @@ def find_environment(
     Returns
     ----------
     found: Optional[Environment]
-        学習を終えた一番新しい実験の環境. 無ければ, 学習のプロジェクトの
-        env.py. 書き出していなければ, 前の問題がさらに前から引き継いだ環境
-        (どれも無いか, 段に分けた問題なら None)
+        引き継ぐ環境 (学習を終えた一番新しい実験のものを先に)
     """
     # 段に分けた問題はどの段の環境かが決まらないので引き継がない
     if ml_quest.is_chained(problem):
@@ -213,19 +203,18 @@ def make_with_environment(
     """
     学習のプロジェクトを書き出し, 引き継いだ環境を置く関数
 
-    使う人が書き換えた env.py は, 上書きする指定でも残す. ほかのファイルも,
-    同じ場所に既にあれば上書きしない
+    使う人が書き換えた env.py と, 同じ場所に既にあるファイルは上書きしない
 
     Parameters
     ----------
     folder: Path
-        引き継いだ環境を置いた, 問題の設定の中のディレクトリ
+        引き継いだ環境を置いたディレクトリ
     problem: dict[str, Any]
         問題の設定
     project: Path
         書き出すディレクトリ
     make: Callable[[], list[str]]
-        プロジェクトのテンプレートを書き出し, 書いたファイルを返す関数
+        テンプレートを書き出し, 書いたファイルを返す関数
 
     Returns
     ----------
@@ -237,10 +226,9 @@ def make_with_environment(
     Raises
     ----------
     OSError
-        環境のファイルを置けない場合 (テンプレートのエラーはそのまま)
+        環境のファイルを置けない場合
     """
-    # 引き継いだ環境が無いか使わない (引き継いだ後に段に分けたなど) なら, テンプレート
-    # を書き出すだけ
+    # 引き継いだ環境が無いか使わないなら, テンプレートを書き出すだけ
     found = read_environment(folder)
     if found is None or environment_view(folder, problem) is None:
         return make(), False
@@ -279,16 +267,15 @@ def environment_view(
     Parameters
     ----------
     folder: Path
-        引き継いだ環境を置いた, 問題の設定の中のディレクトリ
+        引き継いだ環境を置いたディレクトリ
     problem: dict[str, Any]
         問題の設定
 
     Returns
     ----------
     view: Optional[dict[str, Any]]
-        trained (学習に使った環境のコピーか), others (env.py のほかの
-        ファイルの数), left (使う人がコピーするファイル). 引き継いだ環境が
-        無いか, 書き出す学習のコードが使わなければ None
+        trained (学習に使った環境のコピーか), others (ほかのファイルの数),
+        left (使う人がコピーするファイル)
     """
     # 使うのは登録名を答えていない方策の問題だけ
     found = read_environment(folder)
