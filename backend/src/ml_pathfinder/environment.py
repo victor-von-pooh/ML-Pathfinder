@@ -7,7 +7,7 @@
 消しても残る
 
 ML-Quest の書き出した train.py は, 学習に使った環境のコピー (files/) と一覧
-(environment.json) を実験に残す. コピーするのは, 一覧にあるファイルだけにする.
+(environment.json) を実験に残す. コピーするのは一覧にあるファイルだけにする.
 鍵や認証の情報が入っていそうなファイルは, train.py が一覧から外している
 """
 import json
@@ -40,7 +40,7 @@ OWN_FILES = {OWN_FILE, f"{OWN_PACKAGE}__init__.py"}
 MODEL_FILE = "model.py"
 
 # 環境が使うのにコピーが無いファイルのうち, 使う人に知らせる理由 (鍵が入って
-# いそう, 大きい, 読めない). プロジェクトの外のファイルは, 同じ場所から読める
+# いそう, 大きい, 読めない). プロジェクトの外のファイルは同じ場所から読める
 # ので知らせない
 LEFT_REASONS = ("secret", "large", "failed")
 
@@ -134,7 +134,7 @@ def find_environment(
         env.py. 書き出していなければ, 前の問題がさらに前から引き継いだ環境
         (どれも無いか, 段に分けた問題なら None)
     """
-    # 段に分けた問題は, どの段の環境かが決まらないので引き継がない
+    # 段に分けた問題はどの段の環境かが決まらないので引き継がない
     if ml_quest.is_chained(problem):
         return None
     location = ml_quest.get_value(problem, "project.path")
@@ -291,7 +291,7 @@ def environment_view(
         ファイルの数), left (使う人がコピーするファイル). 引き継いだ環境が
         無いか, 書き出す学習のコードが使わなければ None
     """
-    # 使うのは, 登録名を答えていない方策の問題だけ
+    # 使うのは登録名を答えていない方策の問題だけ
     found = read_environment(folder)
     if found is None or ml_quest.is_chained(problem) or (
         ml_quest.skeleton_type(problem) != "policy"

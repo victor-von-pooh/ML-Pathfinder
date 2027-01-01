@@ -366,7 +366,7 @@ class Store:
         ----------
         None
         """
-        # 新しいものは, 今作っている途中のことがあるので残す
+        # 新しいものは今作っている途中のことがあるので残す
         limit = time.time() - LEFTOVER_SECONDS
         for child in self.problems_dir.glob(f"{MAKING}*"):
             try:
@@ -616,7 +616,7 @@ def with_passed(
     PassedDataError
         読めない場合
     """
-    # 読み方と大きさなどは, 渡されたファイルから書き直す
+    # 読み方と大きさなどは渡されたファイルから書き直す
     try:
         attached = ml_quest.attach_data(
             problem, passed.path, copy_to=copies, options=passed.options
