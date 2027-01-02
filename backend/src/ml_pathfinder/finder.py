@@ -7,7 +7,7 @@ import sys
 import threading
 from typing import Optional, Protocol
 
-# 放っておかれたダイアログを閉じるまでの秒
+# ダイアログを開いたまま放っておかれたときに閉じるまでの秒
 TIMEOUT = 300.0
 
 # 選ばずに閉じたときの osascript のエラーの番号
@@ -19,7 +19,7 @@ COMMANDS = {
     "folder": ("choose folder", "フォルダを選んでください。"),
 }
 
-# 開けなかったときに画面に出す文 (osascript の文はログだけ)
+# 開けなかったときに画面に出す文 (osascript の文はログだけに残す)
 FAILED = "Finder のダイアログを開けません。一覧かパスで選んでください。"
 
 
@@ -43,7 +43,8 @@ class Process(Protocol):
     def kill(self) -> None: ...
 
 
-# 今開いているダイアログの子プロセスと鍵 (始めるのも鍵の中. 止める通知を
+# 今開いているダイアログの子プロセスと, その出し入れの鍵 (止めるため).
+# 子プロセスを始めるのも鍵の中 (始めて記録するまでの間の止める通知を
 # 落とさないため)
 CURRENT: list[Process] = []
 CURRENT_LOCK = threading.Lock()
@@ -70,7 +71,8 @@ def is_local(host: Optional[str]) -> bool:
     Returns
     ----------
     local: bool
-        ループバックのアドレスなら True
+        ループバックのアドレス (IPv4-mapped の ::ffff:127.0.0.1 も) なら
+        True. アドレスでない名前は False
     """
     # IPv4-mapped の IPv6 は IPv4 に戻してから見る
     try:
@@ -116,7 +118,7 @@ def start_script(lines: list[str]) -> Process:
     Returns
     ----------
     process: Process
-        走っている子プロセス
+        走っている子プロセス (標準出力と標準エラーは UTF-8 の文字)
     """
     # 行ごとに -e で渡す (文字列をシェルに通さない)
     command = ["osascript"]
@@ -166,12 +168,12 @@ def choose(kind: str) -> Optional[str]:
     Returns
     ----------
     path: Optional[str]
-        選ばれた絶対パス (選ばずに閉じたか止めたら None)
+        選ばれた場所 (絶対パス. 選ばずに閉じたか止めたら None)
 
     Raises
     ----------
     ValueError
-        知らない種類と, ダイアログを開けなかった場合
+        知らない種類と, ダイアログを開けなかった場合 (画面に出す文)
     FinderTimeout
         時間内に選ばれなかった場合
     """
@@ -197,7 +199,8 @@ def choose(kind: str) -> Optional[str]:
             if stopped:
                 STOPPED.remove(process)
     code = process.returncode
-    # 止めたか, 選ばずに閉じたら None
+    # 止めた (止める通知を受けたかシグナルで終わった) か, 選ばずに閉じたら
+    # None
     if stopped or (code is not None and code < 0):
         return None
     if code != 0:
@@ -206,7 +209,8 @@ def choose(kind: str) -> Optional[str]:
         LOGGER.warning("Finder のダイアログを開けません (%s): %s", code,
                        stderr.strip())
         raise ValueError(FAILED)
-    # 末尾の空白は場所の一部なので, 改行とフォルダの末尾の / だけを外す
+    # 改行だけを外す (場所の末尾の空白は場所の一部). フォルダの末尾の /
+    # は外す (打った場所と同じ形に)
     path = stdout.rstrip("\n")
     if len(path) > 1:
         path = path.rstrip("/")
@@ -215,5 +219,5 @@ def choose(kind: str) -> Optional[str]:
 
 
 # サーバーが終わるときに開いたままのダイアログを閉じる (ML-Studio に mount
-# したときは lifespan が走らないため)
+# したときはこのアプリの lifespan が走らないため, プロセスの終わりでも止める)
 atexit.register(stop)
