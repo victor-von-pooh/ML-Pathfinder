@@ -217,6 +217,12 @@ class ThemeRequest(BaseModel):
     theme: Optional[ThemeCopy] = Field(...)
 
 
+class ReductionRequest(BaseModel):
+    # 帰着の 6 項目 (形は ML-Quest が確かめる). null は消す. 欠けた本文で消さ
+    # ないよう必須
+    reduction: Optional[dict[str, Any]] = Field(...)
+
+
 class BaseRequest(BaseModel):
     # 元にする公開のモデルと層. null は外す. 欠けた本文で外さないよう必須
     base: Optional[dict[str, Any]] = Field(...)
@@ -1097,6 +1103,8 @@ def problem_view(
         "progress": progress_of(items, ml_quest.section_titles(problem)),
         "findings": findings,
         "summary": made(failed, "summary", "要約", [], summary_of, problem),
+        "reduction": made(failed, "reduction", "帰着した形", None,
+                          reduction_view, problem),
         **whole,
         # 合うテンプレートの無い問題は, 書き終えても後続の段階に渡す物が無い
         "ready": not failed and not whole["own"] and (
@@ -1113,6 +1121,38 @@ def problem_view(
         "finished": not failed and finished_without_ml(problem, findings),
     }
     view["failed"] = list(failed or [])
+
+    return view
+
+
+def reduction_view(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    帰着の 6 項目を, 画面に出す形にする関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        items (項目の id と title の並び), content (6 項目. まだ保存していな
+        ければ答えから作った下書き, 答えも無ければ None), saved (保存してある
+        か), gaps (まだ決まっていない項目の item, message, level)
+    """
+    # 手で書いた形の間違いは確認の一覧 (findings) が伝えるので, 空で返す
+    try:
+        content = ml_quest.shown_reduction(problem)
+        saved = ml_quest.reduction_of(problem) is not None
+    except ValueError:
+        content, saved = None, False
+    view = {
+        "items": [{"id": item["id"], "title": item["title"]}
+                  for item in ml_quest.REDUCTION_ITEMS],
+        "content": content, "saved": saved,
+        "gaps": ml_quest.reduction_gaps(content),
+    }
 
     return view
 
@@ -3748,6 +3788,47 @@ def put_answer(
         problem = load_or_404(store, problem_id)
         try:
             updated = ml_quest.answer(problem, body.id, body.value)
+        except ValueError as error:
+            raise user_error(error) from error
+        store.save(problem_id, updated)
+    view = view_of(store, problem_id)
+
+    return view
+
+
+@router.put("/problems/{problem_id}/reduction")
+def put_reduction(
+    request: Request, problem_id: str, body: ReductionRequest
+) -> dict[str, Any]:
+    """
+    帰着の 6 項目を保存する関数
+
+    何の問題かから決まる値と, 仮に決める値も, 問いの答えの場所に入る
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        識別子
+    body: ReductionRequest
+        6 項目. null なら消す
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        保存した後の全て
+
+    Raises
+    ----------
+    HTTPException
+        問題が無ければ 404, 6 項目の形が違えば 400
+    """
+    store = get_store(request)
+    with EDIT_LOCK:
+        problem = load_or_404(store, problem_id)
+        try:
+            updated = ml_quest.with_reduction(problem, body.reduction or {})
         except ValueError as error:
             raise user_error(error) from error
         store.save(problem_id, updated)
