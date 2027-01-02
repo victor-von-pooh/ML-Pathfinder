@@ -4102,6 +4102,9 @@ def carried_problem(problem: dict[str, Any], name: str) -> dict[str, Any]:
             part.pop("project", None)
     if ml_quest.get_value(carried, SUCCESS) is not None:
         carried = ml_quest.answer(carried, SUCCESS, None)
+    # 6 項目の確かめ方も成功の基準と同じことを書く所
+    if isinstance(carried.get("reduction"), dict):
+        carried["reduction"].pop("check", None)
 
     return carried
 

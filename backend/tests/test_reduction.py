@@ -205,3 +205,38 @@ def test_broken_reduction_is_refused(
     assert opened["failed"] == [] and opened["ready"] == view["ready"]
     assert any(item["id"].startswith("reduction")
                for item in opened["findings"])
+
+
+def test_next_problem_asks_check_again(client: TestClient) -> None:
+    """
+    次の問いの問題は, 6 項目のうち確かめ方だけを引き継がずに聞き直し, 前の問題
+    を変えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+
+    Returns
+    ----------
+    None
+    """
+    view = client.post("/api/problems",
+                       json={"example": CLASSIFICATION_SAMPLE}).json()
+    url = f"/api/problems/{view['id']}"
+    saved = client.put(f"{url}/reduction", json={
+        "reduction": view["reduction"]["content"]}).json()
+    made = client.post(f"{url}/next", json={"name": "次の問い"}).json()
+    content = dict(saved["reduction"]["content"])
+    del content["check"]
+    assert made["reduction"]["content"] == content
+    added = [gap["item"] for gap in made["reduction"]["gaps"]
+             if gap not in saved["reduction"]["gaps"]]
+    assert added == ["check"]
+    assert not made["ready"]
+    assert client.get(url).json()["reduction"] == saved["reduction"]
+
+    # 今の画面の「成功の基準」に答えれば書き出せる
+    answered = client.put(f"/api/problems/{made['id']}/answers", json={
+        "id": "verification.success", "value": "前の問いより当たりが多い"})
+    assert answered.json()["ready"]
